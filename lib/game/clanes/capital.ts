@@ -20,7 +20,12 @@ export const BARRIOS_MAX = 6;
 type C = readonly [number, number];
 export type Distrito = "defensa" | "castillo" | "residencial" | "cultural" | "plaza" | "mercado" | "militar" | "arrabal" | "campo";
 /** Sprite: "v:" aldea medieval, "b:" edificios StarterVillage, "d:" StarterVillage/Serene deco, "p:" catálogo y "k:" CastleKingdom. */
-export type Obj = { id: string; x: number; y: number; d: Distrito; e?: number; anim?: "fuente" | "antorcha" | "bandera" | "puente" | "fuego"; espejo?: boolean };
+export type Obj = {
+  id: string; x: number; y: number; d: Distrito; e?: number;
+  anim?: "fuente" | "antorcha" | "bandera" | "puente" | "fuego"; espejo?: boolean;
+  /** Marca de auditoría: cada nivel de cada edificio añade exactamente una mejora visible. */
+  mejora?: { estructura: string; nivel: number };
+};
 export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 export type Parada = { i: number; ms: number; texto: string; accion?: string };
@@ -116,7 +121,43 @@ const CASAS: [number, number, Distrito][] = [
   [352, 440, "mercado"],
 ];
 
-// ---------- Construcción de la capital ----------
+// ---------- Huellas para mejoras nivel a nivel ----------
+function grid40(x: number, y: number, cols: number, dx: number, dy: number): C[] {
+  return Array.from({ length: 40 }, (_, i) => [x + (i % cols) * dx, y + Math.floor(i / cols) * dy] as C);
+}
+function ring40(cx: number, cy: number, rx: number, ry: number): C[] {
+  const out: C[] = [];
+  for (let i = 0; i < 10; i++) {
+    const f = i / 9;
+    const x = Math.round(cx - rx + 2 * rx * f), y = Math.round(cy - ry + 2 * ry * f);
+    out.push([x, cy - ry], [cx + rx, y], [Math.round(cx + rx - 2 * rx * f), cy + ry], [cx - rx, Math.round(cy + ry - 2 * ry * f)]);
+  }
+  return out.slice(0, 40);
+}
+const SLOTS_MEJORA: Record<string, C[]> = {
+  murallas: Array.from({ length: 40 }, (_, i) => {
+    const c = ANILLO[Math.floor(i * ANILLO.length / 40)];
+    return [centro(c[0]), px(c[1]) + 10] as C;
+  }),
+  torres: Array.from({ length: 40 }, (_, i) => {
+    const t = TORRES[Math.floor(i / 4)];
+    const offsets: C[] = [[-13, -25], [13, -25], [-13, 0], [13, 0]];
+    const o = offsets[i % 4];
+    return [centro(t.x) + o[0], px(t.y + 1) + 3 + o[1]] as C;
+  }),
+  porton: grid40(410, 468, 8, 22, 20),
+  vigia: grid40(696, 102, 8, 20, 20),
+  salon: ring40(480, 250, 112, 86),
+  jardines: ring40(480, 390, 82, 52),
+  estandartes: grid40(438, 285, 4, 28, 25),
+  biblioteca: grid40(650, 256, 8, 20, 18),
+  cuartel: grid40(648, 398, 8, 20, 18),
+  herreria: grid40(620, 490, 5, 20, 16),
+  establos: grid40(746, 490, 5, 20, 16),
+  almacen: grid40(180, 408, 8, 20, 18),
+};
+
+/** Añade una pieza física por cada nivel comprado, sin saltos entre hitos. */
 const CACHE = new Map<string, Capital>();
 
 export function claveCapital(niveles: Record<string, number>, lotes: number) {
@@ -149,6 +190,17 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => objs.push({ id, x, y, d, ...extra });
   const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
     fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
+  const detallePorNivel = (estructura: string, nivel: number, distrito: Distrito, sprites: string[], escala = 0.58) => {
+    const slots = SLOTS_MEJORA[estructura];
+    for (let i = 0; i < Math.min(40, nv(nivel)); i++) {
+      const [x, y] = slots[i];
+      const id = sprites[i % sprites.length];
+      const e = id.includes("flag_banner") ? 0.30 : id.includes("lamp_post") ? 0.34
+        : id.includes("fireplace") || id.includes("cart") || id.includes("bookshelf") || id.includes("table_round") ? 0.38
+        : id.startsWith("k:") ? 0.78 : escala;
+      o(id, x, y, distrito, { e, mejora: { estructura, nivel: i + 1 } });
+    }
+  };
 
   // ---------------- Calles ----------------
   const piedra = era >= 3;
@@ -495,6 +547,69 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       for (const x of xs) for (const y of ys) o("v:village-oak-tree", x, y, "campo");
     }
   });
+
+  // ---------------- Progresión visual: un cambio real por cada nivel ----------------
+  // Murallas: la decoración evoluciona de empalizada a piedra y luego a defensa imperial.
+  detallePorNivel("murallas", m, "defensa",
+    m < 8
+      ? ["d:sv:fence_post", "d:sv:fence_h", "d:sv:flag_banner"]
+      : m < 24
+        ? ["k:arrow_slit", "k:buttress", "k:wall_torch"]
+        : ["k:gargoyle", "k:wall_torch", "k:drain_spout", "k:ivy_overlay_1"], 0.7);
+
+  // Torres: cada mejora equipa una pieza más en la torre que ya está construida.
+  detallePorNivel("torres", n("torres"), "defensa",
+    n("torres") < 6
+      ? ["d:sv:flag_banner", "d:sv:lamp_post", "d:sv:fence_post"]
+      : ["k:wall_torch", "k:gargoyle", "k:arrow_slit", "k:wall_banner_royal"], 0.72);
+
+  // Entrada y atalaya: escudos, luminarias, aspilleras y remates nuevos en cada nivel.
+  detallePorNivel("porton", n("porton"), "defensa",
+    n("porton") < 8
+      ? ["d:sv:fence_post", "d:sv:flag_banner", "d:sv:lamp_post"]
+      : n("porton") < 32
+        ? ["k:wall_torch", "k:buttress", "k:arrow_slit", "k:gargoyle"]
+        : ["k:wall_banner_royal", "k:drain_spout", "k:ivy_overlay_1"], 0.7);
+  detallePorNivel("vigia", n("vigia"), "defensa",
+    n("vigia") < 6
+      ? ["d:sv:flag_banner", "d:sv:lamp_post", "d:sv:fence_post"]
+      : ["k:wall_torch", "k:arrow_slit", "k:gargoyle", "k:buttress"], 0.7);
+
+  // Salón: los detalles pasan de campamento a casa, torre del homenaje y palacio.
+  detallePorNivel("salon", s, "castillo",
+    s < 9
+      ? ["d:sv:campfire", "d:sv:flower_pot_red", "d:sv:lamp_post", "d:sv:bench"]
+      : s < 17
+        ? ["d:sv:flag_banner", "d:sv:campfire", "d:sv:fireplace_anim", "d:sv:lamp_post"]
+        : ["k:wall_banner_royal", "k:pillar_marble", "k:chandelier_ring", "k:throne_dais", "k:throne_royal", "k:gargoyle"], 0.52);
+
+  // Jardines: cada nivel añade una planta, parterre, estatua menor o mobiliario a la plaza.
+  detallePorNivel("jardines", j, "plaza",
+    ["d:sv:flowers_mixed", "d:sv:flowers_blue", "d:sv:flowers_red", "d:sv:flower_pot_yellow",
+      "d:sv:planter_box", "d:sv:bush_flowers_pink", "d:sv:bush_flowers_yellow", "k:planter_flowers",
+      "k:planter_topiary", "d:sv:birdhouse", "d:sv:beehive", "d:sv:bench"], 0.48);
+
+  // Estandartes: la enseña avanza por avenidas, plazas y barrios en cada mejora.
+  detallePorNivel("estandartes", et, "plaza",
+    ["d:sv:flag_banner", "k:wall_banner_royal"], 0.34);
+
+  // Biblioteca, cuartel, herrería, establos y almacén crecen pieza por pieza en su propio distrito.
+  detallePorNivel("biblioteca", b, "cultural",
+    ["k:bookshelf_1", "k:bookshelf_2", "k:library_globe", "k:war_map_table",
+      "d:sv:bookshelf", "d:sv:candle_anim", "d:sv:chair_down", "d:sv:plant_fern"], 0.42);
+  detallePorNivel("cuartel", cu, "militar",
+    ["k:tent_soldier", "k:tent_supply", "k:war_drum", "d:sv:barrel",
+      "d:sv:crate", "d:sv:sack_grain", "d:sv:wheelbarrow", "d:sv:flag_banner"], 0.42);
+  detallePorNivel("herreria", he, "militar",
+    ["d:sv:woodpile", "d:sv:barrel", "d:sv:log_pile", "d:sv:stove_anim",
+      "d:sv:fireplace_anim", "d:sv:crate", "k:great_fireplace", "d:sv:coal_sack"], 0.42);
+  detallePorNivel("establos", es, "militar",
+    ["k:hitching_rail", "d:sv:hay_bale", "d:sv:water_trough", "d:sv:bucket",
+      "d:sv:wheelbarrow", "d:sv:barrel_water", "d:sv:fence_h", "d:sv:lamp_post"], 0.42);
+  detallePorNivel("almacen", al, "mercado",
+    ["d:sv:cart", "d:sv:barrel", "d:sv:crate", "d:sv:sack",
+      "d:sv:sack_grain", "d:sv:barrel_apples", "d:sv:barrel_rack", "b:market_stall_bread",
+      "b:market_stall_fruit", "b:market_stall_green"], 0.42);
 
   // ---------------- Habitantes ----------------
   armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza });

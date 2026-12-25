@@ -67,10 +67,31 @@ export const ESTRUCTURAS_REINO: Info[] = [
 ];
 export const INFO_ESTRUCTURA = new Map(ESTRUCTURAS_REINO.map((i) => [i.clave, i]));
 
-/** El próximo cambio visible de una estructura (null si ya los tiene todos). */
+const CAMBIO_POR_NIVEL: Record<string, string> = {
+  murallas: "Se añade otro remate o detalle defensivo a la muralla",
+  torres: "La siguiente torre recibe un nuevo accesorio defensivo",
+  porton: "La entrada gana otro refuerzo, luminaria o elemento ornamental",
+  vigia: "La atalaya incorpora otra pieza de vigilancia",
+  salon: "El salón suma otro elemento arquitectónico o de mobiliario",
+  jardines: "Se añade una nueva planta, parterre o pieza de jardín",
+  estandartes: "Se coloca otro estandarte en la ciudad",
+  biblioteca: "La biblioteca incorpora otro mueble o elemento de estudio",
+  cuartel: "El distrito militar recibe otro equipo o suministro",
+  herreria: "La herrería incorpora otra pieza de forja y materiales",
+  establos: "Los establos reciben otro elemento para cuidar y equipar caballos",
+  almacen: "El mercado suma otro puesto, carga o elemento de almacenamiento",
+};
+
+/** Cada nivel tiene una mejora; los hitos conservan su nombre especial cuando coinciden. */
 export function proximoHito(clave: string, nivel: number): Hito | null {
   const info = INFO_ESTRUCTURA.get(clave);
-  return info?.hitos.find((h) => h.n > nv(nivel)) ?? null;
+  if (!info) return null;
+  const siguiente = nv(nivel) + 1;
+  if (siguiente > NIVEL_MAX) return null;
+  return info.hitos.find((h) => h.n === siguiente) ?? {
+    n: siguiente,
+    texto: CAMBIO_POR_NIVEL[clave] ?? "Se añade un nuevo detalle visual al distrito",
+  };
 }
 /** Lo último que ya se desbloqueó. */
 export function hitoActual(clave: string, nivel: number): Hito | null {

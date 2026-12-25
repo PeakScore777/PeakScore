@@ -48,14 +48,18 @@ test("los niveles se limitan a 0–40 y los valores raros no rompen", () => {
   assert.equal(R.nv(7.9), 7);
 });
 
-test("próximo hito y celebración fuerte solo en niveles que desbloquean algo", () => {
+test("cada próximo nivel anuncia un cambio visual inmediato; los hitos conservan su celebración", () => {
   assert.equal(R.proximoHito("torres", 0).n, 1);
-  assert.equal(R.proximoHito("torres", 4).n, 6);
+  assert.equal(R.proximoHito("torres", 4).n, 5);
+  assert.match(R.proximoHito("torres", 4).texto, /accesorio defensivo/);
   assert.equal(R.proximoHito("torres", 40), null);
   assert.equal(R.esHito("porton", 20), true);
   assert.equal(R.esHito("porton", 21), false);
   assert.equal(R.hitoActual("porton", 25).n, 20);
   assert.equal(R.hitoActual("porton", 0), null);
+  for (const info of R.ESTRUCTURAS_REINO) {
+    for (let nivel = 0; nivel < 40; nivel++) assert.equal(R.proximoHito(info.clave, nivel).n, nivel + 1, info.clave);
+  }
 });
 
 test("hitos ordenados, dentro de 1–40 y todas las estructuras en algún grupo", () => {

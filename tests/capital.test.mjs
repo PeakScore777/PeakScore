@@ -39,6 +39,26 @@ test("cada distrito depende de su estructura", () => {
   assert.ok(!sin.npcs.some((n) => n.rol === "armorer"));
 });
 
+test("cada uno de los 480 niveles añade su propia pieza visible al distrito correspondiente", () => {
+  for (const clave of claves) {
+    for (let nivel = 1; nivel <= 40; nivel++) {
+      const c = C.capitalDe(todos(0, { [clave]: nivel }));
+      assert.ok(
+        c.objs.some((o) => o.mejora?.estructura === clave && o.mejora.nivel === nivel),
+        `sin cambio visual para ${clave} nivel ${nivel}`,
+      );
+    }
+  }
+});
+
+test("cada distrito conserva el historial completo de sus niveles visuales", () => {
+  const c = C.capitalDe(todos(40), 6);
+  for (const clave of claves) {
+    const niveles = c.objs.filter((o) => o.mejora?.estructura === clave).map((o) => o.mejora!.nivel);
+    assert.deepEqual(niveles, Array.from({ length: 40 }, (_, i) => i + 1), clave);
+  }
+});
+
 test("la capital de nivel alto activa el repertorio CastleKingdom de sus distritos", () => {
   const c = C.capitalDe(todos(40), 6);
   const ids = new Set(c.objs.map((o) => o.id));
@@ -83,6 +103,14 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
     const kingdom = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/kingdom/manifest.json", import.meta.url), "utf8"));
     const assets = new Map(kingdom.assets.map((asset) => [asset.key, asset]));
     for (const o of c.objs) {
+      if (o.mejora) {
+        assert.ok(o.mejora.nivel >= 1 && o.mejora.nivel <= 40, o.id);
+        if (o.id.startsWith("d:")) assert.ok(legacy.deco[o.id.slice(2)], o.id);
+        else if (o.id.startsWith("b:")) assert.ok(legacy.village.buildings[o.id.slice(2)], o.id);
+        else if (o.id.startsWith("k:")) assert.ok(assets.has(o.id.slice(2)), o.id);
+        else if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
+        else assert.fail("prefijo de mejora no reconocido: " + o.id);
+      }
       if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
       if (o.id.startsWith("k:")) {
         const key = o.id.slice(2), entry = assets.get(key);

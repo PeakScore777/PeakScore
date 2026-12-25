@@ -493,7 +493,7 @@ test("mapa de clanes: la fortaleza usa la misma escena y progresión visual que 
   assert.match(mapa, /dibujarEscenaReino\(context, a, datos/);
   assert.match(mapa, /const miniatura = thumbs\.get\(it\.f\.id\)/);
   assert.match(mapa, /nivelesFuente = f\.niveles \?\? \(f\.id === propio \? nivelesPropias : null\)/);
-  assert.match(mapa, /const lotes = terrenos\[f\.id\]\?\.length \?\? 0/);
+  assert.match(mapa, /const lotes = terrenos\[f\.id\] \?\? \[\]/);
   assert.match(reino, /dibujarEscenaReino\(g, assets/);
   assert.match(escena, /const cap = capitalDe\(d\.niveles, op\.lotes \?\? 0\)/);
   assert.doesNotMatch(mapa, /drawFortaleza\(context/);

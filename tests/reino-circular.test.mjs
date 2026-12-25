@@ -39,24 +39,53 @@ test("las torres se apoyan en el anillo, no se repiten y el selector de variante
   assert.ok(new Set(ids).size >= 4, `poca variedad de torres: ${[...new Set(ids)].join(", ")}`);
 });
 
-test("nada de la ciudad queda sobre la muralla y los barrios comprados quedan fuera de ella", () => {
-  const c = C.capitalDe(todos(40), 6);
-  const ia = (26.5 - 2.4) * 16, ib = (17 - 2.4) * 16;
+test("nada de la ciudad queda sobre la muralla y los campos nuevos quedan fuera del casco original", () => {
+  const c = C.capitalDe(todos(40), [6, 2, 0, 4, 7, 3]);
+  const ia = (23.6 - 2.4) * 16, ib = (14.8 - 2.4) * 16;
   for (const o of c.objs) {
     if (o.d === "defensa" || o.d === "arrabal" || o.d === "campo") continue;
-    const u = ((o.x - 480) / ia) ** 2 + ((o.y - 10 - 320) / ib) ** 2;
-    assert.ok(u <= 0.9, `${o.id} (${o.d}) sobre la muralla en ${o.x},${o.y}`);
+    const dx = o.x - 480, dy = o.y - 10 - 320;
+    assert.ok((dx / ia) ** 2 + (dy / ib) ** 2 <= 0.9, `${o.id} (${o.d}) sobre la muralla en ${o.x},${o.y}`);
   }
-  const fuera = c.objs.filter((o) => o.d === "arrabal");
-  assert.ok(fuera.length >= 6);
-  for (const o of fuera) assert.ok(((o.x - 480) / (29.2 * 16)) ** 2 + ((o.y - 320) / (19.2 * 16)) ** 2 > 0.9, `${o.id} dentro de la ciudad`);
+  const campos = c.objs.filter((o) => o.d === "arrabal");
+  assert.ok(campos.length >= 12);
+  for (const o of campos) assert.ok(((o.x - 480) / ia) ** 2 + ((o.y - 320) / ib) ** 2 > 0.6, `${o.id} dentro del casco original`);
 });
 
-test("comprar una parcela suma un barrio sin mover las construcciones existentes", () => {
-  const a = C.capitalDe(todos(30), 1), b = C.capitalDe(todos(30), 2);
-  assert.ok(b.barrios === a.barrios + 1);
-  const claves = new Set(a.objs.filter((o) => o.d !== "arrabal" && o.d !== "campo").map((o) => `${o.id}@${o.x},${o.y}`));
-  const quedan = new Set(b.objs.filter((o) => o.d !== "arrabal" && o.d !== "campo").map((o) => `${o.id}@${o.x},${o.y}`));
-  for (const k of claves) if (!quedan.has(k) && !k.startsWith("d:sr:casa_") && !k.startsWith("d:sv:")) assert.fail(`se movió o desapareció ${k}`);
+const extremos = (ids) => {
+  const muro = C.capitalDe(todos(40), ids).lienzos.find((l) => l.d === "defensa");
+  const xs = muro.masa.map((q) => q[0]), ys = muro.masa.map((q) => q[1]);
+  return { n: Math.min(...ys), s: Math.max(...ys), o: Math.min(...xs), e: Math.max(...xs) };
+};
+
+test("la muralla crece solo hacia donde se compró terreno", () => {
+  const base = extremos([]);
+  const N = extremos([6]), S = extremos([2]), E = extremos([0]), W = extremos([4]);
+  assert.ok(N.n < base.n && N.s === base.s && N.e === base.e && N.o === base.o, "norte: " + JSON.stringify([base, N]));
+  assert.ok(S.s > base.s && S.n === base.n && S.e === base.e && S.o === base.o, "sur: " + JSON.stringify([base, S]));
+  assert.ok(E.e > base.e && E.o === base.o && E.n === base.n && E.s === base.s, "este: " + JSON.stringify([base, E]));
+  assert.ok(W.o < base.o && W.e === base.e && W.n === base.n && W.s === base.s, "oeste: " + JSON.stringify([base, W]));
+  const diagNE = (ids) => Math.max(...C.capitalDe(todos(40), ids).lienzos.find((l) => l.d === "defensa").masa.map(([x, y]) => (x - 30) + (20 - y)));
+  assert.ok(diagNE([7]) > diagNE([]), "la diagonal NE debe crecer hacia el NE");
+  const NE = extremos([7]);
+  assert.ok(NE.s === base.s && NE.o === base.o, "la diagonal NE no crece al sur ni al oeste");
+});
+
+test("una parcela grande (dos anillos) crece más que una pequeña y varias parcelas se integran", () => {
+  const una = extremos([6]), dos = extremos([6, 14]), base = extremos([]);
+  assert.ok(dos.n <= una.n && una.n < base.n);
+  const varias = extremos([6, 2, 0, 4]);
+  assert.ok(varias.n < base.n && varias.s > base.s && varias.e > base.e && varias.o < base.o);
+});
+
+test("comprar una parcela no mueve lo ya construido dentro de la ciudad", () => {
+  const a = C.capitalDe(todos(30), [6]), b = C.capitalDe(todos(30), [6, 2]);
+  const clave = (o) => `${o.id}@${o.x},${o.y}`;
+  const quedan = new Set(b.objs.map(clave));
+  for (const o of a.objs) {
+    if (o.d === "defensa" || o.d === "arrabal" || o.d === "campo" || o.mejora?.estructura === "murallas" || o.mejora?.estructura === "torres") continue;
+    if (o.id.startsWith("d:sr:casa_") || o.id.startsWith("d:sv:")) continue; // casas extra de reinos avanzados
+    assert.ok(quedan.has(clave(o)), `se movió o desapareció ${clave(o)}`);
+  }
   assert.ok(b.objs.filter((o) => o.d === "arrabal").length > a.objs.filter((o) => o.d === "arrabal").length);
 });

@@ -204,7 +204,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [motivoFant, setMotivoFant] = useState("");
   const [edSel, setEdSel] = useState<{ e: Edificio; t: TipoEdificio } | null>(null);
   /** Datos con los que se dibuja cada ciudad (los mismos niveles que la miniatura y que la pestaña Reino). */
-  const escenasRef = useRef(new Map<string, { datos: Parameters<typeof dibujarEscenaReino>[2]; lotes: number }>());
+  const escenasRef = useRef(new Map<string, { datos: Parameters<typeof dibujarEscenaReino>[2]; lotes: number[] }>());
   const assetsRef = useRef<Awaited<ReturnType<typeof loadFortalezaAssets>> | null>(null);
   const lotAnim = useRef(new Map<number, number>());
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
@@ -388,7 +388,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         context.save();
         context.scale(c.width / ANCHO_REINO, c.height / ALTO_REINO);
         const datos = { etapa: f.etapa, color: f.color, estandarte: "franjas" as const, emblema: "sol" as const, niveles };
-        const lotes = terrenos[f.id]?.length ?? 0;
+        const lotes = terrenos[f.id] ?? [];
         escenasRef.current.set(f.id, { datos, lotes });
         dibujarEscenaReino(context, a, datos, 0, { lotes, sinHierba: true });
         context.restore();

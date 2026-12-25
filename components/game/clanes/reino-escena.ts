@@ -193,7 +193,7 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
 }
 
 /** `sinHierba`: el suelo queda transparente para que el reino se funda con el pasto del mapa del mundo. */
-export type OpcionesEscena = { lotes?: number; elegido?: string | null; sinHierba?: boolean };
+export type OpcionesEscena = { lotes?: number | number[]; elegido?: string | null; sinHierba?: boolean };
 
 /** Dibuja la capital. `g` debe tener ya la escala deseada (1 = 960 × 640). */
 export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, op: OpcionesEscena = {}) {
@@ -238,7 +238,7 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
 }
 
 /** El habitante bajo un punto del lienzo (coordenadas de 960 × 640), o null. */
-export function npcEn(niveles: Record<string, number>, lotes: number, x: number, y: number, t: number) {
+export function npcEn(niveles: Record<string, number>, lotes: number | number[], x: number, y: number, t: number) {
   const cap = capitalDe(niveles, lotes);
   let mejor: { npc: Npc; texto: string; x: number; y: number; d: number } | null = null;
   for (const n of cap.npcs) {

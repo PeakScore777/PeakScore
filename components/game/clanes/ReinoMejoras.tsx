@@ -58,7 +58,7 @@ function reloj(seg: number) {
 /** El reino dibujado en vivo, al doble de resolución para que el pixel art se vea nítido en pantallas grandes. */
 const ESC = 2;
 type Charla = { id: string; nombre: string; oficio: string; texto: string; x: number; y: number };
-function EscenaReino({ clan, niveles, lotes, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; lotes: number; destello: number }) {
+function EscenaReino({ clan, niveles, lotes, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; lotes: number | number[]; destello: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const datos = useRef({ clan, niveles, lotes, elegido: null as string | null });
   const [charla, setCharla] = useState<Charla | null>(null);
@@ -121,10 +121,12 @@ function Segmentos({ nivel, info }: { nivel: number; info: Info }) {
 
 type Subida = { clave: string; nombre: string; antes: number; nivel: number; hito: string | null };
 
-export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0, onIrAlMapa }: {
+export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0, lotesIds, onIrAlMapa }: {
   clan: ClanBase;
   /** Parcelas compradas en el mapa: cada una abre un barrio fuera de la muralla (hasta 6). */
   lotes?: number;
+  /** Ids de las parcelas compradas: deciden hacia dónde crece la muralla. */
+  lotesIds?: number[];
   estructuras: Estructuras;
   costos: Costos | undefined;
   puedeMejorar: boolean;
@@ -146,7 +148,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   const niveles = useMemo(() => Object.fromEntries(ESTRUCTURAS_REINO.map((i) => [i.clave, Math.max(0, Math.min(NIVEL_MAX, estructuras[i.clave]?.nivel ?? 0))])), [estructuras]);
   const suma = ESTRUCTURAS_REINO.reduce((a, i) => a + niveles[i.clave], 0);
   const total = ESTRUCTURAS_REINO.length * NIVEL_MAX;
-  const cap = capitalDe(niveles, lotes);
+  const cap = capitalDe(niveles, lotesIds ?? lotes);
   // El reino solo tiene sitio para cierto nivel por edificio: cada parcela comprada abre DETALLES_POR_LOTE niveles más.
   const topeTerreno = limiteDetalles(lotes);
   const sinTerreno = (k: string) => lotes < BARRIOS_MAX && niveles[k] >= topeTerreno;
@@ -201,7 +203,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   return (
     <section className={s.reino}>
       <div className={s.escena}>
-        <EscenaReino clan={clan} niveles={niveles} lotes={lotes} destello={destello} />
+        <EscenaReino clan={clan} niveles={niveles} lotes={lotesIds ?? lotes} destello={destello} />
         <div className={s.hud}>
           <div className={s.pildora} data-tono="oro" aria-label={`Honor disponible: ${fmt(clan.honor_disponible)}`}>
             <span className={s.pildoraIco} aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#fff" stroke="#12332b" strokeWidth="2" strokeLinejoin="round" /></svg></span>

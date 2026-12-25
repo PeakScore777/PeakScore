@@ -20,13 +20,15 @@ test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
   assert.ok(z.viviendas >= 20, `viviendas: ${z.viviendas}`);
   assert.equal(z.barrios, 6);
   assert.ok(z.muros.filter((m) => m.d === "castillo").length >= 2, "castillo con murallas interiores y torreón");
-  assert.ok(z.muros.filter((m) => m.d === "defensa").length === 2, "murallas dobles");
+  assert.equal(z.lienzos.filter((m) => m.d === "defensa").length, 2, "murallas dobles");
+  const ext = z.lienzos.find((m) => m.d === "defensa");
+  assert.ok(ext.caras.length > 60 && ext.masa.length > 50, "muralla gruesa: caras con almenas y lienzos de 2 celdas");
   assert.ok(z.foso.length > 100);
 });
 
 test("estructuras independientes: torres, portón y vigía aparecen con la muralla en 0", () => {
   const c = C.capitalDe(todos(0, { torres: 1, porton: 1, vigia: 1 }));
-  assert.equal(c.muros.length, 0);
+  assert.equal(c.muros.length + c.lienzos.length, 0);
   assert.ok(c.objs.some((o) => o.id === "torre_madera" && o.d === "defensa"));
   assert.ok(c.objs.some((o) => o.id === "p:porton_empalizada"));
 });

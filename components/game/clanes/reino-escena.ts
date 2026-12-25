@@ -1,7 +1,7 @@
 import { autotile } from "@/lib/game/clanes/constructor/autotile";
 import { imagen } from "@/lib/game/clanes/constructor/render";
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
-import { CELDA, CH, CW, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
+import { CELDA, CH, CW, MURO_B, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
 import { asset, dibujarAntorcha, dibujarTorreMadera, drawBanner, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
 
@@ -25,7 +25,9 @@ function suelo(a: FortalezaAssets, cap: Capital): HTMLCanvasElement | null {
   if (hecho) return hecho;
   const hierba = asset(a, "village-grass-tile-32"), tierra = asset(a, "village-dirt-path-32"), cultivo = asset(a, "village-farmland-32");
   const hojas = cap.suelos.filter((s) => s.id.startsWith("camino_")).map((s) => pieza(s.id));
-  if (!hierba || !tierra || !cultivo || hojas.some((h) => !h?.im)) return null; // aún cargando: se intenta el siguiente cuadro
+  const cosechas = ["wheat", "cabbage", "carrot", "pumpkin", "tomato"].map((q) => imagen(`/game/el-dorado/aldea16/crop_${q}.png`));
+  const masas = cap.lienzos.filter((l) => l.masa.length).map((l) => ({ l, p: pieza(l.oscuro ? "muro_piedra_oscura" : "muro_piedra_clara") }));
+  if (!hierba || !tierra || !cultivo || hojas.some((h) => !h?.im) || cosechas.some((q) => !q) || masas.some((q) => !q.p?.im)) return null; // aún cargando: se intenta el siguiente cuadro
   const c = document.createElement("canvas");
   c.width = CW; c.height = CH;
   const g = c.getContext("2d")!;
@@ -41,10 +43,38 @@ function suelo(a: FortalezaAssets, cap: Capital): HTMLCanvasElement | null {
       for (const q of autotile(s.celdas)) g.drawImage(h.im, (q.tile % 8) * 16, Math.floor(q.tile / 8) * 16, 16, 16, q.x * CELDA, q.y * CELDA, CELDA, CELDA);
     }
   }
+  // Cultivos: cada hilera de un campo lleva su propia cosecha, ya crecida.
+  for (const sl of cap.suelos) if (sl.id === "cultivo") for (const [x, y] of sl.celdas) { const q = cosechas[(Math.floor(y / 2) * 7 + Math.floor(x / 8)) % cosechas.length]; if (q) g.drawImage(q, x * CELDA, y * CELDA); }
+  // Lienzos gruesos de la muralla (este y oeste): vistos desde arriba son suelo.
+  for (const { l, p } of masas) for (const q of autotile(l.masa)) g.drawImage(p!.im!, (q.tile % 8) * 16, Math.floor(q.tile / 8) * 16, 16, 16, q.x * CELDA, q.y * CELDA, CELDA, CELDA);
   if (SUELOS.size > 12) SUELOS.delete(SUELOS.keys().next().value as string);
   SUELOS.set(cap.clave, c);
   return c;
 }
+
+// ---------- Murallas de piedra: cara con almenas (CastleKingdom, piezas modulares de torre) ----------
+const MUR = "/game/el-dorado/clanes/muralla";
+const CARAS = new Map<string, HTMLCanvasElement>();
+/** Un módulo de muro de 16 × 48: almenas arriba, sillería en medio, zócalo abajo. Se hornea una vez y se repite a lo largo del lienzo. */
+function caraTile(oscuro: boolean, baja: boolean): HTMLCanvasElement | null {
+  const clave = `${oscuro}${baja}`;
+  const hecho = CARAS.get(clave);
+  if (hecho) return hecho;
+  const top = imagen(`${MUR}/square_tower_light_top_battlements_32x32.png`), mid = imagen(`${MUR}/square_tower_light_mid_32x16.png`), base = imagen(`${MUR}/square_tower_light_base_32x32.png`);
+  if (!top || !mid || !base) return null;
+  const c = document.createElement("canvas");
+  c.width = 16; c.height = baja ? 32 : 48;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  if (oscuro) g.filter = "brightness(0.62) contrast(1.12) saturate(0.85)";
+  g.drawImage(top, 8, 0, 16, 18, 0, 0, 16, 18);
+  if (!baja) g.drawImage(mid, 8, 0, 16, 16, 0, 18, 16, 16);
+  g.drawImage(base, 8, 0, 16, 14, 0, baja ? 18 : 34, 16, 14);
+  CARAS.set(clave, c);
+  return c;
+}
+/** Animaciones del StarterVillage a 16 px: tiras horizontales. */
+const ANIM_A: Record<string, { w: number; frames: number; fps: number }> = { windmill_anim: { w: 86, frames: 8, fps: 8 }, blacksmith_forge_anim: { w: 64, frames: 6, fps: 8 }, fountain_anim: { w: 54, frames: 6, fps: 8 } };
 
 type Dib = { y: number; f: () => void };
 
@@ -66,7 +96,15 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
     return;
   }
   let im: HTMLImageElement | null = null, sx = 0, sw = 0, sh = 0;
-  if (o.id.startsWith("v:")) { im = asset(a, o.id.slice(2)); if (im) { sw = im.naturalWidth; sh = im.naturalHeight; } }
+  if (o.id.startsWith("a:")) {
+    const nombre = o.id.slice(2);
+    im = imagen(`/game/el-dorado/aldea16/${nombre}.png`);
+    if (im) {
+      const an = ANIM_A[nombre];
+      sh = im.naturalHeight; sw = an ? an.w : im.naturalWidth;
+      if (an) sx = (Math.floor(t / (1000 / an.fps)) % an.frames) * sw;
+    }
+  } else if (o.id.startsWith("v:")) { im = asset(a, o.id.slice(2)); if (im) { sw = im.naturalWidth; sh = im.naturalHeight; } }
   else if (o.id.startsWith("p:")) {
     const p = pieza(o.id.slice(2));
     if (p?.im) { im = p.im; sw = p.p.frameW; sh = p.p.frameH; if (p.p.frames > 1) sx = (Math.floor(t / 140) % p.p.frames) * sw; }
@@ -175,6 +213,15 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
       if (!p?.im) continue;
       for (const q of autotile(m.celdas)) lista.push({ y: (q.y + 1) * CELDA, f: () => g.drawImage(p.im!, (q.tile % 8) * 16, Math.floor(q.tile / 8) * 16, 16, 16, q.x * CELDA, q.y * CELDA - 4, CELDA, CELDA) });
     }
+  }
+  for (const l of cap.lienzos) {
+    const alta = caraTile(l.oscuro, false), baja = caraTile(l.oscuro, true);
+    if (!alta || !baja) continue;
+    // La cara sur de la muralla interior es baja (32 px) para no tapar la ciudad; el resto de las caras son altas (48 px).
+    for (const c of l.caras) { const b = c.y === (MURO_B[1] + 1) * CELDA; lista.push({ y: c.y, f: () => g.drawImage(b ? baja : alta, c.x, c.y - (b ? 32 : 48)) }); }
+    const cf = imagen(`${MUR}/buttress_16x32.png`), ant = imagen(`${MUR}/wall_torch_16x16_6f.png`);
+    if (cf) for (const c of l.contrafuertes) lista.push({ y: c.y + 0.2, f: () => g.drawImage(cf, c.x - 4, c.y - 32) });
+    if (ant) for (const c of l.antorchas) lista.push({ y: c.y + 0.3, f: () => g.drawImage(ant, (Math.floor(t / 130) % 6) * 16, 0, 16, 16, c.x, c.y - (c.y === (MURO_B[1] + 1) * CELDA ? 22 : 30), 16, 16) });
   }
   for (const o of cap.objs) lista.push({ y: o.y, f: () => dibujarObj(g, a, d, o, t) });
   for (const animal of cap.fauna) lista.push({ y: animal.y + 0.25, f: () => dibujarFauna(g, a, animal, t) });

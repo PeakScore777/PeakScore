@@ -37,9 +37,9 @@ const FONT_VARIABLES = [
 ] as const;
 
 /**
- * Browsers can release decoded web-font resources while a tab is frozen or
- * discarded. Next/font keeps the CSS font files local; asking FontFaceSet to load
- * them again on resume restores the selected typefaces without a page reload.
+ * Browsers can release decoded local fonts while a tab is frozen or discarded.
+ * PeakScore uses system font stacks so restoring typography never needs a network
+ * request or delays the app when Google Fonts is unreachable.
  */
 export default function FontResumeRecovery() {
   useEffect(() => {

@@ -7,6 +7,43 @@
 :root {
   color-scheme: light;
 
+  /* Local/system font stacks: no Google Fonts requests during dev or page render. */
+  --font-geist-sans: Arial, Helvetica, sans-serif;
+  --font-geist-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --font-press-start: "Lucida Console", "Courier New", monospace;
+  --font-silkscreen: "Lucida Console", "Courier New", monospace;
+  --font-handwriting: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  --font-omx-hand: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  --font-name-classic: Arial, Helvetica, sans-serif;
+  --font-name-tempo: Georgia, "Times New Roman", serif;
+  --font-name-sakura: "Comic Sans MS", "Segoe Print", cursive;
+  --font-name-jellybean: "Comic Sans MS", "Trebuchet MS", cursive;
+  --font-name-modern: "Century Gothic", "Trebuchet MS", Arial, sans-serif;
+  --font-name-medieval: "Old English Text MT", "Palatino Linotype", Georgia, serif;
+  --font-name-premium: Rockwell, "Roboto Slab", Georgia, serif;
+  --font-name-pixel: "Lucida Console", "Courier New", monospace;
+  --font-name-vampyre: Chiller, "Old English Text MT", fantasy;
+  --font-name-monkey: "Comic Sans MS", "Segoe Print", cursive;
+  --font-name-mainframe: Arial, "Trebuchet MS", sans-serif;
+  --font-name-headbang: Impact, "Arial Black", sans-serif;
+  --font-name-display: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  --font-name-editorial: Georgia, "Times New Roman", serif;
+  --font-name-elegant: Didot, "Bodoni MT", Georgia, serif;
+  --font-name-geometric: "Trebuchet MS", Arial, sans-serif;
+  --font-name-retro: Impact, "Arial Black", sans-serif;
+  --font-name-handwritten: "Segoe Print", "Comic Sans MS", cursive;
+  --font-name-signature: "Segoe Print", "Bradley Hand", cursive;
+  --font-name-techno: "Lucida Console", Arial, sans-serif;
+  --font-name-rounded: "Trebuchet MS", Arial, sans-serif;
+  --font-name-stencil: Impact, "Arial Black", sans-serif;
+  --font-name-discord-display: Arial, Helvetica, sans-serif;
+  --font-name-creator-sans: Arial, Helvetica, sans-serif;
+  --font-name-stream-mono: "Cascadia Mono", Consolas, monospace;
+  --font-name-street-block: Impact, "Arial Black", sans-serif;
+  --font-name-action-condensed: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  --font-name-cyber-racer: "Lucida Console", "Cascadia Mono", monospace;
+  --font-name-epic-rpg: Georgia, "Palatino Linotype", serif;
+
   --background: #ffffff;
   --foreground: #171717;
 

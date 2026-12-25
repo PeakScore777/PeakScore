@@ -134,6 +134,22 @@
   animation: pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .aviso[data-lleno] { background: var(--coral); color: #fff; }
+.aviso .avisoX {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
 .aviso b { font-size: 20px; font-weight: 900; }
 .aviso span { font-size: 14px; font-weight: 800; line-height: 1.25; }
 .aviso button {

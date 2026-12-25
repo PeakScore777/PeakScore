@@ -518,8 +518,9 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
-  if (p >= 0.25) {
-    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.25) / 0.6)));
+  if (p >= 0.25 && barrios > 0) {
+    // Más casas solo con terreno comprado: el reino queda con espacio hasta que el jugador lo expande.
+    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.25) / 0.6) * (barrios / BARRIOS_MAX)));
     CASAS_DENSAS.slice(0, k).forEach(([x, y, d], j) => {
       if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`) && j % 2) return;
       viviendas++;

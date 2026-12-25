@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
 import MobileBottomNavigation from "@/components/layout/MobileBottomNavigation";
 import FontResumeRecovery from "@/components/layout/FontResumeRecovery";

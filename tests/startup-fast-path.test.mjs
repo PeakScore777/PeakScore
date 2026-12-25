@@ -34,10 +34,8 @@ test("font variables resolve through local system stacks", () => {
     "--font-name-cyber-racer", "--font-name-epic-rpg",
   ];
   for (const variable of variables) {
-    const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    assert.match(css, new RegExp(escaped + "\\s*:"), variable);
-  }
-});
+    assert.ok(css.includes(variable + ":"), variable);
+  }});
 
 test("the qpdf preflight is local and never installs packages or clears Next cache", () => {
   assert.doesNotMatch(qpdfCheck, /spawnSync|npm\s+install|rmSync|fetch\s*\(/);

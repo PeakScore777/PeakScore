@@ -1,0 +1,2849 @@
+{
+  "frames": [
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "8f1c66222bb92cf4",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_South_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "d29dcb438f1d3d75",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "f251dcda1926e4a1",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "ab6a8846a2fae522",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_South_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "75c9b91811da4026",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "91aaeeae537d4212",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "46dbea452a862e7d",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_South_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "63f583df26fb213f",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "911bee6defb78bdb",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_South_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 0
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 0.0,
+        "id": "1014d3aaf7674190",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "South",
+        "tag": "Open_South"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "dba6fd39dfd9865b",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southeast_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "a642489eaebfc7d6",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "3ad9c2e2e02eb08a",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "a902c1e13cbc59b9",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southeast_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "404c167aa7cc9129",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "4d0532b9e83a40bd",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "f293bc753f7625d2",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southeast_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "6461f3d202a4ac5c",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "a664633698cb2770",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southeast_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 128
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 45.0,
+        "id": "c31e7522dd1a6afb",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southeast",
+        "tag": "Open_Southeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "9c4b39e885a432d7",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_East_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "f2255d4c988e5332",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "f0bddb4f4b02569e",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "34aa344ca4190345",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_East_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "11d6ecbdbd64aa5d",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "bf1f647cb743d089",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "92664f93c70289c6",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_East_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "f2855947801c9040",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "4e4930f9ce5f8c8c",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_East_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 256
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 90.0,
+        "id": "9f8dce3b8fb2cf6f",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "East",
+        "tag": "Open_East"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "e80615c5015c77bd",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northeast_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "517868720a1cddbc",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "1db8e581e57f94b8",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "4cc4f64827e7a61f",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northeast_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "c1db8af5a3072453",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "7916e06e60cfde0f",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "00ff7c87af0c255c",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northeast_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "9358bd3eb637f936",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "31923cd891faf392",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northeast_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 384
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 135.0,
+        "id": "932d43072541249d",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northeast",
+        "tag": "Open_Northeast"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "50da5b364ee97efa",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_North_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "d5eade08c0dc213f",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "686eb5650604424b",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "ae3a0685c312ae1c",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_North_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "fd313f2aa5bb61ac",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "c3c73c2d023dc5f8",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "c5a8df02154eb703",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_North_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "84a32ac2d636f4bd",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "5646f02ac8133619",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_North_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 512
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 180.0,
+        "id": "f00a5b526f2c1696",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "North",
+        "tag": "Open_North"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "b38fdf978ded8d07",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northwest_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "942d87f1a08ff242",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "26619a942926e44e",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "ca6ddc1b766fe255",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northwest_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "a1c7360a8eb8d10d",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "45432a010698dc79",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "b4d17fec5c281096",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Northwest_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "f8d7d355f4fc4eb0",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "f3cf7df4f9b1491c",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Northwest_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 640
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 225.0,
+        "id": "c41594b2264f1b1f",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Northwest",
+        "tag": "Open_Northwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "0b6c3554e5e529c5",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_West_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "dd2c87fd06a6ae64",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "239fbab602056c60",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "4dcff09a85253657",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_West_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "da095e65a049212b",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "c38626db228111b7",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "678651bc694c8604",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_West_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "aef754408a0f61be",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "52a93f7fec67d80a",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_West_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 768
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 270.0,
+        "id": "7dd645ae7cc96375",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "West",
+        "tag": "Open_West"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_00.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "fdd3edaa60a86701",
+        "index": 0,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southwest_01.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 128,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "1634dca47e2f0c70",
+        "index": 1,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_02.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 256,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "54900af0ad85d214",
+        "index": 2,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_03.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 384,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "5665e2195875c873",
+        "index": 3,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southwest_04.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 512,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "f0b8c8a79274cc0f",
+        "index": 4,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_05.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 640,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "397d732ed4ac1253",
+        "index": 5,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_06.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 768,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "79265b03515ae3a8",
+        "index": 6,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 84,
+      "filename": "castle-gate-selout-128_Open_Southwest_07.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 896,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "6762b62b0bc606a2",
+        "index": 7,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_08.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1024,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "8d52ef7b81fcdfa6",
+        "index": 8,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    },
+    {
+      "duration": 83,
+      "filename": "castle-gate-selout-128_Open_Southwest_09.png",
+      "frame": {
+        "h": 128,
+        "w": 128,
+        "x": 1152,
+        "y": 896
+      },
+      "pixor": {
+        "action": "Open",
+        "degrees": 315.0,
+        "id": "1446482a6f05ee49",
+        "index": 9,
+        "pivot": {
+          "x": 64,
+          "y": 94
+        },
+        "side": "Southwest",
+        "tag": "Open_Southwest"
+      },
+      "rotated": false,
+      "sourceSize": {
+        "h": 128,
+        "w": 128
+      },
+      "spriteSourceSize": {
+        "h": 128,
+        "w": 128,
+        "x": 0,
+        "y": 0
+      },
+      "trimmed": false
+    }
+  ],
+  "meta": {
+    "app": "Pixor",
+    "format": "I8",
+    "frameTags": [
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 0,
+        "name": "Open_South",
+        "repeat": "1",
+        "to": 9
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 10,
+        "name": "Open_Southeast",
+        "repeat": "1",
+        "to": 19
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 20,
+        "name": "Open_East",
+        "repeat": "1",
+        "to": 29
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 30,
+        "name": "Open_Northeast",
+        "repeat": "1",
+        "to": 39
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 40,
+        "name": "Open_North",
+        "repeat": "1",
+        "to": 49
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 50,
+        "name": "Open_Northwest",
+        "repeat": "1",
+        "to": 59
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 60,
+        "name": "Open_West",
+        "repeat": "1",
+        "to": 69
+      },
+      {
+        "color": "#000000ff",
+        "direction": "forward",
+        "from": 70,
+        "name": "Open_Southwest",
+        "repeat": "1",
+        "to": 79
+      }
+    ],
+    "image": "castle-gate-selout-128.png",
+    "layers": [
+      {
+        "blendMode": "normal",
+        "name": "final",
+        "opacity": 255
+      }
+    ],
+    "pixor": {
+      "cell": {
+        "h": 128,
+        "w": 128
+      },
+      "pivot": {
+        "x": 64,
+        "y": 94
+      },
+      "sides": {
+        "East": 90.0,
+        "North": 180.0,
+        "Northeast": 135.0,
+        "Northwest": 225.0,
+        "South": 0.0,
+        "Southeast": 45.0,
+        "Southwest": 315.0,
+        "West": 270.0
+      }
+    },
+    "scale": "1",
+    "size": {
+      "h": 1024,
+      "w": 1280
+    },
+    "slices": [
+      {
+        "color": "#0000ffff",
+        "keys": [
+          {
+            "bounds": {
+              "h": 128,
+              "w": 128,
+              "x": 0,
+              "y": 0
+            },
+            "frame": 0,
+            "pivot": {
+              "x": 64,
+              "y": 94
+            }
+          }
+        ],
+        "name": "pivot"
+      }
+    ],
+    "version": "2.5.0"
+  }
+}

@@ -9,7 +9,8 @@ const css = read("app/globals.css");
 const qpdfCheck = read("scripts/ensure-qpdf-compress.mjs");
 
 test("Next dev/build do not run automatic dependency-install lifecycle hooks", () => {
-  assert.equal(pkg.scripts.dev, "next dev --webpack");
+  assert.equal(pkg.scripts.dev, "next dev");
+  assert.doesNotMatch(pkg.scripts["dev:clean"], /--webpack/);
   for (const hook of ["predev", "predev:clean", "prebuild"]) {
     assert.equal(pkg.scripts[hook], undefined, hook + " must not block startup/build");
   }
@@ -17,7 +18,7 @@ test("Next dev/build do not run automatic dependency-install lifecycle hooks", (
 
 test("the root layout does not fetch Google Fonts during compilation", () => {
   assert.doesNotMatch(layout, /next\/font\/google/);
-  assert.doesNotMatch(layout, /Press_Start_2P|Silkscreen|Kalam|Caveat/);
+  assert.doesNotMatch(layout, /Press_Start_2P|Silkscreen|Kalam|Caveat|FontResumeRecovery/);
 });
 
 test("font variables resolve through local system stacks", () => {

@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Demo externa del editor: no forma parte de la aplicación PeakScore.
     "react-image-editor/apps/demo/**",
     "assets-source/**",
+    // Tiled uses the .tsx extension for XML tileset definitions, not React/TypeScript source.
+    "public/assets/clans/medieval/**/*.tsx",
   ]),
 ]);
 

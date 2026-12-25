@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import s from "@/components/game/clanes/reino.module.css";
 import { ALTO_REINO, ANCHO_REINO, dibujarEscenaReino, npcEn } from "@/components/game/clanes/reino-escena";
 import { loadFortalezaAssets, type FortalezaAssets } from "@/components/game/clanes/fortaleza";
-import { BARRIOS_MAX, capitalDe } from "@/lib/game/clanes/capital";
+import { BARRIOS_MAX, DETALLES_POR_LOTE, capitalDe } from "@/lib/game/clanes/capital";
 import { Ilustracion, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { ESTRUCTURAS_REINO, GRUPOS, NIVEL_MAX, esHito, hitoActual, proximoHito, type Info } from "@/lib/game/clanes/reino";
 
@@ -121,7 +121,7 @@ function Segmentos({ nivel, info }: { nivel: number; info: Info }) {
 
 type Subida = { clave: string; nombre: string; antes: number; nivel: number; hito: string | null };
 
-export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0 }: {
+export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0, onIrAlMapa }: {
   clan: ClanBase;
   /** Parcelas compradas en el mapa: cada una abre un barrio fuera de la muralla (hasta 6). */
   lotes?: number;
@@ -132,6 +132,8 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   onRefrescar?: () => void;
   /** Lo decide el servidor (perfil admin). La interfaz solo lo muestra. */
   modoAdmin?: boolean;
+  /** Lleva al mapa, donde se compran las parcelas. */
+  onIrAlMapa?: () => void;
 }) {
   const [trabajando, setTrabajando] = useState<Set<string>>(() => new Set());
   const [subida, setSubida] = useState<Subida | null>(null);
@@ -205,6 +207,17 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
           <div className={s.pildora}><span className={s.pildoraTxt}><small>Barrios</small><b>{cap.barrios}<i>/{BARRIOS_MAX}</i></b></span></div>
           {modoAdmin && <div className={s.pildora} data-tono="coral"><span className={s.pildoraTxt}><small>Modo de pruebas</small><b>Sin esperas</b></span></div>}
         </div>
+        {(cap.ocultas > 0 || cap.casiLleno) && lotes < BARRIOS_MAX && (
+          <div className={s.aviso} data-lleno={cap.ocultas > 0 ? "" : undefined} role="status">
+            <b>{cap.ocultas > 0 ? "¡Tu reino está lleno!" : "Tu reino se está llenando"}</b>
+            <span>
+              {cap.ocultas > 0
+                ? `${cap.ocultas} ${cap.ocultas === 1 ? "mejora espera" : "mejoras esperan"} su lugar. Compra más terreno para expandir tu reino.`
+                : `Con cada parcela nueva caben ${DETALLES_POR_LOTE} mejoras más por edificio (hoy ${cap.limite} de 40).`}
+            </span>
+            {onIrAlMapa && <button type="button" onClick={onIrAlMapa}>Comprar terreno en el mapa</button>}
+          </div>
+        )}
         {flotan.map((f) => <span key={f.id} className={s.mas} aria-hidden="true">+1 {ESTRUCTURAS_REINO.find((i) => i.clave === f.clave)?.nombre}</span>)}
         <div className={s.cinta}>
           <div className={s.cintaTxt}>
@@ -212,7 +225,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
             {enObra > 0 && <b>{enObra} en obra</b>}
           </div>
           <div className={s.cintaTxt}>
-            <span>{cap.barrios < BARRIOS_MAX ? `Compra terreno en el mapa para abrir barrios fuera de la muralla (${cap.barrios} de ${BARRIOS_MAX}).` : "Todos los barrios de las afueras están abiertos."} Toca a un habitante para ver qué hace.</span>
+            <span>{cap.barrios < BARRIOS_MAX ? `Cada parcela abre un barrio fuera de la muralla y espacio para más mejoras (${cap.barrios} de ${BARRIOS_MAX}).` : "Todos los barrios de las afueras están abiertos."} Toca a un habitante para ver qué hace.</span>
           </div>
           <span className={s.barra}><span style={{ width: `${avance * 100}%` }} /></span>
         </div>

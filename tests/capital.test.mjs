@@ -44,13 +44,28 @@ test("cada distrito depende de su estructura", () => {
 test("cada uno de los 480 niveles añade su propia pieza visible al distrito correspondiente", () => {
   for (const clave of claves) {
     for (let nivel = 1; nivel <= 40; nivel++) {
-      const c = C.capitalDe(todos(0, { [clave]: nivel }));
+      const c = C.capitalDe(todos(0, { [clave]: nivel }), 6);
       assert.ok(
         c.objs.some((o) => o.mejora?.estructura === clave && o.mejora.nivel === nivel),
         `sin cambio visual para ${clave} nivel ${nivel}`,
       );
     }
   }
+});
+
+test("el espacio del reino depende del terreno: sin parcelas no se amontona y cada parcela abre más mejoras", () => {
+  const detalles = (lotes) => C.capitalDe(todos(40), lotes).objs.filter((o) => o.mejora).length;
+  const sin = C.capitalDe(todos(40), 0);
+  assert.equal(sin.limite, 16);
+  assert.equal(sin.ocultas, 12 * 24, "las mejoras que no caben esperan a que se compre terreno");
+  assert.ok(sin.casiLleno);
+  let antes = detalles(0);
+  assert.equal(antes, 12 * 16);
+  for (let l = 1; l <= 6; l++) { const d = detalles(l); assert.ok(d > antes, `la parcela ${l} debe abrir mejoras nuevas`); antes = d; }
+  const lleno = C.capitalDe(todos(40), 6);
+  assert.equal(lleno.ocultas, 0); assert.equal(lleno.limite, 40); assert.ok(!lleno.casiLleno);
+  assert.equal(C.capitalDe(todos(10), 0).ocultas, 0, "un reino joven no muestra avisos");
+  assert.equal(C.capitalDe(todos(10), 0).casiLleno, false);
 });
 
 test("cada distrito conserva el historial completo de sus niveles visuales", () => {

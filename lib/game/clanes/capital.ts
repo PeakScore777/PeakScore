@@ -16,6 +16,9 @@ export const CELDA = 16;
 export const COLS = 60, FILAS = 40;
 export const CW = COLS * CELDA, CH = FILAS * CELDA;
 export const BARRIOS_MAX = 6;
+/** Espacio del reino: sin terreno comprado caben 16 mejoras visibles por edificio; cada parcela suma 4 (con 6 parcelas caben las 40). */
+export const DETALLES_BASE = 16, DETALLES_POR_LOTE = 4;
+export const limiteDetalles = (lotes: number) => Math.min(40, DETALLES_BASE + DETALLES_POR_LOTE * Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes) || 0)));
 
 type C = readonly [number, number];
 export type Distrito = "defensa" | "castillo" | "residencial" | "cultural" | "plaza" | "mercado" | "militar" | "arrabal" | "campo";
@@ -47,6 +50,12 @@ export type Capital = {
   fauna: Animal[];
   viviendas: number;
   barrios: number;
+  /** Mejoras que ya no caben en el terreno actual (se muestran cuando el clan compra más parcelas). */
+  ocultas: number;
+  /** Cuántas mejoras visibles caben por edificio con el terreno actual. */
+  limite: number;
+  /** Algún edificio está a 3 niveles o menos de llenar el espacio. */
+  casiLleno: boolean;
 };
 
 export const ERAS = [
@@ -229,13 +238,17 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const lienzos: Lienzo[] = [];
   const npcs: Npc[] = [];
   const fauna: Animal[] = [];
+  let ocultas = 0, casiLleno = false;
   // La cara sur de la muralla interior ocupa 512–544: nada de los distritos interiores puede quedar pisándola.
   const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => objs.push({ id, x, y: !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y, d, ...extra });
   const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
     fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
   const detallePorNivel = (estructura: string, nivel: number, distrito: Distrito, sprites: string[], escala = 0.58) => {
     const slots = SLOTS_MEJORA[estructura];
-    for (let i = 0; i < Math.min(40, nv(nivel)); i++) {
+    const hay = Math.min(40, nv(nivel)), caben = limiteDetalles(barrios);
+    if (hay > caben) ocultas += hay - caben;
+    if (caben < 40 && hay >= caben - 3) casiLleno = true;
+    for (let i = 0; i < Math.min(hay, caben); i++) {
       const [x, y] = slots[i];
       const id = sprites[i % sprites.length];
       const e = id.includes("flag_banner") ? 0.30 : id.includes("lamp_post") ? 0.34
@@ -589,6 +602,9 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       const xs = r.casa ? [px(r.x) + 18, px(r.x) + 58] : [px(r.x) + 24, px(r.x) + 96, px(r.x) + 168];
       const ys = r.casa ? [px(r.y) + 48, px(r.y) + r.alto * 16 - 8] : [px(r.y) + 44];
       for (const x of xs) for (const y of ys) o("v:village-oak-tree", x, y, "campo");
+      // Cartel de "se vende" con su valla: se ve qué terreno falta por comprar.
+      const sx = px(r.x) + (r.ancho * 16) / 2, sy = px(r.y) + (r.alto * 16) / 2 + 6;
+      o("a:signpost", sx, sy, "campo"); o("a:fence_h", sx - 18, sy + 2, "campo"); o("a:fence_h", sx + 18, sy + 2, "campo");
     }
   });
 
@@ -659,7 +675,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza });
 
   objs.sort((a, q) => a.y - q.y);
-  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios };
+  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno };
 }
 
 // ---------- Habitantes: rutinas por las calles ----------

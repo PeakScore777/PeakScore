@@ -1,7 +1,7 @@
 import { autotile } from "@/lib/game/clanes/constructor/autotile";
 import { imagen } from "@/lib/game/clanes/constructor/render";
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
-import { CELDA, CH, CW, MURO_B, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
+import { CELDA, CH, CW, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
 import { asset, dibujarAntorcha, dibujarTorreMadera, drawBanner, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
 
@@ -225,10 +225,10 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
     const alta = caraTile(l.oscuro, false), baja = caraTile(l.oscuro, true);
     if (!alta || !baja) continue;
     // La cara sur de la muralla interior es baja (32 px) para no tapar la ciudad; el resto de las caras son altas (48 px).
-    for (const c of l.caras) { const b = c.y === (MURO_B[1] + 1) * CELDA; lista.push({ y: c.y, f: () => g.drawImage(b ? baja : alta, c.x, c.y - (b ? 32 : 48)) }); }
+    for (const c of l.caras) { const b = Boolean(c.baja); lista.push({ y: c.y, f: () => g.drawImage(b ? baja : alta, c.x, c.y - (b ? 32 : 48)) }); }
     const cf = imagen(`${MUR}/buttress_16x32.png`), ant = imagen(`${MUR}/wall_torch_16x16_6f.png`);
     if (cf) for (const c of l.contrafuertes) lista.push({ y: c.y + 0.2, f: () => g.drawImage(cf, c.x - 4, c.y - 32) });
-    if (ant) for (const c of l.antorchas) lista.push({ y: c.y + 0.3, f: () => g.drawImage(ant, (Math.floor(t / 130) % 6) * 16, 0, 16, 16, c.x, c.y - (c.y === (MURO_B[1] + 1) * CELDA ? 22 : 30), 16, 16) });
+    if (ant) for (const c of l.antorchas) lista.push({ y: c.y + 0.3, f: () => g.drawImage(ant, (Math.floor(t / 130) % 6) * 16, 0, 16, 16, c.x, c.y - (c.baja ? 22 : 30), 16, 16) });
   }
   for (const o of cap.objs) lista.push({ y: o.y, f: () => dibujarObj(g, a, d, o, t) });
   for (const animal of cap.fauna) lista.push({ y: animal.y + 0.25, f: () => dibujarFauna(g, a, animal, t) });

@@ -32,7 +32,7 @@ export type Obj = {
 export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
-export type Lienzo = { oscuro: boolean; caras: { x: number; y: number }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number }[]; d: Distrito };
+export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
 export type Parada = { i: number; ms: number; texto: string; accion?: string };
 export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
 export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number };
@@ -79,64 +79,73 @@ function rect(x0: number, y0: number, x1: number, y1: number): C[] {
 }
 
 // ---------- Trazado fijo de la ciudad ----------
-/** Muralla exterior (anillo) y hueco del portón, en celdas. */
-export const MURO_A = [9, 5] as const, MURO_B = [50, 33] as const;
+/** Hueco del portón, en celdas. */
 export const HUECO = { x0: 28, x1: 31 };
-const MURO2_A = [5, 1] as const, MURO2_B = [54, 37] as const;
 const CX = 480; // eje de la avenida
 
-type Cara = { x: number; y: number };
-/**
- * Recinto amurallado con caras de almenas al norte y al sur y lienzos gruesos al este y oeste.
- * Cada elemento se devuelve en el orden de construcción: desde el portón hacia el oeste, norte, este y de vuelta al portón.
- */
-function recintoPiedra(x0: number, y0: number, x1: number, y1: number, hueco: { x0: number; x1: number }, grosor = 2, conNorte = true) {
-  type Item = { tipo: "cara"; x: number; y: number } | { tipo: "masa"; x: number; y: number };
-  const sur: Item[] = [], surE: Item[] = [], norte: Item[] = [], oeste: Item[] = [], este: Item[] = [];
-  for (let x = x0 + grosor; x <= x1 - grosor; x++) {
-    if (x >= hueco.x0 && x <= hueco.x1) continue;
-    (x < hueco.x0 ? sur : surE).push({ tipo: "cara", x: x * CELDA, y: (y1 + 1) * CELDA });
-    if (conNorte) norte.push({ tipo: "cara", x: x * CELDA, y: (y0 + 3) * CELDA });
+type Cara = { x: number; y: number; baja?: boolean };
+// ---------- Muralla circular (elipse que se apoya en el lienzo de 60 × 40 celdas) ----------
+/** Centro de la ciudad, en celdas, y radios de la muralla exterior (A1, B1), del foso (+1) y de la segunda muralla (A2, B2). */
+const ECX = 30, ECY = 20;
+const A1 = 26.5, B1 = 17, A2 = 29.2, B2 = 19.2;
+const dentro = (x: number, y: number, a: number, b: number) => ((x + 0.5 - ECX) / a) ** 2 + ((y + 0.5 - ECY) / b) ** 2 <= 1;
+const enHueco = (x: number, y: number) => y > ECY && x >= HUECO.x0 && x <= HUECO.x1;
+/** Celdas del anillo entre dos elipses, ordenadas desde el portón en sentido horario para que la muralla "crezca" desde la entrada. */
+function anilloElipse(aExt: number, bExt: number, grosor: number): C[] {
+  const out: { c: C; k: number }[] = [];
+  for (let y = 0; y < FILAS; y++) for (let x = 0; x < COLS; x++) {
+    if (!dentro(x, y, aExt, bExt) || dentro(x, y, aExt - grosor, bExt - grosor) || enHueco(x, y)) continue;
+    const ang = (Math.atan2((y + 0.5 - ECY) / bExt, (x + 0.5 - ECX) / aExt) * 180) / Math.PI;
+    out.push({ c: [x, y], k: (ang - 90 + 360) % 360 });
   }
-  sur.reverse();
-  for (let y = y1; y >= (conNorte ? y0 : y0 + 3); y--) for (let g = 0; g < grosor; g++) { oeste.push({ tipo: "masa", x: x0 + g, y }); este.unshift({ tipo: "masa", x: x1 - g, y }); }
-  este.reverse();
-  return [...sur, ...oeste, ...norte, ...este.reverse(), ...surE];
+  return out.sort((p, q) => p.k - q.k).map((q) => q.c);
 }
-function lienzoDe(items: ReturnType<typeof recintoPiedra>, progreso: number, oscuro: boolean, d: Distrito): Lienzo {
-  const k = Math.ceil(items.length * Math.max(0, Math.min(1, progreso)));
-  const usados = items.slice(0, k);
-  const caras: Cara[] = [], masa: C[] = [];
-  for (const it of usados) {
-    if (it.tipo === "cara") caras.push({ x: it.x, y: it.y });
-    else masa.push([it.x, it.y]);
+const ANILLO = anilloElipse(A1, B1, 1);
+const ANILLO_PIEDRA = anilloElipse(A1, B1, 2.8);
+const ANILLO2 = anilloElipse(A2, B2, 1.7);
+const ANILLO_FOSO = anilloElipse(A1 + 1, B1 + 1, 1);
+/** Fila de la cara sur del portón (en px, línea del suelo de la cara con almenas). */
+export const YPORTON = (Math.max(...ANILLO_PIEDRA.map(([, y]) => y)) + 1) * CELDA;
+/** Cara de la muralla: se levanta donde la celda de abajo no es muralla. */
+function lienzoElipse(celdas: C[], progreso: number, oscuro: boolean, d: Distrito): Lienzo {
+  const k = Math.ceil(celdas.length * Math.max(0, Math.min(1, progreso)));
+  const usadas = celdas.slice(0, k);
+  const set = new Set(usadas.map(([x, y]) => `${x},${y}`));
+  const caras: Cara[] = [];
+  // Solo los tramos casi horizontales (4 celdas seguidas o más) llevan cara con almenas; en las curvas el muro se ve desde arriba
+  // como una banda continua de piedra, sin escalones.
+  const filas = new Map<number, number[]>();
+  for (const [x, y] of usadas) if (!set.has(`${x},${y + 1}`)) filas.set(y, [...(filas.get(y) ?? []), x]);
+  for (const [y, xs] of filas) {
+    xs.sort((a, b) => a - b);
+    let ini = 0;
+    for (let i = 1; i <= xs.length; i++) {
+      if (i < xs.length && xs[i] === xs[i - 1] + 1) continue;
+      if (i - ini >= 4) for (let j = ini; j < i; j++) caras.push({ x: xs[j] * CELDA, y: (y + 1) * CELDA, baja: y >= ECY });
+      ini = i;
+    }
   }
   const contrafuertes = caras.filter((c) => (c.x / CELDA) % 6 === 0).map((c) => ({ x: c.x + 4, y: c.y }));
-  const antorchas = caras.filter((c) => (c.x / CELDA) % 12 === 3).map((c) => ({ x: c.x, y: c.y }));
-  return { oscuro, caras, masa, contrafuertes, antorchas, d };
+  const antorchas = caras.filter((c) => (c.x / CELDA) % 12 === 3).map((c) => ({ x: c.x, y: c.y, baja: c.baja }));
+  return { oscuro, caras, masa: usadas, contrafuertes, antorchas, d };
 }
 
-/** Anillo recorrido en sentido horario desde el portón, para que la muralla "crezca" desde la entrada. */
-function anilloDesdeHueco(a: C, b: C, hueco: { x0: number; x1: number }): C[] {
-  const sur: C[] = [], oeste: C[] = [], norte: C[] = [], este: C[] = [], surE: C[] = [];
-  for (let x = hueco.x0 - 1; x >= a[0]; x--) sur.push([x, b[1]]);
-  for (let y = b[1] - 1; y >= a[1]; y--) oeste.push([a[0], y]);
-  for (let x = a[0] + 1; x <= b[0]; x++) norte.push([x, a[1]]);
-  for (let y = a[1] + 1; y <= b[1]; y++) este.push([b[0], y]);
-  for (let x = b[0] - 1; x > hueco.x1; x--) surE.push([x, b[1]]);
-  return [...sur, ...oeste, ...norte, ...este, ...surE];
-}
-const ANILLO = anilloDesdeHueco(MURO_A, MURO_B, HUECO);
-
-/** Torres de la muralla, en el orden en que se desbloquean: esquinas, centros de los lados, flancos del portón, norte. */
-export const TORRES: { x: number; y: number; papel: "esquina" | "lado" | "porton" | "norte" }[] = [
-  { x: 9, y: 33, papel: "esquina" }, { x: 50, y: 33, papel: "esquina" }, { x: 9, y: 5, papel: "esquina" }, { x: 50, y: 5, papel: "esquina" },
-  { x: 9, y: 19, papel: "lado" }, { x: 50, y: 19, papel: "lado" },
-  { x: 26, y: 33, papel: "porton" }, { x: 33, y: 33, papel: "porton" },
-  { x: 15, y: 5, papel: "norte" }, { x: 44, y: 5, papel: "norte" },
+/**
+ * Torres de la muralla circular, en el orden en que se desbloquean: esquinas diagonales (sur y luego norte), lados este y oeste,
+ * flancos del portón y, al final, las dos del norte. Cada una se apoya en el anillo según su ángulo (0° = este, 90° = sur).
+ */
+const TORRES_ANG: { ang: number; papel: "esquina" | "lado" | "porton" | "norte" }[] = [
+  { ang: 135, papel: "esquina" }, { ang: 45, papel: "esquina" }, { ang: 225, papel: "esquina" }, { ang: 315, papel: "esquina" },
+  { ang: 180, papel: "lado" }, { ang: 0, papel: "lado" },
+  { ang: 79, papel: "porton" }, { ang: 101, papel: "porton" },
+  { ang: 257, papel: "norte" }, { ang: 283, papel: "norte" },
 ];
-/** Pie de la torre en píxeles: se apoya sobre el lienzo grueso (este/oeste) y sobre la cara con almenas (norte/sur). */
-export const torrePos = (t: { x: number; y: number }): [number, number] => [centro(t.x) + (t.x === MURO_A[0] ? 8 : t.x === MURO_B[0] ? -8 : 0), t.y === MURO_A[1] ? 136 : t.y === MURO_B[1] ? 552 : px(t.y + 1) + 3];
+export const TORRES: { x: number; y: number; papel: "esquina" | "lado" | "porton" | "norte" }[] = TORRES_ANG.map(({ ang, papel }) => {
+  const r = (ang * Math.PI) / 180;
+  return { x: Math.round(ECX + (A1 - 1) * Math.cos(r) - 0.5), y: Math.round(ECY + (B1 - 1) * Math.sin(r) - 0.5), papel };
+});
+/** Pie de la torre en píxeles: sobre el anillo de piedra, en el centro de su celda. */
+export const torrePos = (t: { x: number; y: number }): [number, number] => [centro(t.x), px(t.y) + 14];
 /** Cuántas torres hay: 1, 2, 4, 6, 8 y 10. */
 export const torresCapital = (l: number) => { const n = nv(l); return n <= 0 ? 0 : n >= 28 ? 10 : n >= 20 ? 8 : n >= 12 ? 6 : n >= 8 ? 4 : n >= 4 ? 2 : 1; };
 /** Cada torre tiene su forma: las esquinas son altas, los lados cuadrados, los flancos del portón más bajos. */
@@ -145,9 +154,10 @@ export function torreDe(l: number, i: number): string {
   const base = torreEstilo(n);
   if (base === "madera") return "madera";
   const t = TORRES[i];
-  const tejado = n >= 24 || (t.papel === "porton" && n >= 14);
-  const forma = t.papel === "lado" || (t.papel === "esquina" && n >= 34) ? "square" : "round";
-  const alto = t.papel === "porton" ? (n >= 20 ? "media" : "baja") : t.papel === "norte" ? "media" : n >= 14 ? "alta" : "media";
+  // Selector determinista: la forma depende del puesto (esquina, lado, portón, norte), de su índice y del nivel, nunca del azar.
+  const tejado = n >= 24 || (t.papel === "porton" && n >= 14) || (t.papel === "norte" && n >= 18);
+  const forma = t.papel === "lado" || t.papel === "porton" ? "square" : t.papel === "norte" ? (i % 2 ? "square" : "round") : n >= 34 && i % 2 === 0 ? "square" : "round";
+  const alto = t.papel === "porton" ? (n >= 20 ? "media" : "baja") : t.papel === "norte" ? "media" : t.papel === "lado" ? (n >= 22 ? "alta" : "media") : n >= 14 ? "alta" : "media";
   return `torre_${forma}_${alto}${tejado ? "_tejado" : ""}`;
 }
 
@@ -249,7 +259,19 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const fauna: Animal[] = [];
   let ocultas = 0, casiLleno = false;
   // La cara sur de la muralla interior ocupa 512–544: nada de los distritos interiores puede quedar pisándola.
-  const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => objs.push({ id, x, y: !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y, d, ...extra });
+  const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => {
+    let yy = !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y;
+    let xx = x;
+    // Dentro de la ciudad nada se apoya sobre la muralla circular: lo que cae fuera del anillo interior se acerca al centro.
+    if (d !== "defensa" && d !== "arrabal" && d !== "campo") {
+      const ia = (A1 - 2.4) * CELDA, ib = (B1 - 2.4) * CELDA;
+      const u = ((xx - ECX * CELDA) / ia) ** 2 + ((yy - 10 - ECY * CELDA) / ib) ** 2;
+      if (u > 0.88) { const f = Math.sqrt(0.88 / u); xx = Math.round(ECX * CELDA + (xx - ECX * CELDA) * f); yy = Math.round(ECY * CELDA + (yy - 10 - ECY * CELDA) * f + 10); }
+    }
+    // Dos niveles de una misma estructura nunca comparten sitio: si el ajuste los junta, el segundo se corre un poco.
+    if (extra.mejora) while (objs.some((q) => q.mejora?.estructura === extra.mejora!.estructura && q.x === xx && q.y === yy)) { xx -= 5; yy -= 3; }
+    objs.push({ id, x: xx, y: yy, d, ...extra });
+  };
   const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
     fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
   const detallePorNivel = (estructura: string, nivel: number, distrito: Distrito, sprites: string[], escala = 0.58) => {
@@ -272,7 +294,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const calle = (celdas: C[]) => suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas });
   const nobles = n("salon") >= 25;
   // Avenida principal: del portón al castillo, siempre (es el eje de la ciudad).
-  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: [...rect(29, 16, 30, 32), ...rect(29, 33, 30, 33)] });
+  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(29, 16, 30, Math.floor(YPORTON / CELDA) - 1) });
   // Plaza central
   const hayPlaza = suma >= 6 || n("jardines") >= 1;
   if (hayPlaza) suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(25, 19, 34, 25) });
@@ -549,44 +571,44 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const m = n("murallas");
   const estilo = muroEstilo(m);
   if (estilo !== "ninguno") {
-    const conPorton = n("porton") > 0;
-    const celdas = ANILLO.filter(([x, y]) => !(conPorton && y === MURO_B[1] && x >= HUECO.x0 && x <= HUECO.x1));
+    const celdas = ANILLO;
     if (estilo === "empalizada") {
       const k = Math.ceil(celdas.length * muroProgreso(m));
       muros.push({ id: "muro_empalizada", celdas: celdas.slice(0, k), d: "defensa" });
     } else {
-      const l = lienzoDe(recintoPiedra(MURO_A[0], MURO_A[1], MURO_B[0], MURO_B[1], HUECO), muroProgreso(m), estilo === "piedra_oscura", "defensa");
+      const l = lienzoElipse(ANILLO_PIEDRA, muroProgreso(m), estilo === "piedra_oscura", "defensa");
       lienzos.push(l);
       const ant = Math.min(l.antorchas.length, muroAntorchas(m) * 2);
       l.antorchas.splice(ant);
     }
-    if (m >= 16) for (const [x, y] of [[224, 100], [736, 100], [224, 516], [736, 516]]) o("bandera", x, y, "defensa", { anim: "bandera" });
+    // Decoración de la muralla circular: cada pieza se apoya en el anillo según su ángulo (0° = este, 90° = sur).
+    const enAro = (ang: number): [number, number] => {
+      const r = (ang * Math.PI) / 180;
+      return [Math.round(480 + (A1 - 1) * 16 * Math.cos(r)), Math.round(320 + (B1 - 1) * 16 * Math.sin(r))];
+    };
+    if (m >= 16) for (const ang of [150, 30, 210, 330]) { const [x, y] = enAro(ang); o("bandera", x, y - 8, "defensa", { anim: "bandera" }); }
     if (m >= 12) {
-      for (const [x, y] of [[9, 13], [9, 25], [50, 13], [50, 25]] as const) {
-        o("k:buttress", centro(x), px(y) + 8, "defensa", { e: 1.2 });
-        o("k:arrow_slit", centro(x), px(y) - 4, "defensa");
+      for (const ang of [165, 195, 15, 345]) {
+        const [x, y] = enAro(ang);
+        o("k:buttress", x, y + 8, "defensa", { e: 1.2 });
+        o("k:arrow_slit", x, y - 4, "defensa");
       }
-      for (const [x, y] of [[17, 5], [42, 5], [17, 33], [42, 33]] as const) {
-        o("k:gargoyle", centro(x), px(y) + 7, "defensa");
-      }
-      o("k:drain_spout", centro(20), px(5) + 8, "defensa");
-      o("k:drain_spout", centro(39), px(5) + 8, "defensa");
+      for (const ang of [60, 120, 240, 300]) { const [x, y] = enAro(ang); o("k:gargoyle", x, y + 7, "defensa"); }
+      for (const ang of [262, 278]) { const [x, y] = enAro(ang); o("k:drain_spout", x, y + 8, "defensa"); }
     }
     if (m >= 24) {
-      for (const [x, y] of [[9, 18], [50, 18], [20, 5], [39, 5]] as const) {
-        o("k:wall_torch", centro(x), px(y) + 2, "defensa");
-      }
-      o("k:ivy_overlay_1", px(9) + 8, px(29), "defensa");
-      o("k:ivy_overlay_2", px(50) - 8, px(29), "defensa");
+      for (const ang of [172, 8, 232, 308]) { const [x, y] = enAro(ang); o("k:wall_torch", x, y + 2, "defensa"); }
+      const [ix, iy] = enAro(158), [jx, jy] = enAro(22);
+      o("k:ivy_overlay_1", ix, iy + 14, "defensa");
+      o("k:ivy_overlay_2", jx, jy + 14, "defensa");
     }
     if (m >= 36) {
-      lienzos.push(lienzoDe(recintoPiedra(MURO2_A[0], MURO2_A[1], MURO2_B[0], MURO2_B[1], HUECO), 1, m >= 38, "defensa"));
+      lienzos.push(lienzoElipse(ANILLO2, 1, m >= 38, "defensa"));
     }
   }
   const fp = fosoProgreso(m);
-  const anilloFoso = anilloDesdeHueco([MURO_A[0] - 1, MURO_A[1] - 1], [MURO_B[0] + 1, MURO_B[1] + 1], HUECO).filter(([x, y]) => !(y === MURO_B[1] + 1 && x >= 29 && x <= 30));
-  const foso = anilloFoso.slice(0, Math.ceil(anilloFoso.length * fp));
-  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(29, 34, 30, 39) });
+  const foso = ANILLO_FOSO.slice(0, Math.ceil(ANILLO_FOSO.length * fp));
+  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(29, Math.floor(YPORTON / CELDA) + 1, 30, 39) });
 
   const tn = torresCapital(n("torres"));
   for (let i = 0; i < tn; i++) {
@@ -596,13 +618,13 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     o(id === "madera" ? "torre_madera" : `p:${id}`, tx, ty, "defensa");
   }
   const pe = portonEstilo(n("porton"));
-  const gy = px(MURO_B[1] + 1) + 3;
+  const gy = YPORTON + 3;
   if (pe === "empalizada") o("p:porton_empalizada", CX, gy, "defensa", { e: 1.5 });
   else if (pe !== "ninguno") {
     o(pe === "casa_guardia_oscura" ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, gy, "defensa", { e: pe === "casa_guardia" ? 1 : 1.25 });
     if (pe === "casa_guardia_oscura") { o("antorcha", CX - 58, gy - 12, "defensa", { anim: "antorcha" }); o("antorcha", CX + 54, gy - 12, "defensa", { anim: "antorcha" }); }
   }
-  if (foso.length) o(pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : "v:village-bridge", CX, px(MURO_B[1] + 2) + 8, "defensa", { anim: pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : undefined });
+  if (foso.length) o(pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : "v:village-bridge", CX, YPORTON + 24, "defensa", { anim: pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : undefined });
 
   const vg = vigiaEstilo(n("vigia"));
   if (vg !== "ninguno") {
@@ -611,35 +633,40 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   }
 
   // ---------------- Barrios de las parcelas compradas (fuera de la muralla) ----------------
-  const RANURAS: { x: number; y: number; ancho: number; alto: number; casa: boolean }[] = [
-    { x: 0, y: 7, ancho: 5, alto: 9, casa: true }, { x: 55, y: 7, ancho: 5, alto: 9, casa: true },
-    { x: 0, y: 22, ancho: 5, alto: 10, casa: true }, { x: 55, y: 22, ancho: 5, alto: 10, casa: true },
-    { x: 10, y: 37, ancho: 14, alto: 3, casa: false }, { x: 36, y: 37, ancho: 14, alto: 3, casa: false },
+  // Cada parcela abre un barrio en las esquinas libres entre la muralla circular y el borde del lienzo.
+  // El orden alterna norte y sur para que el reino crezca hacia ambos lados; las celdas ya ocupadas por la muralla se descartan.
+  const RANURAS: { x0: number; y0: number; x1: number; y1: number; casa: boolean }[] = [
+    { x0: 0, y0: 0, x1: 13, y1: 6, casa: true }, { x0: 46, y0: 33, x1: 59, y1: 39, casa: true },
+    { x0: 46, y0: 0, x1: 59, y1: 6, casa: true }, { x0: 0, y0: 33, x1: 13, y1: 39, casa: true },
+    { x0: 0, y0: 8, x1: 2, y1: 31, casa: false }, { x0: 57, y0: 8, x1: 59, y1: 31, casa: false },
   ];
+  const celdasLibres = (r: (typeof RANURAS)[number]) => rect(r.x0, r.y0, r.x1, r.y1).filter(([x, y]) => !dentro(x, y, A2 + 1.2, B2 + 1.2));
+  const centroide = (cs: C[]): [number, number] => [px(Math.round(cs.reduce((a, c) => a + c[0], 0) / cs.length)) + 8, px(Math.round(cs.reduce((a, c) => a + c[1], 0) / cs.length)) + 8];
   RANURAS.forEach((r, i) => {
-    const cx0 = centro(r.x + Math.floor(r.ancho / 2));
+    const libres = celdasLibres(r);
+    if (!libres.length) return;
+    const [cx0, cy0] = centroide(libres);
     if (i < barrios) {
-      const campo = r.casa ? rect(r.x, r.y + 4, r.x + r.ancho - 1, r.y + r.alto - 1) : rect(r.x, r.y, r.x + r.ancho - 1, r.y + r.alto - 1);
-      suelos.push({ id: "cultivo", celdas: campo });
+      suelos.push({ id: "cultivo", celdas: libres });
       if (r.casa) {
-        o(i % 2 ? "v:village-cottage-a" : "v:village-windmill", cx0, px(r.y + 4), "arrabal");
-        o("v:village-scarecrow", cx0 + 18, px(r.y + r.alto) - 6, "arrabal");
-        o("v:village-haystack", cx0 - 22, px(r.y + 4) + 2, "arrabal");
+        o(i % 2 ? "v:village-cottage-a" : "v:village-windmill", cx0, cy0 - 10, "arrabal");
+        o("v:village-scarecrow", cx0 + 28, cy0 + 22, "arrabal");
+        o("v:village-haystack", cx0 - 30, cy0 + 12, "arrabal");
       } else {
-        for (let k = 0; k < 3; k++) o("v:village-crop-row", px(r.x + 2 + k * 4) + 16, px(r.y + 2) + 4, "arrabal");
-        o("v:village-haystack", px(r.x + r.ancho) - 8, px(r.y + 2) + 6, "arrabal");
+        for (let k = 0; k < 3; k++) o("v:village-crop-row", cx0, px(8 + Math.round(((k + 0.5) * 24) / 3)) , "arrabal");
+        o("v:village-haystack", cx0, cy0, "arrabal");
       }
     } else {
       // Terreno sin comprar: bosque irregular (árboles de varias especies, nunca en rejilla).
       const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
-      const arboles = r.casa ? 7 : 9;
+      const arboles = r.casa ? 8 : 6;
       for (let k = 0; k < arboles; k++) {
-        const h = Math.abs(Math.sin((i + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((i + 1) * 17.3 + k * 78.233) * 12345.678) % 1;
-        o(ESPECIES[(k * 3 + i) % ESPECIES.length], px(r.x) + 12 + h * (r.ancho * 16 - 24), px(r.y) + 30 + h2 * (r.alto * 16 - 34), "campo");
+        const h = Math.abs(Math.sin((i + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1;
+        const c = libres[Math.floor(h * libres.length)];
+        o(ESPECIES[(k * 3 + i) % ESPECIES.length], px(c[0]) + 8, px(c[1]) + 14, "campo");
       }
       // Cartel de "se vende" con su valla: se ve qué terreno falta por comprar.
-      const sx = px(r.x) + (r.ancho * 16) / 2, sy = px(r.y) + (r.alto * 16) / 2 + 6;
-      o("a:signpost", sx, sy, "campo"); o("a:fence_h", sx - 18, sy + 2, "campo"); o("a:fence_h", sx + 18, sy + 2, "campo");
+      o("a:signpost", cx0, cy0 + 6, "campo"); o("a:fence_h", cx0 - 18, cy0 + 8, "campo"); o("a:fence_h", cx0 + 18, cy0 + 8, "campo");
     }
   });
 
@@ -785,9 +812,9 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   }
   // Campesinos de los barrios comprados
   const campos: [number, number][][] = [
-    [[24, 200], [56, 200], [56, 240], [24, 240]], [[904, 200], [936, 200], [936, 240], [904, 240]],
-    [[24, 440], [56, 440], [56, 490], [24, 490]], [[904, 440], [936, 440], [936, 490], [904, 490]],
-    [[184, 616], [360, 616]], [[600, 616], [776, 616]],
+    [[40, 40], [120, 40], [120, 70], [40, 70]], [[840, 570], [920, 570], [920, 600], [840, 600]],
+    [[840, 40], [920, 40], [920, 70], [840, 70]], [[40, 570], [120, 570], [120, 600], [40, 600]],
+    [[18, 160], [18, 440]], [[942, 160], [942, 440]],
   ];
   for (let i = 0; i < barrios; i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
 }

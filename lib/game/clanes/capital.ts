@@ -1385,7 +1385,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     const asignada = ({ stable_hand: "farmer", maid: "villager", guard_spear: "guard", guard_crossbow: "guard", guard_halberd: "guard", armorer: "blacksmith", knight_captain: "guard", castle_cook: "innkeeper", butler: "innkeeper", jester: "bard" } as Record<string, string>)[rol];
     // Todo habitante que no pertenece explícitamente a la familia real utiliza los sprites civiles del Mercado.
     // El rol rota entre oficios para que una población numerosa no sea una fila de clones.
-    const skin = familiaReal.has(rol) ? undefined : (asignada ?? skinsCiviles[k % skinsCiviles.length]);
+    const skin = familiaReal.has(rol) ? undefined : (asignada ?? (skinsCiviles.includes(rol as typeof skinsCiviles[number]) ? rol as typeof skinsCiviles[number] : skinsCiviles[k % skinsCiviles.length]));
     const civil = !familiaReal.has(rol);
     out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: civil ? "vecino" : sprite, ...(skin ? { skin } : {}) });
     k++;

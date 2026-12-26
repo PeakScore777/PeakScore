@@ -180,6 +180,28 @@ test("cada parcela tiene la vocación de su dirección y la ciudad la refleja", 
   assert.ok(c.objs.some((o) => V.funcionDe(o) === "molino" && o.d === "agricola"), "ninguna parcela agrícola construyó su molino");
 });
 
+test("los cultivos solo existen en parcelas agrícolas y los patios urbanos son jardines", () => {
+  const c = cap(40, [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(c.T, "la extensión necesita un territorio real");
+  const T = c.T;
+  const celdasDe = (s) => s.celdas.map(([x, y]) => {
+    const k = (y - T.y0) * T.w + (x - T.x0);
+    return { x, y, lote: T.lote[k] };
+  });
+  const cosechas = c.suelos.filter((s) => s.id === "cultivo").flatMap(celdasDe);
+  const jardines = c.suelos.filter((s) => s.id === "jardin").flatMap(celdasDe);
+  assert.ok(cosechas.length > 0, "las parcelas agrícolas deben tener campos");
+  assert.ok(jardines.length > 0, "los barrios residenciales deben tener patios verdes");
+  for (const q of cosechas) {
+    assert.ok(q.lote >= 0, `campo fuera de parcela comprada en ${q.x},${q.y}`);
+    assert.equal(TR.vocacionDe(q.lote), "agricola", `cosecha fuera de distrito agrícola: parcela ${q.lote}`);
+  }
+  for (const q of jardines) {
+    assert.ok(q.lote >= 0, `jardín fuera de parcela comprada en ${q.x},${q.y}`);
+    assert.notEqual(TR.vocacionDe(q.lote), "agricola", `un campo agrícola fue clasificado como jardín urbano: parcela ${q.lote}`);
+  }
+});
+
 test("pesos de clase: suman 1 y suben con el nivel", () => {
   for (const voc of ["agricola", "militar", "residencial", "comercial", "noble", "industrial"]) for (const nm of [0, 10, 20, 30, 40]) {
     const w = X.pesosClase(nm, voc);

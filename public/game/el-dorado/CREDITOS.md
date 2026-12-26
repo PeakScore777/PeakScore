@@ -14,3 +14,13 @@ integrada dentro del juego terminado. No se distribuyen como paquete independien
 ## Interfaz de clanes (2026-12)
 Iconos, botones, avisos y celebración de mejoras: SVG y CSS propios, sin recursos externos.
 Búsqueda de arte gratuito para ampliar el reino (no incorporado; requiere descargarlo con permiso de red): OpenGameArt "Castles" (Blarumyrran, CC0) y Tiny Swords de Pixel Frog (pack gratuito en itch.io; revisar su licencia antes de usarlo).
+
+## Biblioteca medieval del Reino (public/assets/clans/medieval)
+- The Fan-tasy Tileset (Free) de Szadi art.: casas de paja, pozo, arco, props, árboles, arbustos, rocas, flores, camino y agua. Verificar la licencia del pack completo antes de distribuir en producción (el archivo gratuito trae solo su guía).
+- Pixor Library (CC0): fortificaciones. Paquetes mediev-* y castle-01: llegaron con el proyecto (origen por confirmar).
+- Toen's Medieval Strategy (CC BY 4.0, Andre Mari Coppola): incluido en la carpeta pero NO usado.
+
+## CastleKingdom (Royal Kingdom 5.0)
+Uso en el juego como parte de una obra mayor, según `assets-source/clanes/medieval/CastleKingdom/LICENSE.txt`. No se redistribuye como biblioteca independiente (ni original ni modificada), ni como NFT, ni como datos de entrenamiento de IA.
+Piezas integradas en el Reino: autotiles de muro (claro y oscuro, 47 piezas), foso, muro en el agua y orilla (6 cuadros de 160 ms), torres modulares redondas y cuadradas, casa de guardia con puertas y rastrillo, puente levadizo, detalles de muro, heráldica (estandartes, banderas colgantes, gallardetes, tabardos y escudos compuestos campo, emblema y marco), personajes de la corte, arsenal (09_Siege), campo de torneo y caballos (10_Tournament_Horses) y braseros, farolas y halos (12_Light_Atmosphere).
+Los interiores (04_Castle_Interiors) quedan fuera del render urbano. Inventario completo y estado por familia: `docs/CASTLEKINGDOM-INVENTARIO.md` (generado con `scripts/auditar-castlekingdom.mjs`).

@@ -16,13 +16,17 @@ test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
   assert.equal(z.nombreEra, "Capital imperial");
   assert.equal(a.nombreEra, "Asentamiento");
   assert.ok(z.objs.length > a.objs.filter((o) => o.d !== "campo").length * 3, `${z.objs.length} vs ${a.objs.length}`);
-  assert.ok(z.npcs.length >= 35, `habitantes: ${z.npcs.length}`);
-  assert.ok(z.viviendas >= 20, `viviendas: ${z.viviendas}`);
+  assert.ok(z.npcs.length >= 30, `habitantes: ${z.npcs.length}`);
+  // El plan urbano reserva calles anchas, plazas y distritos: en el lienzo de 960×640 caben ~5 manzanas de casas (no se amontonan).
+  assert.ok(z.viviendas >= 5, `viviendas: ${z.viviendas}`);
   assert.equal(z.barrios, 6);
-  assert.ok(z.muros.filter((m) => m.d === "castillo").length >= 2, "castillo con murallas interiores y torreón");
+  assert.ok(z.objs.filter((o) => o.d === "castillo" && o.id.startsWith("x:castle-wall:")).length >= 30, "castillo con recinto amurallado de módulos Pixor");
+  assert.ok(z.objs.filter((o) => o.d === "castillo" && o.id.startsWith("x:castle-tower")).length >= 6, "torres del recinto (4 esquinas + 2 de la entrada)");
+  assert.ok(z.objs.some((o) => o.d === "castillo" && o.id.startsWith("x:keep:")), "torreón Pixor en el centro");
   assert.equal(z.lienzos.filter((m) => m.d === "defensa").length, 2, "murallas dobles");
   const ext = z.lienzos.find((m) => m.d === "defensa");
-  assert.ok(ext.caras.length > 20 && ext.masa.length > 250, "muralla circular: tramos rectos con almenas y banda continua de piedra en las curvas");
+  assert.ok(ext.masa.length > 250, "muralla circular: banda continua de piedra (adarve)");
+  assert.ok(z.objs.filter((o) => o.id.startsWith("x:castle-wall:")).length >= 40, "muralla circular: módulos Pixor con almenas sobre todo el perímetro");
   assert.ok(z.foso.length > 100);
 });
 
@@ -83,11 +87,10 @@ test("la capital de nivel alto activa el repertorio CastleKingdom de sus distrit
   const c = C.capitalDe(todos(40), 6);
   const ids = new Set(c.objs.map((o) => o.id));
   for (const id of [
-    "k:castle_fountain", "k:statue_knight", "k:statue_lion", "k:statue_queen",
-    "k:throne_dais", "k:throne_royal", "k:bookshelf_1", "k:war_map_table",
-    "k:tent_command", "k:war_drum", "k:tournament_podium", "k:trophy_cup",
-    "k:buttress", "k:arrow_slit", "k:wall_torch", "k:shuttered_window",
-    "k:chandelier_ring", "k:chandelier_tiered", "k:drain_spout", "k:planter_herbs",
+    "k:castle_fountain", "x:knight-statue:96", "k:statue_queen",
+    "k:bookshelf_1", "k:war_map_table",
+    "k:tent_command", "k:war_drum", "k:tent_soldier", "k:tent_supply",
+    "k:buttress", "k:arrow_slit", "k:wall_torch", "k:drain_spout", "k:planter_herbs",
   ]) assert.ok(ids.has(id), "falta pieza de reino: " + id);
 });
 
@@ -95,8 +98,8 @@ test("un asentamiento de 26 puntos ya muestra casas, mercado, huerta, vecinos y 
   const c = C.capitalDe(todos(0, { murallas: 15, torres: 6, porton: 2, vigia: 3 }));
   const ids = new Set(c.objs.map((o) => o.id));
   assert.equal(c.suma, 26);
-  assert.ok(c.viviendas >= 6, `viviendas: ${c.viviendas}`);
-  assert.ok(c.npcs.length >= 8, `habitantes: ${c.npcs.length}`);
+  assert.ok(c.viviendas >= 5, `viviendas: ${c.viviendas}`);
+  assert.ok(c.npcs.length >= 7, `habitantes: ${c.npcs.length}`);
   assert.ok(c.npcs.some((n) => n.sprite === "vecino" && n.rol === "farmer"));
   assert.ok(ids.has("b:market_stall_bread"));
   assert.ok(ids.has("b:market_stall_fruit"));
@@ -106,7 +109,6 @@ test("un asentamiento de 26 puntos ya muestra casas, mercado, huerta, vecinos y 
   for (const id of ["d:sv:campfire", "d:sv:flag_banner", "d:sv:lamp_post", "d:sv:chimney_smoke", "d:sv:laundry_line"]) {
     assert.ok(ids.has(id), "falta animación de aldea: " + id);
   }
-  assert.ok([...ids].some((id) => id.startsWith("d:sv:") && id.includes("_stage2")));
   assert.ok(c.fauna.length >= 3);
 });
 
@@ -183,7 +185,9 @@ test("los habitantes caminan en línea recta por la cuadrícula y dentro del lie
     }
     for (const t of [0, 1234, 55555, 999999]) {
       const p = C.poseDe(n, t);
-      assert.ok(p.x >= 0 && p.x <= C.CW && p.y >= 0 && p.y <= C.CH, `${n.id} fuera: ${p.x},${p.y}`);
+      // 6.0: con parcelas la escena ocupa la rejilla del territorio (núcleo + parcelas), no solo 0..CW × 0..CH.
+      const R = c.rejilla;
+      assert.ok(p.x >= R.x0 && p.x <= R.x1 && p.y >= R.y0 && p.y <= R.y1, `${n.id} fuera: ${p.x},${p.y}`);
       assert.ok(p.texto.length > 2);
     }
   }

@@ -305,6 +305,182 @@
       "frameH": 32,
       "frames": 1,
       "fps": 0
+    },
+    {
+      "key": "catapult",
+      "file": "assets/catapult_fire_48x32_6f.png",
+      "frameW": 48,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "trebuchet",
+      "file": "assets/trebuchet_fire_48x64_8f.png",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "ballista",
+      "file": "assets/ballista_fire_32x32_4f.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "battering_ram",
+      "file": "assets/battering_ram_swing_48x32_6f.png",
+      "frameW": 48,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "siege_tower",
+      "file": "assets/siege_tower_roll_32x64_4f.png",
+      "frameW": 32,
+      "frameH": 64,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "siege_ladder",
+      "file": "assets/siege_ladder_16x48.png",
+      "frameW": 16,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "mantlet",
+      "file": "assets/mantlet_32x32.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "palisade_wall",
+      "file": "assets/palisade_wall_16x32.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "palisade_post",
+      "file": "assets/palisade_post_16x32.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "palisade_gate",
+      "file": "assets/palisade_gate_32x32.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "cheval_de_frise",
+      "file": "assets/cheval_de_frise_32x16.png",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "tilt_barrier",
+      "file": "assets/tilt_barrier_16x32.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "tilt_end_post",
+      "file": "assets/tilt_end_post_16x32.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "pavilion",
+      "file": "assets/pavilion_red_white_48x48_4f.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 5
+    },
+    {
+      "key": "archery_target",
+      "file": "assets/archery_target_16x32.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "quintain",
+      "file": "assets/quintain_spin_32x32_6f.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 6
+    },
+    {
+      "key": "brazier_bowl",
+      "file": "assets/brazier_iron_bowl_32x32_6f.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 10
+    },
+    {
+      "key": "brazier_pillar",
+      "file": "assets/brazier_stone_pillar_16x32_6f.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 6,
+      "fps": 10
+    },
+    {
+      "key": "brazier_royal",
+      "file": "assets/brazier_gold_royal_32x48_6f.png",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 10
+    },
+    {
+      "key": "candelabra",
+      "file": "assets/floor_candelabra_16x48_6f.png",
+      "frameW": 16,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 8
+    },
+    {
+      "key": "lantern_post",
+      "file": "assets/courtyard_lantern_post_16x48_4f.png",
+      "frameW": 16,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 4
+    },
+    {
+      "key": "torch_halo",
+      "file": "assets/torch_halo_r28_57x57.png",
+      "frameW": 57,
+      "frameH": 57,
+      "frames": 1,
+      "fps": 0
     }
   ]
 }

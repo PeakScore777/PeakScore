@@ -154,7 +154,12 @@ export async function POST(request: Request) {
       // Modo de pruebas: solo para administradores, decidido aquí en el servidor (profiles.role) y otra vez dentro de la función SQL.
       // Se apaga con EL_DORADO_ADMIN_PRUEBAS=off. Nada en el navegador puede activarlo.
       const rpcMejora = (await esAdminPruebas(user)) ? "el_mejorar_admin" : "el_mejorar";
-      const r = await call(rpcMejora, { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo." });
+      // Versión 2 (espacio + nivel esperado): solo se activa con EL_DORADO_MEJORAR_V2=on, cuando la migración propuesta ya esté aplicada.
+      // Mientras tanto la llamada es la de siempre y nada cambia en producción.
+      const v2 = rpcMejora === "el_mejorar" && process.env.EL_DORADO_MEJORAR_V2 === "on";
+      const args: Record<string, unknown> = { p_user: user, p_estructura: b.estructura };
+      if (v2) args.p_nivel_esperado = typeof b.nivel === "number" && Number.isInteger(b.nivel) ? b.nivel : null;
+      const r = await call(rpcMejora, args, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo.", P0009: "La estructura ya cambió de nivel. No se cobró nada; revisa el Reino.", P0010: "Tu reino necesita más territorio. No se cobró nada: compra una parcela para seguir mejorando." });
       return r.ok ? ok(r.data) : r.response;
     }
     case "comprar": {

@@ -5,15 +5,23 @@
  * qué se dibuja, dónde, con qué variante y quién camina por las calles. El renderizador (components/game/clanes/reino-escena.ts)
  * solo pinta lo que sale de aquí, y las pruebas comprueban la composición sin abrir un navegador.
  *
- * Rejilla: celdas de 16 px (la escala nativa de CastleKingdom y del pack medieval), 60 × 40 celdas = 960 × 640 px.
+ * Rejilla: celdas de 16 px (la escala nativa de CastleKingdom y del pack medieval), 120 × 80 celdas = 1920 × 1280 px: cuatro veces la
+ * superficie del diseño anterior con los sprites a escala nativa. El lienzo es local al clan (el mapa lo ajusta al ancho de su territorio).
  * Cada estructura sigue siendo independiente: su distrito depende de su propio nivel. El nivel global (suma de las 12) solo
  * decide la densidad de viviendas, el material de las calles y la población.
  */
 import { recinto } from "@/lib/game/clanes/constructor/autotile";
+import { planificarExtension, type ResultadoExt } from "@/lib/game/clanes/extension";
+import { despejarPuertas, funcionDe } from "@/lib/game/clanes/validador";
+import { corona, dentroDesp, radioContorno, radioOvalo, territorioDe, type Plaza, type Territorio } from "@/lib/game/clanes/territorio-reino";
+import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BASE, casasPlan, patiosPlan } from "@/lib/game/clanes/ciudad";
+import { componer } from "@/lib/game/clanes/composiciones";
+import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
+import { elegir, hash32 } from "@/lib/game/clanes/medieval";
 import { fosoProgreso, muroAntorchas, muroEstilo, muroProgreso, nv, portonEstilo, torreEstilo, vigiaEstilo, NIVEL_MAX } from "@/lib/game/clanes/reino";
 
 export const CELDA = 16;
-export const COLS = 60, FILAS = 40;
+export const COLS = 120, FILAS = 80;
 export const CW = COLS * CELDA, CH = FILAS * CELDA;
 export const BARRIOS_MAX = 6;
 /** Espacio del reino: sin terreno comprado caben 16 mejoras visibles por edificio; cada parcela suma 4 (con 6 parcelas caben las 40). */
@@ -21,15 +29,19 @@ export const DETALLES_BASE = 16, DETALLES_POR_LOTE = 4;
 export const limiteDetalles = (lotes: number) => Math.min(40, DETALLES_BASE + DETALLES_POR_LOTE * Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes) || 0)));
 
 type C = readonly [number, number];
-export type Distrito = "defensa" | "castillo" | "residencial" | "cultural" | "plaza" | "mercado" | "militar" | "arrabal" | "campo";
-/** Sprite: "v:" aldea medieval, "b:" edificios StarterVillage, "d:" StarterVillage/Serene deco, "p:" catálogo y "k:" CastleKingdom. */
+export type Distrito = "defensa" | "castillo" | "residencial" | "cultural" | "plaza" | "mercado" | "taller" | "militar" | "arrabal" | "campo" | "agricola" | "barrio" | "ecuestre";
+/** Sprite: "v:" aldea medieval, "b:" edificios StarterVillage, "d:" StarterVillage/Serene deco, "p:" catálogo, "k:" CastleKingdom, "x:" Pixor y "m:" biblioteca medieval (medieval.ts). */
 export type Obj = {
   id: string; x: number; y: number; d: Distrito; e?: number;
   anim?: "fuente" | "antorcha" | "bandera" | "puente" | "fuego"; espejo?: boolean;
+  /** Función arquitectónica (ver validador.ts): la declara quien coloca la pieza cuando el sprite se usa para otra cosa que la habitual. */
+  fn?: import("@/lib/game/clanes/validador").Funcion;
+  /** Pieza de la extensión territorial (6.0): vive sobre el suelo ganado con las parcelas y no se recorta contra el óvalo base. */
+  ext?: true;
   /** Marca de auditoría: cada nivel de cada edificio añade exactamente una mejora visible. */
   mejora?: { estructura: string; nivel: number };
 };
-export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo"; celdas: C[] };
+export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
 export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
@@ -56,6 +68,16 @@ export type Capital = {
   limite: number;
   /** Algún edificio está a 3 niveles o menos de llenar el espacio. */
   casiLleno: boolean;
+  /** Diagnóstico: objetos del plano que el recorte de seguridad tuvo que acercar al centro (debe ser 0). */
+  ajustados: number;
+  /** Territorio real (unión del óvalo y las parcelas); null sin parcelas. */
+  T: Territorio | null;
+  /** Fila del portón principal (px). */
+  yPorton: number;
+  /** Diagnóstico del planificador de extensión (null sin parcelas): solares, edificados, rechazos del validador, calles, campos. */
+  urbanismo: ResultadoExt | null;
+  /** Caja de la escena en px: siempre incluye el núcleo 0..1920 × 0..1280 y crece con las parcelas compradas. */
+  rejilla: { x0: number; y0: number; x1: number; y1: number };
 };
 
 export const ERAS = [
@@ -77,17 +99,24 @@ function rect(x0: number, y0: number, x1: number, y1: number): C[] {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push([x, y]);
   return out;
 }
+/** Rectángulo con las esquinas recortadas en diagonal (2 celdas): los patios y plazas de tierra dejan de ser cajas planas. */
+function redondo(x0: number, y0: number, x1: number, y1: number): C[] {
+  return rect(x0, y0, x1, y1).filter(([x, y]) => {
+    const dx = Math.min(x - x0, x1 - x), dy = Math.min(y - y0, y1 - y);
+    return dx + dy >= 2 || (dx >= 2 || dy >= 2);
+  });
+}
 
 // ---------- Trazado fijo de la ciudad ----------
 /** Hueco del portón, en celdas. */
-export const HUECO = { x0: 28, x1: 31 };
-const CX = 480; // eje de la avenida
+export const HUECO = { x0: 58, x1: 61 };
+const CX = 960, CY = 640; // eje de la avenida y centro de la ciudad (px)
 
 type Cara = { x: number; y: number; baja?: boolean };
 // ---------- Muralla circular (óvalo en el lienzo de 60 × 40 celdas que crece hacia las parcelas compradas) ----------
 /** Centro de la ciudad, en celdas, y radios base de la muralla exterior (A1, B1) y de la segunda muralla (A2, B2). */
-const ECX = 30, ECY = 20;
-const A1 = 23.6, B1 = 14.8, A2 = A1 + 2.8, B2 = B1 + 2.4;
+const ECX = 60, ECY = 40;
+const A1 = 50.8, B1 = 29.6, A2 = A1 + 4.6, B2 = B1 + 4.0;
 const enHueco = (x: number, y: number) => y > ECY && x >= HUECO.x0 && x <= HUECO.x1;
 /** Ángulo (grados, 0 = este, 90 = sur) del lote `id` alrededor de la fortaleza: coincide con el reparto del mapa (id % 8 · 45° + anillo · 22,5°). */
 export const anguloLote = (id: number) => (id % 8) * 45 + Math.floor(id / 8) * 22.5;
@@ -96,26 +125,90 @@ const ORDEN_CANON = [6, 2, 0, 4, 7, 3, 1, 5];
 /** Lotes comprados: una lista de ids (0–15) o solo la cantidad (se reparte en el orden canónico). */
 export function idsDe(lotes: number | number[] | undefined): number[] {
   if (Array.isArray(lotes)) return [...new Set(lotes.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))].sort((p, q) => p - q);
-  return ORDEN_CANON.slice(0, Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes ?? 0) || 0)));
+  return ORDEN_CANON.slice(0, Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes ?? 0) || 0))).sort((p, q) => p - q);
+}
+const NOMBRE_DIR = ["este", "sureste", "sur", "suroeste", "oeste", "noroeste", "norte", "noreste"];
+/** Hacia dónde conviene comprar la próxima parcela: la primera dirección libre en el orden norte, sur, este, oeste y diagonales. */
+export function direccionSugerida(lotes: number | number[]): string | null {
+  const ya = idsDe(lotes);
+  const id = ORDEN_CANON.find((d) => !ya.includes(d) && !ya.includes(d + 8));
+  return id === undefined ? null : NOMBRE_DIR[id];
 }
 const difAng = (p: number, q: number) => { const d = Math.abs(((p - q) % 360 + 540) % 360 - 180); return d; };
-const EMPUJE = 0.075, TOPE = 1.13;
+const EMPUJE = 0.065, TOPE = 1.07;
 
 type Geometria = {
   /** Factor de crecimiento de la frontera en un ángulo (1 = sin parcelas). */
   m: (ang: number) => number;
   dentro: (x: number, y: number, a: number, b: number) => boolean;
   ANILLO: C[]; ANILLO_PIEDRA: C[]; ANILLO2: C[]; ANILLO_FOSO: C[];
+  /** Celdas de agua bajo el puente del portón (el foso las cruza justo donde está el hueco). */
+  fosoPuerta: C[];
   yPorton: number;
   torres: { x: number; y: number; papel: "esquina" | "lado" | "porton" | "norte" }[];
+  /** Punto (px) a `da`/`db` celdas (semiejes x/y) fuera del contorno de la muralla, en el ángulo dado (0° = este, 90° = sur). */
+  punto2: (ang: number, da: number, db: number) => [number, number];
+  /** Torres extra a lo largo del contorno que ganan las parcelas compradas (con el óvalo base no hay). */
+  torresExt: { x: number; y: number }[];
+  /** Territorio real (unión de óvalo y parcelas); null mientras no haya parcelas. */
+  T: Territorio | null;
 };
 /** Factor de crecimiento de la frontera en un ángulo (grados) para unas parcelas dadas. */
 export const crecimientoEn = (ang: number, lotes: number | number[]) => geometria(idsDe(lotes)).m(ang);
 const GEO = new Map<string, Geometria>();
-function geometria(ids: number[]): Geometria {
-  const clave = ids.join(",");
+/**
+ * Geometría de la muralla cuando hay parcelas: el óvalo deja de ser una elipse y pasa a ser el CONTORNO del territorio real (unión del
+ * óvalo base y de las parcelas). Todas las coronas (adarve, 2ª muralla, foso) son desplazamientos de ese contorno.
+ */
+function geometriaUnion(T: Territorio): Geometria {
+  const hueco = (x: number, y: number) => enHueco(x, y);
+  const rUlt = (ang: number) => radioContorno(T, ang);
+  const ratio = Array.from({ length: 360 }, (_, a) => Math.max(1, rUlt(a) / radioOvalo(a)));
+  const m = (ang: number) => ratio[((Math.round(ang) % 360) + 360) % 360];
+  const dentro = (x: number, y: number, a: number, b: number) => dentroDesp(T, x, y, (A1 - a + (B1 - b)) / 2);
+  const anillo = (aExt: number, bExt: number, grosor: number): C[] => corona(T, (aExt - A1 + (bExt - B1)) / 2, grosor, hueco) as C[];
+  const ANILLO_PIEDRA = anillo(A1, B1, 3.4);
+  const punto = (ang: number, off: number): [number, number] => {
+    const r = (ang * Math.PI) / 180, d = Math.max(1, rUlt(ang) + off);
+    return [CX + Math.cos(r) * d * CELDA, CY + Math.sin(r) * d * CELDA];
+  };
+  const torres = TORRES_ANG.map(({ ang, papel }) => {
+    const [x, y] = punto(ang, -1);
+    return { x: Math.round(x / CELDA - 0.5), y: Math.round(y / CELDA - 0.5), papel };
+  });
+  // Torres del contorno nuevo: una cada ~26 celdas de perímetro en los tramos que no son óvalo base, sobre los vértices más salientes.
+  const torresExt: { x: number; y: number }[] = [];
+  const cand: { a: number; x: number; y: number; r: number }[] = [];
+  for (let a = 0; a < 360; a += 2) { const r = rUlt(a); if (r > radioOvalo(a) * 1.12) { const [x, y] = punto(a, -1); cand.push({ a, x, y, r }); } }
+  let ultimo: { x: number; y: number } | null = null;
+  for (const q of cand) {
+    if (ultimo && Math.hypot(q.x - ultimo.x, q.y - ultimo.y) < 26 * CELDA) continue;
+    if (torres.some((t) => Math.hypot(t.x * CELDA - q.x, t.y * CELDA - q.y) < 16 * CELDA)) continue;
+    torresExt.push({ x: Math.round(q.x / CELDA - 0.5), y: Math.round(q.y / CELDA - 0.5) });
+    ultimo = q;
+  }
+  // Portón: sobre la avenida, en la fila más al sur del adarve de piedra en la franja de la avenida.
+  let yMax = 0;
+  for (const [x, y] of ANILLO_PIEDRA) if (x >= HUECO.x0 - 6 && x <= HUECO.x1 + 6) yMax = Math.max(yMax, y);
+  const fosoPuerta: C[] = [];
+  for (let y = ECY + 1; y < T.y0 + T.h; y++) for (let x = HUECO.x0; x <= HUECO.x1; x++) if (dentroDesp(T, x, y, -2) && !dentroDesp(T, x, y, 0)) fosoPuerta.push([x, y]);
+  return {
+    m, dentro, ANILLO: anillo(A1, B1, 1), ANILLO_PIEDRA, ANILLO2: anillo(A2, B2, 2.4), ANILLO_FOSO: anillo(A1 + 2, B1 + 2, 2),
+    fosoPuerta, yPorton: (yMax + 1) * CELDA, torres,
+    punto2: (ang, da, db) => punto(ang, (da + db) / 2), torresExt, T,
+  };
+}
+
+function geometria(ids: number[], T: Territorio | null = null, claveT = ""): Geometria {
+  const clave = ids.join(",") + claveT;
   const hit = GEO.get(clave);
   if (hit) return hit;
+  if (T && ids.length) {
+    const g = geometriaUnion(T);
+    GEO.set(clave, g);
+    if (GEO.size > 40) GEO.delete(GEO.keys().next().value as string);
+    return g;
+  }
   const m = (ang: number) => {
     let f = 1;
     for (const id of ids) { const d = difAng(ang, anguloLote(id)); if (d < 55) f += (id >= 8 ? EMPUJE * 0.8 : EMPUJE) * Math.cos((Math.PI * d) / 110) ** 2; }
@@ -138,19 +231,83 @@ function geometria(ids: number[]): Geometria {
     }
     return out.sort((p, q) => p.k - q.k).map((q) => q.c);
   };
-  const ANILLO_PIEDRA = anillo(A1, B1, 2.8);
+  const ANILLO_PIEDRA = anillo(A1, B1, 3.4);
   const torres = TORRES_ANG.map(({ ang, papel }) => {
     const r = (ang * Math.PI) / 180, f = m(ang);
     return { x: Math.round(ECX + (A1 - 1) * f * Math.cos(r) - 0.5), y: Math.round(ECY + (B1 - 1) * f * Math.sin(r) - 0.5), papel };
   });
   const g: Geometria = {
-    m, dentro, ANILLO: anillo(A1, B1, 1), ANILLO_PIEDRA, ANILLO2: anillo(A2, B2, 1.7), ANILLO_FOSO: anillo(A1 + 1, B1 + 1, 1),
+    m, dentro, ANILLO: anillo(A1, B1, 1), ANILLO_PIEDRA, ANILLO2: anillo(A2, B2, 2.4), ANILLO_FOSO: anillo(A1 + 2, B1 + 2, 2),
+    fosoPuerta: rect(HUECO.x0, 0, HUECO.x1, FILAS - 1).filter(([x, y]) => y > ECY && dentro(x, y, A1 + 2, B1 + 2) && !dentro(x, y, A1, B1)),
     yPorton: (Math.max(...ANILLO_PIEDRA.map(([, y]) => y)) + 1) * CELDA, torres,
+    punto2: (ang, da, db) => { const r = (ang * Math.PI) / 180, f = m(ang); return [CX + (A1 + da) * CELDA * f * Math.cos(r), CY + (B1 + db) * CELDA * f * Math.sin(r)]; },
+    torresExt: [], T: null,
   };
   GEO.set(clave, g);
   if (GEO.size > 40) GEO.delete(GEO.keys().next().value as string);
   return g;
 }
+/**
+ * Orientación Pixor según la tangente del anillo en pantalla (y hacia abajo): casi horizontal → sur (de frente), casi vertical → este (de perfil),
+ * y las dos pendientes intermedias usan las vistas diagonales de la hoja de 8 orientaciones ("\\" → noreste, "/" → sureste), para que las curvas
+ * del óvalo no se vean como escalones de cajas cardinales.
+ */
+function ladoPorTangente(dx: number, dy: number): "sur" | "este" | "noreste" | "sureste" {
+  let a = (Math.atan2(dy, dx) * 180) / Math.PI; if (a < 0) a += 180; if (a >= 180) a -= 180;
+  if (a < 24 || a >= 156) return "sur";
+  if (a >= 66 && a < 114) return "este";
+  return a < 90 ? "noreste" : "sureste";
+}
+/**
+ * Segmentos Pixor de la muralla sobre la trayectoria central del anillo (px). Cada tramo elige la vista cardinal más próxima a su
+ * tangente (sur para lo horizontal, este para lo vertical); el tamaño del módulo crece con el nivel (32 → 48 → 64).
+ * Se avanza por distancia real recorrida, así que el módulo nunca se deforma ni se repite sin separación.
+ */
+export type TramoMuro = { id: string; x: number; y: number; vertical: boolean };
+function tramosMuralla(G: Geometria, nivel: number, progreso: number, yPortonPx: number): TramoMuro[] {
+  const tam = nivel >= 20 ? 64 : nivel >= 10 ? 48 : 32;
+  const vis = { 32: { w: 22, h: 26 }, 48: { w: 32, h: 40 }, 64: { w: 44, h: 54 } }[tam];
+  const punto = (ang: number): [number, number] => {
+    const r = (ang * Math.PI) / 180, f = G.m(ang);
+    return [CX + (A1 - 1.4) * CELDA * f * Math.cos(r), CY + (B1 - 1.4) * CELDA * f * Math.sin(r)];
+  };
+  const out: TramoMuro[] = [];
+  let ult: [number, number] | null = null;
+  for (let a = 90; a < 450; a += 0.5) {
+    const ang = a % 360;
+    if (((a - 90) / 360) > progreso) break;
+    const [x, y] = punto(ang), [x1, y1] = punto(ang - 0.6), [x2, y2] = punto(ang + 0.6);
+    const lado = ladoPorTangente(x2 - x1, y2 - y1), vertical = lado === "este";
+    if (Math.abs(x - CX) < 34 && y > CY && y > yPortonPx - 48) continue; // hueco del portón
+    const paso = vertical ? vis.h * 0.72 : lado === "sur" ? vis.w - 2 : vis.w * 0.78;
+    if (ult && Math.hypot(x - ult[0], y - ult[1]) < paso) continue;
+    ult = [x, y];
+    out.push({ id: `x:castle-wall:${tam}:${lado}`, x: Math.round(x), y: Math.round(y + vis.h / 2), vertical });
+  }
+  return out;
+}
+
+/**
+ * Módulos Pixor sobre un óvalo cualquiera (semiejes en celdas): se usa para la segunda muralla, que va con el módulo `battlement`.
+ * Mismo criterio que `tramosMuralla`: paso por distancia real, vista cardinal según la tangente y hueco del portón.
+ */
+function tramosAnillo(G: Geometria, a: number, b: number, pieza: "battlement" | "castle-wall", tam: 32 | 48 | 64, yPortonPx: number): TramoMuro[] {
+  const vis = { 32: { w: 24, h: 14 }, 48: { w: 36, h: 20 }, 64: { w: 50, h: 26 } }[tam];
+  const punto = (ang: number): [number, number] => { const r = (ang * Math.PI) / 180, f = G.m(ang); return [CX + a * CELDA * f * Math.cos(r), CY + b * CELDA * f * Math.sin(r)]; };
+  const out: TramoMuro[] = [];
+  let ult: [number, number] | null = null;
+  for (let ang = 90; ang < 450; ang += 0.5) {
+    const [x, y] = punto(ang % 360), [x1, y1] = punto((ang - 0.6) % 360), [x2, y2] = punto((ang + 0.6) % 360);
+    const lado = ladoPorTangente(x2 - x1, y2 - y1), vertical = lado === "este";
+    if (Math.abs(x - CX) < 40 && y > CY && y > yPortonPx - 48) continue;
+    const paso = vertical ? vis.h * 1.5 : lado === "sur" ? vis.w - 2 : vis.w * 0.8;
+    if (ult && Math.hypot(x - ult[0], y - ult[1]) < paso) continue;
+    ult = [x, y];
+    out.push({ id: `x:${pieza}:${tam}:${lado}`, x: Math.round(x), y: Math.round(y + vis.h / 2), vertical });
+  }
+  return out;
+}
+
 /** Cara de la muralla: se levanta donde la celda de abajo no es muralla. */
 function lienzoElipse(celdas: C[], progreso: number, oscuro: boolean, d: Distrito): Lienzo {
   const k = Math.ceil(celdas.length * Math.max(0, Math.min(1, progreso)));
@@ -204,28 +361,8 @@ export function torreDe(l: number, i: number): string {
   return `torre_${forma}_${alto}${tejado ? "_tejado" : ""}`;
 }
 
-// Casillas de vivienda (centro x, base y) en orden de llenado. Las primeras quedan junto a la plaza.
-const CASAS: [number, number, Distrito][] = [
-  // Las primeras viviendas se reparten a ambos lados de la plaza.
-  [192, 232, "residencial"], [768, 232, "residencial"], [192, 440, "residencial"], [768, 440, "residencial"],
-  [272, 178, "residencial"], [688, 178, "residencial"],
-  // Manzanas norte, laterales y zonas de expansión.
-  [192, 292, "residencial"], [768, 292, "residencial"], [272, 242, "residencial"], [688, 242, "residencial"],
-  [192, 500, "residencial"], [768, 500, "residencial"], [272, 500, "residencial"], [688, 500, "residencial"],
-  [272, 380, "cultural"], [688, 380, "cultural"], [208, 374, "residencial"], [752, 374, "residencial"],
-  [320, 214, "residencial"], [640, 214, "residencial"], [320, 520, "mercado"], [640, 520, "militar"],
-  [208, 474, "mercado"], [752, 474, "militar"], [352, 260, "residencial"], [608, 260, "residencial"],
-  [352, 440, "mercado"],
-];
-// Segundo anillo de casas apretadas (solo reinos avanzados): rellena los huecos verdes entre manzanas y calles para que
-// la ciudad se vea densa, como un burgo medieval real, sin tocar las primeras viviendas ni el orden de llenado.
-const CASAS_DENSAS: [number, number, Distrito][] = [
-  [232, 322, "residencial"], [728, 322, "residencial"], [152, 206, "residencial"], [808, 206, "residencial"],
-  [152, 340, "residencial"], [808, 340, "residencial"], [152, 400, "residencial"], [808, 400, "residencial"],
-  [152, 470, "residencial"], [808, 470, "residencial"], [232, 440, "residencial"], [728, 440, "residencial"],
-  [312, 330, "residencial"], [648, 330, "residencial"], [232, 530, "residencial"], [728, 530, "residencial"],
-  [352, 190, "residencial"], [608, 190, "residencial"], [312, 410, "residencial"], [648, 410, "residencial"],
-];
+// Casillas de vivienda (centro x, base y), en orden de llenado: salen del planificador urbano (ciudad.ts), que valida cada huella.
+const CASAS = casasPlan();
 
 // ---------- Huellas para mejoras nivel a nivel ----------
 function grid40(x: number, y: number, cols: number, dx: number, dy: number): C[] {
@@ -245,52 +382,65 @@ function ring40(cx: number, cy: number, rx: number, ry: number): C[] {
   }
   return out;
 }
+/** Dos columnas de puntos a ambos lados de una calle vertical (la avenida del portón, por ejemplo): nunca sobre el camino. */
+function flancos(xi: number, xd: number, y: number, dy: number): C[] {
+  return Array.from({ length: 40 }, (_, i) => [i % 2 ? xd : xi, y + Math.floor(i / 2) * dy] as C);
+}
+/** Puntos repartidos sobre un tramo recto (bulevares, anillo de la ciudadela). */
+function tramo(x0: number, y0: number, x1: number, y1: number, n = 40): C[] {
+  return Array.from({ length: n }, (_, i) => [Math.round(x0 + ((x1 - x0) * i) / Math.max(1, n - 1)), Math.round(y0 + ((y1 - y0) * i) / Math.max(1, n - 1))] as C);
+}
 const SLOTS_MEJORA: Record<string, C[]> = {
-  porton: grid40(410, 468, 8, 22, 20),
-  vigia: grid40(696, 102, 8, 20, 20),
-  salon: ring40(480, 250, 112, 86),
-  jardines: ring40(480, 390, 82, 52),
-  estandartes: grid40(438, 285, 4, 28, 25),
-  biblioteca: grid40(650, 256, 8, 20, 18),
-  cuartel: grid40(648, 398, 8, 20, 18),
-  herreria: grid40(620, 490, 5, 20, 16),
-  establos: grid40(746, 490, 5, 20, 16),
-  almacen: grid40(180, 408, 8, 20, 18),
+  porton: flancos(CX - 58, CX + 58, 980, 6),
+  vigia: grid40(1440, 330, 8, 22, 22),
+  salon: ring40(CX, 668, 118, 96),
+  jardines: ring40(CX, 906, 200, 38),
+  estandartes: [...tramo(420, 626, 620, 626, 14), ...tramo(1320, 626, 1620, 626, 14), ...tramo(720, 426, 1200, 426, 12)],
+  // La biblioteca reparte sus piezas en dos grupos simétricos, en los prados a los lados de la plaza cultural.
+  biblioteca: Array.from({ length: 40 }, (_, i) => (i % 2 ? grid40(1192, 296, 5, 14, 14) : grid40(656, 296, 5, 14, 14))[Math.floor(i / 2)]),
+  cuartel: grid40(1336, 846, 7, 20, 14),
+  herreria: grid40(1320, 520, 8, 22, 12),
+  establos: grid40(1530, 690, 5, 20, 12),
+  almacen: grid40(420, 500, 9, 22, 8),
 };
 
 /** Añade una pieza física por cada nivel comprado, sin saltos entre hitos. */
 const CACHE = new Map<string, Capital>();
 
-export function claveCapital(niveles: Record<string, number>, lotes: number | number[]) {
+/** Contexto territorial del clan: su plaza en el mundo (da la forma real de las parcelas) y su nivel (da la escala del mapa). */
+export type OpTerritorio = { plaza?: Plaza; nivelClan?: number };
+export function claveCapital(niveles: Record<string, number>, lotes: number | number[], op: OpTerritorio = {}) {
   const k = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].map((q) => nv(niveles[q])).join(".");
-  return `${k}|${idsDe(lotes).join(",")}`;
+  const ids = idsDe(lotes);
+  // Sin parcelas el territorio no depende de la plaza ni del nivel del clan: la clave se queda como siempre.
+  return ids.length ? `${k}|${ids.join(",")}|${territorioClave(op)}` : `${k}|`;
 }
+const territorioClave = (op: OpTerritorio) => `${Math.round(op.plaza?.x ?? 5000)},${Math.round(op.plaza?.y ?? 5000)}:${Math.max(1, Math.min(40, Math.floor(op.nivelClan ?? 20)))}`;
 
 /** Calcula (y guarda) la capital para estos niveles. Mismos niveles → mismo objeto: nada se recalcula por cuadro. */
-export function capitalDe(niveles: Record<string, number>, lotes: number | number[] = 0): Capital {
-  const clave = claveCapital(niveles, lotes);
+export function capitalDe(niveles: Record<string, number>, lotes: number | number[] = 0, op: OpTerritorio = {}): Capital {
+  const clave = claveCapital(niveles, lotes, op);
   const hecha = CACHE.get(clave);
   if (hecha) return hecha;
-  const c = construir(niveles, idsDe(lotes), clave);
+  const c = construir(niveles, idsDe(lotes), clave, op);
   if (CACHE.size > 40) CACHE.delete(CACHE.keys().next().value as string);
   CACHE.set(clave, c);
   return c;
 }
 
-function construir(niveles: Record<string, number>, ids: number[], clave: string): Capital {
+function construir(niveles: Record<string, number>, ids: number[], clave: string, op: OpTerritorio = {}): Capital {
   const n = (k: string) => nv(niveles[k]);
   const suma = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].reduce((a, k) => a + n(k), 0);
   const era = eraDe(suma);
   const p = suma / (12 * NIVEL_MAX);
   const barrios = Math.min(BARRIOS_MAX, ids.length);
-  const G = geometria(ids);
+  // 6.0: con parcelas el perímetro es el contorno del territorio real; sin parcelas es el óvalo base de siempre.
+  const T = ids.length ? territorioDe(ids, Math.max(1, Math.min(40, Math.floor(op.nivelClan ?? 20))), op.plaza) : null;
+  const G = geometria(ids, T, T ? `|${territorioClave(op)}` : "");
   const { ANILLO, ANILLO_PIEDRA, ANILLO2, ANILLO_FOSO } = G;
   const YPORTON = G.yPorton;
   /** Puntos del anillo de la muralla según su ángulo, ya con el crecimiento por parcelas (px). */
-  const enAro = (ang: number): [number, number] => {
-    const r = (ang * Math.PI) / 180, f = G.m(ang);
-    return [Math.round(480 + (A1 - 1) * 16 * f * Math.cos(r)), Math.round(320 + (B1 - 1) * 16 * f * Math.sin(r))];
-  };
+  const enAro = (ang: number): [number, number] => { const [x, y] = G.punto2(ang, -1, -1); return [Math.round(x), Math.round(y)]; };
   const slotsMuralla: C[] = Array.from({ length: 40 }, (_, i) => { const c = ANILLO[Math.floor((i * ANILLO.length) / 40)]; return [centro(c[0]), px(c[1]) + 10] as C; });
   const slotsTorre: C[] = Array.from({ length: 40 }, (_, i) => {
     const t = G.torres[Math.floor(i / 4)];
@@ -304,22 +454,26 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   const lienzos: Lienzo[] = [];
   const npcs: Npc[] = [];
   const fauna: Animal[] = [];
-  let ocultas = 0, casiLleno = false;
+  let ocultas = 0, casiLleno = false, ajustados = 0;
   // La cara sur de la muralla interior ocupa 512–544: nada de los distritos interiores puede quedar pisándola.
   const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => {
-    let yy = !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y;
+    let yy = y;
     let xx = x;
     // Dentro de la ciudad nada se apoya sobre la muralla circular: lo que cae fuera del anillo interior se acerca al centro.
-    if (d !== "defensa" && d !== "arrabal" && d !== "campo") {
+    if (d !== "defensa" && d !== "arrabal" && d !== "campo" && d !== "agricola" && d !== "barrio" && d !== "ecuestre") {
       const ia = (A1 - 2.4) * CELDA, ib = (B1 - 2.4) * CELDA;
       const dx = xx - ECX * CELDA, dy = yy - 10 - ECY * CELDA;
       // Siempre contra el óvalo base: comprar terreno nunca mueve lo ya construido.
       const u = (dx / ia) ** 2 + (dy / ib) ** 2;
-      if (u > 0.88) { const f = Math.sqrt(0.88 / u); xx = Math.round(ECX * CELDA + (xx - ECX * CELDA) * f); yy = Math.round(ECY * CELDA + (yy - 10 - ECY * CELDA) * f + 10); }
+      if (u > 0.8801) { if (!extra.mejora) { ajustados++; } const f = Math.sqrt(0.88 / u); xx = Math.round(ECX * CELDA + (xx - ECX * CELDA) * f); yy = Math.round(ECY * CELDA + (yy - 10 - ECY * CELDA) * f + 10); }
     }
     // Dos niveles de una misma estructura nunca comparten sitio: si el ajuste los junta, el segundo se corre un poco.
     if (extra.mejora) while (objs.some((q) => q.mejora?.estructura === extra.mejora!.estructura && q.x === xx && q.y === yy)) { xx -= 5; yy -= 3; }
     objs.push({ id, x: xx, y: yy, d, ...extra });
+  };
+  /** Coloca una composición de la biblioteca (`composiciones.ts`): cada capa pasa por `o()` y hereda sus ajustes al óvalo. */
+  const pon = (nombre: Parameters<typeof componer>[0], x: number, y: number, d: Distrito, ...clave: number[]) => {
+    for (const c of componer(nombre, x, y, ...clave).objs) o(c.id, c.x, c.y, d, { ...(c.e ? { e: c.e } : {}), ...(c.espejo ? { espejo: true } : {}), ...(c.fn ? { fn: c.fn } : {}) });
   };
   const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
     fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
@@ -331,7 +485,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     for (let i = 0; i < Math.min(hay, caben); i++) {
       const [x, y] = slots[i];
       const id = sprites[i % sprites.length];
-      const e = id.includes("flag_banner") ? 0.30 : id.includes("lamp_post") ? 0.34
+      const e = id.includes("brazier") ? 1 : id.includes("flag_banner") ? 0.30 : id.includes("lamp_post") ? 0.34
         : id.includes("fireplace") || id.includes("cart") || id.includes("bookshelf") || id.includes("table_round") ? 0.38
         : id.startsWith("k:") ? 0.78 : escala;
       o(id, x, y, distrito, { e, mejora: { estructura, nivel: i + 1 } });
@@ -339,211 +493,382 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   };
 
   // ---------------- Calles ----------------
+  // Avenida del portón a la plaza real, anillo alrededor de la ciudadela y bulevar este-oeste. Ver ciudad.ts.
   const piedra = era >= 3;
   const calle = (celdas: C[]) => suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas });
+  const rr = (q: { x0: number; y0: number; x1: number; y1: number }) => rect(q.x0, q.y0, q.x1, q.y1);
   const nobles = n("salon") >= 25;
-  // Avenida principal: del portón al castillo, siempre (es el eje de la ciudad).
-  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(29, 16, 30, Math.floor(YPORTON / CELDA) - 1) });
-  // Plaza central
+  const avenida = CALLES.avenida(YPORTON);
+  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rr(avenida) });
   const hayPlaza = suma >= 6 || n("jardines") >= 1;
-  if (hayPlaza) suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(25, 19, 34, 25) });
-  // Calle transversal y calles de barrio, cuando el pueblo ya pasa de campamento
-  if (suma >= 10) calle(rect(10, 21, 49, 22));
-  if (suma >= 24) { calle(rect(19, 7, 20, 20)); calle(rect(39, 7, 40, 20)); }
-  if (suma >= 40) { calle(rect(19, 23, 20, 32)); calle(rect(39, 23, 40, 32)); calle(rect(10, 31, 49, 32)); }
-  if (n("salon") >= 17) calle(rect(21, 15, 38, 16));
+  // Mientras la ciudad es de tierra la plaza es solo una explanada; con las calles de piedra ocupa toda la plaza real.
+  // 5.0: cada material tiene su función. Calles = adoquín; avenida y paseos = losas; PLAZA REAL = espiga de ladrillo (nobles) o losas; patio del castillo = ladrillo real.
+  if (hayPlaza) suelos.push({ id: nobles ? "camino_ladrillo" : piedra ? "camino_losas" : "tierra", celdas: piedra ? [...redondo(47, 51, 72, 60), ...rect(PLAZA_REAL.x0 + 3, 63 - 3, PLAZA_REAL.x1 - 3, 62)] : redondo(52, 52, 67, 58) });
+  if (suma >= 10) for (const q of CALLES.bulevar) calle(rr(q));
+  // El anillo vial rodea la ciudadela: solo existe cuando el salón ya levantó el recinto (antes rodearía un solar vacío).
+  if (suma >= 24 && n("salon") >= 17) for (const q of CALLES.anillo) calle(rr(q));
+  // Camino de ronda: franja de tierra batida a lo largo del interior de la muralla; une los extremos de las calles de barrio y del bulevar
+  // y deja de ser "césped sin función". Se interrumpe en el hueco del portón. Aparece con la muralla de piedra.
+  if (suma >= 30 && era >= 3) {
+    const ronda: C[] = [];
+    for (let y = T ? T.y0 : 0; y < (T ? T.y0 + T.h : FILAS); y++) for (let x = T ? T.x0 : 0; x < (T ? T.x0 + T.w : COLS); x++) {
+      if (T) { if (!dentroDesp(T, x, y, 3.4) || dentroDesp(T, x, y, 4.4)) continue; }
+      else {
+        const dx = (x + 0.5 - ECX) / (A1 - 2.4), dy = (y + 0.5 - 0.6 - ECY) / (B1 - 2.4), u = dx * dx + dy * dy;
+        if (u < 0.915 || u > 0.955) continue;
+      }
+      if (y > ECY && x >= HUECO.x0 - 1 && x <= HUECO.x1 + 1) continue;
+      ronda.push([x, y]);
+    }
+    suelos.push({ id: "camino_hay", celdas: ronda });
+  }
+  // Huerto comunitario del barrio oeste (junto al bulevar): bancales con espantapájaros, cestas y un pozo de paja.
+  if (suma >= 18) {
+    suelos.push({ id: "cultivo", celdas: rect(17, 41, 21, 44) });
+    o("v:village-scarecrow", px(19) + 8, px(43), "residencial", { e: 0.9 }); o("m:cesta", px(22) + 6, px(42) + 8, "residencial"); o("m:saco", px(22) + 6, px(44), "residencial");
+    o("m:pozo_hay", px(22) + 30, px(45), "residencial", { e: 0.7 });
+  }
+  // Calles de barrio: tierra batida de Fan-tasy (Tileset_Road), distinta de las avenidas de piedra. Con cruces señalizados.
+  if (suma >= 20) for (const [sx, sy, esp, nom] of [[428, 624, false, "m:letrero_1"], [1494, 624, true, "m:letrero_2"]] as const) o(nom, sx, sy, "residencial", { e: 0.9, espejo: esp });
+  // Arcos de distrito sobre el bulevar, donde entra al anillo de la ciudadela (no son portones del territorio: el único portón es el sur).
+  if (suma >= 24 && n("salon") >= 17) { o("m:arco_distrito", 656, 664, "plaza", { e: 0.62 }); o("m:arco_distrito", 1264, 664, "plaza", { e: 0.62 }); }
 
   // ---------------- Campamento fundacional ----------------
-  // Todo clan nuevo empieza con un campamento vivo; las casas lo van reemplazando a medida que el reino crece.
+  // Todo clan nuevo empieza con un campamento vivo en el centro de la ciudad; las casas lo van reemplazando a medida que el reino crece.
   if (suma < 14) {
     const carpas = suma < 5 ? 2 : suma < 9 ? 3 : 4;
-    const lugares: [string, number, number][] = [["k:tent_command", CX - 92, 330], ["k:tent_soldier", CX + 88, 336], ["k:tent_supply", CX - 70, 404], ["k:tent_soldier", CX + 72, 410]];
+    const lugares: [string, number, number][] = [["k:tent_command", CX - 92, 650], ["k:tent_soldier", CX + 88, 656], ["k:tent_supply", CX - 70, 724], ["k:tent_soldier", CX + 72, 730]];
     lugares.slice(0, carpas).forEach(([id, x, y]) => o(id, x, y, "plaza", { e: 1.5 }));
-    o("v:village-campfire", CX - 8, 356, "plaza", { anim: "fuego" });
-    o("a:stump", CX - 38, 366, "plaza"); o("a:stump", CX + 24, 370, "plaza"); o("a:log_pile", CX + 118, 366, "plaza");
-    o("a:notice_board", CX + 10, 308, "plaza"); o("a:barrel_water", CX - 124, 372, "plaza"); o("a:hay_bale", CX + 134, 420, "plaza"); o("a:woodpile", CX - 128, 430, "plaza");
-    if (suma >= 2) { o("a:crate", CX - 100, 440, "plaza"); o("a:sack_grain", CX + 100, 446, "plaza"); }
+    o("v:village-campfire", CX - 8, 676, "plaza", { anim: "fuego" });
+    o("a:stump", CX - 38, 686, "plaza"); o("a:stump", CX + 24, 690, "plaza"); o("a:log_pile", CX + 118, 686, "plaza");
+    o("a:notice_board", CX + 10, 628, "plaza"); o("a:barrel_water", CX - 124, 692, "plaza"); o("a:hay_bale", CX + 134, 740, "plaza"); o("a:woodpile", CX - 128, 750, "plaza");
+    if (suma >= 2) { o("a:crate", CX - 100, 760, "plaza"); o("a:sack_grain", CX + 100, 766, "plaza"); }
   }
 
   // ---------------- Castillo (Salón del trono) ----------------
+  // La ciudadela ocupa el centro geométrico y crece por etapas acumulativas: fogata, cabaña, casa mayor, torreón de piedra, recinto
+  // con torres y, por último, palacio-fortaleza con pabellones. Sin interiores: todo lo que se ve es fachada, patio y torres.
   const s = n("salon");
+  const KY = 716; // pie del torreón dentro del patio
+  /** Línea recta de módulos Pixor (muralla de la ciudadela): mismo criterio de paso que la muralla exterior. */
+  const lineaMuro = (ax: number, ay: number, bx: number, by: number, tam: 48 | 64, hueco?: [number, number]) => {
+    const vis = { 48: { w: 32, h: 40 }, 64: { w: 44, h: 54 } }[tam];
+    const vert = ax === bx;
+    const paso = vert ? vis.h * 0.72 : vis.w - 2;
+    const k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / paso));
+    for (let i = 0; i <= k; i++) {
+      const x = ax + ((bx - ax) * i) / k, y = ay + ((by - ay) * i) / k;
+      if (hueco && x > hueco[0] && x < hueco[1]) continue;
+      o(`x:castle-wall:${tam}:${vert ? "este" : "sur"}`, Math.round(x), Math.round(y + vis.h / 2), "castillo");
+    }
+  };
   if (s === 0) {
-    o("d:sv:campfire", CX, 250, "castillo", { e: 0.72 });
+    o("d:sv:campfire", CX, 656, "castillo", { e: 0.72 });
   } else if (s < 9) {
-    o(s >= 5 ? "v:village-cottage-a" : "v:village-cottage-b", CX, 240, "castillo");
-    o("d:sv:campfire", CX + 40, 250, "castillo", { e: 0.68 });
-    if (s >= 3) { o("v:village-lamppost-32", CX - 34, 248, "castillo"); o("v:village-lamppost-32", CX + 34, 248, "castillo"); }
+    o(s >= 5 ? "v:village-cottage-a" : "v:village-cottage-b", CX, 672, "castillo", { fn: "edificio_publico" });
+    o("d:sv:campfire", CX + 40, 682, "castillo", { e: 0.68 });
+    if (s >= 3) { o("v:village-lamppost-32", CX - 34, 680, "castillo"); o("v:village-lamppost-32", CX + 34, 680, "castillo"); }
   } else if (s < 17) {
-    o("v:village-tavern", CX, 244, "castillo");
-    o("bandera", CX + 40, 214, "castillo", { anim: "bandera" });
-    o("v:village-lamppost-32", CX - 42, 250, "castillo"); o("v:village-lamppost-32", CX + 42, 250, "castillo");
+    o("v:village-tavern", CX, 676, "castillo");
+    // Corral de la hospedería: una cerca baja con una sola entrada al sur delimita el solar de la futura ciudadela.
+    if (s >= 9) {
+      for (let x = CX - 108; x <= CX + 108; x += 24) { o("v:village-fence-section", x, 628, "castillo"); if (Math.abs(x - CX) > 30) o("v:village-fence-section", x, 748, "castillo"); }
+      for (let y = 652; y <= 724; y += 24) { o("v:village-fence-section", CX - 108, y, "castillo"); o("v:village-fence-section", CX + 108, y, "castillo"); }
+    }
+    o("bandera", CX + 40, 642, "castillo", { anim: "bandera" });
+    o("v:village-lamppost-32", CX - 42, 684, "castillo"); o("v:village-lamppost-32", CX + 42, 684, "castillo");
   } else {
-    // Torre del homenaje y, desde el 25, castillo con murallas interiores. Desde el 33, palacio imperial.
     const oscuro = s >= 33;
-    const castillo = s >= 25;
-    if (castillo) {
-      const ring = recinto([20, 6], [39, 14]).filter(([x, y]) => !(y === 14 && x >= 29 && x <= 30));
-      muros.push({ id: oscuro ? "muro_piedra_oscura" : "muro_piedra_clara", celdas: ring, d: "castillo" });
-      suelos.push({ id: "camino_losas", celdas: rect(21, 7, 38, 13) });
-      // Mole del torreón: un bloque macizo de sillería detrás de la fachada
-      muros.push({ id: oscuro ? "muro_piedra_oscura" : "muro_piedra_clara", celdas: rect(25, 7, 34, 10), d: "castillo" });
-      for (const [x, y, id] of [[20, 14, "round"], [39, 14, "round"], [20, 6, "round"], [39, 6, "round"]] as const) o(`p:torre_${id}_alta_tejado`, centro(x), px(y + 1) + 2, "castillo");
-      o(oscuro ? "p:torre_square_alta_tejado" : "p:torre_round_alta_tejado", CX, 150, "castillo", { e: 1.35 });
-      o("p:torre_square_alta_tejado", CX - 88, 196, "castillo");
-      o("p:torre_square_alta_tejado", CX + 88, 196, "castillo");
-      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 218, "castillo", { e: s >= 33 ? 2.1 : 1.8 });
-      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 248, "castillo"); // puerta interior
-      for (const dx of [-120, -60, 60, 120]) o("bandera", CX + dx, 186, "castillo", { anim: "bandera" });
-      o("antorcha", CX - 46, 236, "castillo", { anim: "antorcha" }); o("antorcha", CX + 42, 236, "castillo", { anim: "antorcha" });
-      if (oscuro) {
-        o("v:village-church", 392, 196, "castillo");
-        o("p:estatua_leon", CX - 64, 264, "castillo"); o("p:estatua_leon", CX + 64, 264, "castillo", { espejo: true });
+    const conRecinto = s >= 17;
+    const { x0, y0, x1, y1 } = CIUDADELA;
+    const jj = n("jardines");
+    // Patio de armas empedrado con adoquín; la losa tallada marca el eje ceremonial (torreón → entrada → plaza real).
+    // 4.1: el patio ya no es una plataforma de adoquín de lado a lado. Se pavimenta solo el eje procesional (portón → torre del homenaje),
+    // el patio de armas redondeado delante del torreón y una terraza ceremonial bajo el palacio; los costados quedan como jardines reales.
+    suelos.push({ id: "camino_adoquin", celdas: conRecinto ? rect(57, y0 + 1, 62, y1 - 1) : rect(55, 36, 64, 46) });
+    // 4.4: terraza del palacio y patio de armas en ladrillo de castle-02 (kit cenital de ladrillo rosado, píxel 1:1): otro material
+    // distinto del adoquín gris del eje procesional y de la plaza real, y con función (la terraza bajo el palacio, el patio de armas).
+    if (conRecinto && piedra) suelos.push({ id: "ladrillo_real", celdas: [...redondo(50, 40, 69, y1 - 1), ...redondo(54, 30, 65, 35)].filter(([x]) => x < 57 || x > 62) });
+    else if (conRecinto) suelos.push({ id: "camino_adoquin", celdas: [...redondo(50, 40, 69, y1 - 1), ...redondo(54, 30, 65, 35)] });
+    if (conRecinto) {
+      suelos.push({ id: "camino_losas", celdas: [...redondo(53, 34, 66, 46), ...rect(ENTRADA_CIUDADELA.x0, 47, ENTRADA_CIUDADELA.x1, ENTRADA_CIUDADELA.y)] });
+      // Primera muralla: el recinto de la ciudadela, con módulos Pixor y un único hueco hacia la plaza real.
+      const tam = oscuro ? 64 : 48;
+      const L = px(x0) + 8, R = px(x1 + 1) - 8, T = px(y0) + 8, Bt = px(y1 + 1) - 8;
+      lineaMuro(L, T, R, T, tam); lineaMuro(L, Bt, R, Bt, tam, [px(ENTRADA_CIUDADELA.x0), px(ENTRADA_CIUDADELA.x1 + 1)]);
+      lineaMuro(L, T, L, Bt, tam); lineaMuro(R, T, R, Bt, tam);
+      // Cuatro torres principales en las esquinas: cónicas de piedra; con el palacio-fortaleza (s ≥ 33) pasan a torres mayores.
+      // Cuatro torres, cuatro arquitecturas: cónica mayor (NO), torre de vigilancia de madera (NE), cónica menor (SO) y bastión cuadrado almenado (SE).
+      const esq: [number, number, string, number][] = oscuro
+        ? [[x0, y0, "x:castle-tower:128", 0.95], [x1, y0, "x:watchtower:112", 1.05], [x0, y1, "x:castle-tower:64", 1.5], [x1, y1, "x:castle-wall:96:sur", 1.25]]
+        : [[x0, y0, "x:castle-tower:64", 1.1], [x1, y0, "x:watchtower:64", 1.15], [x0, y1, "x:castle-tower:48", 1.4], [x1, y1, "x:castle-wall:96:sur", 1.0]];
+      for (const [cx, cy, id, e] of esq) o(id, centro(cx), px(cy) + (id.includes("wall") ? 34 : id.includes("112") ? 26 : 20), "castillo", { e });
+      // Entrada arquitectónica. Del recinto simple (17–20) a la puerta monumental con torres gemelas y arco (21+); con el palacio-fortaleza
+      // (33+) la puerta se flanquea con dos torreones Pixor. Antes de la puerta de piedra: dos torreones bajos con pilares y estandartes.
+      if (s >= 21) {
+        o("m:puerta_ciudadela", CX, px(y1) + 34, "castillo", { e: oscuro ? 0.78 : 0.68 });
+        if (oscuro) for (const sg of [-1, 1]) o("x:castle-tower:48", CX + sg * 104, px(y1) + 14, "castillo", { e: 1.3 });
+      } else {
+        o("x:castle-tower:48", px(ENTRADA_CIUDADELA.x0) - 8, px(y1) + 14, "castillo", { e: 1.1 });
+        o("x:castle-tower:48", px(ENTRADA_CIUDADELA.x1 + 1) + 8, px(y1) + 14, "castillo", { e: 1.1 });
       }
-      // Patio de honor: tarima, trono y columnas del pack CastleKingdom, visibles desde fuera.
-      if (s >= 25) {
-        o("k:throne_dais", CX, 302, "castillo", { e: 1.15 });
-        o("k:throne_royal", CX, 276, "castillo", { e: 1.05 });
-        o("k:pillar_marble", CX - 54, 302, "castillo", { e: 1.1 });
-        o("k:pillar_marble", CX + 54, 302, "castillo", { e: 1.1 });
-        o("k:wall_banner_royal", CX - 86, 260, "castillo");
-        o("k:wall_banner_royal", CX + 86, 260, "castillo");
-        o("k:chandelier_ring", CX, 258, "castillo", { e: 0.9 });
+      if (s >= 29) {
+        for (const dx of [-84, 84]) o("k:pillar_marble", CX + dx, px(y1) + 30, "castillo");
+        o("k:wall_banner_royal", CX - 84, px(y1) + 6, "castillo"); o("k:wall_banner_royal", CX + 84, px(y1) + 6, "castillo");
       }
-      if (s >= 33) {
-        o("k:great_fireplace", CX - 112, 300, "castillo", { e: 1.15 });
-        o("k:long_table", CX + 112, 300, "castillo", { e: 1.05 });
-        o("k:great_hall_bench", CX + 112, 324, "castillo");
-        o("k:chandelier_tiered", CX + 112, 264, "castillo", { e: 1.05 });
-        o("k:shuttered_window", CX - 120, 220, "castillo");
+      // Torre de vigilancia sobre el muro norte (techo de madera: otra silueta distinta a las torres cónicas y al torreón).
+      if (s >= 29) o("x:watchtower:64", CX, T + 22, "castillo", { e: 1.05 });
+      // Banderas del muro norte y fuentes de luz del patio.
+      if (s >= 25) for (const dx of [-96, 96]) o("k:wall_banner_royal", CX + dx, T + 26, "castillo");
+      // Patio de armas: filas de estandartes y pilares a los lados del eje, sin invadir el eje ceremonial.
+      if (s >= 27) for (const dx of [-62, 62]) for (const y of [740, 776]) o("k:pillar_marble", CX + dx, y, "castillo");
+      if (s >= 31) { o("k:war_drum", CX - 118, 780, "castillo", { e: 1.2 }); o("k:war_drum", CX + 118, 780, "castillo", { e: 1.2, espejo: true }); }
+    }
+    // Torreón del homenaje: dominante; sus dos torres laterales completan la silueta (cuatro torres con las de esquina).
+    if (s >= 33) {
+      o("x:keep:128", CX, KY, "castillo", { e: 1.95 });
+      for (const dx of [-146, 146]) o("x:castle-tower:64", CX + dx, KY - 4, "castillo", { e: 1.45 });
+      // 4.2: alas del palacio. Dos cuerpos de torreón (keep:64) más bajos a cada lado del torreón mayor, unidos a él por un lienzo almenado:
+      // la silueta crece en anchura y en escalones de altura en lugar de ser un solo bloque en medio de un patio.
+      for (const sg of [-1, 1]) {
+        o("x:keep:64", CX + sg * 214, KY - 34, "castillo", { e: 1.5 });
+        for (const dx of [150, 174]) o("x:castle-wall:48:sur", CX + sg * dx + (sg > 0 ? 12 : -12), KY - 26, "castillo", { e: 0.95 });
       }
+    } else if (s >= 25) {
+      o("x:keep:128", CX, KY, "castillo", { e: 1.45 });
+      for (const dx of [-108, 108]) o("x:castle-tower:64", CX + dx, KY - 4, "castillo", { e: 1.2 });
     } else {
-      suelos.push({ id: "camino_adoquin", celdas: rect(25, 9, 34, 14) });
-      o("p:casa_guardia", CX, 228, "castillo", { e: 1.25 });
-      o("p:torre_square_alta_tejado", CX - 74, 236, "castillo");
-      o("p:torre_square_alta_tejado", CX + 74, 236, "castillo");
-      o("bandera", CX - 30, 160, "castillo", { anim: "bandera" }); o("bandera", CX + 26, 160, "castillo", { anim: "bandera" });
-      o("v:village-lamppost-32", CX - 42, 256, "castillo"); o("v:village-lamppost-32", CX + 42, 256, "castillo");
+      o("x:keep:64", CX, KY, "castillo", { e: 2 });
+      o("x:castle-tower:48", CX - 84, KY + 4, "castillo", { e: 1.15 }); o("x:castle-tower:48", CX + 84, KY + 4, "castillo", { e: 1.15 });
     }
+    // Jardines reales. Patio del palacio (norte del recinto): estanque con brocal, setos, flores y estatuas entre dos edificios anexos distintos
+    // (cancillería y sala del consejo con escalinata). Patio de armas (sur): parterres a los lados del torreón. Prados del anillo: jardín geométrico.
+    if (conRecinto && s >= 25) {
+      o("m:casa_hay_4", CX - 176, 548, "castillo", { e: 0.52, fn: "edificio_publico" });
+      o("m:casa_hay_3", CX + 168, 548, "castillo", { e: 0.46, fn: "edificio_publico" });
+      for (const sg of [-1, 1]) o("x:knight-statue:48", CX + sg * 64, 552, "castillo", { e: 1, espejo: sg > 0 });
+      // Muros interiores: separan el patio del palacio del patio de armas, con el torreón en medio.
+      lineaMuro(px(x0) + 8, 572, CX - 172, 572, 48); lineaMuro(CX + 172, 572, px(x1 + 1) - 8, 572, 48);
+    }
+    if (conRecinto && jj >= 9) {
+      suelos.push({ id: "camino_losas", celdas: rect(56, 29, 63, 32) });
+      suelos.push({ id: "agua_hay", celdas: rect(57, 30, 62, 31) });
+      [-96, -64, 64, 96].forEach((dx, k) => o(`m:arbusto_${[5, 7, 1, 3][k]}`, CX + dx, 528 + (k % 2) * 6, "castillo", { e: 0.9 }));
+    }
+    if (conRecinto && jj >= 13) for (const sg of [-1, 1]) { o("m:flores_rojas_a", CX + sg * 40, 520, "castillo"); o("m:flores_blancas_b", CX + sg * 118, 520, "castillo"); o("m:estandarte_purpura", CX + sg * 128, 556, "castillo", { e: 0.8 }); }
+    // Estanque ornamental (agua de Fan-tasy) con brocal de losas en cada prado del anillo vial.
+    if (jj >= 15) for (const [ox, oy] of [[43, 33], [75, 38]]) {
+      suelos.push({ id: "camino_losas", celdas: rect(ox - 1, oy - 1, ox + 2, oy + 4) });
+      suelos.push({ id: "agua_hay", celdas: rect(ox, oy, ox + 1, oy + 3) });
+      o("m:banco_1", px(ox) - 2, px(oy + 5) + 2, "plaza", { e: 1.2 });
+    }
+    // Parterres del patio de armas (a los lados del torreón) y jardín geométrico de los prados exteriores (distintos a cada lado).
+    for (const sg of [-1, 1]) {
+      if (jj >= 5) for (const y of jj >= 21 ? [592, 616, 640, 664, 688, 712, 736, 760] : [600, 640, 680, 720]) o("v:village-flower-bed", CX + sg * 200, y, "plaza");
+      if (jj >= 13) for (const y of [560, 784]) o("p:jardinera_topiario", CX + sg * 200, y, "plaza");
+      if (jj >= 21) for (const y of [604, 700]) o("v:village-lamppost-32", CX + sg * 176, y, "plaza");
+      if (jj >= 29) { o("v:village-oak-tree", CX + sg * 200, 540 + (sg > 0 ? 8 : 0), "plaza"); o("v:village-oak-tree", CX + sg * 200, 786, "plaza"); }
+      if (jj >= 36) o("k:statue_queen", CX + sg * 200, 806, "plaza");
+    }
+    if (jj >= 9) {
+      // Oeste: hileras de parterres con banco al sur; este: setos en cruz y una fuente de piedra: cada lado con su composición.
+      for (const y of [612, 644, 676, 708]) o("v:village-flower-bed", 704, y, "plaza");
+      o("m:banco_1", 704, 770, "plaza", { e: 1.2 });
+      if (jj >= 17) o("m:farola_hay", 704, 590, "plaza", { e: 0.7 });
+      for (const [k, y] of [[0, 560], [1, 600], [2, 640], [3, 680]] as const) o(`m:arbusto_${[2, 4, 6, 7][k]}`, 1216, y, "plaza", { e: 0.9 });
+      if (jj >= 17) { o("m:farola_hay", 1216, 740, "plaza", { e: 0.7 }); o("m:banco_1", 1216, 784, "plaza", { e: 1.2, espejo: true }); }
+      if (jj >= 25) for (const y of [600, 640, 680]) o("m:flores_blancas_c", 1196, y, "plaza");
+    }
+    // Banderas colgantes del clan flanqueando la escalinata de la ciudadela (heráldica 5.0).
+    o("h:colgante", CX - 98, KY - 58, "castillo"); o("h:colgante", CX + 98, KY - 58, "castillo");
+    if (conRecinto) {
+      o("antorcha", CX - 34, KY + 22, "castillo", { anim: "antorcha" }); o("antorcha", CX + 34, KY + 22, "castillo", { anim: "antorcha" });
+    } else {
+      for (const dx of [-30, 26]) o("bandera", CX + dx, KY - 92, "castillo", { anim: "bandera" });
+    }
+    if (oscuro) { o("p:estatua_leon", CX - 70, 784, "castillo"); o("p:estatua_leon", CX + 70, 784, "castillo", { espejo: true }); }
   }
 
-  // ---------------- Plaza (Jardines) ----------------
+  // ---------------- Plaza real (Jardines) ----------------
+  // Delante de la entrada de la ciudadela, entre el anillo de calles y la avenida del portón. Fuente al centro, estatuas con moderación.
   const j = n("jardines");
-  if (j >= 9) o("k:castle_fountain", CX, 370, "plaza", { anim: "fuente", e: 1.1 });
-  else if (j >= 1) o("k:royal_well", CX, 368, "plaza");
-  if (j >= 9) {
-    for (const [x, y] of [[408, 344], [552, 344], [408, 412], [552, 412]] as const) {
-      o("k:planter_topiary", x, y, "plaza", { e: 1.5 });
-    }
-    o("k:statue_knight", 392, 380, "plaza");
-    o("k:statue_lion", 568, 380, "plaza");
-  }
+  if (j >= 9) o("k:castle_fountain", CX, 902, "plaza", { anim: "fuente", e: 1.1 });
+  else if (j >= 1) o("k:royal_well", CX, 898, "plaza");
+  if (j >= 9) for (const dx of [-120, 120]) o("k:planter_topiary", CX + dx, 880, "plaza", { e: 1.5 });
   if (j >= 25) {
-    o("k:statue_queen", 480, 426, "plaza");
-    for (const [x, y] of [[432, 430], [528, 430], [432, 338], [528, 338]] as const) {
-      o("k:planter_flowers", x, y, "plaza", { e: 1.5 });
-    }
+    o("k:statue_queen", CX, 952, "plaza");
+    for (const dx of [-150, 150]) o("k:planter_flowers", CX + dx, 872, "plaza", { e: 1.5 });
   }
-  if (j >= 3) for (const [x, y] of [[424, 330], [536, 330], [424, 406], [536, 406]]) o("v:village-flower-bed", x, y, "plaza");
-  if (j >= 5) for (const x of [416, 544]) { o("v:village-lamppost-32", x, 352, "plaza"); }
-  if (j >= 17) { o("v:village-bench", 440, 388, "plaza"); o("v:village-bench", 520, 388, "plaza"); o("p:estatua_caballero", 424, 368, "plaza"); o("p:estatua_caballero", 536, 368, "plaza", { espejo: true }); }
+  if (j >= 13) for (const dx of [-200, 200]) o("k:lantern_post", CX + dx, 930, "plaza");
+  if (j >= 21 && n("salon") >= 25) for (const dx of [-84, 84]) { o("k:brazier_royal", CX + dx, KY + 34, "castillo"); o("k:torch_halo", CX + dx, KY + 14, "castillo"); }
+  if (j >= 3) for (const dx of [-62, 62]) o("v:village-flower-bed", CX + dx, 914, "plaza");
+  if (j >= 5) for (const dx of [-170, 170]) o("m:farola_hay", CX + dx, 904, "plaza", { e: 0.8 });
+  // Una sola estatua de caballero Pixor en la plaza principal (las demás son de otro pack y más pequeñas).
+  if (j >= 17) { o("m:banco_1", CX - 100, 954, "plaza", { e: 1.2 }); o("m:banco_1", CX + 100, 954, "plaza", { e: 1.2, espejo: true }); o("x:knight-statue:96", CX - 240, 944, "plaza", { e: 0.7 }); }
   if (suma >= 14) {
-    o("b:well", CX, 374, "plaza", { e: 0.72 });
-    o("d:sv:bench", 424, 398, "plaza", { e: 0.62 });
-    o("d:sv:notice_board", 536, 396, "plaza", { e: 0.62 });
-    o("d:sv:flower_pot_red", 400, 396, "plaza", { e: 0.78 });
-    o("d:sv:flower_pot_yellow", 560, 396, "plaza", { e: 0.78 });
+    o("d:sv:notice_board", CX + 250, 940, "plaza", { e: 0.62 });
+    o("d:sv:flower_pot_red", CX - 200, 884, "plaza", { e: 0.78 });
+    o("d:sv:flower_pot_yellow", CX + 200, 884, "plaza", { e: 0.78 });
   }
-  if (suma >= 22) {
-    o("d:sv:rose_arch", 480, 430, "plaza", { e: 0.72 });
-    o("d:sv:birdhouse", 408, 326, "plaza", { e: 0.72 });
-    o("d:sv:beehive", 552, 326, "plaza", { e: 0.76 });
+  // Plaza ceremonial: pilares y estandartes sobre el borde norte de la plaza, jardineras en hilera y un monumento al sur.
+  if (s >= 25) {
+    for (const dx of [-250, -170, 170, 250]) o("k:pillar_marble", CX + dx, 842, "plaza");
+    for (const dx of [-210, 210]) o("k:wall_banner_royal", CX + dx, 826, "plaza");
   }
-  // Jardines del distrito cultural y del castillo
-  if (j >= 9) for (const [x, y] of [[664, 248], [664, 216], [664, 184]]) o("v:village-bush", x, y, "cultural");
-  if (j >= 25 && s >= 25) for (const [x, y] of [[360, 130], [360, 170], [600, 130], [600, 170]]) { o("p:jardinera_topiario", x, y, "castillo"); o("p:jardinera_flores", x + 18, y, "castillo"); }
-  if (j >= 33) for (const [x, y] of [[416, 440], [544, 440], [416, 480], [544, 480]]) o("v:village-oak-tree", x, y, "plaza");
+  if (j >= 20) for (const dx of [-250, 250]) { o("p:jardinera_topiario", CX + dx, 944, "plaza"); }
+  // Pendones plateados (castle-01) en los postes de la plaza ceremonial.
+  if (s >= 21) for (const dx of [-290, -118, 118, 290]) o("m:pendon_plata", CX + dx, 850, "plaza", { e: 0.5 });
 
-  // ---------------- Distrito cultural (Biblioteca) ----------------
+  // ---------------- Distrito cultural (norte): biblioteca, jardines geométricos y plaza de monumentos ----------------
+  // Ocupa el hueco entre el anillo norte y la muralla: la biblioteca al fondo, una plaza con losas delante y un parterre a cada lado.
   const b = n("biblioteca");
   if (b >= 1) {
-    if (b >= 9) o("v:village-church", 720, 220, "cultural", { e: b >= 25 ? 1.25 : 1 }); else o("v:village-cottage-a", 720, 214, "cultural");
-    if (b >= 5) { o("v:village-sign", 680, 220, "cultural"); o("v:village-lamppost-32", 756, 222, "cultural"); }
+    // La plaza cultural crece con la biblioteca: una explanada pequeña al principio y la plaza de losas completa con la iglesia.
+    suelos.push({ id: "camino_losas", celdas: b >= 9 ? rect(50, 20, 69, 24) : rect(57, 21, 62, 23) });
+    suelos.push({ id: "camino_adoquin", celdas: rect(58, 25, 61, 26) });
+    if (b >= 9) o("v:village-church", CX, 326, "cultural", { e: b >= 25 ? 1.25 : 1 }); else o("v:village-cottage-a", CX, 322, "cultural", { fn: "edificio_publico" });
+    if (b >= 5) { o("v:village-sign", CX - 70, 372, "cultural"); o("v:village-lamppost-32", CX - 96, 380, "cultural"); o("v:village-lamppost-32", CX + 96, 380, "cultural"); }
+    if (b >= 13) for (const dx of [-48, 48]) o("k:pillar_marble", CX + dx, 392, "cultural");
+    // Edificios administrativos a los lados de la plaza: cancillería (oeste) y tribunal con escalinata (este), distintos entre sí.
+    if (b >= 21) { o("m:casa_hay_4", CX - 262, 346, "cultural", { e: 0.56, fn: "edificio_publico" }); o("m:casa_hay_3", CX + 262, 350, "cultural", { e: 0.44, fn: "edificio_publico" }); o("m:tablon", CX - 214, 392, "cultural", { e: 0.8 }); }
+    // Estandartes púrpura de la biblioteca y setos bajos que cierran la plaza por el oeste y el este.
+    if (b >= 9) for (const dx of [-132, 132]) o("m:estandarte_purpura", CX + dx, 400, "cultural", { e: 0.9 });
+    if (b >= 21) for (const sg of [-1, 1]) [0, 1, 2].forEach((k) => o(`m:arbusto_${[5, 7, 1][k]}`, CX + sg * (236 + k * 26), 330 + (k % 2) * 8, "cultural", { e: 0.9 }));
     if (b >= 17) {
-      o("v:village-bench", 720, 250, "cultural");
-      o("k:bookshelf_1", 680, 264, "cultural");
-      o("k:bookshelf_2", 760, 264, "cultural");
-      o("k:planter_herbs", 680, 286, "cultural");
-      o("k:war_map_table", 720, 278, "cultural");
-      o("k:library_globe", 780, 284, "cultural");
+      for (const sg of [-1, 1]) {
+        o("k:bookshelf_1", CX + sg * 112, 340, "cultural");
+        o("k:planter_herbs", CX + sg * 140, 364, "cultural");
+        // Parterres: tres hileras de flores animadas de Fan-tasy (rojas y blancas alternadas según el puesto, sin azar).
+        [300, 336, 372].forEach((y, k) => o(elegir(["m:flores_rojas_a", "m:flores_blancas_b", "m:flores_rojas_c", "m:flores_blancas_a"], CX + sg * 176, y, k), CX + sg * 176, y, "cultural", { e: 1 }));
+        o("m:planta", CX + sg * 128, 372, "cultural", { e: 1.2 });
+        for (const y of [300, 372]) o("p:jardinera_topiario", CX + sg * 212, y, "cultural");
+        o("m:banco_1", CX + sg * 176, 404, "cultural", { e: 1.2, espejo: sg > 0 });
+      }
+      o("k:library_globe", CX, 384, "cultural");
     }
-    if (b >= 25) { o("p:estatua_reina", 784, 250, "cultural"); o("v:village-shop", 784, 214, "cultural"); }
+    if (b >= 25) {
+      o("p:estatua_reina", CX - 140, 392, "cultural"); o("p:estatua_reina", CX + 140, 392, "cultural", { espejo: true });
+      for (const sg of [-1, 1]) { o("k:war_map_table", CX + sg * 112, 380, "cultural"); }
+    }
+    if (b >= 33) { o("k:castle_fountain", CX, 394, "cultural", { anim: "fuente", e: 0.8 }); for (const sg of [-1, 1]) o("v:village-shop", CX + sg * 190, 326, "cultural", { fn: "edificio_publico" }); }
   }
 
-  // ---------------- Mercado y talleres (Almacén) ----------------
+  // ---------------- Distrito comercial (oeste): mercado, tiendas y almacenes ----------------
+  // Plaza empedrada a ambos lados del bulevar: dos filas de puestos con la calle en medio, tiendas y almacenes detrás, carretas y
+  // un pozo en una plazoleta central. Los comerciantes trabajan aquí.
   const al = n("almacen");
-  if (al >= 1) { o("v:village-crate-32", 216, 420, "mercado"); o("v:village-cart", 256, 424, "mercado"); }
-  if (al >= 3) { o("v:village-market-stall", 200, 400, "mercado"); o("v:village-haystack", 296, 420, "mercado"); }
-  if (al >= 5) o("v:village-market-stall", 256, 400, "mercado");
-  if (al >= 9) { o("v:village-shop", 376, 420, "mercado"); o("v:village-market-stall", 200, 460, "mercado"); }
-  if (al >= 17) { o("v:village-tavern", 256, 472, "mercado"); o("v:village-market-stall", 376, 520, "mercado"); for (const x of [176, 192]) o("v:village-barrel", x, 476, "mercado"); }
-  if (al >= 25) { o("v:village-market-stall", 312, 520, "mercado"); o("v:village-market-stall", 248, 520, "mercado"); o("v:village-crate-32", 296, 470, "mercado"); }
+  // 4.2: el mercado se organiza en bandas con pasillos anchos y sin solapes: tiendas permanentes al fondo (y=528), fila norte de puestos
+  // (y=606), pasillo comercial con letrero y faroles (y≈650–680), fila sur de puestos (y=704), plazoleta de descanso con pozo y bancos
+  // (y≈750) y, abajo, tienda, taberna y zona de carga. Cada puesto deja un metro de paso a cada lado (72 px de paso para un puesto de ~52 px).
   if (suma >= 18) {
-    suelos.push({ id: "camino_adoquin", celdas: rect(16, 27, 24, 30) });
-    o("b:market_stall_bread", 288, 484, "mercado", { e: 0.48 });
-    o("b:market_stall_fruit", 368, 484, "mercado", { e: 0.48 });
-    o("d:sv:cart", 248, 492, "mercado", { e: 0.58 });
-    o("d:sv:barrel_apples", 328, 500, "mercado", { e: 0.72 });
-    o("d:sv:sack_grain", 400, 500, "mercado", { e: 0.7 });
-    o("d:sv:signpost", 248, 464, "mercado", { e: 0.68 });
-    o("b:market_stall_green", 448, 484, "mercado", { e: 0.46 });
-    o("d:sv:flag_banner", 272, 450, "mercado", { e: 0.48 });
-    o("d:sv:lamp_post", 408, 454, "mercado", { e: 0.66 });
-    o("d:sv:lamp_post", 456, 454, "mercado", { e: 0.66 });
+    suelos.push({ id: piedra ? "camino_ladrillo" : "camino_adoquin", celdas: [...redondo(25, 34, 38, 48), ...rect(26, 50, 38, 51)] });
+    const norte: [string, number][] = [["b:market_stall_bread", 440], ["b:market_stall_fruit", 512], ["b:market_stall_green", 584]];
+    // La fila sur rota de modelo según el nivel del almacén: el mismo mercado no se repite etapa tras etapa.
+    const modelosSur = ["m:puesto_3", "m:puesto_2", "m:puesto_1"];
+    const rot = Math.floor(al / 11) % 3;
+    const sur: [string, number][] = [440, 512, 584].map((x, i) => [modelosSur[(i + rot) % 3], x]);
+    const cuantos = Math.min(norte.length, 3 + Math.floor((suma - 18) / 14));
+    const puesto = (id: string, x: number, y: number, i: number) => {
+      o(id, x, y, "mercado", { e: id.startsWith("m:") ? 0.33 : 0.48 });
+      // Un solo bulto de mercancía por puesto, a su derecha y sin tocar al vecino.
+      o(elegir(["m:cesta", "m:saco", "m:barril"], x, y, i), x + 26, y + 8, "mercado", { e: 1 });
+    };
+    norte.slice(0, cuantos).forEach(([id, x], i) => puesto(id, x, 606, i));
+    if (suma >= 30) sur.slice(0, Math.min(sur.length, 2 + Math.floor((suma - 30) / 18))).forEach(([id, x], i) => puesto(id, x, 704, i + 7));
+    o("m:letrero_1", 512, 640, "mercado", { e: 1 });
+    o("m:farola_hay", 424, 654, "mercado", { e: 0.7 }); o("m:farola_hay", 604, 654, "mercado", { e: 0.7 });
   }
+  // Plazoleta de descanso con su pozo, bancos y una mesa (un pozo por plaza).
+  if (suma >= 14) pon("plazaConPozo", 512, 752, "mercado");
+  if (al >= 9) o("m:mesa", 512, 778, "mercado", { e: 0.5 });
+  // Tiendas permanentes al fondo y taberna, siempre en su propia banda.
+  if (al >= 9) o("v:village-shop", 440, 530, "mercado");
+  if (al >= 13) o("v:village-shop", 512, 530, "mercado");
+  if (al >= 17) pon("taberna", 588, 532, "mercado", 2);
+  // Almacén y zona de carga al sur (carreta, cajas, barriles), separados de la plazoleta.
+  if (al >= 1) o("v:village-cart", 598, 800, "mercado");
+  if (al >= 7) { o("m:caja_grande", 560, 806, "mercado"); o("m:caja_media", 540, 808, "mercado"); }
+  if (al >= 17) { o("m:barril", 574, 812, "mercado"); o("m:saco", 620, 812, "mercado"); }
+  if (al >= 21) o("v:village-shop", 440, 806, "mercado");
+  if (al >= 33) pon("taberna", 490, 812, "mercado", 3);
+  // Posada de la plaza (taberna 015): junto a la plaza real, fuera de ella, para los viajeros que llegan por el portón.
+  if (suma >= 30) pon("taberna", 604, 950, "mercado", 1);
 
-  // ---------------- Distrito militar (Cuartel, Herrería, Establos) ----------------
+  // ---------------- Distrito industrial (este): herrería, talleres, depósitos y molino ----------------
+  // Patio de trabajo de tierra batida junto al bulevar este. El cuartel y su patio de armas están al sureste, junto al acceso sur.
   const cu = n("cuartel"), he = n("herreria"), es = n("establos");
-  if (cu >= 5) {
-    suelos.push({ id: "tierra", celdas: rect(43, 23, 48, 27) });
-    for (const x of [704, 736, 768]) o("v:village-fence-section", x + 8, 446, "militar");
-    o("v:village-scarecrow", 728, 420, "militar"); o("v:village-campfire", 776, 412, "militar", { anim: "fuego" });
-  }
-  if (cu >= 17) {
-    o("k:tent_command", 660, 418, "militar");
-    o("k:tent_soldier", 720, 408, "militar");
-    o("k:tent_supply", 768, 454, "militar");
-    o("k:war_drum", 688, 474, "militar", { e: 1.5 });
-  }
-  if (cu >= 1) o(cu >= 25 ? "p:casa_guardia_oscura" : cu >= 9 ? "p:casa_guardia" : "v:village-cottage-b", 608, 430, "militar");
-  if (cu >= 17) { o(cu >= 25 ? "p:casa_guardia_oscura" : "p:casa_guardia", 608, 520, "militar"); o("bandera", 650, 400, "militar", { anim: "bandera" }); }
-  if (he >= 1) o("v:village-blacksmith", 696, 524, "militar");
-  if (he >= 3) o("v:village-crate-32", 668, 526, "militar");
-  if (he >= 5) { o("v:village-barrel", 724, 526, "militar"); o("antorcha", 716, 500, "militar", { anim: "antorcha" }); }
-  if (he >= 9) o("v:village-shop", 660, 470, "militar");
-  if (es >= 1) o("v:village-stable", 784, 524, "militar");
-  if (es >= 3) o("v:village-haystack", 808, 490, "militar");
-  if (es >= 5) o("v:village-cart", 752, 492, "militar");
-  if (es >= 9) { o("p:barandal_caballos", 776, 470, "militar"); }
-  if (es >= 17) o("v:village-stable", 784, 470, "militar");
-  if (es >= 25) {
-    o("k:hitching_rail", 780, 506, "militar", { e: 1.25 });
-    o("k:tournament_bunting", 480, 576, "campo", { e: 1.5 });
-    o("k:tournament_podium", 480, 574, "campo");
-    o("k:trophy_cup", 432, 560, "campo");
-    o("k:trophy_shield", 528, 560, "campo");
-  }
+  // Patios de trabajo con esquinas recortadas (no rectángulos planos): tierra batida en el borde y, desde la herrería 5, losa de piedra
+  // en el centro donde se mueve la carga; el patio sur queda abierto hacia el establo.
+  if (he >= 1) suelos.push({ id: "tierra", celdas: [...redondo(82, 33, 94, 38), ...redondo(82, 42, 94, 49)] });
+  if (he >= 5 && piedra) suelos.push({ id: "camino_adoquin", celdas: [...rect(84, 34, 91, 37), ...rect(84, 43, 90, 48)] });
+  // La herrería de aldea es la fragua del taller; desde el nivel 9 se le suma la forja mayor de madera y teja oscura (mediev) con su hogar.
+  if (he >= 1) o("v:village-blacksmith", 1408, 746, "taller");
+  if (he >= 9) pon("herreria", 1384, 800, "taller");
+  if (he >= 3) { o("m:caja_grande", 1398, 804, "taller"); o("m:caja_media", 1420, 808, "taller"); o("d:sv:woodpile", 1330, 560, "taller", { e: 0.62 }); o("m:tocon", 1346, 580, "taller", { e: 0.9 }); }
+  if (he >= 5) { o("m:barril", 1470, 786, "taller"); o("m:saco", 1486, 792, "taller"); o("antorcha", 1440, 706, "taller", { anim: "antorcha" }); }
+  if (he >= 7) { o("d:sv:log_pile", 1380, 586, "taller", { e: 0.7 }); o("m:tocon", 1400, 590, "taller", { e: 0.9 }); o("d:sv:barrel_rack", 1516, 584, "taller", { e: 0.68 }); }
+  // Cobertizos del complejo (leñera, depósito de metal, taller auxiliar): el mismo sprite de tienda, declarado como taller y no como comercio.
+  if (he >= 9) o("v:village-shop", 1350, 716, "taller", { fn: "taller" });
+  if (he >= 13) { o("v:village-shop", 1350, 566, "taller", { fn: "taller" }); o("d:sv:cart", 1420, 600, "taller", { e: 0.6 }); }
+  if (he >= 17) o("v:village-shop", 1476, 722, "taller", { fn: "taller" });
+  if (he >= 21) { o("v:village-shop", 1470, 560, "taller", { fn: "taller" }); o("k:brazier_bowl", 1410, 780, "taller"); }
+  // 6.0: el molino ya no está en la herrería (es del distrito agrícola, entre campos de trigo). El depósito de metal ocupa su lugar.
+  if (he >= 25) { o("m:caja_grande", 1440, 534, "taller"); o("m:barril", 1462, 540, "taller"); o("d:sv:barrel_rack", 1490, 546, "taller", { e: 0.68 }); }
+  if (he >= 29) { o("d:sv:water_trough", 1392, 800, "taller", { e: 0.7 }); o("v:village-crate-32", 1496, 640, "taller"); }
+  // Establos junto a la muralla este: distrito ecuestre propio, separado de la herrería.
+  if (es >= 1) o("v:village-stable", 1580, 762, "ecuestre");
+  if (es >= 3) { o("m:heno", 1544, 790, "ecuestre"); o("m:heno", 1566, 794, "ecuestre"); }
+  if (es >= 5) o("m:abrevadero", 1556, 742, "ecuestre");
+  if (es >= 9) o("p:barandal_caballos", 1590, 700, "ecuestre");
+  if (es >= 25) { o("k:hitching_rail", 1548, 700, "ecuestre", { e: 1.2 }); }
+  // Caballerizas y campo de torneo (10_Tournament_Horses): caballos con distinto pelaje, valla de justa, blancos de arquería y pabellón.
+  if (es >= 5) o("j:horse:black:left", 1606, 722, "ecuestre");
+  if (es >= 9) o("j:horse:grey:left", 1536, 752, "ecuestre");
+  if (es >= 11) o("j:horse:white:down", 1630, 772, "ecuestre");
+  if (es >= 13) { for (let x = 1520; x <= 1584; x += 16) o("k:tilt_barrier", x, 832, "ecuestre"); for (const x of [1504, 1600]) o("k:tilt_end_post", x, 832, "ecuestre"); }
+  // Los escudos de los jinetes cuelgan de la valla de justa: el escudo del clan, compuesto campo -> emblema -> marco.
+  if (es >= 17) for (const x of [1536, 1572]) o("h:escudo", x, 836, "ecuestre");
+  if (es >= 17) for (const y of [798, 818]) o("k:archery_target", 1614, y, "ecuestre");
+  if (es >= 21) o("k:quintain", 1530, 812, "ecuestre");
+  if (es >= 25) o("j:horse:chestnut:right", 1532, 790, "ecuestre");
+  if (es >= 29) o("k:pavilion", 1556, 868, "ecuestre");
+  if (es >= 33) o("j:armoured:idle", 1584, 852, "ecuestre");
+  if (es >= 37) { o("h:gallardete", 1520, 858, "ecuestre"); o("k:trophy_cup", 1508, 904, "ecuestre", { e: 0.6 }); }
 
+  // ---------------- Acceso sur: cuartel, patio de armas y casas de la guardia ----------------
+  if (cu >= 5) {
+    suelos.push({ id: "tierra", celdas: redondo(84, 54, 92, 57) });
+    for (const x of [1330, 1354, 1378, 1402, 1426, 1450]) o("v:village-fence-section", x, 922, "militar");
+    o("v:village-scarecrow", 1400, 896, "militar", { fn: "maniqui" });
+    o("m:fogata_anim", 1392, 922, "militar", { e: 1 });
+    o("m:caja_media", 1330, 904, "militar"); o("m:saco", 1346, 908, "militar");
+  }
+  if (cu >= 1) o(cu >= 9 ? "k:tent_command" : "v:village-cottage-b", 1360, 884, "militar", cu >= 9 ? { e: 1.2 } : {});
+  if (cu >= 13) o("k:tent_soldier", 1330, 856, "militar", { e: 1 });
+  if (cu >= 17) { o(cu >= 25 ? "k:tent_command" : "k:tent_soldier", 1450, 880, "militar", { e: cu >= 25 ? 1.1 : 1 }); o("bandera", 1318, 852, "militar", { anim: "bandera" }); o("k:war_drum", 1440, 912, "militar", { e: 1.3 }); }
+  if (cu >= 5) o("m:tablon", 1316, 936, "militar", { e: 0.8 });
+  if (cu >= 9) { o("m:mesa", 1430, 930, "militar", { e: 0.55 }); o("m:banco_3", 1416, 936, "militar"); }
+  // (Los vigías son parte de la muralla: ninguna torre de guardia suelta dentro de la ciudad.)
+  // Arsenal exterior (09_Siege): progresivo y funcional. Empalizada y caballos de frisa cierran el patio; los mantelete, la balista, la catapulta,
+  // el ariete, la torre de asedio y el trabuquete son máquinas de ENTRENAMIENTO y de defensa (sin daños de asedio ni escombros: la capital no está sitiada).
+  if (cu >= 21) {
+    const hayPuerta = cu >= 33;
+    for (let x = 1316; x <= 1428; x += 16) if (!(hayPuerta && x >= 1372 && x <= 1396)) o("k:palisade_wall", x, 948, "militar");
+    for (const x of [1308, 1436]) o("k:palisade_post", x, 948, "militar");
+    if (hayPuerta) o("k:palisade_gate", 1388, 948, "militar");
+    o("k:cheval_de_frise", 1470, 932, "militar");
+    for (const x of [1340, 1440]) o("k:mantlet", x, 938, "militar");
+  }
+  if (cu >= 25) { o("k:ballista", 1488, 910, "militar"); o("k:catapult", 1500, 872, "militar"); }
+  if (cu >= 29) { o("k:battering_ram", 1370, 830, "militar"); for (const y of [900, 912]) o("k:siege_ladder", 1304, y, "militar"); }
+  if (cu >= 33) o("k:trebuchet", 1440, 836, "militar");
+  if (cu >= 37) o("k:siege_tower", 1314, 836, "militar");
+  if (cu >= 33) { o("m:taberna_4", 1480, 868, "militar", { e: 0.34 }); o("p:barandal_caballos", 1400, 842, "militar"); }
+
+  // ---------------- Instalaciones productivas: graneros y huertos (servicios y espacio de expansión) ----------------
+  // Los molinos y los silos están dentro de los distritos productivos: el sector norte pertenece al distrito cultural.
   if (suma >= 24) {
-    suelos.push({ id: "cultivo", celdas: rect(20, 27, 26, 30) });
-    const cultivos = ["wheat", "carrot", "pumpkin", "cabbage", "tomato", "corn", "sunflower"] as const;
-    for (let i = 0; i < cultivos.length; i++) {
-      const x = 328 + i * 12, y = i % 2 ? 468 : 448;
-      o(`d:sv:${cultivos[i]}_stage2`, x, y, "campo", { e: 0.7 });
-    }
-    for (const x of [320, 352, 384, 416]) o("d:sv:fence_h", x, 496, "campo", { e: 0.72 });
-    o("d:sv:scarecrow", 416, 462, "campo", { e: 0.58 });
-    o("d:sv:wheelbarrow", 304, 484, "campo", { e: 0.62 });
-    o("d:sv:woodpile", 432, 490, "campo", { e: 0.68 });
+    o("d:sv:sack_grain", 360, 560, "mercado"); o("d:sv:sack_grain", 380, 576, "mercado");
   }
 
   // ---------------- Viviendas (densidad según el nivel total) ----------------
@@ -559,8 +884,11 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       .map((q) => `${Math.round(q.x / 48)},${Math.round(q.y / 48)}`),
   );
   const total = CASAS.length;
-  const viviendasBase = suma <= 0 ? 0 : Math.min(total, 4 + Math.ceil(suma / 13));
-  const viviendasN = suma <= 0 ? 0 : Math.max(viviendasBase, Math.min(total, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
+  // El planificador (ciudad.ts) ya reserva calles, plazas y distritos, y la ciudad nunca se llena sola: una cuarta parte de los solares
+  // queda como parcela libre (árboles y jardín) para que el jugador construya después.
+  const tope = Math.floor(total * 0.85);
+  const viviendasBase = suma <= 0 ? 0 : Math.min(tope, 4 + Math.ceil(suma / 13));
+  const viviendasN = suma <= 0 ? 0 : Math.max(viviendasBase, Math.min(tope, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
   const casasSerene = [
     "d:sr:casa_roja_3", "d:sr:casa_azul_3", "d:sr:casa_verde_3",
     "d:sr:casa_roja_5", "d:sr:casa_azul_5", "d:sr:casa_verde_5",
@@ -570,11 +898,45 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   const arboles = ["d:sv:tree_oak_small", "d:sv:tree_pine_small", "d:sv:tree_apple", "d:sv:tree_round_blossom", "d:sv:tree_round_autumn"];
   const matorrales = ["d:sv:bush_green", "d:sv:bush_round", "d:sv:bush_flowers_pink", "d:sv:bush_flowers_yellow", "d:sv:flowers_mixed"];
   let viviendas = 0;
-  CASAS.forEach(([x, y, d], i) => {
+  // Variantes de tejado por tipo de manzana: las de mayor categoría usan las casas más altas, las pequeñas las más sencillas.
+  const variantesTipo = {
+    mayor: ["d:sr:casa_roja_7", "d:sr:casa_azul_7", "d:sr:casa_verde_7", "d:sr:casa_azul_5"],
+    pequena: ["d:sr:casa_verde_1", "d:sr:casa_roja_1", "d:sr:casa_azul_3", "d:sr:casa_roja_3", "d:sr:casa_azul_1"],
+    mediana: ["d:sr:casa_roja_5", "d:sr:casa_azul_3", "d:sr:casa_verde_5", "d:sr:casa_roja_3", "d:sr:casa_azul_5", "d:sr:casa_verde_3"],
+    patio: ["d:sr:casa_azul_5", "d:sr:casa_verde_3", "d:sr:casa_roja_5", "d:sr:casa_azul_7"],
+  } as const;
+  // Casas de paja de Fan-tasy (House_Hay): cada tipo de manzana admite las que caben en su huella. Escala = huella visible / tamaño del sprite.
+  // Selector determinista (hash de la posición + tipo + nivel de la manzana): la misma casa en el mismo solar al recargar, y vecinas distintas.
+  const hayPorTipo: Record<string, readonly (readonly [string, number])[]> = {
+    pequena: [["m:casa_hay_1", 0.44]],
+    mediana: [["m:casa_hay_1", 0.5]],
+    mayor: [["m:casa_hay_4", 0.46], ["m:casa_hay_3", 0.33], ["m:casa_hay_2", 0.38]],
+    patio: [["m:casa_hay_4", 0.4], ["m:casa_hay_3", 0.3]],
+  };
+  const pctHay = { pequena: 34, mediana: 38, mayor: 62, patio: 50 } as const;
+  CASAS.forEach(([x, y, d, tipo, esc], i) => {
     if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`)) return;
     if (i < viviendasN) {
       viviendas++;
-      o(casasSerene[i % casasSerene.length], x, y, d, { e: i % 3 === 0 ? 0.64 : 0.58 });
+      const lista = variantesTipo[tipo];
+      // El estilo de vivienda cambia con la era: cabañas Serene al principio, mezcla de paja y Serene después y, en la capital, casas de paja altas dominantes.
+      const hay = hash32(x, y, 11) % 100 < Math.round(pctHay[tipo] * (era <= 2 ? 0 : era === 3 ? 0.6 : 1.15));
+      if (hay) {
+        // El modelo es el siguiente de la lista del tipo según el puesto de la casa dentro de su manzana (ordenadas de oeste a este y de norte a sur).
+        const mz = MANZANAS.find(({ r }) => x >= r.x0 * CELDA && x <= (r.x1 + 1) * CELDA && y >= r.y0 * CELDA && y <= (r.y1 + 1) * CELDA);
+        const rango = mz ? CASAS.filter(([cx, cy]) => cx >= mz.r.x0 * CELDA && cx <= (mz.r.x1 + 1) * CELDA && cy >= mz.r.y0 * CELDA && cy <= (mz.r.y1 + 1) * CELDA).sort((p, q) => p[0] - q[0] || p[1] - q[1]).findIndex(([cx, cy]) => cx === x && cy === y) : 0;
+        const opciones = hayPorTipo[tipo];
+        const [hid, he2] = opciones[(Math.max(0, rango) + hash32(mz ? mz.r.x0 : 0, mz ? mz.r.y0 : 0)) % opciones.length];
+        o(hid, x, y, d, { e: he2 });
+      }
+      else {
+        // Cada manzana tiene su paleta dominante de tejados (roja, azul o verde): los barrios se distinguen entre sí y dentro de uno
+        // las casas siguen siendo distintas. El color depende del hash de la manzana, nunca del azar.
+        const mz2 = MANZANAS.find(({ r }) => x >= r.x0 * CELDA && x <= (r.x1 + 1) * CELDA && y >= r.y0 * CELDA && y <= (r.y1 + 1) * CELDA);
+        const color = ["roja", "azul", "verde"][hash32(mz2 ? mz2.r.x0 : 3, mz2 ? mz2.r.y0 : 5, 41) % 3];
+        const propias = lista.filter((q) => q.includes(color)), vale = propias.length && hash32(x, y, 43) % 100 < 72 ? propias : lista;
+        o(vale[(Math.round(x / 54) * 3 + Math.round(y / 40) * 2 + i) % vale.length], x, y, d, { e: esc * (i % 3 === 0 ? 1.1 : 1) });
+      }
       if (i % 2 === 0) o("d:sv:chimney_smoke", x + 8, y - 48, d, { e: 0.52 });
       if (i % 3 === 1) o("d:sv:laundry_line", x + 34, y - 14, d, { e: 0.38 });
       o(i % 2 ? "d:sv:flower_pot_yellow" : "d:sv:flower_pot_red", x - 24, y - 2, d, { e: 0.76 });
@@ -583,38 +945,58 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       else o("d:sv:barrel_water", x + 24, y - 2, d, { e: 0.72 });
       if (i % 2 === 0) o("d:sv:flowers_white_yellow", x - 12, y - 20, d, { e: 0.72 });
     } else {
-      o(arboles[i % arboles.length], x - 12, y, d, { e: i % 3 === 0 ? 0.7 : 0.58 });
-      o(matorrales[i % matorrales.length], x + 22, y - 3, d, { e: 0.76 });
-      if (i % 4 === 0) o("d:sv:rock_mossy", x - 30, y - 2, d, { e: 0.72 });
+      // solar libre: árbol y jardín hasta que se construya. El árbol y el matorral alternan entre StarterVillage y Fan-tasy según el solar.
+      const fanArbol = hash32(x, y, 4) % 2 === 0;
+      o(fanArbol ? `m:arbol_${(i % 4) + 1}` : arboles[i % arboles.length], x - 12, y, d, { e: fanArbol ? 0.8 : i % 3 === 0 ? 0.7 : 0.58 });
+      o(i % 3 === 0 ? `m:arbusto_${(i % 7) + 1}` : matorrales[i % matorrales.length], x + 22, y - 3, d, { e: i % 3 === 0 ? 0.9 : 0.76 });
+      if (i % 4 === 0) o(`m:roca_${[1, 2, 4, 6, 9][(i >> 2) % 5]}`, x - 30, y - 2, d, { e: 0.9 });
       if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
-  if (p >= 0.25 && barrios > 0) {
-    // Más casas solo con terreno comprado: el reino queda con espacio hasta que el jugador lo expande.
-    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.25) / 0.6) * (barrios / BARRIOS_MAX)));
-    CASAS_DENSAS.slice(0, k).forEach(([x, y, d], j) => {
-      if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`) && j % 2) return;
-      viviendas++;
-      o(casasSerene[(j * 5 + 2) % casasSerene.length].replace(/_(\d)$/, (_m, c) => "_" + ([2, 4, 6, 8, 1, 3][(j + Number(c)) % 6])), x, y, d, { e: j % 4 === 0 ? 0.6 : 0.52 });
-      if (j % 3 === 0) o("d:sv:chimney_smoke", x + 8, y - 44, d, { e: 0.5 });
-      o(j % 2 ? "d:sv:flower_pot_red" : "d:sv:barrel_water", x + 26, y - 2, d, { e: 0.7 });
-    });
+  // Calles de barrio: desde el nivel total 20 están todas; antes solo las que sirven a una hilera de casas ya construida (cada fachada da a su calle).
+  for (const q of CALLES.barrio) {
+    const sirve = objs.some((h) => funcionDe(h) === "vivienda" && h.x >= q.x0 * CELDA - 24 && h.x <= (q.x1 + 1) * CELDA + 24 && h.y >= q.y0 * CELDA - 20 && h.y <= q.y0 * CELDA + 4);
+    if (suma >= 20 || sirve) suelos.push({ id: "camino_hay", celdas: rr(q) });
+  }
+  // Parque del suroeste: espacio abierto con función (descanso y paseo) entre el mercado y las casas de la guardia.
+  if (suma >= 14) {
+    suelos.push({ id: "camino_adoquin", celdas: rect(26, 54, 28, 58) });
+    for (const [x, y] of [[396, 860], [470, 940]]) o("v:village-oak-tree", x, y, "plaza", { e: 0.9 });
+    o("m:banco_1", 420, 892, "plaza", { e: 1.2 }); o("m:banco_1", 452, 892, "plaza", { e: 1.2, espejo: true }); o("v:village-bench", 436, 926, "plaza");
+    o("m:arbol_1", 412, 900, "plaza", { e: 0.85 }); o("m:arbol_2", 496, 868, "plaza", { e: 0.85 }); o("m:arbusto_2", 470, 930, "plaza", { e: 0.9 }); o("m:arbusto_6", 470, 912, "plaza", { e: 0.9 });
+    for (const dx of [-26, 26]) o("v:village-flower-bed", 436 + dx, 906, "plaza");
+    o("v:village-lamppost-32", 436, 862, "plaza");
+  }
+  // Patios y huertos de las manzanas: el pozo y los bancos van en una plazoleta, no sueltos por el césped.
+  if (suma >= 14) for (const pt of patiosPlan()) {
+    if (pt.tipo === "patio") {
+      o(hash32(pt.x, pt.y) % 2 ? "b:well" : "m:pozo_hay", pt.x, pt.y, "residencial", { e: 0.72 });
+      o("v:village-bench", pt.x - 30, pt.y + 14, "residencial"); o("v:village-bench", pt.x + 30, pt.y + 14, "residencial");
+      o("v:village-oak-tree", pt.x - 40, pt.y - 20, "residencial", { e: 0.8 }); o("v:village-flower-bed", pt.x + 36, pt.y - 14, "residencial");
+    } else if (pt.tipo === "pequena" && suma >= 18) {
+      for (const dx of [-60, -20, 20, 60]) o("v:village-flower-bed", pt.x + dx, pt.y + 6, "residencial");
+      o("v:village-scarecrow", pt.x, pt.y - 14, "residencial", { e: 0.8 });
+    } else if (pt.tipo === "mayor" && suma >= 22) {
+      for (const dx of [-54, 54]) o("p:jardinera_topiario", pt.x + dx, pt.y + 10, "residencial");
+      o("v:village-flower-bed", pt.x, pt.y + 12, "residencial");
+    }
   }
   if (suma >= 14) {
-    animal("chicken", 420, 454, "left", 120);
-    animal("chicken", 444, 476, "right", 860);
-    animal("cat", 232, 398, "right", 420);
+    animal("chicken", 470, 722, "left", 120);
+    animal("chicken", 560, 728, "right", 860);
+    animal("cat", 600, 770, "right", 420);
   }
-  if (suma >= 22) animal("dog", 748, 490, "left", 1430);
-  if (n("establos") >= 1) animal("horse", 792, 516, "left", 1960);
+  if (suma >= 22) animal("dog", 1380, 940, "left", 1430);
+  if (n("establos") >= 1) animal("horse", 1620, 784, "left", 1960);
 
   // ---------------- Estandartes ----------------
+  // Primero en la avenida y la plaza real, luego en el anillo, el bulevar y los distritos.
   const et = n("estandartes");
-  const postes: [number, number][] = [[456, 500], [504, 500], [456, 440], [504, 440], [392, 320], [568, 320], [392, 418], [568, 418], [456, 290], [504, 290], [176, 360], [784, 360]];
+  const postes: [number, number][] = [[CX - 48, 1000], [CX + 48, 1000], [CX - 48, 1050], [CX + 48, 1050], [700, 862], [1220, 862], [800, 426], [1120, 426], [640, 626], [1280, 626], [420, 626], [1620, 626]];
   const nb = et <= 0 ? 0 : Math.max(1, Math.ceil((postes.length * et) / NIVEL_MAX));
   for (let i = 0; i < nb; i++) o("bandera", postes[i][0], postes[i][1], "plaza", { anim: "bandera" });
   // Farolas de la avenida (con el salón o con la era)
-  if (s >= 3 || era >= 3) for (const y of [432, 480, 528]) { o("p:farola", 448, y, "plaza"); o("p:farola", 512, y, "plaza"); }
+  if (s >= 3 || era >= 3) for (const y of [980, 1044]) { o("p:farola", CX - 58, y, "plaza"); o("p:farola", CX + 58, y, "plaza"); }
 
   // ---------------- Defensa ----------------
   const m = n("murallas");
@@ -627,98 +1009,131 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     } else {
       const l = lienzoElipse(ANILLO_PIEDRA, muroProgreso(m), estilo === "piedra_oscura", "defensa");
       lienzos.push(l);
+      // Muralla modular Pixor: segmentos de lienzo colocados sobre la trayectoria del anillo, orientados según su tangente.
+      // Sustituyen las caras horneadas de losas; la banda de piedra de abajo sigue siendo el adarve continuo.
+      l.caras = []; l.contrafuertes = [];
+      // 5.0: la muralla es el autotile de 47 piezas (masa del lienzo, grosor 3 celdas): ya no se coloca a mano el mismo módulo.
       const ant = Math.min(l.antorchas.length, muroAntorchas(m) * 2);
       l.antorchas.splice(ant);
     }
     // Decoración de la muralla circular: cada pieza se apoya en el anillo según su ángulo (0° = este, 90° = sur).
     if (m >= 16) for (const ang of [150, 30, 210, 330]) { const [x, y] = enAro(ang); o("bandera", x, y - 8, "defensa", { anim: "bandera" }); }
-    if (m >= 12) {
-      for (const ang of [165, 195, 15, 345]) {
-        const [x, y] = enAro(ang);
-        o("k:buttress", x, y + 8, "defensa", { e: 1.2 });
-        o("k:arrow_slit", x, y - 4, "defensa");
+    // Detalles arquitectónicos CastleKingdom integrados en la CARA de la muralla (la fila de piedra que da al sur), nunca sueltos en el césped:
+    // troneras, antorchas, ventanas con postigos, contrafuertes, gárgolas, desagües y hiedra, repartidos por tramos rectos de 5 celdas o más.
+    if (m >= 12 && lienzos.length) {
+      const masa = new Set(lienzos[0].masa.map(([x, y]) => `${x},${y}`));
+      const filas = new Map<number, number[]>();
+      for (const [x, y] of lienzos[0].masa) if (!masa.has(`${x},${y + 1}`) && masa.has(`${x},${y - 1}`)) filas.set(y, [...(filas.get(y) ?? []), x]);
+      const tipos = ["k:arrow_slit", "k:arrow_slit", ...(m >= 20 ? ["k:wall_torch"] : []), ...(m >= 24 ? ["k:shuttered_window", "k:buttress"] : []), ...(m >= 28 ? ["k:gargoyle"] : []), ...(m >= 32 ? ["k:ivy_overlay_1"] : [])];
+      for (const [y, xs] of [...filas].sort((p, q) => p[0] - q[0])) {
+        xs.sort((p, q) => p - q);
+        let ini = 0;
+        for (let i = 1; i <= xs.length; i++) {
+          if (i < xs.length && xs[i] === xs[i - 1] + 1) continue;
+          if (i - ini >= 5) for (let j = ini + 2; j < i - 1; j += 3) {
+            const id = tipos[hash32(xs[j], y, 61) % tipos.length];
+            const baseY = (y + 1) * CELDA - 1;
+            o(id, centro(xs[j]), id === "k:ivy_overlay_1" ? baseY + 2 : baseY, "defensa", id === "k:buttress" ? { e: 1 } : {});
+          }
+          ini = i;
+        }
       }
-      for (const ang of [60, 120, 240, 300]) { const [x, y] = enAro(ang); o("k:gargoyle", x, y + 7, "defensa"); }
       for (const ang of [262, 278]) { const [x, y] = enAro(ang); o("k:drain_spout", x, y + 8, "defensa"); }
     }
-    if (m >= 24) {
-      for (const ang of [172, 8, 232, 308]) { const [x, y] = enAro(ang); o("k:wall_torch", x, y + 2, "defensa"); }
-      const [ix, iy] = enAro(158), [jx, jy] = enAro(22);
-      o("k:ivy_overlay_1", ix, iy + 14, "defensa");
-      o("k:ivy_overlay_2", jx, jy + 14, "defensa");
-    }
     if (m >= 36) {
-      lienzos.push(lienzoElipse(ANILLO2, 1, m >= 38, "defensa"));
+      // Segunda muralla, más baja y fuera del foso: adarve continuo y, encima, módulos Pixor de almenas (battlement) con sus bastiones.
+      const l2 = lienzoElipse(ANILLO2, 1, m >= 38, "defensa");
+      l2.caras = []; l2.contrafuertes = []; l2.antorchas = [];
+      lienzos.push(l2);
+      // Torres bajas de la segunda muralla: el mismo kit modular, de un solo cuerpo y sin tejado (nunca iguales a las de la primera).
+      for (const ang of [20, 160, 200, 340]) { const [x, y] = G.punto2(ang, A2 - 0.85 - A1, B2 - 0.85 - B1); o(idTorre({ forma: "square", material: "dark", pisos: 0, techo: null, puerta: false }), Math.round(x), Math.round(y) + 22, "defensa"); }
+      // Vigías de piedra (mediev) sobre la segunda muralla, en los flancos del norte: otra silueta para el perímetro norte.
+      for (const ang of [243, 297]) { const [x, y] = G.punto2(ang, A2 - 0.85 - A1, B2 - 0.85 - B1); o("m:vigia_piedra", Math.round(x), Math.round(y) + 22, "defensa", { e: 0.42 }); }
     }
   }
   const fp = fosoProgreso(m);
-  const foso = ANILLO_FOSO.slice(0, Math.ceil(ANILLO_FOSO.length * fp));
-  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(29, Math.floor(YPORTON / CELDA) + 1, 30, 39) });
+  // El foso incluye las celdas bajo el puente del portón: así el puente siempre cruza agua real.
+  // El foso se abre desde el portón hacia los dos lados a la vez (simétrico): nunca queda un tramo suelto ni un solo flanco con agua.
+  const alSur = (c: C) => { const a = (Math.atan2((c[1] + 0.5 - ECY) / (B1 + 1), (c[0] + 0.5 - ECX) / (A1 + 1)) * 180) / Math.PI; const k = (a - 90 + 360) % 360; return Math.min(k, 360 - k); };
+  const foso: C[] = [...ANILLO_FOSO].sort((p, q) => alSur(p) - alSur(q)).slice(0, Math.ceil(ANILLO_FOSO.length * fp));
+  if (fp > 0) foso.push(...G.fosoPuerta);
+  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(59, Math.floor(YPORTON / CELDA) + 1, 60, FILAS - 1) });
 
   const tn = torresCapital(n("torres"));
   for (let i = 0; i < tn; i++) {
     const t = G.torres[i];
     const id = torreDe(n("torres"), i);
     const [tx, ty] = torrePos(t);
-    o(id === "madera" ? "torre_madera" : `p:${id}`, tx, ty, "defensa");
+    // Con el portón de piedra, la fachada del portón ya trae sus dos torres: no se duplican.
+    // (5.0) Los flancos del portón de piedra los cubre la pareja de torres altas de la casa de guardia, colocada junto al portón más abajo.
+    if (t.papel === "porton" && portonEstilo(n("porton")) !== "empalizada" && portonEstilo(n("porton")) !== "ninguno") continue;
+    if (id === "madera") { o("torre_madera", tx, ty, "defensa"); continue; }
+    // Torre modular CastleKingdom (base + cuerpos + remate + tejado): forma, altura y tejado dependen del puesto y del nivel, nunca del azar.
+    const nt = n("torres");
+    const mat: Material = estilo === "piedra_oscura" ? "dark" : "light";
+    const esq = t.papel === "esquina", lado = t.papel === "lado", norte = t.papel === "norte";
+    const spec: TorreSpec = {
+      forma: esq ? "round" : norte ? (i % 2 ? "square" : "round") : "square",
+      material: mat,
+      pisos: esq ? 1 + (nt >= 14 ? 1 : 0) + (nt >= 24 ? 1 : 0) + (nt >= 34 ? 1 : 0) : lado ? 1 + (nt >= 18 ? 1 : 0) : t.papel === "porton" ? 1 + (nt >= 20 ? 1 : 0) : 1 + (nt >= 16 ? 1 : 0),
+      techo: lado ? (nt >= 34 ? "slate" : null) : nt >= 14 ? (esq ? (i % 2 ? "blue" : "red") : norte ? "green" : "slate") : null,
+      puerta: !norte && i % 2 === 0,
+    };
+    o(idTorre(spec), tx, ty + 12, "defensa");
   }
   const pe = portonEstilo(n("porton"));
   const gy = YPORTON + 3;
   if (pe === "empalizada") o("p:porton_empalizada", CX, gy, "defensa", { e: 1.5 });
   else if (pe !== "ninguno") {
-    o(pe === "casa_guardia_oscura" ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, gy, "defensa", { e: pe === "casa_guardia" ? 1 : 1.25 });
-    if (pe === "casa_guardia_oscura") { o("antorcha", CX - 58, gy - 12, "defensa", { anim: "antorcha" }); o("antorcha", CX + 54, gy - 12, "defensa", { anim: "antorcha" }); }
+    // Fachada del portón: la barbacana de piedra de Pixor (dos torres, rastrillo y arco). Crece con el nivel del portón.
+    // 5.0: casa de guardia de CastleKingdom (80 × 64): hojas cerradas, entreabiertas, abiertas o rastrillo según el nivel del portón.
+    o(`c:porton:${pe === "casa_guardia_oscura" ? "dark" : "light"}:${pe === "casa_guardia" ? "cerrado" : pe === "casa_guardia_puente" ? "entreabierto" : "rastrillo"}`, CX, gy + 8, "defensa");
+    // Dos torres cuadradas de flanco, integradas en la muralla junto a la casa de guardia (más altas con el nivel del portón).
+    if (n("torres") >= 1) for (const sg of [-1, 1]) o(idTorre({ forma: "square", material: pe === "casa_guardia_oscura" ? "dark" : "light", pisos: 1 + (n("porton") >= 20 ? 1 : 0) + (n("porton") >= 32 ? 1 : 0), techo: n("porton") >= 32 ? "slate" : null, puerta: false }), CX + sg * 62, gy + 8, "defensa");
+    // Luz (12_Light_Atmosphere): braseros de pilar dentro del arco de entrada; el halo cálido solo acompaña a los braseros, no a cada objeto.
+    for (const sg of [-1, 1]) { o("k:brazier_pillar", CX + sg * 46, gy + 46, "defensa"); o("k:torch_halo", CX + sg * 46, gy + 30, "defensa"); }
+    if (pe === "casa_guardia_oscura") { o("antorcha", CX - 50, gy - 18, "defensa", { anim: "antorcha" }); o("antorcha", CX + 50, gy - 18, "defensa", { anim: "antorcha" }); }
   }
-  if (foso.length) o(pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : "v:village-bridge", CX, YPORTON + 24, "defensa", { anim: pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : undefined });
+  // El puente solo existe si hay foso con agua bajo él (G.fosoPuerta está siempre incluido en `foso` cuando fp > 0).
+  if (fp > 0 && G.fosoPuerta.length && pe !== "ninguno") o("puente", CX, G.fosoPuerta[0][1] * CELDA + 16, "defensa");
 
   const vg = vigiaEstilo(n("vigia"));
   if (vg !== "ninguno") {
-    o(vg === "madera" ? "torre_madera" : `p:torre_${vg}`, 776, 166, "defensa");
-    if (n("vigia") >= 30) o("bandera", 788, 62, "defensa", { anim: "bandera" });
+    // El puesto de vigilancia es parte de la muralla: se levanta sobre el anillo, entre dos torres.
+    const [vx, vy] = enAro(338);
+    // El vigía de piedra sube de silueta con su nivel: torre de vigilancia Pixor y, desde el 30, el vigía sobre roca (mediev) con su bandera.
+    if (vg === "madera") o("torre_madera", vx, vy + 14, "defensa");
+    else if (n("vigia") >= 30) o("m:vigia_roca", vx, vy + 20, "defensa", { e: 0.46 });
+    else o("x:watchtower:64", vx, vy + 14, "defensa", { e: 1.25 });
+    if (n("vigia") >= 30) o("bandera", vx + 10, vy - 40, "defensa", { anim: "bandera" });
   }
 
-  // ---------------- Parcelas compradas: la muralla crece hacia ellas ----------------
-  // La frontera se abulta en el ángulo real de cada lote (norte, sur, este, oeste o diagonal). El suelo que gana el reino se
-  // convierte en campos con granja o molino y un camino que lo une con la ciudad; lo que ya estaba construido no se mueve.
-  const rutasCampo: [number, number][][] = [];
-  const G0 = geometria([]);
-  const bandas = new Map<number, C[]>();
-  if (ids.length) {
-    for (let y = 0; y < FILAS; y++) for (let x = 0; x < COLS; x++) {
-      if (!G.dentro(x, y, A1 - 2.8, B1 - 2.8) || G0.dentro(x, y, A1 - 2.8, B1 - 2.8)) continue;
-      const ang = ((Math.atan2((y + 0.5 - ECY) / B1, (x + 0.5 - ECX) / A1) * 180) / Math.PI + 360) % 360;
-      let mejor = -1, md = 61;
-      for (const id of ids) { const d = difAng(ang, anguloLote(id)); if (d < md) { md = d; mejor = id; } }
-      if (mejor >= 0) bandas.set(mejor, [...(bandas.get(mejor) ?? []), [x, y]]);
-    }
-  }
-  let k0 = 0;
-  for (const [id, cs] of bandas) {
-    const cx0 = px(Math.round(cs.reduce((q, c) => q + c[0], 0) / cs.length)) + 8, cy0 = px(Math.round(cs.reduce((q, c) => q + c[1], 0) / cs.length)) + 8;
-    suelos.push({ id: "cultivo", celdas: cs });
-    o(k0 % 2 ? "v:village-cottage-a" : "v:village-windmill", cx0, cy0 - 4, "arrabal");
-    o("v:village-scarecrow", cx0 + 26, cy0 + 20, "arrabal");
-    o("v:village-haystack", cx0 - 28, cy0 + 10, "arrabal");
-    // Camino de tierra desde el campo hacia el centro: une la expansión con la ciudad existente.
-    const camino: C[] = [];
-    const vx = ECX - cx0 / CELDA, vy = ECY - cy0 / CELDA, L = Math.hypot(vx, vy) || 1;
-    for (let t = 1; t <= 6; t++) camino.push([Math.round(cx0 / CELDA - 0.5 + (vx / L) * t), Math.round(cy0 / CELDA - 0.5 + (vy / L) * t)]);
-    suelos.push({ id: "tierra", celdas: camino });
-    rutasCampo.push([[cx0 - 40, cy0 + 28], [cx0 + 40, cy0 + 28], [cx0 + 40, cy0 + 46], [cx0 - 40, cy0 + 46]]);
-    k0++;
-    void id;
+  // ---------------- Parcelas compradas: la muralla crece hacia ellas (6.0) ----------------
+  // La muralla ya sigue la unión real de las parcelas (ver `geometriaUnion`). Aquí se planifica la ciudad que ocupa el suelo ganado:
+  // troncales desde la ciudad base, cuadrícula de calles, solares de ancho fijo según la vocación de cada parcela, campos y plazas.
+  // Lo que ya estaba construido no se mueve y cada pieza pasa por el validador arquitectónico antes de colocarse.
+  let ext: ResultadoExt | null = null;
+  if (T) {
+    ext = planificarExtension({
+      T, ids, nm: suma / 12, suma, era, piedra, suelos, objs, foso, yPorton: YPORTON,
+      poner: (id, x, y, d, extra = {}) => { objs.push({ id, x, y, d, ...extra, ext: true }); },
+    });
   }
   // Terreno sin comprar: bosque irregular y cartel de "se vende" fuera de la muralla, en la dirección de cada lote libre.
   const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
   for (let id = 0; id < 8; id++) {
     if (ids.includes(id) || ids.includes(id + 8)) continue;
     const ang = (anguloLote(id) * Math.PI) / 180;
-    const sx = Math.max(24, Math.min(936, 480 + Math.cos(ang) * (A2 * CELDA + 26))), sy = Math.max(30, Math.min(626, 320 + Math.sin(ang) * (B2 * CELDA + 22)));
+    const sx = Math.max(24, Math.min(CW - 24, CX + Math.cos(ang) * (A2 * CELDA + 26))), sy = Math.max(30, Math.min(CH - 14, CY + Math.sin(ang) * (B2 * CELDA + 22)));
     for (let k = 0; k < 5; k++) {
       const h = Math.abs(Math.sin((id + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((id + 1) * 17.3 + k * 78.233) * 12345.678) % 1;
-      o(ESPECIES[(k * 3 + id) % ESPECIES.length], Math.round(sx + (h - 0.5) * 70), Math.round(sy + (h2 - 0.5) * 40 + 12), "campo");
+      // Frente al portón (lote del sur) el bosque se parte en dos para dejar libre la avenida, el puente y el camino exterior.
+      const desv = id === 2 ? (k % 2 ? 104 : -104) : 0;
+      const fan = (k + id) % 3 === 2;
+      o(fan ? `m:arbol_${((k + id) % 4) + 1}` : ESPECIES[(k * 3 + id) % ESPECIES.length], Math.round(sx + desv + (h - 0.5) * 70), Math.round(sy + (h2 - 0.5) * 40 + 12), "campo", fan ? { e: 0.9 } : {});
     }
-    o("a:signpost", Math.round(sx), Math.round(sy + 4), "campo"); o("a:fence_h", Math.round(sx - 18), Math.round(sy + 6), "campo"); o("a:fence_h", Math.round(sx + 18), Math.round(sy + 6), "campo");
+    const cx2 = id === 2 ? sx + 150 : sx;
+    o("a:signpost", Math.round(cx2), Math.round(sy + 4), "campo"); o("a:fence_h", Math.round(cx2 - 18), Math.round(sy + 6), "campo"); o("a:fence_h", Math.round(cx2 + 18), Math.round(sy + 6), "campo");
   }
 
   // ---------------- Progresión visual: un cambio real por cada nivel ----------------
@@ -754,7 +1169,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       ? ["d:sv:campfire", "d:sv:flower_pot_red", "d:sv:lamp_post", "d:sv:bench"]
       : s < 17
         ? ["d:sv:flag_banner", "d:sv:campfire", "d:sv:fireplace_anim", "d:sv:lamp_post"]
-        : ["k:wall_banner_royal", "k:pillar_marble", "k:chandelier_ring", "k:throne_dais", "k:throne_royal", "k:gargoyle"], 0.52);
+        : ["p:jardinera_topiario", "k:pillar_marble", "d:sv:lamp_post", "p:jardinera_flores", "k:planter_topiary", "k:wall_banner_royal"], 0.52);
 
   // Jardines: cada nivel añade una planta, parterre, estatua menor o mobiliario a la plaza.
   detallePorNivel("jardines", j, "plaza",
@@ -773,41 +1188,85 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   detallePorNivel("cuartel", cu, "militar",
     ["k:tent_soldier", "k:tent_supply", "k:war_drum", "d:sv:barrel",
       "d:sv:crate", "d:sv:sack_grain", "d:sv:wheelbarrow", "d:sv:flag_banner"], 0.42);
-  detallePorNivel("herreria", he, "militar",
-    ["d:sv:woodpile", "d:sv:barrel", "d:sv:log_pile", "d:sv:stove_anim",
-      "d:sv:fireplace_anim", "d:sv:crate", "k:great_fireplace", "d:sv:sack"], 0.42);
-  detallePorNivel("establos", es, "militar",
+  detallePorNivel("herreria", he, "taller",
+    ["d:sv:woodpile", "d:sv:barrel", "d:sv:log_pile", "k:brazier_bowl",
+      "d:sv:crate", "k:brazier_bowl", "d:sv:sack"], 0.42);
+  detallePorNivel("establos", es, "ecuestre",
     ["k:hitching_rail", "d:sv:hay_bale", "d:sv:water_trough", "d:sv:bucket",
       "d:sv:wheelbarrow", "d:sv:barrel_water", "d:sv:fence_h", "d:sv:lamp_post"], 0.42);
   detallePorNivel("almacen", al, "mercado",
     ["d:sv:cart", "d:sv:barrel", "d:sv:crate", "d:sv:sack",
-      "d:sv:sack_grain", "d:sv:barrel_apples", "d:sv:barrel_rack", "b:market_stall_bread",
-      "b:market_stall_fruit", "b:market_stall_green"], 0.42);
+      "d:sv:sack_grain", "d:sv:barrel_apples", "d:sv:barrel_rack", "d:sv:crate",
+      "d:sv:barrel", "d:sv:sack"], 0.42);
 
   // ---------------- Habitantes ----------------
-  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: rutasCampo });
+  // La patrulla de la muralla recorre el anillo real (con el crecimiento por parcelas), de este a oeste por el norte y de vuelta por el sur.
+  const patrulla = [0, 30, 60, 120, 150, 180, 210, 240, 270, 300, 330].map((ang) => enAro(ang));
+  // El adarve es escalonado: la ronda va en tramos horizontales y verticales (la esquina se elige del lado interior del anillo).
+  const patrullaOrto: [number, number][] = [];
+  patrulla.forEach((a, i) => {
+    const b = patrulla[(i + 1) % patrulla.length];
+    patrullaOrto.push(a);
+    if (a[0] !== b[0] && a[1] !== b[1]) {
+      const c1: [number, number] = [b[0], a[1]], c2: [number, number] = [a[0], b[1]];
+      const d = (c: [number, number]) => ((c[0] - CX) / (A1 * 16)) ** 2 + ((c[1] - CY) / (B1 * 16)) ** 2;
+      patrullaOrto.push(d(c1) <= d(c2) ? c1 : c2);
+    }
+  });
+  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: ext ? ext.campesinos : [], muro: patrullaOrto, yPorton: YPORTON });
 
+  despejarPuertas(objs);
   objs.sort((a, q) => a.y - q.y);
-  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno };
+  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };
 }
 
 // ---------- Habitantes: rutinas por las calles ----------
 const NOMBRES = ["Aurelio", "Brígida", "Casimiro", "Dolores", "Esteban", "Fermina", "Gaspar", "Inés", "Joaquín", "Leonor", "Matías", "Nieves", "Olegario", "Pilar", "Ramiro", "Sancha", "Tomás", "Urraca", "Vicente", "Ximena", "Alonso", "Beatriz", "Rodrigo", "Elvira"];
 
-// Nodos de la red de calles (centro de cada calle, en px). Todas las rutas van de nodo en nodo en línea recta.
+// Red de calles (centro de cada calle, en px). Los habitantes solo caminan por las aristas de esta red: `ruta()` une dos nodos
+// cualquiera por el camino más corto sobre calles reales, así nadie atraviesa una casa ni la ciudadela. Ver ciudad.ts.
 const N = {
-  portal: [480, 520], plazaS: [480, 400], plaza: [480, 352], plazaN: [480, 304], castillo: [480, 256],
-  xO: [176, 352], lO: [320, 352], lR: [640, 352], xE: [784, 352],
-  lON: [320, 136], lRN: [640, 136], lOC: [320, 256], lRC: [640, 256],
-  lOS: [320, 512], lRS: [640, 512], sur: [480, 512],
-  patioO: [400, 200], patioE: [560, 200], patio: [480, 200],
+  portal: [960, YPORTON_BASE - 14], plazaS: [960, 1000], plaza: [960, 904], plazaO: [656, 904], plazaE: [1264, 904], plazaN: [960, 830], castillo: [960, 790],
+  patioO: [840, 790], patioE: [1080, 790], cO: [840, 506], cE: [1080, 506], patio: [960, 506],
+  anO: [656, 640], anE: [1264, 640], anON: [656, 432], anEN: [1264, 432], norte: [960, 432], cult: [960, 372], cultO: [850, 372], cultE: [1070, 372], mer: [520, 640],
+  xO: [240, 640], lO: [400, 640], lR: [1520, 640], xE: [1680, 640],
+  lON: [400, 480], lOC: [400, 560], lOS: [400, 820], lRN: [1520, 480], lRC: [1520, 560], lRS: [1520, 820],
+  sur: [960, 1000],
 } as const;
 type Nodo = keyof typeof N;
+const ARISTAS: [Nodo, Nodo][] = [
+  ["portal", "plazaS"], ["plazaS", "plaza"], ["plaza", "plazaN"], ["plazaN", "castillo"], ["castillo", "patioO"], ["castillo", "patioE"],
+  ["patioO", "cO"], ["patioE", "cE"], ["cO", "patio"], ["cE", "patio"],
+  ["plaza", "plazaO"], ["plaza", "plazaE"], ["plazaO", "anO"], ["plazaE", "anE"], ["anO", "anON"], ["anE", "anEN"], ["anON", "norte"], ["anEN", "norte"], ["norte", "cult"], ["cult", "cultO"], ["cult", "cultE"],
+  ["anO", "mer"], ["mer", "lO"], ["lO", "xO"], ["anE", "lR"], ["lR", "xE"],
+  ["lO", "lOC"], ["lOC", "lON"], ["lO", "lOS"], ["lR", "lRC"], ["lRC", "lRN"], ["lR", "lRS"],
+];
+const VECINOS = new Map<Nodo, Nodo[]>();
+for (const [p, q] of ARISTAS) { VECINOS.set(p, [...(VECINOS.get(p) ?? []), q]); VECINOS.set(q, [...(VECINOS.get(q) ?? []), p]); }
+/** Camino más corto entre dos nodos, sobre la red de calles. `sur` es otro nombre de `plazaS`. */
+function camino(a: Nodo, b: Nodo): Nodo[] {
+  const A = a === "sur" ? "plazaS" : a, B = b === "sur" ? "plazaS" : b;
+  if (A === B) return [A];
+  const previo = new Map<Nodo, Nodo>([[A, A]]);
+  const cola: Nodo[] = [A];
+  for (let i = 0; i < cola.length; i++) {
+    for (const v of VECINOS.get(cola[i]) ?? []) if (!previo.has(v)) { previo.set(v, cola[i]); cola.push(v); }
+  }
+  if (!previo.has(B)) return [A, B];
+  const out: Nodo[] = [B];
+  while (out[0] !== A) out.unshift(previo.get(out[0])!);
+  return out;
+}
+function ruta(...nodos: Nodo[]): [number, number][] {
+  const todos: Nodo[] = [];
+  nodos.forEach((k, i) => { const tramo = i === 0 ? [k === "sur" ? "plazaS" : k] as Nodo[] : camino(nodos[i - 1], k).slice(1); todos.push(...tramo); });
+  // Las rutas son circuitos: el tramo de vuelta al primer nodo también va por calles (sin repetir el nodo inicial).
+  if (nodos.length > 1) todos.push(...camino(nodos[nodos.length - 1], nodos[0]).slice(1, -1));
+  return todos.map((k) => [N[k][0], N[k][1]]);
+}
 
-function ruta(...nodos: Nodo[]): [number, number][] { return nodos.map((k) => [N[k][0], N[k][1]]); }
-
-function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][] }) {
-  const { n, era, viviendas, s, campos } = ctx;
+function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; muro: [number, number][]; yPorton: number }) {
+  const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
   const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
@@ -822,32 +1281,45 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   add("maid", "Colona", "plaza", ruta("plaza", "lO", "plaza", "lR"), [{ i: 1, ms: 3500, texto: "Barriendo la calle", accion: "maid_sweep_4dir_4f" }, { i: 3, ms: 2500, texto: "Saludando a los vecinos" }], 18, "Yendo de casa en casa");
 
   if (n("murallas") >= 8) {
-    const muro = [[152, 88], [808, 88], [808, 536], [536, 536], [536, 520], [424, 520], [424, 536], [152, 536]] as [number, number][];
     add("guard_spear", "Guardia de la muralla", "defensa", muro, [{ i: 1, ms: 2500, texto: "Vigilando desde la torre norte" }], 16, "Patrullando la muralla");
     if (n("murallas") >= 20) add("guard_crossbow", "Ballestero", "defensa", [...muro.slice(4), ...muro.slice(0, 4)], [{ i: 0, ms: 3000, texto: "Apuntando al horizonte" }], 16, "Patrullando la muralla");
   }
   if (n("porton") >= 8) {
-    quieto("guard_halberd", "Guardia del portón", "defensa", 452, 540, "Custodiando el portón", "guard_spear_stand_guard_4dir_4f");
-    if (n("porton") >= 20) quieto("guard_spear", "Guardia del portón", "defensa", 508, 540, "Custodiando el portón", "guard_spear_stand_guard_4dir_4f");
+    quieto("guard_halberd", "Guardia del portón", "defensa", CX - 34, yPorton + 24, "Custodiando el portón", "guard_spear_stand_guard_4dir_4f");
+    if (n("porton") >= 20) quieto("guard_spear", "Guardia del portón", "defensa", CX + 34, yPorton + 24, "Custodiando el portón", "guard_spear_stand_guard_4dir_4f");
   }
-  if (n("herreria") >= 1) add("armorer", "Herrero", "militar", ruta("lRS", "sur", "plazaS", "plaza", "plazaS", "sur"), [{ i: 0, ms: 7000, texto: "Forjando espadas en la herrería", accion: "armorer_hammer_4dir_4f" }, { i: 3, ms: 2500, texto: "Vendiendo herraduras en la plaza" }], 20, "Llevando hierro a la forja");
-  if (n("establos") >= 1) add("stable_hand", "Mozo de cuadra", "militar", ruta("lRS", "lR", "plaza", "lR"), [{ i: 0, ms: 4000, texto: "Cepillando a los caballos" }, { i: 2, ms: 2000, texto: "Entregando un paquete", accion: "stable_hand_carry_parcel_4dir_4f" }], 22, "Llevando heno a los establos");
-  if (n("cuartel") >= 5) add("knight_captain", "Capitán", "militar", [[704, 392], [784, 392], [784, 432], [704, 432]], [{ i: 0, ms: 2500, texto: "Dando órdenes a la tropa" }], 20, "Supervisando el entrenamiento");
-  if (n("cuartel") >= 9) add("guard_halberd", "Recluta", "militar", [[720, 404], [768, 404], [768, 424], [720, 424]], [{ i: 2, ms: 2000, texto: "Practicando con la alabarda" }], 26, "Corriendo en el campo de entrenamiento");
+  // Industria (este): el herrero trabaja en su forja y los operarios van del depósito al taller dentro del patio de trabajo.
+  if (n("herreria") >= 1) add("armorer", "Herrero", "taller", [[1396, 770], [1424, 770]], [{ i: 0, ms: 9000, texto: "Forjando espadas en la herrería", accion: "armorer_hammer_4dir_4f" }], 6, "Llevando hierro a la forja");
+  if (n("herreria") >= 9) add("stable_hand", "Operario", "taller", [[1340, 610], [1470, 610], [1470, 700], [1340, 700]], [{ i: 0, ms: 3500, texto: "Ordenando el depósito" }, { i: 2, ms: 3000, texto: "Llevando leña al taller", accion: "stable_hand_carry_parcel_4dir_4f" }], 16, "Cargando materiales");
+  if (n("herreria") >= 25) add("stable_hand", "Operario", "taller", [[1420, 556], [1500, 556], [1500, 580], [1420, 580]], [{ i: 1, ms: 4000, texto: "Contando barras de hierro" }], 12, "Junto al depósito de metal");
+  if (n("establos") >= 1) add("stable_hand", "Mozo de cuadra", "ecuestre", [[1560, 740], [1620, 740], [1620, 790], [1560, 790]], [{ i: 0, ms: 4000, texto: "Cepillando a los caballos" }, { i: 2, ms: 2000, texto: "Entregando un paquete", accion: "stable_hand_carry_parcel_4dir_4f" }], 18, "Llevando heno a los establos");
+  // Comercio (oeste): los comerciantes atienden sus puestos; no se pasean por otros barrios.
+  if (ctx.suma >= 18) {
+    const puesto = (x: number, y: number, texto: string) => add("merchant", "Comerciante", "mercado", [[x, y], [x, y]], [{ i: 0, ms: 60000, texto }], 1, texto, "vecino");
+    puesto(436, 626, "Vendiendo pan fresco");
+    puesto(548, 626, "Ofreciendo verduras");
+    if (ctx.suma >= 30) puesto(580, 726, "Regateando el precio de la fruta");
+    if (n("almacen") >= 9) add("merchant", "Almacenero", "mercado", [[440, 556], [520, 556], [520, 590], [440, 590]], [{ i: 1, ms: 3500, texto: "Contando sacos de grano" }], 14, "Revisando el almacén", "vecino");
+  }
+  // Agricultor de los huertos de las manzanas pequeñas.
+  const huerto = patiosPlan().find((q) => q.tipo === "pequena");
+  if (huerto && ctx.suma >= 18) add("farmer", "Agricultor", "residencial", [[huerto.x - 60, huerto.y + 30], [huerto.x + 60, huerto.y + 30]], [{ i: 0, ms: 4000, texto: "Cuidando el huerto" }, { i: 1, ms: 4000, texto: "Regando las flores" }], 12, "Yendo al huerto", "vecino");
+  if (n("cuartel") >= 5) add("knight_captain", "Capitán", "militar", [[1340, 860], [1450, 860], [1450, 920], [1340, 920]], [{ i: 0, ms: 2500, texto: "Dando órdenes a la tropa" }], 20, "Supervisando el entrenamiento");
+  if (n("cuartel") >= 9) add("guard_halberd", "Recluta", "militar", [[1420, 872], [1470, 872], [1470, 912], [1420, 912]], [{ i: 2, ms: 2000, texto: "Practicando con la alabarda" }], 26, "Corriendo en el campo de entrenamiento");
   if (s >= 9) add("castle_cook", "Cocinera del castillo", "castillo", ruta("castillo", "plazaN", "plaza", "lO", "lOS", "lO", "plaza", "plazaN"), [{ i: 0, ms: 4000, texto: "Cocinando para el salón", accion: "castle_cook_cook_4dir_4f" }, { i: 4, ms: 3000, texto: "Comprando en el mercado" }], 20, "Yendo al mercado");
   if (s >= 17) add("butler", "Mayordomo", "castillo", s >= 25 ? ruta("patioO", "patio", "patioE", "patio") : ruta("castillo", "plazaN"), [{ i: 1, ms: 3000, texto: "Preparando la sala del trono" }], 16, "Atendiendo el castillo");
-  if (s >= 17) quieto("jester", "Bufón", "plaza", 528, 376, "Haciendo malabares para la gente", "jester_juggle_front_24x48_6f");
+  if (s >= 17) quieto("jester", "Bufón", "plaza", CX + 80, 940, "Haciendo malabares para la gente", "jester_juggle_front_24x48_6f");
   if (s >= 25) {
-    add("king", "Rey", "castillo", [[440, 176], [520, 176]], [{ i: 0, ms: 5000, texto: "Saludando desde el patio" }, { i: 1, ms: 5000, texto: "Pensando en el próximo decreto" }], 10, "Paseando por el patio");
-    add("queen", "Reina", "castillo", [[520, 186], [440, 186]], [{ i: 0, ms: 6000, texto: "Recibiendo a los nobles" }], 10, "Paseando por el patio");
+    add("king", "Rey", "castillo", [[CX - 60, 520], [CX + 10, 520]], [{ i: 0, ms: 5000, texto: "Saludando desde el patio" }, { i: 1, ms: 5000, texto: "Pensando en el próximo decreto" }], 10, "Paseando por el patio");
+    add("queen", "Reina", "castillo", [[CX + 50, 528], [CX - 10, 528]], [{ i: 0, ms: 6000, texto: "Recibiendo a los nobles" }], 10, "Paseando por el patio");
   }
   if (s >= 33) { add("royal_advisor", "Consejero real", "castillo", ruta("castillo", "plazaN", "plaza", "plazaN"), [{ i: 2, ms: 3000, texto: "Leyendo un edicto en la plaza" }], 16); add("ambassador", "Embajador", "castillo", ruta("portal", "plazaS", "plaza", "plazaN", "castillo", "plazaN", "plaza", "plazaS"), [{ i: 4, ms: 4000, texto: "Esperando audiencia con el rey" }], 18, "Llegando de otro reino"); }
-  if (n("jardines") >= 9) add("bard", "Bardo", "plaza", [[440, 344], [520, 344], [520, 400], [440, 400]], [{ i: 0, ms: 5000, texto: "Tocando el laúd", accion: "bard_play_lute_4dir_4f" }, { i: 2, ms: 1500, texto: "Saludando al público", accion: "bard_bow_4dir_4f" }], 14, "Buscando público");
-  if (n("jardines") >= 25 && s >= 25) { add("princess", "Princesa", "castillo", [[372, 150], [372, 190], [404, 190], [404, 150]], [{ i: 0, ms: 4000, texto: "Cuidando los jardines del castillo" }], 12); add("prince", "Príncipe", "castillo", [[588, 150], [588, 190], [556, 190], [556, 150]], [{ i: 2, ms: 3000, texto: "Practicando esgrima" }], 14); }
-  if (n("biblioteca") >= 17) add("court_wizard", "Erudito", "cultural", ruta("lRC", "lR", "plaza", "lR"), [{ i: 0, ms: 6000, texto: "Estudiando en la biblioteca" }, { i: 2, ms: 2500, texto: "Enseñando a los niños" }], 14, "Camino a la biblioteca");
+  if (n("jardines") >= 9) add("bard", "Bardo", "plaza", [[840, 868], [1080, 868], [1080, 944], [840, 944]], [{ i: 0, ms: 5000, texto: "Tocando el laúd", accion: "bard_play_lute_4dir_4f" }, { i: 2, ms: 1500, texto: "Saludando al público", accion: "bard_bow_4dir_4f" }], 14, "Buscando público");
+  if (n("jardines") >= 25 && s >= 25) { add("princess", "Princesa", "castillo", [[858, 510], [858, 580], [890, 580], [890, 510]], [{ i: 0, ms: 4000, texto: "Cuidando los jardines del castillo" }], 12); add("prince", "Príncipe", "castillo", [[1062, 510], [1062, 580], [1030, 580], [1030, 510]], [{ i: 2, ms: 3000, texto: "Practicando esgrima" }], 14); }
+  if (n("biblioteca") >= 17) add("court_wizard", "Erudito", "cultural", ruta("cult", "cultO", "cult", "cultE"), [{ i: 0, ms: 6000, texto: "Estudiando en la biblioteca" }, { i: 2, ms: 2500, texto: "Enseñando a los niños" }], 14, "Camino a la biblioteca");
   if (n("estandartes") >= 10) add("herald", "Heraldo", "plaza", ruta("portal", "plazaS", "plaza", "plazaN", "castillo", "plazaN", "plaza", "plazaS"), [{ i: 2, ms: 3000, texto: "Anunciando las noticias del clan" }], 18, "Recorriendo la avenida");
   if (era >= 4) {
-    add("noble_lady", "Dama", "cultural", ruta("plaza", "lR", "lRC", "lR"), [{ i: 2, ms: 4000, texto: "Visitando la biblioteca" }], 14, "Paseando");
+    add("noble_lady", "Dama", "cultural", ruta("plaza", "anE", "anEN", "norte", "cult", "norte", "anEN", "anE"), [{ i: 4, ms: 4000, texto: "Visitando la biblioteca" }], 14, "Paseando");
     add("noble_lord", "Señor", "residencial", ruta("plaza", "lO", "lOC", "lO"), [{ i: 2, ms: 3000, texto: "Revisando sus tierras" }], 14, "Paseando");
   }
   const vecinos = Math.min(12, Math.max(4, Math.ceil(viviendas * 0.75)));

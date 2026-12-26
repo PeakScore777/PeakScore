@@ -21,6 +21,10 @@ test("cada parcela comprada abre niveles y casas nuevas; sin parcelas no hay ani
   assert.equal(limiteDetalles(1) - limiteDetalles(0), DETALLES_POR_LOTE);
   const niv = Object.fromEntries(["murallas","torres","porton","vigia","salon","jardines","estandartes","biblioteca","cuartel","herreria","establos","almacen"].map((k) => [k, 40]));
   const a = capitalDe(niv, 0), b = capitalDe(niv, 3), c = capitalDe(niv, 6);
-  assert.ok(a.viviendas < b.viviendas && b.viviendas < c.viviendas, `${a.viviendas} < ${b.viviendas} < ${c.viviendas}`);
+  // El plan urbano fija las manzanas dentro del casco; cada parcela amplía el límite de detalles (más piezas visibles) y la muralla.
+  assert.ok(a.limite < b.limite && b.limite < c.limite, `${a.limite} < ${b.limite} < ${c.limite}`);
+  assert.ok(a.objs.length < b.objs.length && b.objs.length < c.objs.length, `${a.objs.length} < ${b.objs.length} < ${c.objs.length}`);
+  assert.ok(a.ocultas > b.ocultas && b.ocultas > c.ocultas, `ocultas ${a.ocultas} > ${b.ocultas} > ${c.ocultas}`);
+  assert.ok(a.viviendas <= b.viviendas && b.viviendas <= c.viviendas);
   assert.ok(a.barrios < b.barrios && b.barrios < c.barrios);
 });

@@ -6,12 +6,13 @@ import styles from "@/components/game/clanes/clanes.module.css";
 import { MonedaImg } from "@/components/game/clanes/ui";
 import { ZMAX_MAPA, anchoCiudad, contenidoCiudad, dibujaCiudad, zoomParaCiudad } from "@/lib/game/clanes/mundo/escala";
 import { ETAPAS, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
-import { ANCHO_REINO, ALTO_REINO, dibujarEscenaReino } from "@/components/game/clanes/reino-escena";
+import { ANCHO_REINO, ALTO_REINO, dibujarEscenaReino, rejillaReino } from "@/components/game/clanes/reino-escena";
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { esIdLaboratorio, proyectarLaboratorio } from "@/lib/game/clanes/mundo/laboratorio";
 import { publicarVistaCompartida, retirarVistaCompartida } from "@/lib/game/clanes/mundo/vista-compartida";
 import { alCargarImagen } from "@/lib/game/clanes/constructor/render";
 import { celdaDeMundo, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
@@ -31,6 +32,17 @@ import { pasoPatrulla, radiosPatrulla, type DireccionPatrulla, type GrupoPatrull
  * bajo nubes: explorarlas revela los clanes que viven ahí.
  */
 
+/** Lo que el mapa necesita para mostrar y manejar el Laboratorio de Reinos. Todo es visual: ninguna de estas piezas escribe datos. */
+type LaboratorioUI = {
+  activo: boolean;
+  alternar: () => void;
+  /** Mi reino proyectado y los reinos de demostración, en el orden de la barra del laboratorio. */
+  escenarios: { id: string; nombre: string; detalle: string; mio: boolean }[];
+  /** Avisos claros (plazas que no se pudieron colocar, choques de mi reino maximizado…). */
+  diagnostico: string[];
+  /** Mensaje cuando se rechazó una acción de escritura. */
+  aviso: string;
+};
 type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string; niveles?: Record<string, number> | null };
 type Pos = Fortaleza & { px: number; py: number };
 type SpritesPatrulla = Record<string, Partial<Record<DireccionPatrulla, HTMLImageElement>>>;
@@ -119,11 +131,15 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
   ETIQUETAS.set(key, e);
   return e;
 }
+/** Reloj de las animaciones de cámara (solo se llama desde manejadores y efectos, nunca al renderizar). */
+const ahora = () => performance.now();
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar, piezas = [] }: {
+function MundoClanesBase({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar, piezas = [], laboratorio }: {
   /** Piezas del constructor del clan propio (misma lista que ve el editor). */
   piezas?: PiezaColocada[];
+  /** Laboratorio de Reinos (solo visual): lo arma el envoltorio de abajo; null/ausente = mapa normal. */
+  laboratorio?: LaboratorioUI;
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -188,8 +204,12 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const limpiarFant = useRef(() => { fantasma.current = null; }).current;
   const moviendoRef = useRef<string | null>(null);
   const confirmarConstruccionRef = useRef<(ct: TipoEdificio, x: number, y: number) => void>(() => {});
+  // Laboratorio: mientras está activo ninguna acción de escritura puede salir de aquí (el envoltorio también las rechaza).
+  const labActivo = !!laboratorio?.activo;
+  const labRef = useRef(labActivo);
+  useEffect(() => { labRef.current = labActivo; });
   const confirmarConstruccion = (ct: TipoEdificio, x: number, y: number) => {
-    if (buildInFlightRef.current) return;
+    if (labRef.current || buildInFlightRef.current) return;
     buildInFlightRef.current = true;
     setConstruyendo(true);
     reanimar.current = true;
@@ -204,7 +224,8 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [motivoFant, setMotivoFant] = useState("");
   const [edSel, setEdSel] = useState<{ e: Edificio; t: TipoEdificio } | null>(null);
   /** Datos con los que se dibuja cada ciudad (los mismos niveles que la miniatura y que la pestaña Reino). */
-  const escenasRef = useRef(new Map<string, { datos: Parameters<typeof dibujarEscenaReino>[2]; lotes: number[] }>());
+  // Por clan: lo necesario para volver a dibujar su ciudad (datos, parcelas, plaza, nivel) y la caja de la escena en px (núcleo + parcelas compradas).
+  const escenasRef = useRef(new Map<string, { datos: Parameters<typeof dibujarEscenaReino>[2]; lotes: number[]; plaza: { x: number; y: number }; nivelClan: number; rej: { x0: number; y0: number; x1: number; y1: number } }>());
   const assetsRef = useRef<Awaited<ReturnType<typeof loadFortalezaAssets>> | null>(null);
   const lotAnim = useRef(new Map<number, number>());
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
@@ -221,7 +242,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     return () => window.removeEventListener("keydown", tecla);
   }, [confirmarDespeje, despejando]);
   const ejecutarDespeje = async () => {
-    if (despejando) return;
+    if (labRef.current || despejando) return;
     setDespejando(true);
     try {
       const ok = await onDespejar();
@@ -268,7 +289,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const perimetros = useMemo(() => {
     const porClan = new Map<string, typeof terr>();
     for (const c of terr) { const a = porClan.get(c.clan); if (a) a.push(c); else porClan.set(c.clan, [c]); }
-    const out: { x: number; y: number; r: number; mi: boolean; color: string; sinParcelas: boolean; segs: [number, number, number, number][]; fill: Punto[][] | null }[] = [];
+    const out: { x: number; y: number; r: number; mi: boolean; lab: boolean; color: string; sinParcelas: boolean; segs: [number, number, number, number][]; fill: Punto[][] | null }[] = [];
     for (const [clan, lista] of porClan) {
       const parcelas = lista.filter((c) => c.lote !== undefined && c.poly);
       // El territorio base nunca se sustituye: las parcelas se suman a él. Las fronteras compartidas se anulan.
@@ -278,10 +299,10 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const segs = bordesUnion(usar.map((c) => c.poly!));
       const cx = usar.reduce((s2, c) => s2 + c.x, 0) / usar.length, cy = usar.reduce((s2, c) => s2 + c.y, 0) / usar.length;
       const r = Math.max(...usar.map((c) => Math.hypot(c.x - cx, c.y - cy) + c.r));
-      out.push({ x: cx, y: cy, r, mi: clan === propio, color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? usar.map((c) => c.poly!) : null });
+      out.push({ x: cx, y: cy, r, mi: clan === propio, lab: esIdLaboratorio(clan) || (labActivo && clan === propio), color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? usar.map((c) => c.poly!) : null });
     }
     return out;
-  }, [terr, propio]);
+  }, [terr, propio, labActivo]);
   const edificiosRef = useRef(edificios);
   const ctxConstruir = useMemo(() => {
     const m = pos.find((f) => f.id === propio);
@@ -359,10 +380,9 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
         // El mapa y la pestaña Reino usan exactamente el mismo compositor y los mismos niveles.
-        // La miniatura conserva la relación 960×640 del reino, renderizada a 720×480 para ahorrar memoria.
+        // La miniatura cubre la caja real de la ciudad (núcleo de 1920 × 1280 más las parcelas compradas) a 0,375 px por píxel de escena
+        // (720 × 480 sin parcelas) y nunca pasa de ~1100 px de lado.
         const c = document.createElement("canvas");
-        c.width = 720;
-        c.height = 480;
         const nivelClan = Math.max(0, Math.min(40, Math.floor(Number(f.nivel) || 0)));
         const estimados: Record<string, number> = {
           murallas: nivelClan,
@@ -382,19 +402,28 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         const niveles = nivelesFuente
           ? Object.fromEntries(Object.entries(nivelesFuente).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
           : estimados;
+        const lotes = terrenos[f.id] ?? [];
+        const plaza = plazaDeClan(f.id, f.region, f.x, f.y);
+        const rej = rejillaReino(niveles, lotes, { plaza, nivelClan: Math.max(1, nivelClan) });
+        const RW = rej.x1 - rej.x0, RH = rej.y1 - rej.y0, esc = Math.min(0.375, 1100 / Math.max(RW, RH));
+        c.width = Math.round(RW * esc);
+        c.height = Math.round(RH * esc);
         const context = c.getContext("2d");
         if (!context) continue;
         context.imageSmoothingEnabled = false;
         context.save();
-        context.scale(c.width / ANCHO_REINO, c.height / ALTO_REINO);
+        context.setTransform(esc, 0, 0, esc, -rej.x0 * esc, -rej.y0 * esc);
         const datos = { etapa: f.etapa, color: f.color, estandarte: "franjas" as const, emblema: "sol" as const, niveles };
-        const lotes = terrenos[f.id] ?? [];
-        escenasRef.current.set(f.id, { datos, lotes });
-        dibujarEscenaReino(context, a, datos, 0, { lotes, sinHierba: true });
+        escenasRef.current.set(f.id, { datos, lotes, plaza, nivelClan: Math.max(1, nivelClan), rej });
+        dibujarEscenaReino(context, a, datos, 0, { lotes, sinHierba: true, plaza, nivelClan: Math.max(1, nivelClan) });
         context.restore();
         out.set(f.id, c);
       }
-      if (alive) setThumbs(out);
+      if (alive) {
+        // Las escenas de reinos que ya no están en el mapa (p. ej. al salir del laboratorio) se sueltan.
+        for (const k of [...escenasRef.current.keys()]) if (!out.has(k)) escenasRef.current.delete(k);
+        setThumbs(out);
+      }
     }).catch(() => {
       if (alive) setThumbs(new Map());
     });
@@ -573,7 +602,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
           if (t.fill) {
             // Una sola operación de relleno evita que las zonas solapadas acumulen opacidad.
-            g.globalAlpha = t.mi ? 0.055 : 0.025;
+            g.globalAlpha = t.lab ? 0.12 : t.mi ? 0.055 : 0.025;
             g.fillStyle = t.mi ? "#ffd54a" : t.color;
             g.beginPath();
             for (const poly of t.fill) {
@@ -585,12 +614,14 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
             }
             g.fill("nonzero");
           }
-          g.globalAlpha = t.sinParcelas ? (t.mi ? 0.4 : 0.28) : t.mi ? 0.95 : 0.5;
-          g.lineWidth = t.mi ? 1.8 : 1.1;
+          g.globalAlpha = t.lab ? 0.95 : t.sinParcelas ? (t.mi ? 0.4 : 0.28) : t.mi ? 0.95 : 0.5;
+          g.lineWidth = t.lab ? 2.6 : t.mi ? 1.8 : 1.1;
           g.strokeStyle = t.mi ? "#f2c14e" : t.color;
-          g.setLineDash(t.sinParcelas ? [3, 5] : t.mi ? [] : [5, 4]);
+          g.setLineDash(t.sinParcelas ? [3, 5] : t.mi || t.lab ? [] : [5, 4]);
           g.beginPath();
           for (const [x1, y1, x2, y2] of t.segs) { g.moveTo(sx(x1), sy(y1)); g.lineTo(sx(x2), sy(y2)); }
+          // Laboratorio: un trazo oscuro debajo hace legible el perímetro sobre cualquier terreno.
+          if (t.lab) { const c0 = g.strokeStyle; g.globalAlpha = 0.55; g.lineWidth = 5; g.strokeStyle = "#0b0b0b"; g.stroke(); g.globalAlpha = 0.95; g.lineWidth = 2.6; g.strokeStyle = c0; }
           g.stroke();
         }
         g.setLineDash([]);
@@ -660,10 +691,15 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         g.imageSmoothingEnabled = false;
         // De cerca (la miniatura de 720 px se quedaría corta) la ciudad se dibuja en vivo, a su resolución real y con animaciones.
         if (viva && assetsRef.current && it.w >= 600) {
-          g.beginPath(); g.rect(it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h); g.clip();
-          g.translate(it.fx - it.w / 2, it.fy - it.h / 2);
-          g.scale(it.w / ANCHO_REINO, it.h / ALTO_REINO);
-          dibujarEscenaReino(g, assetsRef.current, viva.datos, t, { lotes: viva.lotes, sinHierba: true });
+          // La escena se dibuja en px de escena con el centro (960, 640) sobre la plaza; la caja crece con las parcelas compradas.
+          const k = it.w / ANCHO_REINO, r = viva.rej;
+          g.beginPath(); g.rect(it.fx + (r.x0 - 960) * k, it.fy + (r.y0 - 640) * k, (r.x1 - r.x0) * k, (r.y1 - r.y0) * k); g.clip();
+          g.translate(it.fx - 960 * k, it.fy - 640 * k);
+          g.scale(k, k);
+          dibujarEscenaReino(g, assetsRef.current, viva.datos, t, { lotes: viva.lotes, sinHierba: true, plaza: viva.plaza, nivelClan: viva.nivelClan });
+        } else if (miniatura && viva) {
+          const k = it.w / ANCHO_REINO, r = viva.rej;
+          g.drawImage(miniatura, it.fx + (r.x0 - 960) * k, it.fy + (r.y0 - 640) * k, (r.x1 - r.x0) * k, (r.y1 - r.y0) * k);
         } else if (miniatura) {
           g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
         }
@@ -963,7 +999,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   }, [listo, pos, regionesOk]);
 
   const volar = (to: Cam, dur = 900) => {
-    vuelo.current = { from: { ...cam.current }, to, t0: performance.now(), dur };
+    vuelo.current = { from: { ...cam.current }, to, t0: ahora(), dur };
   };
   const ultimoFoco = useRef(0);
   useEffect(() => {
@@ -977,6 +1013,40 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     const zc = el ? zoomParaCiudad(ancho(f), el.clientWidth, el.clientHeight, f.id === propio ? 0.9 : 0.6, contenidoCiudad(f.nivel)) : 1.7;
     // Tu clan siempre se encuadra completo y cómodo; otro clan solo se acerca si estabas más lejos.
     volar({ x: f.px, y: f.py - ancho(f) * 0.03, z: f.id === propio ? zc : Math.max(cam.current.z, zc) }); setSel(f.id === propio ? null : { kind: "clan", f }); };
+  // Laboratorio: al entrar se guarda la cámara y se muestra todo el mundo; al salir se vuelve donde estabas.
+  // Se sueltan selecciones y colocaciones pendientes para que nada del laboratorio sobreviva a la vista normal.
+  const [labFoco, setLabFoco] = useState<string | null>(null);
+  const camAntesLab = useRef<Cam | null>(null);
+  const labPrev = useRef(false);
+  useEffect(() => {
+    if (labPrev.current === labActivo) return;
+    labPrev.current = labActivo;
+    const t = window.setTimeout(() => {
+      setSel(null); setEdSel(null); setColocando(null); setMoviendo(null); setLabFoco(null); setMotivoFant("");
+      fantasma.current = null; reanimar.current = true;
+      if (!listo) return;
+      let to: Cam | null = null;
+      if (labActivo) { camAntesLab.current = { x: cam.current.x, y: cam.current.y, z: cam.current.z }; to = { x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) }; }
+      else if (camAntesLab.current) { to = camAntesLab.current; camAntesLab.current = null; }
+      if (to) vuelo.current = { from: { x: cam.current.x, y: cam.current.y, z: cam.current.z }, to, t0: performance.now(), dur: 1100 };
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [labActivo, listo]);
+
+  // Laboratorio: encuadra TODO el territorio del reino (base + parcelas compradas), no solo la ciudad del centro.
+  const irAEscenario = (id: string) => {
+    const f = pos.find((q) => q.id === id);
+    if (!f) return;
+    setLabFoco(id);
+    const el = wrap.current;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const c of terr) if (c.clan === id && c.poly) for (const [x, y] of c.poly) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (!el || !isFinite(x0)) { irA(f); return; }
+    const z = Math.min(ZMAX, Math.max(fitZ() * 0.9, Math.min((el.clientWidth * 0.9) / (x1 - x0), (el.clientHeight * 0.66) / (y1 - y0))));
+    volar({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (y1 - y0) * 0.06, z });
+    setSel(id === propio ? null : { kind: "clan", f });
+  };
+  const labActual = laboratorio?.escenarios.find((e) => e.id === labFoco) ?? null;
   const mio = pos.find((f) => f.id === propio);
   const rivales = pos.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 
@@ -988,6 +1058,29 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         {!listo && (
           <div className={styles.mundoCargando} role="status">
             <p>Dibujando el mundo… {Math.round(prog * 100)}%</p>
+          </div>
+        )}
+        {laboratorio && (
+          <div className={styles.labCaja}>
+            {!laboratorio.activo ? (
+              <button type="button" className={styles.labBoton} onClick={laboratorio.alternar} title="Compara ocho fortalezas a nivel 40 con distintas parcelas. Es solo una vista de prueba: no guarda nada.">LABORATORIO DE REINOS</button>
+            ) : (
+              <div className={styles.labBarra} role="region" aria-label="Laboratorio de Reinos">
+                <div className={styles.labFila}>
+                  <p className={styles.labAviso}><b>MODO LABORATORIO</b> · reinos de demostración · no se guarda nada</p>
+                  <button type="button" className={styles.labSalir} onClick={laboratorio.alternar}>Salir del laboratorio</button>
+                </div>
+                <div className={styles.labChips}>
+                  <button type="button" data-activo={labFoco === null || undefined} onClick={() => { setLabFoco(null); setSel(null); volar({ x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) }, 900); }}>Ver todos</button>
+                  {laboratorio.escenarios.filter((e) => pos.some((q) => q.id === e.id)).map((e) => (
+                    <button key={e.id} type="button" data-activo={labFoco === e.id || undefined} title={e.detalle} onClick={() => irAEscenario(e.id)}>{e.nombre}</button>
+                  ))}
+                </div>
+                {labActual && <p className={styles.labDetalle}><b>{labActual.nombre}</b> · {labActual.detalle}</p>}
+                {laboratorio.aviso && <p className={styles.labDiag} role="status">{laboratorio.aviso}</p>}
+                {laboratorio.diagnostico.map((d) => <p key={d} className={styles.labDiag}>{d}</p>)}
+              </div>
+            )}
           </div>
         )}
         <div className={styles.mundoZoom}>
@@ -1079,7 +1172,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
               <button type="button" className={styles.btnGold} disabled={busy} onClick={() => { setMoviendo(edSel.e.id); setColocando(edSel.t); setEdSel(null); limpiarFant(); setMotivoFant(""); }}>Mover</button>
             )}
             {puedeComprar && Object.entries(edificios).some(([cid, l]) => cid === propio && l.some((q) => q.id === edSel.e.id)) && (
-              <button type="button" className={styles.btnDanger} disabled={busy} onClick={async () => { setBusy(true); await onDemoler(edSel.e.id); setBusy(false); setEdSel(null); }}>{busy ? "Demoliendo…" : "Demoler (no devuelve honor)"}</button>
+              <button type="button" className={styles.btnDanger} disabled={busy} onClick={async () => { if (labRef.current) return; setBusy(true); await onDemoler(edSel.e.id); setBusy(false); setEdSel(null); }}>{busy ? "Demoliendo…" : "Demoler (no devuelve honor)"}</button>
             )}
           </div>
         )}
@@ -1087,8 +1180,12 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.f.nombre}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3><span className={styles.mundoNivel} style={{ background: sel.f.color }}>{sel.f.nivel}</span> {sel.f.nombre} <small>[{sel.f.etiqueta}]</small></h3>
-            <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {sel.f.honor_total} de honor · {ZONA_POR_ID.get(sel.f.region)?.nombre ?? sel.f.region}</p>
-            {sel.f.id === propio ? (
+            {esIdLaboratorio(sel.f.id)
+              ? <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {ZONA_POR_ID.get(sel.f.region)?.nombre ?? sel.f.region}</p>
+              : <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {sel.f.honor_total} de honor · {ZONA_POR_ID.get(sel.f.region)?.nombre ?? sel.f.region}</p>}
+            {esIdLaboratorio(sel.f.id) ? (
+              <p className={styles.meta}>Reino de demostración del laboratorio: {laboratorio?.escenarios.find((e) => e.id === sel.f.id)?.detalle ?? "sin detalle"}. No es un clan real y no se guarda.</p>
+            ) : sel.f.id === propio ? (
               <p className={styles.meta}>Esta es tu fortaleza.</p>
             ) : puedeAtacar ? (
               <button type="button" className={styles.btnDanger} disabled={guerraViva} onClick={() => onAtacar(sel.f)}>
@@ -1120,7 +1217,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
               <p className={styles.fichaAviso}>Te faltan {(sel.l.precio - coins).toLocaleString("es-CO")} <Moneda />.</p>
             ) : null}
             {!sel.l.bloqueo && <button type="button" className={styles.btnGold} disabled={busy || !terrenosActivos || !puedeComprar || (coins != null && coins < sel.l.precio)}
-              onClick={async () => { setBusy(true); await onComprar(sel.l); setBusy(false); setSel(null); }}>
+              onClick={async () => { if (labRef.current) return; setBusy(true); await onComprar(sel.l); setBusy(false); setSel(null); }}>
               {busy ? "Comprando…" : `Comprar terreno · ${sel.l.precio.toLocaleString("es-CO")}`}
             </button>}
           </div>
@@ -1130,7 +1227,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3>{sel.z.nombre}</h3>
             <p>{sel.z.resumen} {explored.has(sel.z.id) ? "Ya la exploraste. Vuelve a explorarla para encontrar clanes nuevos." : "Está cubierta de nubes: explórala para descubrir las fortalezas que hay aquí."}</p>
-            <button type="button" className={styles.btnGold} disabled={busy} onClick={async () => { setBusy(true); await onExplorar(sel.z.id); setBusy(false); setSel(null); }}>
+            <button type="button" className={styles.btnGold} disabled={busy || labActivo} onClick={async () => { if (labRef.current) return; setBusy(true); await onExplorar(sel.z.id); setBusy(false); setSel(null); }}>
               {busy ? "Explorando…" : explored.has(sel.z.id) ? "Volver a explorar" : "Explorar región"}
             </button>
           </div>
@@ -1225,4 +1322,55 @@ function placa(g: CanvasRenderingContext2D, f: Pos, x: number, y: number, grande
   g.textAlign = "left";
   g.fillText(f.nombre, x - tw / 2 + 24, y + 0.5);
   g.textAlign = "center";
+}
+
+type PropsMundo = Parameters<typeof MundoClanesBase>[0];
+
+/**
+ * Mapa de Clanes con el Laboratorio de Reinos.
+ *
+ * Con el laboratorio apagado, el mapa recibe exactamente las propiedades reales. Con el laboratorio encendido recibe una
+ * COPIA derivada (mi reino al máximo con las 16 parcelas + siete reinos de demostración) y ninguna acción de escritura:
+ * comprar, construir, mover, demoler, despejar, explorar, atacar y fundar se reemplazan por funciones que solo muestran un aviso.
+ * Nada de lo que viene del servidor se modifica: al salir, el mapa vuelve a recibir las propiedades originales.
+ */
+export default function MundoClanes(props: PropsMundo) {
+  const [lab, setLab] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const { fortalezas, propio, terrenos, bosquesDespejados, regiones, exploradas } = props;
+  const proyeccion = useMemo(
+    () => (lab ? proyectarLaboratorio({ fortalezas, propio, terrenos, bosquesDespejados, regiones, exploradas }) : null),
+    [lab, fortalezas, propio, terrenos, bosquesDespejados, regiones, exploradas],
+  );
+  const ui = useMemo<LaboratorioUI>(() => ({
+    activo: lab,
+    alternar: () => { setAviso(""); setLab((v) => !v); },
+    escenarios: proyeccion?.escenarios ?? [],
+    diagnostico: proyeccion?.diagnostico ?? [],
+    aviso,
+  }), [lab, proyeccion, aviso]);
+  if (!proyeccion) return <MundoClanesBase {...props} laboratorio={ui} />;
+
+  const no = (que: string) => setAviso(`Laboratorio: ${que} está desactivado. Es solo una vista de prueba y no se guarda nada.`);
+  const efectivas: PropsMundo = {
+    ...props,
+    fortalezas: proyeccion.fortalezas,
+    terrenos: proyeccion.terrenos,
+    nivelesPropias: proyeccion.nivelesPropias,
+    regiones: proyeccion.regiones,
+    exploradas: proyeccion.exploradas,
+    puedeAtacar: false,
+    puedeComprar: false,
+    despejeActivo: false,
+    edificiosActivos: false,
+    onComprar: async () => no("comprar terrenos"),
+    onDespejar: async () => { no("despejar bosques"); return false; },
+    onConstruir: async () => { no("construir"); return false; },
+    onMover: async () => { no("mover edificios"); return false; },
+    onDemoler: async () => no("demoler"),
+    onExplorar: async () => no("explorar regiones"),
+    onAtacar: () => no("declarar guerras"),
+    onFundar: () => no("fundar clanes"),
+  };
+  return <MundoClanesBase {...efectivas} laboratorio={ui} />;
 }

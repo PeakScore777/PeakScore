@@ -1,9 +1,13 @@
-import { autotile } from "@/lib/game/clanes/constructor/autotile";
+import { autotile, mascara, tilePorMascara } from "@/lib/game/clanes/constructor/autotile";
+import { TILESETS, TILE_TERRENO_INFERIOR, capasPorton, capasTorre, cuadroAnimado, origenTile, parseTorre, type CapaKit, type EstadoPorton, type Material, type NombreTileset } from "@/lib/game/clanes/castillo-kit";
 import { imagen } from "@/lib/game/clanes/constructor/render";
+import { COLGANTE, ESCUDO, ESTANDARTE, GALLARDETE, TABARDO, heraldicaDe, type Heraldica } from "@/lib/game/clanes/heraldica";
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
 import { CELDA, CH, CW, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
-import { asset, dibujarAntorcha, dibujarTorreMadera, drawBanner, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
+import { spritePixor, PIXOR_BASE } from "@/lib/game/clanes/pixor";
+import { AGUA_HAY, CAMINO_HAY, hash32, spriteMedieval } from "@/lib/game/clanes/medieval";
+import { asset, dibujarAntorcha, dibujarTorreMadera, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
 
 /**
  * Pinta la capital del clan que calcula lib/game/clanes/capital.ts. Todo va a escala nativa (16 px por celda) en un lienzo de
@@ -25,24 +29,82 @@ function suelo(a: FortalezaAssets, cap: Capital, sinHierba = false): HTMLCanvasE
   const hecho = SUELOS.get(clave);
   if (hecho) return hecho;
   const hierba = asset(a, "village-grass-tile-32"), tierra = asset(a, "village-dirt-path-32"), cultivo = asset(a, "village-farmland-32");
-  const hojas = cap.suelos.filter((s) => s.id.startsWith("camino_")).map((s) => pieza(s.id));
+  const hojas = cap.suelos.filter((s) => s.id.startsWith("camino_") && s.id !== "camino_hay").map((s) => pieza(s.id));
+  const urlHay = (r: string) => `${PIXOR_BASE}/${encodeURI(r)}`;
+  const conCamino = cap.suelos.some((s) => s.id === "camino_hay"), conAgua = cap.suelos.some((s) => s.id === "agua_hay");
+  const caminoHay = conCamino ? imagen(urlHay(CAMINO_HAY.ruta)) : null, aguaHay = conAgua ? imagen(urlHay(AGUA_HAY.ruta)) : null;
+  const conLadrillo = cap.suelos.some((s) => s.id === "ladrillo_real"), ladrillo = conLadrillo ? imagen(urlHay("castle-02.png")) : null;
   const cosechas = ["wheat", "cabbage", "carrot", "pumpkin", "tomato"].map((q) => imagen(`/game/el-dorado/aldea16/crop_${q}.png`));
   const masas = cap.lienzos.filter((l) => l.masa.length).map((l) => ({ l, p: pieza(l.oscuro ? "muro_piedra_oscura" : "muro_piedra_clara") }));
-  if (!hierba || !tierra || !cultivo || hojas.some((h) => !h?.im) || cosechas.some((q) => !q) || masas.some((q) => !q.p?.im)) return null; // aún cargando: se intenta el siguiente cuadro
+  if (!hierba || !tierra || !cultivo || hojas.some((h) => !h?.im) || cosechas.some((q) => !q) || masas.some((q) => !q.p?.im) || (conCamino && !caminoHay) || (conLadrillo && !ladrillo) || (conAgua && !aguaHay)) return null; // aún cargando: se intenta el siguiente cuadro
+  // 6.0: el lienzo del suelo cubre la rejilla de la capital (el núcleo de 1920 × 1280 más lo que ganan las parcelas compradas);
+  // todo se dibuja en coordenadas de escena y `g.translate` lo lleva al origen del lienzo.
+  const R = cap.rejilla, RW = R.x1 - R.x0, RH = R.y1 - R.y0;
   const c = document.createElement("canvas");
-  c.width = CW; c.height = CH;
+  c.width = RW; c.height = RH;
   const g = c.getContext("2d")!;
   g.imageSmoothingEnabled = false;
-  if (!sinHierba) for (let y = 0; y < CH; y += 32) for (let x = 0; x < CW; x += 32) g.drawImage(hierba, x, y);
+  g.translate(-R.x0, -R.y0);
+  const gx0 = Math.floor(R.x0 / 32) * 32, gy0 = Math.floor(R.y0 / 32) * 32;
+  if (!sinHierba) for (let y = gy0; y < R.y1; y += 32) for (let x = gx0; x < R.x1; x += 32) g.drawImage(hierba, x, y);
+  // Césped con variación natural (4.0): manchas más oscuras y más claras de forma irregular, fijadas por un hash de la posición
+  // (nunca al azar, así el suelo es idéntico en cada render) y de baja opacidad para no ensuciar el pixel art.
+  {
+    for (let y = Math.floor(R.y0 / 16) * 16; y < R.y1; y += 16) for (let x = Math.floor(R.x0 / 16) * 16; x < R.x1; x += 16) {
+      const h = hash32(x >> 4, y >> 4, 91) % 100;
+      if (h < 5) { g.fillStyle = "rgba(24, 84, 40, 0.045)"; g.fillRect(x - 8, y, 32, 16); g.fillRect(x, y - 8, 16, 32); }
+      else if (h > 96) { g.fillStyle = "rgba(190, 230, 110, 0.04)"; g.fillRect(x - 4, y, 24, 16); g.fillRect(x, y - 4, 16, 24); }
+      const m = hash32(x, y, 17) % 997;
+      if (m === 0) { g.fillStyle = "rgba(20, 74, 34, 0.55)"; g.fillRect(x + 4, y + 8, 1, 3); g.fillRect(x + 6, y + 7, 1, 4); g.fillRect(x + 8, y + 9, 1, 2); }
+      else if (m === 1) { g.fillStyle = "rgba(250, 244, 200, 0.7)"; g.fillRect(x + 7, y + 7, 2, 2); }
+    }
+  }
   for (const s of cap.suelos) {
     if (s.id === "tierra" || s.id === "cultivo") {
       const im = s.id === "tierra" ? tierra : cultivo;
       for (const [x, y] of s.celdas) g.drawImage(im, (x % 2) * 16, (y % 2) * 16, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+    } else if (s.id === "camino_hay") {
+      // Calles de barrio: baldosas lisas de Tileset_Road, una variante por celda según su posición (nunca al azar).
+      for (const [x, y] of s.celdas) { const [bx, by] = CAMINO_HAY.baldosas[hash32(x, y, 7) % CAMINO_HAY.baldosas.length]; g.drawImage(caminoHay!, bx, by, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA); }
+    } else if (s.id === "ladrillo_real") {
+      // castle-02: panel liso de ladrillo (224,224, 64×64) con su variante manchada (320,224); cada celda toma su trozo de 16 px del panel por posición.
+      const ocupa = new Set(s.celdas.map(([x, y]) => `${x},${y}`));
+      for (const [x, y] of s.celdas) {
+        const v = hash32(x >> 2, y >> 2, 3) % 5 === 0 ? 320 : 224;
+        g.drawImage(ladrillo!, v + (x % 4) * 16, 224 + (y % 4) * 16, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+        g.fillStyle = "rgba(74, 44, 66, 0.75)";
+        if (!ocupa.has(`${x},${y - 1}`)) g.fillRect(x * CELDA, y * CELDA, CELDA, 2);
+        if (!ocupa.has(`${x},${y + 1}`)) g.fillRect(x * CELDA, y * CELDA + CELDA - 2, CELDA, 2);
+        if (!ocupa.has(`${x - 1},${y}`)) g.fillRect(x * CELDA, y * CELDA, 2, CELDA);
+        if (!ocupa.has(`${x + 1},${y}`)) g.fillRect(x * CELDA + CELDA - 2, y * CELDA, 2, CELDA);
+      }
+    } else if (s.id === "agua_hay") {
+      // El agua del estanque se pinta en cada cuadro (animada): aquí se deja el fondo del primer cuadro.
+      for (const [x, y] of s.celdas) g.drawImage(aguaHay!, AGUA_HAY.base[0], AGUA_HAY.base[1], 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
     } else {
       const h = pieza(s.id);
       if (!h?.im) continue;
       for (const q of autotile(s.celdas)) g.drawImage(h.im, (q.tile % 8) * 16, Math.floor(q.tile / 8) * 16, 16, 16, q.x * CELDA, q.y * CELDA, CELDA, CELDA);
     }
+  }
+  // Bordes de camino (4.0): un reborde oscuro dentro del camino y una franja de hierba pisada fuera, solo donde el camino linda con césped.
+  // Los caminos de tierra y de baldosa Hay dejan de ser rectángulos planos; el resto (piedra) ya trae su propia transición.
+  {
+    const ocupa = new Set<string>(), camino = new Set<string>();
+    for (const sl of cap.suelos) for (const [x, y] of sl.celdas) { ocupa.add(`${x},${y}`); if (sl.id === "tierra" || sl.id === "camino_hay") camino.add(`${x},${y}`); }
+    for (const k of camino) {
+      const [x, y] = k.split(",").map(Number);
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+        if (ocupa.has(`${x + dx},${y + dy}`)) continue;
+        const X = x * CELDA, Y = y * CELDA;
+        g.fillStyle = "rgba(96, 66, 34, 0.55)";
+        if (dy) g.fillRect(X, dy < 0 ? Y : Y + CELDA - 1, CELDA, 1); else g.fillRect(dx < 0 ? X : X + CELDA - 1, Y, 1, CELDA);
+        g.fillStyle = "rgba(22, 70, 30, 0.30)";
+        if (dy) g.fillRect(X, dy < 0 ? Y - 1 : Y + CELDA, CELDA, 1); else g.fillRect(dx < 0 ? X - 1 : X + CELDA, Y, 1, CELDA);
+      }
+    }
+    // Guijarros sueltos: textura de tierra batida, uno cada pocas celdas según un hash.
+    for (const k of camino) { const [x, y] = k.split(",").map(Number); const h = hash32(x, y, 5); if (h % 5 === 0) { g.fillStyle = h % 2 ? "rgba(255, 238, 190, 0.45)" : "rgba(92, 62, 34, 0.35)"; g.fillRect(x * CELDA + (h >> 3) % 13 + 1, y * CELDA + (h >> 7) % 13 + 1, 2, 1); } }
   }
   // Cultivos: cada hilera de un campo lleva su propia cosecha, ya crecida.
   for (const sl of cap.suelos) if (sl.id === "cultivo") for (const [x, y] of sl.celdas) { const q = cosechas[(Math.floor(y / 2) * 7 + Math.floor(x / 8)) % cosechas.length]; if (q) g.drawImage(q, x * CELDA, y * CELDA); }
@@ -77,6 +139,137 @@ function caraTile(oscuro: boolean, baja: boolean): HTMLCanvasElement | null {
 /** Animaciones del StarterVillage a 16 px: tiras horizontales. */
 const ANIM_A: Record<string, { w: number; frames: number; fps: number }> = { windmill_anim: { w: 86, frames: 8, fps: 8 }, blacksmith_forge_anim: { w: 64, frames: 6, fps: 8 }, fountain_anim: { w: 54, frames: 6, fps: 8 } };
 
+
+// ---------- CastleKingdom modular: torres apiladas y casa de guardia (castillo-kit.ts) ----------
+function capasDe(id: string): CapaKit[] | null {
+  const tw = parseTorre(id);
+  if (tw) return capasTorre(tw);
+  const m = /^c:porton:(light|dark):(cerrado|entreabierto|abierto|rastrillo)$/.exec(id);
+  return m ? capasPorton(m[1] as Material, m[2] as EstadoPorton) : null;
+}
+/** Dibuja un sprite compuesto a tamaño nativo (escala 1, sin interpolar): cada capa es un PNG entero del paquete. */
+function dibujarKit(g: CanvasRenderingContext2D, o: Obj, t: number) {
+  const capas = capasDe(o.id);
+  if (!capas) return;
+  const ims = capas.map((c) => imagen(c.archivo));
+  if (ims.some((im) => !im)) return;
+  sombra(g, o.x, o.y, o.id.startsWith("c:torre") ? 30 : 64);
+  capas.forEach((c, i) => {
+    const frame = c.cuadros ? (c.estatico ?? Math.floor(t / 160) % c.cuadros) : 0;
+    g.drawImage(ims[i]!, frame * c.w, 0, c.w, c.h, Math.round(o.x + c.dx), Math.round(o.y + c.dy), c.w, c.h);
+  });
+}
+
+// ---------- Heráldica del clan (08_Heraldry): identidad estable a partir de color, estandarte y emblema ----------
+const HERALDICAS = new Map<string, Heraldica>();
+const heraldicaDelClan = (d: FortalezaDatos) => {
+  const k = `${d.color}|${d.estandarte}|${d.emblema}`;
+  return HERALDICAS.get(k) ?? HERALDICAS.set(k, heraldicaDe(d.color, d.estandarte, d.emblema)).get(k)!;
+};
+/** Piezas nativas (sin escalar). El estandarte lleva su asta en el borde izquierdo; el escudo se compone campo -> emblema -> marco. */
+function dibujarHeraldica(g: CanvasRenderingContext2D, o: Obj, d: FortalezaDatos, t: number) {
+  const h = heraldicaDelClan(d), x = Math.round(o.x), y = Math.round(o.y);
+  switch (o.id) {
+    case "h:estandarte": {
+      const im = imagen(h.estandarte); if (!im) return;
+      sombra(g, o.x + 3, o.y, 14);
+      g.drawImage(im, (Math.floor(t / (1000 / ESTANDARTE.fps) + o.x) % ESTANDARTE.cuadros) * ESTANDARTE.w, 0, ESTANDARTE.w, ESTANDARTE.h, x - 4, y - ESTANDARTE.h, ESTANDARTE.w, ESTANDARTE.h);
+      return;
+    }
+    case "h:colgante": { const im = imagen(h.colgante); if (im) g.drawImage(im, x - 8, y - COLGANTE.h); return; }
+    case "h:gallardete": { const im = imagen(h.gallardete); if (im) g.drawImage(im, x, y - GALLARDETE.h); return; }
+    case "h:tabardo": { const im = imagen(h.tabardo); if (im) g.drawImage(im, x - 8, y - TABARDO.h); return; }
+    case "h:escudo": {
+      const campo = imagen(h.escudo.campo), em = imagen(h.escudo.emblema), marco = imagen(h.escudo.marco);
+      if (!campo || !em || !marco) return;
+      g.drawImage(campo, x - 16, y - ESCUDO.h); g.drawImage(em, x - 16 + ESCUDO.emblemaDx, y - ESCUDO.h + ESCUDO.emblemaDy); g.drawImage(marco, x - 16, y - ESCUDO.h);
+      return;
+    }
+  }
+}
+
+// ---------- Caballos (10_Tournament_Horses): hojas de 4 direcciones (abajo, arriba, derecha, izquierda) x 4 cuadros de 32 x 32; apoyo en los cascos (16, 30) ----------
+const FILA_CABALLO = { down: 0, up: 1, right: 2, left: 3 } as const;
+function dibujarCaballo(g: CanvasRenderingContext2D, o: Obj, t: number) {
+  const [, tipo, a, b] = o.id.split(":");
+  const x = Math.round(o.x - 16), y = Math.round(o.y - 30);
+  sombra(g, o.x, o.y, 26);
+  if (tipo === "armoured") {
+    const im = imagen("/game/el-dorado/clanes/kingdom/assets/armoured_horse_idle_right_32x32_2f.png");
+    if (im) g.drawImage(im, (Math.floor(t / 500) % 2) * 32, 0, 32, 32, x, y, 32, 32);
+    return;
+  }
+  const im = imagen(`/game/el-dorado/clanes/kingdom/assets/horse_${a === "base" ? "" : `${a}_`}walk_4dir_4f.png`);
+  if (im) g.drawImage(im, 0, FILA_CABALLO[b as keyof typeof FILA_CABALLO] * 32, 32, 32, x, y, 32, 32);
+}
+/** Resplandor cálido aditivo (12_Light_Atmosphere/Glow): solo junto a braseros, tenue y de día. */
+function dibujarHalo(g: CanvasRenderingContext2D, a: FortalezaAssets, o: Obj) {
+  const p = a.kingdom["torch_halo"]; if (!p) return;
+  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.3;
+  g.drawImage(p.image, 0, 0, p.frameW, p.frameH, Math.round(o.x - p.frameW / 2), Math.round(o.y - p.frameH / 2), p.frameW, p.frameH);
+  g.restore();
+}
+
+// ---------- Foso (CastleKingdom, 47 piezas × 6 cuadros de 160 ms) ----------
+type FosoTiles = { agua: [number, number][]; orilla: { x: number; y: number; t: number }[]; muro: { x: number; y: number; t: number; q: number; oscuro: boolean }[] };
+const FOSOS = new Map<string, FosoTiles>();
+/** Reparte el foso en piezas UNA vez por capital (no por cuadro): agua continua, orilla de césped por máscara de 8 vecinas y muro dentro del agua. */
+function fosoTiles(cap: Capital): FosoTiles {
+  const hit = FOSOS.get(cap.clave);
+  if (hit) return hit;
+  const k = (x: number, y: number) => `${x},${y}`;
+  const agua = new Set(cap.foso.map(([x, y]) => k(x, y)));
+  const banda = new Set<string>(), bandas = cap.lienzos.map((l) => ({ l, set: new Set(l.masa.map(([x, y]) => k(x, y))) }));
+  for (const b of bandas) for (const c of b.set) banda.add(c);
+  const camino = new Set<string>();
+  for (const s of cap.suelos) for (const [x, y] of s.celdas) camino.add(k(x, y));
+  const w = (x: number, y: number) => agua.has(k(x, y));
+  const toca = (x: number, y: number) => w(x - 1, y - 1) || w(x, y - 1) || w(x + 1, y - 1) || w(x - 1, y) || w(x + 1, y) || w(x - 1, y + 1) || w(x, y + 1) || w(x + 1, y + 1);
+  const orilla: FosoTiles["orilla"] = [];
+  const vistos = new Set<string>();
+  for (const a of agua) {
+    const [ax, ay] = a.split(",").map(Number);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = ax + dx, y = ay + dy, kk = k(x, y);
+      if (vistos.has(kk) || agua.has(kk) || banda.has(kk) || camino.has(kk) || false) continue;
+      vistos.add(kk);
+      const t = tilePorMascara(mascara((qx, qy) => !w(qx, qy), x, y));
+      if (t != null && toca(x, y)) orilla.push({ x, y, t });
+    }
+  }
+  const muro: FosoTiles["muro"] = [];
+  for (const { l, set } of bandas) for (const [x, y] of l.masa) {
+    if (!toca(x, y)) continue;
+    const t = tilePorMascara(mascara((qx, qy) => set.has(k(qx, qy)), x, y));
+    if (t == null) continue;
+    // Un cuarto de pieza (8 × 8) se pinta "mojado" si el agua toca alguno de sus dos bordes.
+    let q = 0;
+    if (w(x, y - 1) || w(x - 1, y)) q |= 1;
+    if (w(x, y - 1) || w(x + 1, y)) q |= 2;
+    if (w(x, y + 1) || w(x - 1, y)) q |= 4;
+    if (w(x, y + 1) || w(x + 1, y)) q |= 8;
+    muro.push({ x, y, t, q, oscuro: l.oscuro });
+  }
+  const hecho: FosoTiles = { agua: [...agua].map((c) => c.split(",").map(Number) as [number, number]), orilla, muro };
+  if (FOSOS.size > 12) FOSOS.delete(FOSOS.keys().next().value as string);
+  FOSOS.set(cap.clave, hecho);
+  return hecho;
+}
+const hoja = (n: NombreTileset) => imagen(TILESETS[n].archivo);
+function dibujarFoso(g: CanvasRenderingContext2D, cap: Capital, t: number) {
+  if (!cap.foso.length) return;
+  const orillaIm = hoja("orilla"), claro = hoja("muro_agua_claro"), oscuro = hoja("muro_agua_oscuro");
+  if (!orillaIm || !claro || !oscuro) return;
+  const ft = fosoTiles(cap), fr = cuadroAnimado(TILESETS.orilla, t);
+  const [ax, ay] = origenTile(TILE_TERRENO_INFERIOR, fr);
+  for (const [x, y] of ft.agua) g.drawImage(orillaIm, ax, ay, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+  for (const c of ft.orilla) { const [sx, sy] = origenTile(c.t, fr); g.drawImage(orillaIm, sx, sy, 16, 16, c.x * CELDA, c.y * CELDA, CELDA, CELDA); }
+  for (const c of ft.muro) {
+    const [sx, sy] = origenTile(c.t, fr), im = c.oscuro ? oscuro : claro;
+    for (let q = 0; q < 4; q++) if (c.q & (1 << q)) { const ox = (q % 2) * 8, oy = Math.floor(q / 2) * 8; g.drawImage(im, sx + ox, sy + oy, 8, 8, c.x * CELDA + ox, c.y * CELDA + oy, 8, 8); }
+  }
+}
+
 type Dib = { y: number; f: () => void };
 
 function sombra(g: CanvasRenderingContext2D, x: number, y: number, w: number) {
@@ -88,7 +281,11 @@ function sombra(g: CanvasRenderingContext2D, x: number, y: number, w: number) {
 
 function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, o: Obj, t: number) {
   const e = o.e ?? 1;
-  if (o.id === "bandera") return drawBanner(g, o.x, o.y, d.color, d.estandarte, t / 90 + o.x);
+  if (o.id.startsWith("c:")) return dibujarKit(g, o, t);
+  if (o.id === "bandera") return dibujarHeraldica(g, { ...o, id: "h:estandarte" }, d, t);
+  if (o.id.startsWith("h:")) return dibujarHeraldica(g, o, d, t);
+  if (o.id.startsWith("j:")) return dibujarCaballo(g, o, t);
+  if (o.id === "k:torch_halo") return dibujarHalo(g, a, o);
   if (o.id === "antorcha") return dibujarAntorcha(g, o.x, o.y, t + o.x * 7);
   if (o.id === "torre_madera") return dibujarTorreMadera(g, o.x, o.y, Math.max(1, nv(d.niveles.torres)));
   if (o.id === "puente") {
@@ -96,7 +293,8 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
     if (pu?.im) g.drawImage(pu.im, 7 * 32, 0, 32, 80, Math.round(o.x - 16), Math.round(o.y - 56), 32, 80);
     return;
   }
-  let im: HTMLImageElement | null = null, sx = 0, sw = 0, sh = 0;
+  let im: HTMLImageElement | null = null, sx = 0, sy = 0, sw = 0, sh = 0;
+  let apoyo: [number, number] | null = null, suave = false;
   if (o.id.startsWith("a:")) {
     const nombre = o.id.slice(2);
     im = imagen(`/game/el-dorado/aldea16/${nombre}.png`);
@@ -122,6 +320,13 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
       im = p.image; sw = p.frameW; sh = p.frameH;
       if (p.frames > 1) sx = (Math.floor(t / (1000 / p.fps)) % p.frames) * sw;
     }
+  } else if (o.id.startsWith("x:")) {
+    const px = spritePixor(o.id);
+    if (px) { im = imagen(px.url); if (im) { sw = sh = px.lado; sy = px.fila * px.lado; apoyo = [px.px, px.py]; } }
+  } else if (o.id.startsWith("m:")) {
+    // Biblioteca medieval: un solo sprite recortado (nunca la hoja entera). Las animaciones avanzan por cuadros de su fila.
+    const sm = spriteMedieval(o.id);
+    if (sm) { im = imagen(sm.url); if (im) { sw = sm.sw; sh = sm.sh; sx = sm.sx + (sm.cuadros > 1 ? (Math.floor(t / (1000 / sm.fps)) % sm.cuadros) * sm.paso : 0); sy = sm.sy; suave = sm.suave && e < 0.95; } }
   } else if (o.id.startsWith("k:")) {
     const p = a.kingdom[o.id.slice(2)];
     if (p) {
@@ -131,10 +336,13 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   }
   if (!im) return;
   const w = Math.round(sw * e), h = Math.round(sh * e);
-  const x = Math.round(o.x - w / 2), y = Math.round(o.y - h);
-  if (w >= 24 && o.anim !== "fuente") sombra(g, o.x, o.y, w);
-  if (o.espejo) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(im, sx, 0, sw, sh, 0, 0, w, h); g.restore(); }
-  else g.drawImage(im, sx, 0, sw, sh, x, y, w, h);
+  // Los sprites Pixor se apoyan por su pivote (la base del edificio), no por el borde inferior del cuadro.
+  const x = apoyo ? Math.round(o.x - apoyo[0] * e) : Math.round(o.x - w / 2), y = apoyo ? Math.round(o.y - apoyo[1] * e) : Math.round(o.y - h);
+  if (apoyo ? w >= 40 : w >= 24 && o.anim !== "fuente") sombra(g, o.x, o.y, apoyo ? w * 0.55 : w);
+  if (suave) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; }
+  if (o.espejo) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); g.restore(); }
+  else g.drawImage(im, sx, sy, sw, sh, x, y, w, h);
+  if (suave) g.imageSmoothingEnabled = false;
   if (o.anim === "fuego") {
     const k = Math.floor(t / 110) % 3;
     g.fillStyle = ["#ffb52e", "#ff7a1f", "#ffd84a"][k];
@@ -193,21 +401,33 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
 }
 
 /** `sinHierba`: el suelo queda transparente para que el reino se funda con el pasto del mapa del mundo. */
-export type OpcionesEscena = { lotes?: number | number[]; elegido?: string | null; sinHierba?: boolean };
+export type OpcionesEscena = { lotes?: number | number[]; elegido?: string | null; sinHierba?: boolean; plaza?: { x: number; y: number }; nivelClan?: number };
+
+/** Caja (px de escena) que ocupa el reino con estas parcelas: el que dibuja traslada el contexto por (−x0, −y0) y da un lienzo de ese tamaño. */
+export function rejillaReino(niveles: Record<string, number>, lotes: number | number[], op: { plaza?: { x: number; y: number }; nivelClan?: number } = {}) {
+  return capitalDe(niveles, lotes, op).rejilla;
+}
 
 /** Dibuja la capital. `g` debe tener ya la escala deseada (1 = 960 × 640). */
 export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, op: OpcionesEscena = {}) {
-  const cap = capitalDe(d.niveles, op.lotes ?? 0);
+  const cap = capitalDe(d.niveles, op.lotes ?? 0, { plaza: op.plaza, nivelClan: op.nivelClan });
   g.imageSmoothingEnabled = false;
   const base = suelo(a, cap, op.sinHierba);
-  if (base) g.drawImage(base, 0, 0);
-  else if (!op.sinHierba) { g.fillStyle = "#5c8a3a"; g.fillRect(0, 0, CW, CH); }
+  if (base) g.drawImage(base, cap.rejilla.x0, cap.rejilla.y0);
+  else if (!op.sinHierba) { g.fillStyle = "#5c8a3a"; g.fillRect(cap.rejilla.x0, cap.rejilla.y0, cap.rejilla.x1 - cap.rejilla.x0, cap.rejilla.y1 - cap.rejilla.y0); }
 
-  // Foso animado (debajo de todo)
-  const foso = pieza("foso");
-  if (cap.foso.length && foso?.im) {
-    const fr = Math.floor(t / 140) % 6;
-    for (const [x, y] of cap.foso) g.drawImage(foso.im, fr * 16, 0, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+  // Foso animado (debajo de todo): agua continua, orilla de césped y muros dentro del agua, con caché por capital.
+  dibujarFoso(g, cap, t);
+
+  // Estanque de Fan-tasy: cuatro cuadros de agua y ondas en celdas fijas (hash de la celda, sin azar).
+  const agua = cap.suelos.find((q) => q.id === "agua_hay"), aguaIm = agua ? imagen(`${PIXOR_BASE}/${encodeURI(AGUA_HAY.ruta)}`) : null;
+  if (agua && aguaIm) {
+    const fr = Math.floor(t / 260) % AGUA_HAY.cuadros;
+    for (const [x, y] of agua.celdas) {
+      const h = hash32(x, y, 3), onda = h % 5 === 0;
+      const [bx, by] = onda ? AGUA_HAY.ondas[h % AGUA_HAY.ondas.length] : [AGUA_HAY.base[0] + fr * AGUA_HAY.paso, AGUA_HAY.base[1]];
+      g.drawImage(aguaIm, bx, by, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+    }
   }
 
   const lista: Dib[] = [];
@@ -238,8 +458,8 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
 }
 
 /** El habitante bajo un punto del lienzo (coordenadas de 960 × 640), o null. */
-export function npcEn(niveles: Record<string, number>, lotes: number | number[], x: number, y: number, t: number) {
-  const cap = capitalDe(niveles, lotes);
+export function npcEn(niveles: Record<string, number>, lotes: number | number[], x: number, y: number, t: number, op: { plaza?: { x: number; y: number }; nivelClan?: number } = {}) {
+  const cap = capitalDe(niveles, lotes, op);
   let mejor: { npc: Npc; texto: string; x: number; y: number; d: number } | null = null;
   for (const n of cap.npcs) {
     const p = poseDe(n, t);

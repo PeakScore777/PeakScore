@@ -30,9 +30,12 @@
   background: #3a9b3f;
   box-shadow: 0 7px 0 var(--tinta), 0 14px 26px rgba(0, 0, 0, 0.28);
 }
+.marcoLienzo { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
 .lienzo {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 40px);
   height: auto;
   aspect-ratio: 3 / 2;
   image-rendering: auto;

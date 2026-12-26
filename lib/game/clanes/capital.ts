@@ -18,7 +18,7 @@ import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BAS
 import { componer } from "@/lib/game/clanes/composiciones";
 import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
 import { elegir, hash32 } from "@/lib/game/clanes/medieval";
-import { ajustarPunto, lineaLibre, navegacionDe, rutaSegura, transitable } from "@/lib/game/clanes/navegacion";
+import { ajustarPunto, ajustarPuntoConRadio, lineaLibre, lineaLibreConRadio, navegacionDe, rutaSegura, transitable, transitableConRadio } from "@/lib/game/clanes/navegacion";
 import { fosoProgreso, muroAntorchas, muroEstilo, muroProgreso, nv, portonEstilo, torreEstilo, vigiaEstilo, NIVEL_MAX } from "@/lib/game/clanes/reino";
 
 export const CELDA = 16;

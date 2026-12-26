@@ -109,7 +109,7 @@ function medirFramesVisibles(image: HTMLImageElement, frameW: number, frameH: nu
   const out: VecinoFrameBounds[] = [];
   for (let frame = 0; frame < frames; frame++) {
     ctx.clearRect(0, 0, frameW, frameH);
-    try { ctx.drawImage(image, frame * frameW, 0, frameW, frameH, 0, 0, frameW, frameH); }
+    try { ctx.drawImage(image, frame * frameW, row * frameH, frameW, frameH, 0, 0, frameW, frameH); }
     catch { out.push(fallback); continue; }
     let left = frameW, top = frameH, right = -1, bottom = -1;
     const data = ctx.getImageData(0, 0, frameW, frameH).data;

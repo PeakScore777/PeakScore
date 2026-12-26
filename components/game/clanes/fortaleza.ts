@@ -34,7 +34,8 @@ type LegacyManifest = {
   vecinos?: Record<string, VecinoMeta>;
   fauna?: Record<string, FaunaMeta>;
 };
-export type VecinoPose = { dirs: Record<Direction4, HTMLImageElement>; frameW: number; frameH: number; frames: number; fps: number };
+export type VecinoFrameBounds = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+export type VecinoPose = { dirs: Record<Direction4, HTMLImageElement>; bounds: Record<Direction4, VecinoFrameBounds[]>; frameW: number; frameH: number; frames: number; fps: number };
 export type VecinoSprite = { idle: VecinoPose; walk: VecinoPose };
 export type FaunaSprite = { image: HTMLImageElement; frameW: number; frameH: number; anims: Record<string, FaunaAnimationMeta> };
 export type FortalezaAssets = {
@@ -97,6 +98,30 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 async function optionalImage(src: string): Promise<HTMLImageElement | null> {
   try { return await loadImage(src); } catch { return null; }
+}
+
+/** Mide la caja opaca de cada frame real. Evita que hojas con padding distinto produzcan NPC gigantes o diminutos. */
+function medirFramesVisibles(image: HTMLImageElement, frameW: number, frameH: number, frames: number): VecinoFrameBounds[] {
+  const canvas = document.createElement("canvas"); canvas.width = frameW; canvas.height = frameH;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const fallback = { left: Math.round(frameW * 0.2), top: Math.round(frameH * 0.08), right: Math.round(frameW * 0.8), bottom: frameH - 3, width: Math.round(frameW * 0.6), height: Math.max(1, Math.round(frameH * 0.78)) };
+  if (!ctx) return Array.from({ length: frames }, () => fallback);
+  const out: VecinoFrameBounds[] = [];
+  for (let frame = 0; frame < frames; frame++) {
+    ctx.clearRect(0, 0, frameW, frameH);
+    try { ctx.drawImage(image, frame * frameW, 0, frameW, frameH, 0, 0, frameW, frameH); }
+    catch { out.push(fallback); continue; }
+    let left = frameW, top = frameH, right = -1, bottom = -1;
+    const data = ctx.getImageData(0, 0, frameW, frameH).data;
+    for (let y = 0; y < frameH; y++) for (let x = 0; x < frameW; x++) {
+      if (data[(y * frameW + x) * 4 + 3] <= 20) continue;
+      if (x < left) left = x; if (x > right) right = x;
+      if (y < top) top = y; if (y > bottom) bottom = y;
+    }
+    if (right < left || bottom < top) out.push(fallback);
+    else out.push({ left, top, right, bottom, width: right - left + 1, height: bottom - top + 1 });
+  }
+  return out;
 }
 
 let assetsPromise: Promise<FortalezaAssets> | null = null;
@@ -162,7 +187,8 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
           }));
           if (loaded.some((item) => item === null)) return null;
           const dirs = Object.fromEntries(loaded.filter((item): item is readonly [Direction4, HTMLImageElement] => item !== null)) as Record<Direction4, HTMLImageElement>;
-          return { dirs, frameW: pose.fw, frameH: pose.fh, frames: pose.frames, fps: pose.fps };
+          const bounds = Object.fromEntries(directions.map((dir) => [dir, medirFramesVisibles(dirs[dir], pose.fw, pose.fh, pose.frames)])) as Record<Direction4, VecinoFrameBounds[]>;
+          return { dirs, bounds, frameW: pose.fw, frameH: pose.fh, frames: pose.frames, fps: pose.fps };
         };
         const [idle, walk] = await Promise.all([loadPose(meta.idle), loadPose(meta.walk)]);
         return idle && walk ? [name, { idle, walk }] as const : null;

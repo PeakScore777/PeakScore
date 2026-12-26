@@ -101,27 +101,35 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
     if (c.o) g.drawImage(t.lado, X, Y0);
     if (c.e) g.drawImage(t.ladoEspejo, X + 13, Y0);
   }
-  const laterales = new Set(celdasConCaraLateral(fila.celdas).map((c) => `${c.x},${c.y}`));
   for (const c of fila.celdas) {
-    if (!c.s && !laterales.has(`${c.x},${c.y}`)) continue;
+    if (!c.s) continue;
     const X = c.x * 16, Y0 = c.y * 16 - elev;
     const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
-    // Cara sur: fachada frontal del lienzo horizontal.
-    if (c.s) {
-      g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
-      g.drawImage(t.repisa, X, Y0 + 16);
-      g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    } else if (laterales.has(`${c.x},${c.y}`)) {
-      // Fachada lateral completa: los lienzos norte-sur no pueden quedarse en el canto plano de la losa.
-      g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
-      g.drawImage(t.repisa, X, Y0 + 16);
-      g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    }
-    // Cantos oscuros de las fachadas para que las esquinas y los cambios de dirección se lean como bloques de piedra.
+    g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
+    g.drawImage(t.repisa, X, Y0 + 16);
+    g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
     g.fillStyle = P.borde;
     if (c.o) g.fillRect(X, Y0 + 16, 1, p.repisa + p.cara);
     if (c.e) g.fillRect(X + 15, Y0 + 16, 1, p.repisa + p.cara);
     antesCara?.(c);
+  }
+  // Las caras este/oeste se giran 90 grados: una muralla vertical también tiene altura y una fachada visible,
+  // no una hilera de losas cenitales. Las esquinas dibujan ambas caras y cierran el volumen.
+  for (const c of celdasConCaraLateral(fila.celdas)) {
+    const X = c.x * 16, Y0 = c.y * 16 - elev;
+    const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
+    const cara = (este: boolean) => {
+      g.save();
+      if (este) { g.translate(X + 16, Y0 + 16); g.rotate(-Math.PI / 2); }
+      else { g.translate(X, Y0); g.rotate(Math.PI / 2); }
+      g.drawImage(t.frente, 0, 0, 16, p.parapeto);
+      g.drawImage(t.repisa, 0, p.parapeto, 16, p.repisa);
+      g.drawImage(t.caras[variante], 0, p.parapeto + p.repisa, 16, p.cara);
+      g.restore();
+      antesCara?.(c);
+    };
+    if (c.e) cara(true);
+    if (c.o) cara(false);
   }
 }
 

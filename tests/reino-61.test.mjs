@@ -28,6 +28,7 @@ test("muralla: volumen real (cara, repisa y parapeto), grosor de al menos dos ce
     // el muro es la banda de piedra: nunca una alfombra (sin celdas aisladas) y con caras visibles al sur.
     const cs = M.celdasMuro(ext.muro);
     assert.ok(M.celdasConCara(cs).length > 40, "cara frontal visible");
+    assert.ok(M.celdasConCaraLateral(cs).length > 40, "los lienzos verticales también necesitan fachada de piedra");
     const set = new Set(ext.muro.map(([x, y]) => `${x},${y}`));
     const visto = new Set(), pila = [ext.muro[0]];
     while (pila.length) { const [x, y] = pila.pop(); const k = `${x},${y}`; if (visto.has(k) || !set.has(k)) continue; visto.add(k); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) pila.push([x + dx, y + dy]); }

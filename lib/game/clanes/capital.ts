@@ -1378,16 +1378,22 @@ function ruta(...nodos: Nodo[]): [number, number][] {
 function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; rutas: RutaExt[]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
-  const familiaReal = new Set(["king", "queen", "prince", "princess", "noble_lord", "noble_lady", "royal_advisor", "ambassador", "court_wizard", "herald"]);
   const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard"] as const;
-  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
+  const pielPorRol: Record<string, typeof skinsCiviles[number]> = {
+    stable_hand: "farmer", maid: "villager", guard_spear: "guard" as typeof skinsCiviles[number],
+    guard_crossbow: "guard" as typeof skinsCiviles[number], guard_halberd: "guard" as typeof skinsCiviles[number],
+    armorer: "blacksmith", knight_captain: "guard" as typeof skinsCiviles[number],
+    castle_cook: "innkeeper", butler: "innkeeper", jester: "bard",
+    king: "elder", queen: "priestess", prince: "villager", princess: "priestess",
+    noble_lord: "merchant", noble_lady: "innkeeper", royal_advisor: "elder",
+    ambassador: "fisherman", court_wizard: "bard", herald: "bard",
+  };
+  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", _sprite: Npc["sprite"] = "vecino") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
-    const asignada = ({ stable_hand: "farmer", maid: "villager", guard_spear: "guard", guard_crossbow: "guard", guard_halberd: "guard", armorer: "blacksmith", knight_captain: "guard", castle_cook: "innkeeper", butler: "innkeeper", jester: "bard" } as Record<string, string>)[rol];
-    // Todo habitante que no pertenece explícitamente a la familia real utiliza los sprites civiles del Mercado.
-    // El rol rota entre oficios para que una población numerosa no sea una fila de clones.
-    const skin = familiaReal.has(rol) ? undefined : (asignada ?? (skinsCiviles.includes(rol as typeof skinsCiviles[number]) ? rol as typeof skinsCiviles[number] : skinsCiviles[k % skinsCiviles.length]));
-    const civil = !familiaReal.has(rol);
-    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: civil ? "vecino" : sprite, ...(skin ? { skin } : {}) });
+    const skin = pielPorRol[rol] ?? (skinsCiviles.includes(rol as typeof skinsCiviles[number]) ? rol as typeof skinsCiviles[number] : skinsCiviles[k % skinsCiviles.length]);
+    // Toda la población, incluidos los cargos de la corte, usa habitantes civiles del Mercado.
+    // El rol/oficio sigue siendo semántico; la apariencia siempre es una hoja civil normal.
+    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: "vecino", skin });
     k++;
   };
   const quieto = (rol: string, oficio: string, d: Distrito, x: number, y: number, texto: string, accion?: string) =>

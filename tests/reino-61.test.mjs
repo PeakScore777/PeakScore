@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
+import { readFileSync } from "node:fs";
 
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
 const C = await jiti.import("../lib/game/clanes/capital.ts");
@@ -200,4 +201,22 @@ test("casas: la altura dibujada crece con la clase (humilde < urbana < noble) y 
   assert.ok(Math.max(...alturas.I) <= 56, `casa humilde demasiado alta: ${Math.max(...alturas.I)}`);
   // sin relleno transparente bajo la casa: el borde inferior del PNG es la base de apoyo
   for (const f of ["casa_verde_3", "casa_roja_5", "casa_azul_5"]) assert.ok(existsSync(`public/game/el-dorado/serene/${f}.png`));
+});
+
+
+test("NPC civiles: la población del reino usa los sprites normales del Mercado, no hojas de guerreros gigantes", () => {
+  const c = C.capitalDe(todos(40), idsLotes(6));
+  const civiles = c.npcs.filter((n) => n.sprite === "vecino");
+  assert.ok(civiles.length >= 12, `pocos habitantes civiles: ${civiles.length}`);
+  const manifest = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
+  const requeridos = new Set(["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard", "child", "elder"]);
+  for (const n of civiles) {
+    const skin = n.skin ?? n.rol;
+    assert.ok(manifest.vecinos?.[skin], `${n.rol}: falta el sprite civil ${skin}`);
+  }
+  const fuente = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  const loader = fuente.match(/const neighborNames = \[([^\]]+)\]/)?.[1] ?? "";
+  for (const skin of requeridos) assert.ok(loader.includes(`"${skin}"`), `el cargador no incluye ${skin}`);
+  const rolesNoMilitares = new Set(["stable_hand", "maid", "armorer", "knight_captain", "castle_cook", "butler", "jester", "guard_spear", "guard_crossbow", "guard_halberd"]);
+  for (const n of c.npcs.filter((q) => rolesNoMilitares.has(q.rol))) assert.equal(n.sprite, "vecino", `${n.rol} sigue usando el sprite de corte`);
 });

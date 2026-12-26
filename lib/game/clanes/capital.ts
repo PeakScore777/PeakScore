@@ -1320,15 +1320,19 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       }
     }
     for (const an of fauna) {
-      const p0 = ajustarPunto(nav, [an.x, an.y]); if (!p0) continue;
+      // El centro del sprite no basta: despejamos un radio por especie para que el cuerpo no atraviese casas, vallas, torres ni agua.
+      const radio = an.especie === "horse" ? 6.5 : an.especie === "dog" ? 4.5 : an.especie === "cat" ? 3.5 : 3;
+      const p0 = ajustarPuntoConRadio(nav, [an.x, an.y], 12, radio);
+      if (!p0) { an.ruta = undefined; continue; }
       an.x = p0[0]; an.y = p0[1];
       const h = hash32(Math.round(an.x), Math.round(an.y), 77), grande = an.especie === "horse";
-      const r0 = grande ? 36 : 22, c: [number, number][] = [];
-      for (let k = 0; k < 4 && c.length < 2; k++) {
+      const r0 = grande ? 28 : 17, c: [number, number][] = [];
+      for (let k = 0; k < 8 && c.length < 3; k++) {
         const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
-        if (transitable(nav, q[0], q[1]) && lineaLibre(nav, [an.x, an.y], q) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
+        if (transitableConRadio(nav, q[0], q[1], radio) && lineaLibreConRadio(nav, [an.x, an.y], q, radio) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < radio * 2.5)) c.push(q);
       }
       if (c.length) an.ruta = [[an.x, an.y], ...c];
+      else an.ruta = undefined;
     }
   }
   return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, bloques, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, estilo: estiloReino, nombreEstilo: ESTILOS_REINO[estiloReino], rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };

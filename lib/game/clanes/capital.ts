@@ -1329,7 +1329,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       const r0 = grande ? 28 : 17, c: [number, number][] = [];
       for (let k = 0; k < 8 && c.length < 3; k++) {
         const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
-        if (transitableConRadio(nav, q[0], q[1], radio) && lineaLibreConRadio(nav, [an.x, an.y], q, radio) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < radio * 2.5)) c.push(q);
+        if (transitableConRadio(nav, q[0], q[1], radio) && lineaLibreConRadio(nav, [an.x, an.y], q, radio) && lineaLibreConRadio(nav, q, [an.x, an.y], radio) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < radio * 2.5)) c.push(q);
       }
       if (c.length) an.ruta = [[an.x, an.y], ...c];
       else an.ruta = undefined;

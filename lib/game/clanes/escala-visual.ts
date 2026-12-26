@@ -31,6 +31,12 @@ export const ESPECIES: Record<string, Especie> = {
 };
 export const escalaEspecie = (especie: string) => { const e = ESPECIES[especie]; return e ? e.alto / e.nativo : 0.2; };
 export const escalaFrameAnimal = (altoOpaco: number, especie: string) => (ESPECIES[especie]?.alto ?? 4.2) / Math.max(1, altoOpaco);
+/** Altura visible común de las casas Serene por categoría; independiente del padding y del tamaño nativo del archivo. */
+export function alturaCasaSerene(id: string): number | null {
+  const m = /^d:sr:casa_(?:roja|azul|verde)_(1|3|5|7)$/.exec(id);
+  if (!m) return null;
+  return Number(m[1]) >= 7 ? 52 : Number(m[1]) >= 5 ? 48 : 44;
+}
 
 /** Altura visible objetivo (px) de una vivienda según su clase: humilde, urbana, noble. Sirve de tope en las pruebas de proporción. */
 export const ALTURA_VIVIENDA = { I: 48, II: 56, III: 64 } as const;

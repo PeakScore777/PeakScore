@@ -264,6 +264,38 @@ function sombra(g: CanvasRenderingContext2D, x: number, y: number, w: number) {
   g.fill();
 }
 
+type CajaOpaca = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+const CAJAS_OPACAS = new WeakMap<HTMLImageElement, Map<string, CajaOpaca>>();
+let LIENZO_MEDICION: HTMLCanvasElement | null = null;
+/** Caja visible del recorte exacto (frame) del sprite. Los márgenes transparentes no cuentan como tamaño ni como punto de apoyo. */
+function cajaOpaca(im: HTMLImageElement, sx: number, sy: number, sw: number, sh: number): CajaOpaca {
+  const completa = { left: 0, top: 0, right: sw - 1, bottom: sh - 1, width: sw, height: sh };
+  if (typeof document === "undefined" || sw <= 0 || sh <= 0) return completa;
+  const key = `${sx},${sy},${sw},${sh}`;
+  let cache = CAJAS_OPACAS.get(im);
+  const hit = cache?.get(key);
+  if (hit) return hit;
+  try {
+    LIENZO_MEDICION ??= document.createElement("canvas");
+    LIENZO_MEDICION.width = sw; LIENZO_MEDICION.height = sh;
+    const ctx = LIENZO_MEDICION.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return completa;
+    ctx.clearRect(0, 0, sw, sh);
+    ctx.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+    const data = ctx.getImageData(0, 0, sw, sh).data;
+    let left = sw, top = sh, right = -1, bottom = -1;
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      if (data[(y * sw + x) * 4 + 3] <= 20) continue;
+      if (x < left) left = x; if (x > right) right = x;
+      if (y < top) top = y; if (y > bottom) bottom = y;
+    }
+    const box = right < left || bottom < top ? completa : { left, top, right, bottom, width: right - left + 1, height: bottom - top + 1 };
+    if (!cache) { cache = new Map(); CAJAS_OPACAS.set(im, cache); }
+    cache.set(key, box);
+    return box;
+  } catch { return completa; }
+}
+
 function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, o: Obj, t: number) {
   const e = o.e ?? 1;
   if (o.id.startsWith("c:")) return dibujarKit(g, o, t);

@@ -23,7 +23,6 @@ import { asset, dibujarAntorcha, dibujarTorreMadera, type FortalezaAssets, type 
 export { CW as ANCHO_REINO, CH as ALTO_REINO };
 
 const pieza = (id: string) => { const p = PIEZA_POR_ID.get(id); return p ? { p, im: imagen(p.sprite) } : null; };
-const corte = (nombre: string) => imagen(`/game/el-dorado/clanes/corte/${nombre}.png`);
 
 // ---------- Suelo cacheado ----------
 const SUELOS = new Map<string, HTMLCanvasElement>();

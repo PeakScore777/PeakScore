@@ -197,7 +197,13 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
         const meta = m.fauna?.[name];
         if (!meta) return null;
         const image = await optionalImage(meta.image);
-        return image ? [name, { image, frameW: meta.fw, frameH: meta.fh, anims: meta.anims }] as const : null;
+        if (!image) return null;
+        const rows = [...new Set(Object.values(meta.anims).flatMap((anim) => Object.values(anim.rows)))];
+        const bounds = Object.fromEntries(rows.map((row) => {
+          const frames = Math.max(1, ...Object.values(meta.anims).filter((anim) => Object.values(anim.rows).includes(row)).map((anim) => anim.frames));
+          return [row, medirFramesVisibles(image, meta.fw, meta.fh, frames, row)];
+        })) as Record<number, VecinoFrameBounds[]>;
+        return [name, { image, frameW: meta.fw, frameH: meta.fh, anims: meta.anims, bounds }] as const;
       })),
     ]);
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));

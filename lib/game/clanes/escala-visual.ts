@@ -7,17 +7,19 @@
  */
 export const PUERTA_CASA = 12;
 /** Altura visible objetivo de una persona adulta (px). */
-export const ALTURA_ADULTO = 10;
+export const ALTURA_ADULTO = 10.5;
 
 /** Altura visible del sprite nativo, medida sobre el PNG (px de un cuadro en reposo, de cabeza a pies). */
 export const NATIVO = { vecino: 60, corte: 28 } as const;
 
 const ALTURA_ROL: Record<string, number> = {
-  child: 7.5, elder: 9, guard: 11, hero: 10.5,
-  // corte
-  king: 11, queen: 10.5, prince: 9, princess: 9, noble_lord: 10.5, noble_lady: 10.5, jester: 9, guard_halberd: 11, guard_spear: 11, guard_crossbow: 11, knight_captain: 11.5,
+  // Una misma estatura para toda la población civil y la corte: no hay NPC gigantes, medianos y diminutos.
+  child: ALTURA_ADULTO, elder: ALTURA_ADULTO, guard: ALTURA_ADULTO, hero: ALTURA_ADULTO,
+  king: ALTURA_ADULTO, queen: ALTURA_ADULTO, prince: ALTURA_ADULTO, princess: ALTURA_ADULTO,
+  noble_lord: ALTURA_ADULTO, noble_lady: ALTURA_ADULTO, jester: ALTURA_ADULTO,
+  guard_halberd: ALTURA_ADULTO, guard_spear: ALTURA_ADULTO, guard_crossbow: ALTURA_ADULTO, knight_captain: ALTURA_ADULTO,
 };
-export const alturaDeRol = (rol: string) => ALTURA_ROL[rol] ?? ALTURA_ADULTO;
+export const alturaDeRol = (_rol: string) => ALTURA_ADULTO;
 /** Factor de escala para dibujar un habitante de la familia `familia` y rol `rol` con la altura visible que le toca. */
 export const escalaHabitante = (familia: "vecino" | "corte", rol: string) => alturaDeRol(rol) / NATIVO[familia];
 

@@ -111,7 +111,7 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
       g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
       g.drawImage(t.repisa, X, Y0 + 16);
       g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    } else if (c.e || c.o) {
+    } else if (laterales.has(`${c.x},${c.y}`)) {
       // Fachada lateral completa: los lienzos norte-sur no pueden quedarse en el canto plano de la losa.
       g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
       g.drawImage(t.repisa, X, Y0 + 16);

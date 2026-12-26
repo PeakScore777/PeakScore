@@ -50,7 +50,7 @@ export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: bo
 export type Bloque = { x0: number; y0: number; x1: number; y1: number; perfil: 2 | 3; oscuro: boolean; d: Distrito };
 export const ESTILOS_REINO = ["Fortaleza compacta", "Ciudadela concéntrica", "Castillo y plaza central", "Calles medievales irregulares", "Reino comercial", "Reino militar", "Reino agrícola", "Reino noble"] as const;
 export type Parada = { i: number; ms: number; texto: string; accion?: string; /** 6.1: hacia dónde mira durante la parada (charla con un compañero). */ mira?: "left" | "right" | "up" | "down" };
-export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
+export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino"; /** clave del habitante civil en manifest.vecinos */ skin?: string };
 export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number; /** 6.1: recorrido (cíclico) por celdas libres; sin él el animal descansa en su sitio. */ ruta?: [number, number][] };
 export type Capital = {
   clave: string;
@@ -1380,7 +1380,9 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   let k = 0;
   const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
-    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite });
+    const skin = ({ stable_hand: "farmer", maid: "villager", guard_spear: "guard", guard_crossbow: "guard", guard_halberd: "guard", armorer: "blacksmith", knight_captain: "guard", castle_cook: "innkeeper", butler: "innkeeper", jester: "bard" } as Record<string, string>)[rol];
+    const civil = !!skin || ["villager", "farmer", "merchant", "child", "elder", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard"].includes(rol);
+    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: civil ? "vecino" : sprite, ...(skin ? { skin } : {}) });
     k++;
   };
   const quieto = (rol: string, oficio: string, d: Distrito, x: number, y: number, texto: string, accion?: string) =>
@@ -1433,7 +1435,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     add("noble_lord", "Señor", "residencial", ruta("plaza", "lO", "lOC", "lO"), [{ i: 2, ms: 3000, texto: "Revisando sus tierras" }], 14, "Paseando");
   }
   const vecinos = Math.min(12, Math.max(4, Math.ceil(viviendas * 0.75)));
-  const roles = ["villager", "farmer", "merchant", "child", "elder", "innkeeper"] as const;
+  const roles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard"] as const;
   const recorridos: Nodo[][] = [
     ["lON", "lOC", "lO", "plaza", "lO", "lOC"], ["lO", "lOS", "sur", "plazaS", "plaza", "lO"], ["lRN", "lRC", "lR", "plaza", "lR", "lRC"],
     ["xO", "lO", "plaza", "lO"], ["xE", "lR", "plaza", "lR"], ["lOS", "sur", "lRS", "sur"], ["lOC", "castillo", "lRC", "castillo"],
@@ -1450,11 +1452,11 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   // No se teletransportan ni cruzan el terreno: rutaSegura vuelve a calcular todos los tramos contra la navegación del reino.
   const oficios: Record<RutaExt["voc"], { rol: string; oficio: string; d: Distrito; trabajo: string; vuelta: string; vel: number; sprite: Npc["sprite"] }> = {
     agricola: { rol: "farmer", oficio: "Campesino", d: "agricola", trabajo: "Revisando la cosecha", vuelta: "Volviendo de los campos", vel: 14, sprite: "vecino" },
-    militar: { rol: "guard_spear", oficio: "Soldado", d: "militar", trabajo: "Vigilando el distrito", vuelta: "Regresando al cuartel", vel: 17, sprite: "corte" },
+    militar: { rol: "guard", oficio: "Guardia", d: "militar", trabajo: "Vigilando el distrito", vuelta: "Regresando al cuartel", vel: 15, sprite: "vecino" },
     residencial: { rol: "villager", oficio: "Vecino", d: "residencial", trabajo: "Visitando a los vecinos", vuelta: "Volviendo a casa", vel: 16, sprite: "vecino" },
     comercial: { rol: "merchant", oficio: "Comerciante", d: "mercado", trabajo: "Revisando los puestos", vuelta: "Llevando mercancía al mercado", vel: 15, sprite: "vecino" },
     noble: { rol: "noble_lady", oficio: "Noble", d: "cultural", trabajo: "Paseando por los jardines", vuelta: "Regresando a la corte", vel: 13, sprite: "corte" },
-    industrial: { rol: "stable_hand", oficio: "Artesano", d: "taller", trabajo: "Revisando el taller", vuelta: "Llevando materiales", vel: 15, sprite: "corte" },
+    industrial: { rol: "blacksmith", oficio: "Artesano", d: "taller", trabajo: "Revisando el taller", vuelta: "Llevando materiales", vel: 15, sprite: "vecino" },
   };
   for (const rt of ctx.rutas) {
     if (rt.puntos.length < 2) continue;

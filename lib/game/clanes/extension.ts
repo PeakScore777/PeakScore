@@ -135,7 +135,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
       const tr = trama(lt.id);
       if (!tr || mod(y - tr.faseY, tr.pasoY) !== 0 || mod(x - tr.faseX, tr.pasoX) > 1) continue;
       if (!dentroRej(x, y)) continue;
-      const k = I(x, y); if (!ext[k] || dueno[k] !== lt.id || T.dIn[k] < 8) continue;
+      const k = I(x, y); if (!ext[k] || dueno[k] !== lt.id || T.dIn[k] < 8 || ocu[k]) continue;
       const d = Math.hypot(x - cx, y - cy); if (d < best) { best = d; tx = x; ty = y; }
     }
     if (!isFinite(best)) continue;

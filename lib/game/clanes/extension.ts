@@ -254,8 +254,24 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         }
       }
       if (!mejor) {
-        // Sin camino posible: si es un fragmento diminuto se descarta; si es una red de verdad, queda constancia (el test lo ve).
-        if (lista.length < 24) for (const k of lista) via[k] = 0; else { stats.conectadas = false; }
+        // Si las fases locales de dos parcelas no coinciden, no dejamos una calle colgando: unimos la red con A* por suelo libre.
+        const bases = comps.flatMap((l, ci) => esBase[ci] ? l : []);
+        let origen = -1, destino = -1, distancia = Infinity;
+        for (const k of lista) for (const q of bases) {
+          const d = Math.abs((k % W) - (q % W)) + Math.abs(((k / W) | 0) - ((q / W) | 0));
+          if (d < distancia) { distancia = d; origen = k; destino = q; }
+        }
+        const rutaA = origen >= 0 && destino >= 0
+          ? camino([T.x0 + (origen % W), T.y0 + ((origen / W) | 0)], [T.x0 + (destino % W), T.y0 + ((destino / W) | 0)], true)
+          : null;
+        if (rutaA && rutaA.length > 1) {
+          for (const [x, y] of rutaA) { const q = I(x, y); if (via[q] !== 9) via[q] = 3; }
+          esBase[i] = true;
+          continue;
+        }
+        // Solo se descartan islas diminutas; una calle importante sin conexión queda marcada como error de planificación.
+        if (lista.length < 24) for (const k of lista) via[k] = 0;
+        else stats.conectadas = false;
         continue;
       }
       let x = mejor.from % W, y = (mejor.from / W) | 0; const tx = mejor.to % W, ty = (mejor.to / W) | 0;

@@ -101,7 +101,7 @@ async function optionalImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /** Mide la caja opaca de cada frame real. Evita que hojas con padding distinto produzcan NPC gigantes o diminutos. */
-function medirFramesVisibles(image: HTMLImageElement, frameW: number, frameH: number, frames: number): VecinoFrameBounds[] {
+function medirFramesVisibles(image: HTMLImageElement, frameW: number, frameH: number, frames: number, row = 0): VecinoFrameBounds[] {
   const canvas = document.createElement("canvas"); canvas.width = frameW; canvas.height = frameH;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const fallback = { left: Math.round(frameW * 0.2), top: Math.round(frameH * 0.08), right: Math.round(frameW * 0.8), bottom: frameH - 3, width: Math.round(frameW * 0.6), height: Math.max(1, Math.round(frameH * 0.78)) };

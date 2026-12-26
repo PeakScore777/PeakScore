@@ -357,40 +357,25 @@ function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: A
 function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t: number, elegido: boolean) {
   const pose = poseDe(npc, t);
   const x = Math.round(pose.x), y = Math.round(pose.y);
-  if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 1, 9, 4, 0, 0, Math.PI * 2); g.stroke(); }
-  sombra(g, x, y, Math.round(alturaDeRol(npc.rol) * 0.85));
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  try {
-    if (npc.sprite === "vecino") {
-      const sheet = a.vecinos[npc.skin ?? npc.rol] ?? a.vecinos.villager;
-      if (sheet) {
-        const poseSet = pose.andando ? sheet.walk : sheet.idle;
-        const image = poseSet.dirs[pose.dir];
-        const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
-        const w = poseSet.frameW, h = poseSet.frameH, k = escalaHabitante("vecino", npc.rol);
-        const dw = w * k, dh = h * k;
-        // los pies del vecino están ≈ 2 px sobre el borde inferior del cuadro
-        g.drawImage(image, frame * w, 0, w, h, Math.round(x - dw / 2), Math.round(y - dh + 2 * k), Math.round(dw), Math.round(dh));
-        return;
-      }
-    }
-    const kc = escalaHabitante("corte", npc.rol);
-    if (pose.accion) {
-      const im = corte(pose.accion);
-      if (im) {
-        if (pose.accion.includes("juggle")) { const f = Math.floor(t / 130) % 6; const jw = Math.round(24 * kc), jh = Math.round(48 * kc); g.drawImage(im, f * 24, 0, 24, 48, x - jw / 2, y - jh + 1, jw, jh); return; }
-        const cw = im.naturalWidth / 4, ch = im.naturalHeight / 4, f = Math.floor(t / 165) % 4;
-        const aw = Math.round(cw * kc), ah = Math.round(ch * kc);
-        g.drawImage(im, f * cw, DIRS[pose.dir] * ch, cw, ch, Math.round(x - aw / 2), y - ah + 1, aw, ah);
-        return;
-      }
-    }
-    const im = corte(npc.rol);
-    if (!im) return;
-    const col = pose.andando ? pose.paso % 4 : 4 + (Math.floor(t / 600) % 2);
-    const nw = Math.round(16 * kc), nh = Math.round(32 * kc);
-    g.drawImage(im, col * 16, DIRS[pose.dir] * 32, 16, 32, x - nw / 2, y - nh + 1, nw, nh);
-  } finally { g.imageSmoothingEnabled = false; }
+  const sheet = a.vecinos[npc.skin ?? npc.rol] ?? a.vecinos.villager;
+  if (!sheet) return;
+  const poseSet = pose.andando ? sheet.walk : sheet.idle;
+  const image = poseSet.dirs[pose.dir];
+  const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
+  const w = poseSet.frameW, h = poseSet.frameH;
+  // Cada oficio puede tener distinto padding transparente. Se escala la silueta opaca de CADA frame a la misma altura.
+  const b = poseSet.bounds[pose.dir]?.[frame] ?? { left: w * 0.2, right: w * 0.8, top: h * 0.08, bottom: h - 3, width: w * 0.6, height: h * 0.78 };
+  const k = escalaFrameCivil(b.height);
+  const dw = Math.max(1, Math.round(w * k)), dh = Math.max(1, Math.round(h * k));
+  const dx = Math.round(x - ((b.left + b.right + 1) / 2) * k);
+  const dy = Math.round(y - (b.bottom + 1) * k);
+  if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y - 1, 6, 2.5, 0, 0, Math.PI * 2); g.stroke(); }
+  sombra(g, x, y, Math.max(4, b.width * k));
+  // Pixel art sin interpolación; todos los habitantes, incluidos los cargos reales, pasan por el mismo renderer civil.
+  const prev = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(image, frame * w, 0, w, h, dx, dy, dw, dh);
+  g.imageSmoothingEnabled = prev;
 }
 /** Compatibilidad: factor del adulto de la corte (los clics sobre habitantes lo usan para el área de toque). */
 export const ESCALA_NPC = escalaHabitante("corte", "villager");

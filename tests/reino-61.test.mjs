@@ -206,6 +206,17 @@ test("casas: la altura dibujada crece con la clase (humilde < urbana < noble) y 
 });
 
 
+test("escala y apoyo: las casas Serene tienen altura visible común por categoría y anclaje por silueta", () => {
+  for (const id of ["d:sr:casa_verde_1", "d:sr:casa_azul_3", "d:sr:casa_roja_3"]) assert.equal(E.alturaCasaSerene(id), 44);
+  for (const id of ["d:sr:casa_verde_5", "d:sr:casa_roja_5"]) assert.equal(E.alturaCasaSerene(id), 48);
+  for (const id of ["d:sr:casa_verde_7", "d:sr:casa_azul_7"]) assert.equal(E.alturaCasaSerene(id), 52);
+  assert.equal(E.alturaCasaSerene("m:casa_hay_4"), null);
+  for (const especie of ["chicken", "cat", "dog", "horse"]) {
+    const target = E.ESPECIES[especie].alto;
+    assert.ok(Math.abs(E.escalaFrameAnimal(20, especie) * 20 - target) < 1e-9);
+  }
+});
+
 test("NPC civiles: la población del reino usa los sprites normales del Mercado, no hojas de guerreros gigantes", () => {
   const c = C.capitalDe(todos(40), idsLotes(6));
   const civiles = c.npcs.filter((n) => n.sprite === "vecino");

@@ -111,12 +111,6 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
       g.drawImage(t.repisa, X, Y0 + 16);
       g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
     }
-    // Cara lateral este/oeste: los lienzos verticales ya no son una hilera plana de losas.
-    // Se levanta la misma sillería bajo el canto lateral, manteniendo el parapeto y su sombra de contacto.
-    if (!c.s && (c.e || c.o)) {
-      g.drawImage(t.repisa, X, Y0 + 16);
-      g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    }
     // Cantos oscuros de las fachadas para que las esquinas y los cambios de dirección se lean como bloques de piedra.
     g.fillStyle = P.borde;
     if (c.o) g.fillRect(X, Y0 + 16, 1, p.repisa + p.cara);

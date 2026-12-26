@@ -1378,10 +1378,15 @@ function ruta(...nodos: Nodo[]): [number, number][] {
 function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; rutas: RutaExt[]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
+  const familiaReal = new Set(["king", "queen", "prince", "princess", "noble_lord", "noble_lady", "royal_advisor", "ambassador", "court_wizard", "herald"]);
+  const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard"] as const;
   const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
-    const skin = ({ stable_hand: "farmer", maid: "villager", guard_spear: "guard", guard_crossbow: "guard", guard_halberd: "guard", armorer: "blacksmith", knight_captain: "guard", castle_cook: "innkeeper", butler: "innkeeper", jester: "bard" } as Record<string, string>)[rol];
-    const civil = !!skin || ["villager", "farmer", "merchant", "child", "elder", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard"].includes(rol);
+    const asignada = ({ stable_hand: "farmer", maid: "villager", guard_spear: "guard", guard_crossbow: "guard", guard_halberd: "guard", armorer: "blacksmith", knight_captain: "guard", castle_cook: "innkeeper", butler: "innkeeper", jester: "bard" } as Record<string, string>)[rol];
+    // Todo habitante que no pertenece explícitamente a la familia real utiliza los sprites civiles del Mercado.
+    // El rol rota entre oficios para que una población numerosa no sea una fila de clones.
+    const skin = familiaReal.has(rol) ? undefined : (asignada ?? skinsCiviles[k % skinsCiviles.length]);
+    const civil = !familiaReal.has(rol);
     out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: civil ? "vecino" : sprite, ...(skin ? { skin } : {}) });
     k++;
   };

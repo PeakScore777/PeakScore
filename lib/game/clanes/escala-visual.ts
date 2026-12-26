@@ -23,13 +23,14 @@ export const escalaHabitante = (familia: "vecino" | "corte", rol: string) => alt
 /** Fauna: altura visible objetivo (px), altura visible del sprite nativo y pivote de los pies en el cuadro (de manifest.json). */
 export type Especie = { alto: number; nativo: number; pivote: [number, number] };
 export const ESPECIES: Record<string, Especie> = {
-  chicken: { alto: 4, nativo: 17, pivote: [16, 26] },
-  rabbit: { alto: 4.5, nativo: 18, pivote: [16, 31] },
-  cat: { alto: 5, nativo: 26, pivote: [20, 32] },
-  dog: { alto: 6.5, nativo: 32, pivote: [28, 37] },
-  horse: { alto: 15, nativo: 43, pivote: [36, 60] },
+  chicken: { alto: 3.0, nativo: 17, pivote: [16, 26] },
+  rabbit: { alto: 3.4, nativo: 18, pivote: [16, 31] },
+  cat: { alto: 3.8, nativo: 26, pivote: [20, 32] },
+  dog: { alto: 4.8, nativo: 32, pivote: [28, 37] },
+  horse: { alto: 8.5, nativo: 43, pivote: [36, 60] },
 };
-export const escalaEspecie = (especie: string) => { const e = ESPECIES[especie]; return e ? e.alto / e.nativo : 0.25; };
+export const escalaEspecie = (especie: string) => { const e = ESPECIES[especie]; return e ? e.alto / e.nativo : 0.2; };
+export const escalaFrameAnimal = (altoOpaco: number, especie: string) => (ESPECIES[especie]?.alto ?? 4.2) / Math.max(1, altoOpaco);
 
 /** Altura visible objetivo (px) de una vivienda según su clase: humilde, urbana, noble. Sirve de tope en las pruebas de proporción. */
 export const ALTURA_VIVIENDA = { I: 48, II: 56, III: 64 } as const;

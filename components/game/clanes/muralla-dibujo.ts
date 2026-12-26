@@ -102,13 +102,22 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
     if (c.e) g.drawImage(t.ladoEspejo, X + 13, Y0);
   }
   for (const c of fila.celdas) {
-    if (!c.s) continue;
+    if (!c.s && !c.e && !c.o) continue;
     const X = c.x * 16, Y0 = c.y * 16 - elev;
-    g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
-    g.drawImage(t.repisa, X, Y0 + 16);
     const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
-    g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    // Cantos de la cara: una línea oscura donde el muro termina o gira, para que cada tramo se lea como un bloque.
+    // Cara sur: fachada frontal del lienzo horizontal.
+    if (c.s) {
+      g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
+      g.drawImage(t.repisa, X, Y0 + 16);
+      g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
+    }
+    // Cara lateral este/oeste: los lienzos verticales ya no son una hilera plana de losas.
+    // Se levanta la misma sillería bajo el canto lateral, manteniendo el parapeto y su sombra de contacto.
+    if (!c.s && (c.e || c.o)) {
+      g.drawImage(t.repisa, X, Y0 + 16);
+      g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
+    }
+    // Cantos oscuros de las fachadas para que las esquinas y los cambios de dirección se lean como bloques de piedra.
     g.fillStyle = P.borde;
     if (c.o) g.fillRect(X, Y0 + 16, 1, p.repisa + p.cara);
     if (c.e) g.fillRect(X + 15, Y0 + 16, 1, p.repisa + p.cara);

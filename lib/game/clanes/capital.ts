@@ -18,7 +18,8 @@ import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BAS
 import { componer } from "@/lib/game/clanes/composiciones";
 import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
 import { elegir, hash32 } from "@/lib/game/clanes/medieval";
-import { ajustarPunto, lineaLibre, navegacionDe, rutaSegura, transitable } from "@/lib/game/clanes/navegacion";
+import { ESPECIES as ESPECIES_FAUNA, FAMILIAS_CIVILES, escalaHay, escalaSerene } from "@/lib/game/clanes/escala-visual";
+import { ajustarCuerpo, cuerpoLibre, lineaLibre, navegacionDe, rutaSegura, tramoCuerpoLibre, transitable } from "@/lib/game/clanes/navegacion";
 import { fosoProgreso, muroAntorchas, muroEstilo, muroProgreso, nv, portonEstilo, torreEstilo, vigiaEstilo, NIVEL_MAX } from "@/lib/game/clanes/reino";
 
 export const CELDA = 16;
@@ -42,7 +43,7 @@ export type Obj = {
   /** Marca de auditoría: cada nivel de cada edificio añade exactamente una mejora visible. */
   mejora?: { estructura: string; nivel: number };
 };
-export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
+export type Suelo = { id: "tierra" | "cultivo" | "jardin" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
 export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; /** 6.1: las dos capas exteriores de la masa (el muro propiamente dicho, que se dibuja con volumen) y la capa interior (camino de ronda, a ras de suelo). */ muro: C[]; ronda: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
@@ -572,10 +573,11 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     }
     suelos.push({ id: "camino_hay", celdas: ronda });
   }
-  // Huerto comunitario del barrio oeste (junto al bulevar): bancales con espantapájaros, cestas y un pozo de paja.
+  // 6.2: el antiguo "huerto comunitario" del barrio oeste (cosecha junto al bulevar y las casas) es ahora un JARDÍN: césped cuidado con flores,
+  // un banco y un pozo. Los cultivos solo existen en las parcelas agrícolas (extension.ts).
   if (suma >= 18) {
-    suelos.push({ id: "cultivo", celdas: rect(17, 41, 21, 44) });
-    o("v:village-scarecrow", px(19) + 8, px(43), "residencial", { e: 0.9 }); o("m:cesta", px(22) + 6, px(42) + 8, "residencial"); o("m:saco", px(22) + 6, px(44), "residencial");
+    suelos.push({ id: "jardin", celdas: rect(17, 41, 21, 44) });
+    o("v:village-flower-bed", px(19) + 8, px(43), "residencial"); o("m:banco_1", px(22) + 6, px(42) + 8, "residencial");
     o("m:pozo_hay", px(22) + 30, px(45), "residencial", { e: 0.7 });
   }
   // Calles de barrio: tierra batida de Fan-tasy (Tileset_Road), distinta de las avenidas de piedra. Con cruces señalizados.
@@ -961,17 +963,18 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   // Variantes de tejado por tipo de manzana: las de mayor categoría usan las casas más altas, las pequeñas las más sencillas.
   const variantesTipo = {
     mayor: ["d:sr:casa_roja_7", "d:sr:casa_azul_7", "d:sr:casa_verde_7", "d:sr:casa_azul_5"],
-    pequena: ["d:sr:casa_verde_1", "d:sr:casa_roja_1", "d:sr:casa_azul_3", "d:sr:casa_roja_3", "d:sr:casa_azul_1"],
+    pequena: ["d:sr:casa_verde_3", "d:sr:casa_roja_3", "d:sr:casa_azul_3", "d:sr:casa_roja_3", "d:sr:casa_verde_3"],
     mediana: ["d:sr:casa_roja_5", "d:sr:casa_azul_3", "d:sr:casa_verde_5", "d:sr:casa_roja_3", "d:sr:casa_azul_5", "d:sr:casa_verde_3"],
     patio: ["d:sr:casa_azul_5", "d:sr:casa_verde_3", "d:sr:casa_roja_5", "d:sr:casa_azul_7"],
   } as const;
   // Casas de paja de Fan-tasy (House_Hay): cada tipo de manzana admite las que caben en su huella. Escala = huella visible / tamaño del sprite.
   // Selector determinista (hash de la posición + tipo + nivel de la manzana): la misma casa en el mismo solar al recargar, y vecinas distintas.
   const hayPorTipo: Record<string, readonly (readonly [string, number])[]> = {
-    pequena: [["m:casa_hay_1", 0.44]],
-    mediana: [["m:casa_hay_1", 0.5]],
-    mayor: [["m:casa_hay_4", 0.46], ["m:casa_hay_3", 0.33], ["m:casa_hay_2", 0.38]],
-    patio: [["m:casa_hay_4", 0.4], ["m:casa_hay_3", 0.3]],
+    // 6.2: escalas derivadas de la silueta opaca y la categoría (escala-visual.ts), no de números sueltos por tipo de manzana.
+    pequena: [["m:casa_hay_1", escalaHay("m:casa_hay_1", "I")]],
+    mediana: [["m:casa_hay_1", escalaHay("m:casa_hay_1", "I")]],
+    mayor: [["m:casa_hay_4", escalaHay("m:casa_hay_4", "III")], ["m:casa_hay_3", escalaHay("m:casa_hay_3", "III")], ["m:casa_hay_2", escalaHay("m:casa_hay_2", "III")]],
+    patio: [["m:casa_hay_4", escalaHay("m:casa_hay_4", "III")], ["m:casa_hay_3", escalaHay("m:casa_hay_3", "III")]],
   };
   const pctHay = { pequena: 34, mediana: 38, mayor: 62, patio: 50 } as const;
   CASAS.forEach(([x, y, d, tipo, esc], i) => {
@@ -995,7 +998,9 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
         const mz2 = MANZANAS.find(({ r }) => x >= r.x0 * CELDA && x <= (r.x1 + 1) * CELDA && y >= r.y0 * CELDA && y <= (r.y1 + 1) * CELDA);
         const color = ["roja", "azul", "verde"][hash32(mz2 ? mz2.r.x0 : 3, mz2 ? mz2.r.y0 : 5, 41) % 3];
         const propias = lista.filter((q) => q.includes(color)), vale = propias.length && hash32(x, y, 43) % 100 < 72 ? propias : lista;
-        o(vale[(Math.round(x / 54) * 3 + Math.round(y / 40) * 2 + i) % vale.length], x, y, d, { e: esc * (i % 3 === 0 ? 1.1 : 1) });
+        // 6.2: la escala sale de la silueta opaca y la categoría del modelo (escala-visual.ts), no del solar: la misma categoría mide lo mismo.
+        const modelo = vale[(Math.round(x / 54) * 3 + Math.round(y / 40) * 2 + i) % vale.length];
+        o(modelo, x, y, d, { e: escalaSerene(modelo) ?? esc });
       }
       if (i % 2 === 0) o("d:sv:chimney_smoke", x + 8, y - 48, d, { e: 0.52 });
       if (i % 3 === 1) o("d:sv:laundry_line", x + 34, y - 14, d, { e: 0.38 });
@@ -1035,7 +1040,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       o("v:village-oak-tree", pt.x - 40, pt.y - 20, "residencial", { e: 0.8 }); o("v:village-flower-bed", pt.x + 36, pt.y - 14, "residencial");
     } else if (pt.tipo === "pequena" && suma >= 18) {
       for (const dx of [-60, -20, 20, 60]) o("v:village-flower-bed", pt.x + dx, pt.y + 6, "residencial");
-      o("v:village-scarecrow", pt.x, pt.y - 14, "residencial", { e: 0.8 });
+      o("v:village-bench", pt.x, pt.y - 14, "residencial");
     } else if (pt.tipo === "mayor" && suma >= 22) {
       for (const dx of [-54, 54]) o("p:jardinera_topiario", pt.x + dx, pt.y + 10, "residencial");
       o("v:village-flower-bed", pt.x, pt.y + 12, "residencial");
@@ -1296,7 +1301,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       taller: ["Comentando el pedido de la forja", "Repasando las herramientas"], militar: ["Repasando el turno de guardia", "Comparando entrenamientos"],
       castillo: ["Murmurando noticias de la corte", "Esperando órdenes del palacio"], barrio: ["Charlando con una vecina", "Compartiendo las noticias del barrio"],
     };
-    const libres = npcs.filter((n) => n.ruta.length >= 3 && n.sprite !== "corte" && !/guard|king|queen|prince|jester|knight/.test(n.rol) && n.paradas.length > 0);
+    const libres = npcs.filter((n) => n.ruta.length >= 3 && (FAMILIAS_CIVILES as readonly string[]).includes(n.rol) && !/guard|king|queen|prince|jester|knight/.test(n.rol) && n.paradas.length > 0);
     const porD = new Map<string, Npc[]>();
     for (const n of libres) porD.set(n.d, [...(porD.get(n.d) ?? []), n]);
     for (const [d, lista] of porD) {
@@ -1315,15 +1320,22 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
         }
       }
     }
-    for (const an of fauna) {
-      const p0 = ajustarPunto(nav, [an.x, an.y]); if (!p0) continue;
+    // 6.2: el animal ocupa un CUERPO (radio por especie), no un punto. La posición inicial se busca con el cuerpo entero libre; si no hay
+    // sitio a ≤ 48 px el animal no aparece. Cada tramo de su ruta se recorre con el cuerpo libre (muestreo cada 2 px).
+    for (let i = fauna.length - 1; i >= 0; i--) {
+      const an = fauna[i], rad = ESPECIES_FAUNA[an.especie]?.radio ?? 3;
+      const p0 = ajustarCuerpo(nav, [an.x, an.y], rad);
+      if (!p0) { fauna.splice(i, 1); continue; }
       an.x = p0[0]; an.y = p0[1];
       const h = hash32(Math.round(an.x), Math.round(an.y), 77), grande = an.especie === "horse";
       const r0 = grande ? 36 : 22, c: [number, number][] = [];
-      for (let k = 0; k < 4 && c.length < 2; k++) {
+      for (let k = 0; k < 8 && c.length < 2; k++) {
         const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
-        if (transitable(nav, q[0], q[1]) && lineaLibre(nav, [an.x, an.y], q) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
+        if (cuerpoLibre(nav, q[0], q[1], rad) && tramoCuerpoLibre(nav, [an.x, an.y], q, rad) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
       }
+      // la ruta es un ciclo: se validan TODOS sus tramos, incluido el de vuelta al inicio
+      const ciclo = (r: [number, number][]) => r.every((q, k) => tramoCuerpoLibre(nav, q, r[(k + 1) % r.length], rad));
+      while (c.length && !ciclo([[an.x, an.y], ...c])) c.pop();
       if (c.length) an.ruta = [[an.x, an.y], ...c];
     }
   }
@@ -1378,7 +1390,7 @@ function ruta(...nodos: Nodo[]): [number, number][] {
 function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
-  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
+  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "vecino") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
     out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite });
     k++;
@@ -1413,7 +1425,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   }
   // Agricultor de los huertos de las manzanas pequeñas.
   const huerto = patiosPlan().find((q) => q.tipo === "pequena");
-  if (huerto && ctx.suma >= 18) add("farmer", "Agricultor", "residencial", [[huerto.x - 60, huerto.y + 30], [huerto.x + 60, huerto.y + 30]], [{ i: 0, ms: 4000, texto: "Cuidando el huerto" }, { i: 1, ms: 4000, texto: "Regando las flores" }], 12, "Yendo al huerto", "vecino");
+  if (huerto && ctx.suma >= 18) add("farmer", "Jardinero", "residencial", [[huerto.x - 60, huerto.y + 30], [huerto.x + 60, huerto.y + 30]], [{ i: 0, ms: 4000, texto: "Cuidando el jardín" }, { i: 1, ms: 4000, texto: "Regando las flores" }], 12, "Yendo al jardín", "vecino");
   if (n("cuartel") >= 5) add("knight_captain", "Capitán", "militar", [[1340, 860], [1450, 860], [1450, 920], [1340, 920]], [{ i: 0, ms: 2500, texto: "Dando órdenes a la tropa" }], 20, "Supervisando el entrenamiento");
   if (n("cuartel") >= 9) add("guard_halberd", "Recluta", "militar", [[1420, 872], [1470, 872], [1470, 912], [1420, 912]], [{ i: 2, ms: 2000, texto: "Practicando con la alabarda" }], 26, "Corriendo en el campo de entrenamiento");
   if (s >= 9) add("castle_cook", "Cocinera del castillo", "castillo", ruta("castillo", "plazaN", "plaza", "lO", "lOS", "lO", "plaza", "plazaN"), [{ i: 0, ms: 4000, texto: "Cocinando para el salón", accion: "castle_cook_cook_4dir_4f" }, { i: 4, ms: 3000, texto: "Comprando en el mercado" }], 20, "Yendo al mercado");

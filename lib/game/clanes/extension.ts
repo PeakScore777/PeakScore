@@ -7,7 +7,7 @@
  *
  *   territorio → celdas útiles (`ext`) → troncales desde la ciudad hasta cada parcela → cuadrícula de calles global (E–O cada 7 celdas,
  *   N–S cada 18) → solares de ancho fijo → vocación de la parcela (agrícola, militar, residencial, comercial, noble, industrial) →
- *   piezas validadas una a una con `validarObjeto` → reserva sin edificar convertida en huertos y bosquecillos, nunca en hierba vacía.
+ *   piezas validadas una a una con `validarObjeto` → reserva sin edificar convertida en jardines (o campos si la parcela es agrícola) y bosquecillos, nunca en hierba vacía.
  *
  * Los solares tienen tamaño fijo para que subir de nivel no mueva lo ya construido: lo que cambia es cuántos están edificados y de qué
  * clase (I humilde, II urbana, III noble o comercial) es cada casa.
@@ -33,7 +33,7 @@ export type RutaExt = { lote: number; voc: Vocacion; puntos: [number, number][] 
 export type ResultadoExt = {
   rutas: RutaExt[];
   /** solares / piezas de la extensión: cuántos se pidieron, cuántos se colocaron y cuántos rechazó el validador (con su motivo) */
-  stats: { solares: number; edificados: number; rechazados: Record<string, number>; calles: number; huertos: number; campos: number; conectadas: boolean };
+  stats: { solares: number; edificados: number; rechazados: Record<string, number>; calles: number; huertos: number; jardines: number; campos: number; conectadas: boolean };
   /** celdas útiles de la extensión por parcela */
   utiles: Record<number, number>;
   /** rutas de trabajo (px) por las calles de las parcelas agrícolas: los campesinos nunca cruzan una casa ni un muro */
@@ -75,7 +75,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const dentroRej = (x: number, y: number) => x >= T.x0 && y >= T.y0 && x < T.x0 + W && y < T.y0 + H;
   const ecx = CENTRO_CELDA.x, ecy = CENTRO_CELDA.y, ia = OVALO.a - 2.4, ib = OVALO.b - 2.4;
   const enBase = (x: number, y: number) => ((x + 0.5 - ecx) / ia) ** 2 + ((y + 0.5 - ecy) / ib) ** 2 <= 0.8801;
-  const stats: ResultadoExt["stats"] = { solares: 0, edificados: 0, rechazados: {}, calles: 0, huertos: 0, campos: 0, conectadas: true };
+  const stats: ResultadoExt["stats"] = { solares: 0, edificados: 0, rechazados: {}, calles: 0, huertos: 0, jardines: 0, campos: 0, conectadas: true };
   const rutas: RutaExt[] = [], utiles: Record<number, number> = {};
   if (!T.ids.length) return { rutas, stats, utiles, campesinos: [] };
 
@@ -294,12 +294,12 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         // el estilo del clan inclina el reparto: comercial (calle de mercado más larga), militar (cuarteles al fondo), agrícola (granjas desde la mitad)
         if (voc === "residencial" && ES === 4) vocS = fr0 < 0.38 ? "comercial" : voc;
         if (voc === "residencial" && ES === 5) vocS = fr0 > 0.7 ? "militar" : voc;
-        if (voc === "residencial" && ES === 6) vocS = fr0 > 0.55 ? "agricola" : voc;
+        if (voc === "residencial" && ES === 6) vocS = fr0 > 0.55 ? "residencial" : voc;
         if (vocS === voc) {
-        if (voc === "residencial") vocS = fr0 < 0.18 ? "comercial" : fr0 > 0.82 ? "agricola" : voc;
+        if (voc === "residencial") vocS = fr0 < 0.18 ? "comercial" : fr0 > 0.82 ? "residencial" : voc;
         else if (voc === "noble") vocS = fr0 > 0.8 ? "noble" : fr0 < 0.12 ? "comercial" : voc;
         else if (voc === "comercial") vocS = fr0 > 0.75 ? "residencial" : voc;
-        else if (voc === "militar") vocS = fr0 > 0.85 ? "agricola" : voc;
+        else if (voc === "militar") vocS = voc;
         else if (voc === "industrial") vocS = fr0 < 0.1 ? "comercial" : voc;
         }
       }
@@ -322,19 +322,22 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   stats.calles = callesPorId.troncal.length + callesPorId.lane.length;
   const idTroncal: Suelo["id"] = c.piedra ? "camino_ladrillo" : "camino_hay", idLane: Suelo["id"] = c.piedra ? "camino_adoquin" : "tierra";
   const nuevos: Suelo[] = [{ id: idTroncal, celdas: callesPorId.troncal }, { id: idLane, celdas: callesPorId.lane }];
-  const huertos: C[] = [], campos: C[] = [];
+  // 6.2: DOS suelos distintos. `campos` (cultivo) solo en parcelas agrícolas; `jardines` (césped cuidado con flores) en solares y patios
+  // de barrios residenciales, comerciales, nobles, militares o industriales. Un patio trasero residencial nunca lleva cosecha.
+  const jardines: C[] = [], campos: C[] = [];
   // Solares sin edificar: huerto (se reemplaza por la casa cuando el nivel la pide). En parcelas agrícolas los solares libres son campo.
   for (const q of plan) {
     if (q.edificado && q.rol !== "campo") continue;
     const sx = Math.round(q.s.x / CELDA - SOLAR / 2);
-    for (let y = q.s.ly - 5; y <= q.s.ly - 1; y++) for (let x = sx; x < sx + SOLAR; x++) (q.voc === "agricola" ? campos : huertos).push([x, y]);
+    for (let y = q.s.ly - 5; y <= q.s.ly - 1; y++) for (let x = sx; x < sx + SOLAR; x++) (q.voc === "agricola" ? campos : jardines).push([x, y]);
   }
-  // Patios traseros: lo que queda detrás de cada casa construida (entre su tejado y la calle de atrás) es huerto, salvo en barrios nobles (jardín).
+  // Patios traseros: lo que queda detrás de cada casa construida (entre su tejado y la calle de atrás) es campo de la granja en parcelas
+  // agrícolas y JARDÍN en todas las demás (flores, setos, árboles, un banco): nunca cultivo detrás de cada casa de la ciudad.
   for (const q of plan) {
-    if (!q.edificado || q.rol !== "casa" || q.voc === "noble") continue;
+    if (!q.edificado || q.rol !== "casa") continue;
     const modelo = CLASES[q.clase].ids[q.s.clave % CLASES[q.clase].ids.length], alto = META[modelo]?.h ?? 48;
     const tope = Math.floor((q.s.y - alto) / CELDA), sx = Math.round(q.s.x / CELDA - SOLAR / 2);
-    for (let y = q.s.ly - 5; y < tope; y++) for (let x = sx; x < sx + SOLAR; x++) huertos.push([x, y]);
+    for (let y = q.s.ly - 5; y < tope; y++) for (let x = sx; x < sx + SOLAR; x++) (q.voc === "agricola" ? campos : jardines).push([x, y]);
   }
   // Parcelas agrícolas: franjas de cultivo entre calles (las cinco filas al norte de cada calle, con un seto de una columna cada 12), no un tapiz continuo.
   const agr = new Set(T.ids.filter((id) => vocacionDe(id) === "agricola"));
@@ -346,8 +349,8 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
     if (fila < 2 || mod(x, 12) === 11) continue;
     if (!yaCampo.has(`${x},${y}`)) campos.push([x, y]);
   }
-  stats.huertos = huertos.length; stats.campos = campos.length;
-  if (huertos.length) nuevos.push({ id: "cultivo", celdas: huertos });
+  stats.huertos = 0; stats.jardines = jardines.length; stats.campos = campos.length;
+  if (jardines.length) nuevos.push({ id: "jardin", celdas: jardines });
   if (campos.length) nuevos.push({ id: "cultivo", celdas: campos });
   for (const s of nuevos) c.suelos.push(s);
 
@@ -429,7 +432,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
   const enCampo = new Uint8Array(N);
   for (const [x, y] of campos) if (dentroRej(x, y)) enCampo[I(x, y)] = 1;
-  for (const [x, y] of huertos) if (dentroRej(x, y)) enCampo[I(x, y)] = 1;
+  for (const [x, y] of jardines) if (dentroRej(x, y)) enCampo[I(x, y)] = 1;
   for (let y = T.y0 + 1; y < T.y0 + H - 4; y += 4) for (let x = T.x0 + 1; x < T.x0 + W - 4; x += 4) {
     let libre4 = true;
     for (let j = 0; j < 4 && libre4; j++) for (let i = 0; i < 4; i++) { const k = I(x + i, y + j); if (!ext[k] || ocu[k] || via[k] || enCampo[k]) { libre4 = false; break; } }

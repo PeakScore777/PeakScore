@@ -10,6 +10,7 @@
  * las pruebas y el informe). Es puro y determinista.
  */
 import type { Capital, Distrito, Obj } from "@/lib/game/clanes/capital";
+import { escalaHay, medidasSerene } from "@/lib/game/clanes/escala-visual";
 import { celdaDentro, hondura } from "@/lib/game/clanes/territorio-reino";
 
 export type Funcion =
@@ -70,12 +71,13 @@ const V = (w: number, h: number, e: number, clase: Clase, fn: Funcion = "viviend
 /** 6.1: las casas Serene se dibujaban a 0,58 (59–70 px de alto, más que una casa noble Fan-tasy); a 0,47 miden 48 y 56 px, como su clase. */
 /** Función y huella de cada sprite de la biblioteca. Las casas dibujadas a la escala `e` ocupan lo que dice la huella. */
 export const META: Record<string, Meta> = {
-  "m:casa_hay_1": V(40, 47, 0.46, "I"),
-  "m:casa_hay_2": V(57, 40, 0.36, "II"),
-  "m:casa_hay_3": V(76, 54, 0.42, "III"),
-  "m:casa_hay_4": V(64, 64, 0.5, "III"),
-  "d:sr:casa_verde_3": V(40, 48, 0.47, "I"), "d:sr:casa_roja_3": V(40, 48, 0.47, "I"), "d:sr:casa_azul_3": V(40, 48, 0.47, "I"),
-  "d:sr:casa_verde_5": V(44, 52, 0.47, "II"), "d:sr:casa_roja_5": V(44, 52, 0.47, "II"), "d:sr:casa_azul_5": V(44, 52, 0.47, "II"),
+  // 6.2: huellas de las casas de paja derivadas de la misma regla de escala que las Serene (altura y ancho de su categoría).
+  "m:casa_hay_1": V(Math.round(88 * escalaHay("m:casa_hay_1", "I")), Math.round(103 * escalaHay("m:casa_hay_1", "I")), escalaHay("m:casa_hay_1", "I"), "I"),
+  "m:casa_hay_2": V(Math.round(157 * escalaHay("m:casa_hay_2", "II")), Math.round(112 * escalaHay("m:casa_hay_2", "II")), escalaHay("m:casa_hay_2", "II"), "II"),
+  "m:casa_hay_3": V(Math.round(180 * escalaHay("m:casa_hay_3", "III")), Math.round(128 * escalaHay("m:casa_hay_3", "III")), escalaHay("m:casa_hay_3", "III"), "III"),
+  "m:casa_hay_4": V(Math.round(128 * escalaHay("m:casa_hay_4", "III")), Math.round(128 * escalaHay("m:casa_hay_4", "III")), escalaHay("m:casa_hay_4", "III"), "III"),
+  // 6.2: todas las casas Serene (colores × modelos 1–8) salen de su silueta opaca medida y su categoría (escala-visual.ts).
+  ...Object.fromEntries(["verde", "roja", "azul"].flatMap((c) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const id = `d:sr:casa_${c}_${n}`, m = medidasSerene(id)!; return [id, V(Math.round(m.w), Math.round(m.h), m.e, m.clase)] as const; }))),
   "v:village-cottage-a": V(40, 44, 0.62, "I"),
   "v:village-windmill": { fn: "molino", w: 56, h: 40, frente: "sur" },
   "v:village-haystack": { fn: "forraje", w: 24, h: 16 }, "v:village-scarecrow": { fn: "huerto", w: 12, h: 10 },

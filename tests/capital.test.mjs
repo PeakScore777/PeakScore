@@ -7,6 +7,7 @@ const C = await jiti.import("../lib/game/clanes/capital.ts");
 const Hab = await jiti.import("../lib/game/clanes/mundo/habitantes.ts");
 const { PIEZA_POR_ID } = await jiti.import("../lib/game/clanes/constructor/catalogo.ts");
 const { existsSync, readFileSync } = await import("node:fs");
+const { trajeCivil } = await jiti.import("../lib/game/clanes/escala-visual.ts");
 
 const claves = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"];
 const todos = (n, extra = {}) => ({ ...Object.fromEntries(claves.map((k) => [k, n])), ...extra });
@@ -158,16 +159,13 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
       }
     }
     for (const m of c.muros) assert.ok(PIEZA_POR_ID.has(m.id), m.id);
+    // 6.2: TODOS los habitantes se dibujan con hojas civiles de `vecinos`; cada rol se traduce con trajeCivil y sus 16 PNG existen.
     for (const npc of c.npcs) {
-      if (npc.sprite === "vecino") {
-        const entry = legacy.vecinos[npc.rol];
-        assert.ok(entry, npc.rol + " vecino missing");
-        for (const pose of [entry.idle, entry.walk]) for (const url of Object.values(pose.dirs)) {
-          assert.ok(existsSync(new URL("../public" + url, import.meta.url)), url);
-        }
-      } else {
-        assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${npc.rol}.png`, import.meta.url)), npc.rol);
-        for (const p of npc.paradas) if (p.accion) assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${p.accion}.png`, import.meta.url)), p.accion);
+      const traje = trajeCivil(npc.rol);
+      const entry = legacy.vecinos[traje];
+      assert.ok(entry, `${npc.rol} -> ${traje}: vecino missing`);
+      for (const pose of [entry.idle, entry.walk]) for (const url of Object.values(pose.dirs)) {
+        assert.ok(existsSync(new URL("../public" + url, import.meta.url)), url);
       }
     }
     for (const animal of c.fauna) {

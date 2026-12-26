@@ -85,6 +85,38 @@ export function lineaLibre(n: Nav, a: P, b: P) {
   for (let i = 0; i <= k; i++) if (!transitable(n, a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k)) return false;
   return true;
 }
+/**
+ * 6.2: ¿cabe el CUERPO entero (círculo de `radio` px alrededor de los pies) en terreno libre? Se comprueba el centro y ocho puntos del
+ * contorno, así un caballo no pasa rozando con la grupa una pared aunque su centro esté libre.
+ */
+export function cuerpoLibre(n: Nav, x: number, y: number, radio: number) {
+  if (!transitable(n, x, y)) return false;
+  if (radio <= 0.5) return true;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    if (!transitable(n, x + Math.cos(a) * radio, y + Math.sin(a) * radio * 0.7)) return false;
+  }
+  return true;
+}
+/** ¿El segmento a→b se recorre con el cuerpo entero libre? (muestreo cada 2 px). */
+export function tramoCuerpoLibre(n: Nav, a: P, b: P, radio: number) {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(d / 2));
+  for (let i = 0; i <= k; i++) if (!cuerpoLibre(n, a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k, radio)) return false;
+  return true;
+}
+/** Punto cercano donde cabe el cuerpo entero (anillos crecientes de 4 px); null si no hay ninguno a ≤ `max` px. */
+export function ajustarCuerpo(n: Nav, p: P, radio: number, max = 48): [number, number] | null {
+  if (cuerpoLibre(n, p[0], p[1], radio)) return [p[0], p[1]];
+  for (let r = 4; r <= max; r += 4) {
+    const pasos = Math.max(8, Math.round((r * Math.PI * 2) / 4));
+    for (let i = 0; i < pasos; i++) {
+      const a = (i / pasos) * Math.PI * 2, x = Math.round(p[0] + Math.cos(a) * r), y = Math.round(p[1] + Math.sin(a) * r);
+      if (cuerpoLibre(n, x, y, radio)) return [x, y];
+    }
+  }
+  return null;
+}
+
 /** El punto transitable más cercano (anillos crecientes de celdas); null si no hay ninguno a menos de `max` celdas. */
 export function ajustarPunto(n: Nav, p: P, max = 8): [number, number] | null {
   if (transitable(n, p[0], p[1])) return [p[0], p[1]];

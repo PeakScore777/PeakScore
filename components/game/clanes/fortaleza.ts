@@ -115,7 +115,7 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
     const m = await legacyResponse.json() as LegacyManifest;
     // Cargamos exactamente los 21 edificios del manifiesto, no aliases que no existen en él.
     const legacyNames = Object.keys(m.village.buildings ?? {});
-    const neighborNames = ["villager", "farmer", "merchant", "child", "elder", "innkeeper"] as const;
+    const neighborNames = ["villager", "farmer", "merchant", "child", "elder", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard"] as const;
     const faunaNames = ["chicken", "cat", "dog", "rabbit", "horse"] as const;
     const directions = ["down", "up", "left", "right"] as const;
     const [villageEntries, legacyEntries, kingdomEntries, decoEntries, vecinoEntries, faunaEntries] = await Promise.all([

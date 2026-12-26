@@ -711,7 +711,9 @@ function MundoClanesBase({ activo = true, fortalezas, propio, regiones, explorad
         g.restore();
       }
 
-      if (z >= 0.9) for (const it of full) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
+      // 6.2: una ciudad dibujada (viva o en miniatura) ya trae SUS habitantes civiles, a la escala de su escena. Los vecinos de plaza del mapa
+      // (8,5 × z px, sin relación con la escena) salían como gigantes sobre las casas: solo se dibujan donde no hay ciudad dibujada.
+      if (z >= 0.9) for (const it of pins) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
 
       // Edificios del reino (guardados en la base) y la huella fantasma del modo construcción.
       if (z >= 0.1 && assetsRef.current) {

@@ -5,7 +5,8 @@ import { COLGANTE, ESCUDO, ESTANDARTE, GALLARDETE, TABARDO, heraldicaDe, type He
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
 import { CELDA, CH, CW, capitalDe, poseAnimal, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
-import { ESPECIES, alturaDeRol, escalaEspecie, escalaHabitante } from "@/lib/game/clanes/escala-visual";
+import { hundirApoyo } from "@/lib/game/clanes/apoyos";
+import { ESPECIES, alturaDeRol, escalaEspecie, escalaHabitante, pieNativo, trajeCivil } from "@/lib/game/clanes/escala-visual";
 import { celdasMuro, sombrasMuro } from "@/lib/game/clanes/muralla-geometria";
 import { datosBloque, datosMuralla, dibujarFilaMuralla, tilesMuro } from "@/components/game/clanes/muralla-dibujo";
 import { spritePixor, PIXOR_BASE } from "@/lib/game/clanes/pixor";
@@ -23,7 +24,6 @@ import { asset, dibujarAntorcha, dibujarTorreMadera, type FortalezaAssets, type 
 export { CW as ANCHO_REINO, CH as ALTO_REINO };
 
 const pieza = (id: string) => { const p = PIEZA_POR_ID.get(id); return p ? { p, im: imagen(p.sprite) } : null; };
-const corte = (nombre: string) => imagen(`/game/el-dorado/clanes/corte/${nombre}.png`);
 
 // ---------- Suelo cacheado ----------
 const SUELOS = new Map<string, HTMLCanvasElement>();
@@ -65,6 +65,19 @@ function suelo(a: FortalezaAssets, cap: Capital, sinHierba = false): HTMLCanvasE
     if (s.id === "tierra" || s.id === "cultivo") {
       const im = s.id === "tierra" ? tierra : cultivo;
       for (const [x, y] of s.celdas) g.drawImage(im, (x % 2) * 16, (y % 2) * 16, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+    } else if (s.id === "jardin") {
+      // 6.2: JARDÍN (césped cuidado, no cultivo): la hierba del reino con un velo más vivo, franjas de segado y macizos de flores
+      // dispersos por hash de la celda (determinista). No lleva hileras de cosecha ni surcos de tierra.
+      for (const [x, y] of s.celdas) {
+        const h = hash32(x, y, 61);
+        g.fillStyle = (x + y) % 2 ? "rgba(150, 214, 96, 0.22)" : "rgba(104, 176, 78, 0.20)";
+        g.fillRect(x * CELDA, y * CELDA, CELDA, CELDA);
+        if (h % 5 < 2) {
+          const col = ["#f2f0e4", "#f0d24a", "#e9739a", "#d8553f", "#9d7fe0"][(h >> 4) % 5], bx = x * CELDA + 2 + ((h >> 8) % 10), by = y * CELDA + 3 + ((h >> 12) % 9);
+          g.fillStyle = "rgba(26, 82, 36, 0.7)"; g.fillRect(bx, by + 2, 1, 3); g.fillRect(bx + 3, by + 3, 1, 2);
+          g.fillStyle = col; g.fillRect(bx - 1, by, 2, 2); g.fillRect(bx + 2, by + 1, 2, 2);
+        }
+      }
     } else if (s.id === "camino_hay") {
       // Calles de barrio: baldosas lisas de Tileset_Road, una variante por celda según su posición (nunca al azar).
       for (const [x, y] of s.celdas) { const [bx, by] = CAMINO_HAY.baldosas[hash32(x, y, 7) % CAMINO_HAY.baldosas.length]; g.drawImage(caminoHay!, bx, by, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA); }
@@ -323,7 +336,8 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   if (!im) return;
   const w = Math.round(sw * e), h = Math.round(sh * e);
   // Los sprites Pixor se apoyan por su pivote (la base del edificio), no por el borde inferior del cuadro.
-  const x = apoyo ? Math.round(o.x - apoyo[0] * e) : Math.round(o.x - w / 2), y = apoyo ? Math.round(o.y - apoyo[1] * e) : Math.round(o.y - h);
+  // 6.2: sin pivote propio, la base es el ÚLTIMO píxel opaco (no el borde del cuadro): se restan las filas transparentes inferiores medidas.
+  const x = apoyo ? Math.round(o.x - apoyo[0] * e) : Math.round(o.x - w / 2), y = apoyo ? Math.round(o.y - apoyo[1] * e) : Math.round(o.y - h + hundirApoyo(o.id, e));
   if (apoyo ? w >= 40 : w >= 24 && o.anim !== "fuente") sombra(g, o.x, o.y, apoyo ? w * 0.55 : w);
   if (suave) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; }
   if (o.espejo) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); g.restore(); }
@@ -336,7 +350,6 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   }
 }
 
-const DIRS = { down: 0, up: 1, right: 2, left: 3 } as const;
 function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: Animal, t: number) {
   const sprite = a.fauna[animal.especie];
   const anim = sprite?.anims.idle ?? sprite?.anims.walk;
@@ -353,47 +366,31 @@ function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: A
   g.drawImage(sprite.image, frame * sprite.frameW, row * sprite.frameH, sprite.frameW, sprite.frameH, Math.round(ax - px * k), Math.round(ay - py * k), Math.round(dw), Math.round(dh));
   g.imageSmoothingEnabled = false;
 }
-/** 6.1: ya no hay un factor único. Cada familia y rol se escala para que su figura VISIBLE mida su altura objetivo (escala-visual.ts). */
+/**
+ * 6.2: TODOS los habitantes se dibujan con las hojas civiles de `vecinos` (el rol de la simulación se traduce con `trajeCivil`). La escala sale de
+ * la silueta opaca medida (siluetas.ts): cualquier adulto mide `ALTURA_ADULTO` px visibles, el niño algo menos, igual caminando, quieto o girando,
+ * y los pies (fila del suelo medida) quedan exactamente sobre el punto de la ruta, donde está la sombra.
+ */
 function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t: number, elegido: boolean) {
   const pose = poseDe(npc, t);
   const x = Math.round(pose.x), y = Math.round(pose.y);
   if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 1, 9, 4, 0, 0, Math.PI * 2); g.stroke(); }
   sombra(g, x, y, Math.round(alturaDeRol(npc.rol) * 0.85));
+  const traje = trajeCivil(npc.rol);
+  const sheet = a.vecinos[traje] ?? a.vecinos.villager;
+  if (!sheet) return;
+  const poseSet = pose.andando ? sheet.walk : sheet.idle;
+  const image = poseSet.dirs[pose.dir];
+  if (!image) return;
+  const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
+  const w = poseSet.frameW, h = poseSet.frameH, k = escalaHabitante("vecino", npc.rol);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   try {
-    if (npc.sprite === "vecino") {
-      const sheet = a.vecinos[npc.rol];
-      if (sheet) {
-        const poseSet = pose.andando ? sheet.walk : sheet.idle;
-        const image = poseSet.dirs[pose.dir];
-        const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
-        const w = poseSet.frameW, h = poseSet.frameH, k = escalaHabitante("vecino", npc.rol);
-        const dw = w * k, dh = h * k;
-        // los pies del vecino están ≈ 2 px sobre el borde inferior del cuadro
-        g.drawImage(image, frame * w, 0, w, h, Math.round(x - dw / 2), Math.round(y - dh + 2 * k), Math.round(dw), Math.round(dh));
-        return;
-      }
-    }
-    const kc = escalaHabitante("corte", npc.rol);
-    if (pose.accion) {
-      const im = corte(pose.accion);
-      if (im) {
-        if (pose.accion.includes("juggle")) { const f = Math.floor(t / 130) % 6; const jw = Math.round(24 * kc), jh = Math.round(48 * kc); g.drawImage(im, f * 24, 0, 24, 48, x - jw / 2, y - jh + 1, jw, jh); return; }
-        const cw = im.naturalWidth / 4, ch = im.naturalHeight / 4, f = Math.floor(t / 165) % 4;
-        const aw = Math.round(cw * kc), ah = Math.round(ch * kc);
-        g.drawImage(im, f * cw, DIRS[pose.dir] * ch, cw, ch, Math.round(x - aw / 2), y - ah + 1, aw, ah);
-        return;
-      }
-    }
-    const im = corte(npc.rol);
-    if (!im) return;
-    const col = pose.andando ? pose.paso % 4 : 4 + (Math.floor(t / 600) % 2);
-    const nw = Math.round(16 * kc), nh = Math.round(32 * kc);
-    g.drawImage(im, col * 16, DIRS[pose.dir] * 32, 16, 32, x - nw / 2, y - nh + 1, nw, nh);
+    g.drawImage(image, frame * w, 0, w, h, Math.round(x - (w * k) / 2), Math.round(y - pieNativo("vecino", traje) * k), Math.round(w * k), Math.round(h * k));
   } finally { g.imageSmoothingEnabled = false; }
 }
-/** Compatibilidad: factor del adulto de la corte (los clics sobre habitantes lo usan para el área de toque). */
-export const ESCALA_NPC = escalaHabitante("corte", "villager");
+/** Compatibilidad: factor del adulto civil (los clics sobre habitantes lo usan para el área de toque). */
+export const ESCALA_NPC = escalaHabitante("vecino", "villager");
 
 /** `sinHierba`: el suelo queda transparente para que el reino se funda con el pasto del mapa del mundo. */
 export type OpcionesEscena = { lotes?: number | number[]; elegido?: string | null; sinHierba?: boolean; plaza?: { x: number; y: number }; nivelClan?: number };

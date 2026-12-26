@@ -1378,7 +1378,7 @@ function ruta(...nodos: Nodo[]): [number, number][] {
 function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; rutas: RutaExt[]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
-  const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard"] as const;
+  const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard", "guard", "child"] as const;
   const pielPorRol: Record<string, typeof skinsCiviles[number]> = {
     stable_hand: "farmer", maid: "villager", guard_spear: "guard" as typeof skinsCiviles[number],
     guard_crossbow: "guard" as typeof skinsCiviles[number], guard_halberd: "guard" as typeof skinsCiviles[number],

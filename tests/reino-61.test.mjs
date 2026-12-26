@@ -51,7 +51,7 @@ test("escala: habitantes del tamaño de una persona, más bajos que la puerta de
     assert.ok(h <= E.PUERTA_CASA, `${rol}: ${h} px supera la puerta (${E.PUERTA_CASA})`);
     assert.ok(h >= 6, `${rol}: ${h} px es demasiado pequeño`);
   }
-  assert.ok(E.alturaDeRol("child") < E.alturaDeRol("guard"));
+  assert.equal(new Set(["child", "elder", "guard", "hero", "king", "queen", "prince", "princess", "noble_lord", "noble_lady", "jester", "farmer", "merchant", "blacksmith"].map(E.alturaDeRol)).size, 1, "todos los habitantes tienen la misma altura");
   // la familia de sprites grandes (vecinos 48×64) y la corte (16×32) terminan con la misma altura visible
   assert.ok(Math.abs(E.NATIVO.vecino * E.escalaHabitante("vecino", "guard") - E.NATIVO.corte * E.escalaHabitante("corte", "guard")) < 0.01);
 });

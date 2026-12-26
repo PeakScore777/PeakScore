@@ -7,9 +7,9 @@
  */
 export const PUERTA_CASA = 12;
 /** Altura visible objetivo de una persona adulta (px). */
-export const ALTURA_ADULTO = 9.5;
-/** Toda figura civil se normaliza por sus píxeles opacos reales, no por el tamaño del PNG. */
-export const ALTURA_CIVIL = 9.5;
+export const ALTURA_ADULTO = 6.8;
+/** Altura objetivo en píxeles de escena: los habitantes deben quedar claramente por debajo de una puerta. */
+export const ALTURA_CIVIL = 6.8;
 export const escalaFrameCivil = (altoOpaco: number) => ALTURA_CIVIL / Math.max(1, altoOpaco);
 
 /** Altura visible del sprite nativo, medida sobre el PNG (px de un cuadro en reposo, de cabeza a pies). */

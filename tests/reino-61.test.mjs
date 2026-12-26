@@ -210,6 +210,12 @@ test("NPC civiles: la población del reino usa los sprites normales del Mercado,
   assert.ok(civiles.length >= 12, `pocos habitantes civiles: ${civiles.length}`);
   const manifest = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
   const requeridos = new Set(["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard", "child", "elder"]);
+  const familiaReal = new Set(["king", "queen", "prince", "princess", "noble_lord", "noble_lady", "royal_advisor", "ambassador", "court_wizard", "herald"]);
+  for (const n of c.npcs) {
+    if (!familiaReal.has(n.rol)) assert.equal(n.sprite, "vecino", `${n.rol} no usa sprite civil`);
+    else assert.equal(n.sprite, "corte", `${n.rol} debe conservar su apariencia de corte`);
+  }
+  assert.ok(new Set(civiles.map((n) => n.skin ?? n.rol)).size >= 7, "la población debe tener variedad de oficios y apariencias");
   for (const n of civiles) {
     const skin = n.skin ?? n.rol;
     assert.ok(manifest.vecinos?.[skin], `${n.rol}: falta el sprite civil ${skin}`);

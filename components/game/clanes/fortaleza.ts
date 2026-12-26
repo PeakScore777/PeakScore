@@ -37,7 +37,7 @@ type LegacyManifest = {
 export type VecinoFrameBounds = { left: number; top: number; right: number; bottom: number; width: number; height: number };
 export type VecinoPose = { dirs: Record<Direction4, HTMLImageElement>; bounds: Record<Direction4, VecinoFrameBounds[]>; frameW: number; frameH: number; frames: number; fps: number };
 export type VecinoSprite = { idle: VecinoPose; walk: VecinoPose };
-export type FaunaSprite = { image: HTMLImageElement; frameW: number; frameH: number; anims: Record<string, FaunaAnimationMeta> };
+export type FaunaSprite = { image: HTMLImageElement; frameW: number; frameH: number; anims: Record<string, FaunaAnimationMeta>; bounds: Record<number, VecinoFrameBounds[]> };
 export type FortalezaAssets = {
   /** Catálogo original: los edificios que se construyen directamente en las parcelas siguen usándolo. */
   m: LegacyManifest;

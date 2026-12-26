@@ -175,10 +175,10 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         if (nd === (d + 2) % 4) continue;
         const nx = x + DX[nd], ny = y + DY[nd]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const q = ny * W + nx; if (!T.dentro[q] || T.dIn[q] < 4) continue;
-        if (ocu[q] === 1 && q !== meta) continue; // una troncal no puede atravesar un edificio para abaratar el camino
+        // No se enruta por edificios, decoraciones ni solares reservados: solo puede reutilizar una calle existente.
+        if (ocu[q] && !via[q] && q !== meta) continue;
         let cc = 1;
         if (via[q]) cc = reusar || via[q] === 9 ? 0.3 : 0.45;
-        if (ocu[q]) cc += 4;
         if (nd !== d) cc += 2.5;
         const ns = q * 4 + nd, ng = g + cc;
         if (ng < coste[ns]) { coste[ns] = ng; prev[ns] = s; push(ng, ns); }

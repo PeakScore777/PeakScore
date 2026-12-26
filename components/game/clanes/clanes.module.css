@@ -328,7 +328,7 @@
 .mundoZoom button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--borde); }
 .mundoZoom button:last-child:not(:first-child):not(:nth-child(2)) { background: linear-gradient(180deg, #ffe784, var(--oro2)); color: var(--tinta); text-shadow: none; }
 /* Laboratorio de Reinos: una caja discreta arriba a la izquierda; el mapa sigue siendo el protagonista. */
-.labCaja { position: absolute; z-index: 24; top: 12px; left: 12px; display: flex; max-width: min(1060px, calc(100% - 90px)); pointer-events: none; }
+.labCaja { position: absolute; z-index: 24; top: 88px; left: 12px; display: flex; max-width: min(1060px, calc(100% - 90px)); pointer-events: none; }
 .labCaja > * { pointer-events: auto; }
 .labBoton { padding: 9px 14px; border: 3px solid var(--borde); border-radius: 12px; background: rgba(36, 22, 11, 0.86); color: var(--crema); font-size: 12px; font-weight: 900; letter-spacing: 0.04em; cursor: pointer; box-shadow: 0 3px 0 var(--borde); }
 .labBoton:hover { background: rgba(75, 48, 25, 0.95); }

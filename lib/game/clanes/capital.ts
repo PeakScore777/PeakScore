@@ -11,7 +11,7 @@
  * decide la densidad de viviendas, el material de las calles y la población.
  */
 import { recinto } from "@/lib/game/clanes/constructor/autotile";
-import { planificarExtension, type ResultadoExt } from "@/lib/game/clanes/extension";
+import { planificarExtension, type ResultadoExt, type RutaExt } from "@/lib/game/clanes/extension";
 import { despejarPuertas, funcionDe } from "@/lib/game/clanes/validador";
 import { corona, dentroDesp, radioContorno, radioOvalo, territorioDe, type Plaza, type Territorio } from "@/lib/game/clanes/territorio-reino";
 import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BASE, casasPlan, patiosPlan } from "@/lib/game/clanes/ciudad";
@@ -1275,7 +1275,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       patrullaOrto.push(d(c1) <= d(c2) ? c1 : c2);
     }
   });
-  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: ext ? ext.campesinos : [], muro: patrullaOrto, yPorton: YPORTON });
+  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: ext ? ext.campesinos : [], rutas: ext?.rutas ?? [], muro: patrullaOrto, yPorton: YPORTON });
 
   despejarPuertas(objs);
   objs.sort((a, q) => a.y - q.y);
@@ -1375,7 +1375,7 @@ function ruta(...nodos: Nodo[]): [number, number][] {
   return todos.map((k) => [N[k][0], N[k][1]]);
 }
 
-function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; muro: [number, number][]; yPorton: number }) {
+function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; rutas: RutaExt[]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
   const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
@@ -1445,6 +1445,23 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   }
   // Campesinos de los barrios comprados
   for (let i = 0; i < Math.min(6, campos.length); i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
+
+  // Habitantes de las parcelas compradas: cada distrito tiene un oficio y una ruta real de ida y vuelta.
+  // No se teletransportan ni cruzan el terreno: rutaSegura vuelve a calcular todos los tramos contra la navegación del reino.
+  const oficios: Record<RutaExt["voc"], { rol: string; oficio: string; d: Distrito; trabajo: string; vuelta: string; vel: number; sprite: Npc["sprite"] }> = {
+    agricola: { rol: "farmer", oficio: "Campesino", d: "agricola", trabajo: "Revisando la cosecha", vuelta: "Volviendo de los campos", vel: 14, sprite: "vecino" },
+    militar: { rol: "guard_spear", oficio: "Soldado", d: "militar", trabajo: "Vigilando el distrito", vuelta: "Regresando al cuartel", vel: 17, sprite: "corte" },
+    residencial: { rol: "villager", oficio: "Vecino", d: "residencial", trabajo: "Visitando a los vecinos", vuelta: "Volviendo a casa", vel: 16, sprite: "vecino" },
+    comercial: { rol: "merchant", oficio: "Comerciante", d: "mercado", trabajo: "Revisando los puestos", vuelta: "Llevando mercancía al mercado", vel: 15, sprite: "vecino" },
+    noble: { rol: "noble_lady", oficio: "Noble", d: "cultural", trabajo: "Paseando por los jardines", vuelta: "Regresando a la corte", vel: 13, sprite: "corte" },
+    industrial: { rol: "stable_hand", oficio: "Artesano", d: "taller", trabajo: "Revisando el taller", vuelta: "Llevando materiales", vel: 15, sprite: "corte" },
+  };
+  for (const rt of ctx.rutas) {
+    if (rt.puntos.length < 2) continue;
+    const o = oficios[rt.voc], ida = rt.puntos, fin = ida.length - 1;
+    const circuito: [number, number][] = [...ida, ...ida.slice(1, -1).reverse()];
+    add(o.rol, o.oficio, o.d, circuito, [{ i: 0, ms: 2500, texto: o.vuelta }, { i: fin, ms: 5000, texto: o.trabajo }], o.vel, o.vuelta, o.sprite);
+  }
 }
 
 // ---------- Movimiento (determinista: la posición sale del reloj, no hay estado) ----------

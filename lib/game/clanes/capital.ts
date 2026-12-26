@@ -48,7 +48,8 @@ export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_
 export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; /** 6.1: las dos capas exteriores de la masa (el muro propiamente dicho, que se dibuja con volumen) y la capa interior (camino de ronda, a ras de suelo). */ muro: C[]; ronda: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
 /** 6.1: volumen de piedra con almenas (cuerpos del palacio): un rectángulo de celdas que se levanta del suelo. `perfil` indexa PERFILES_MURO. */
 export type Bloque = { x0: number; y0: number; x1: number; y1: number; perfil: 2 | 3; oscuro: boolean; d: Distrito };
-export type Parada = { i: number; ms: number; texto: string; accion?: string };
+export const ESTILOS_REINO = ["Fortaleza compacta", "Ciudadela concéntrica", "Castillo y plaza central", "Calles medievales irregulares", "Reino comercial", "Reino militar", "Reino agrícola", "Reino noble"] as const;
+export type Parada = { i: number; ms: number; texto: string; accion?: string; /** 6.1: hacia dónde mira durante la parada (charla con un compañero). */ mira?: "left" | "right" | "up" | "down" };
 export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
 export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number; /** 6.1: recorrido (cíclico) por celdas libres; sin él el animal descansa en su sitio. */ ruta?: [number, number][] };
 export type Capital = {
@@ -81,6 +82,8 @@ export type Capital = {
   yPorton: number;
   /** Diagnóstico del planificador de extensión (null sin parcelas): solares, edificados, rechazos del validador, calles, campos. */
   urbanismo: ResultadoExt | null;
+  /** 6.1: estilo arquitectónico del reino (0–7), estable por clan, y su nombre. */
+  estilo: number; nombreEstilo: string;
   /** Caja de la escena en px: siempre incluye el núcleo 0..1920 × 0..1280 y crece con las parcelas compradas. */
   rejilla: { x0: number; y0: number; x1: number; y1: number };
 };
@@ -625,7 +628,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     o("bandera", CX + 40, 642, "castillo", { anim: "bandera" });
     o("v:village-lamppost-32", CX - 42, 684, "castillo"); o("v:village-lamppost-32", CX + 42, 684, "castillo");
   } else {
-    const oscuro = s >= 33;
+    const oscuro = s >= 33 || (estiloReino === 5 && s >= 25);   // el estilo militar usa piedra oscura desde el salón 25
     const conRecinto = s >= 17;
     const { x0, y0, x1, y1 } = CIUDADELA;
     const jj = n("jardines");
@@ -676,20 +679,24 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     // con tejados, y la casa de guardia como fachada. Todo se apoya en celdas y tiene huella de colisión (bloques).
     if (s >= 25) {
       const mat: Material = oscuro ? "dark" : "light";
-      const tejado = (k: number): "blue" | "red" | "green" | "slate" => (["blue", "blue", "red", "green"] as const)[(k + estiloReino) % 4];
+      // 6.1: cada estilo de reino (8) tiene su paleta de tejados y su composición de torres; todo sale del id persistente del clan.
+      const PALETAS: readonly (readonly ("blue" | "red" | "green" | "slate")[])[] = [["slate", "blue", "slate", "red"], ["blue", "blue", "red", "green"], ["red", "blue", "red", "blue"], ["green", "slate", "green", "red"], ["red", "red", "blue", "green"], ["slate", "slate", "red", "slate"], ["green", "green", "blue", "red"], ["blue", "red", "blue", "red"]];
+      const tejado = (k: number) => PALETAS[estiloReino][k % 4];
+      const cambia = estiloReino % 2 === 1;
       bloques.push({ x0: 55, y0: 39, x1: 64, y1: 43, perfil: 2, oscuro, d: "castillo" });
       bloques.push({ x0: 50, y0: 41, x1: 54, y1: 46, perfil: 3, oscuro, d: "castillo" }, { x0: 65, y0: 41, x1: 69, y1: 46, perfil: 3, oscuro, d: "castillo" });
       const alto = s >= 33 ? 4 : s >= 29 ? 3 : 2;
       const T = (forma: "round" | "square", pisos: number, techo: "blue" | "red" | "green" | "slate" | null, x: number, y: number) => o(idTorre({ forma, material: mat, pisos: Math.max(0, Math.min(4, pisos)), techo, puerta: false }), x, y, "castillo");
-      T("square", alto + 1, "blue", CX, 676);                      // torre del homenaje (la más alta)
+      T("square", alto + 1, tejado(1), CX, 676);                      // torre del homenaje (la más alta)
       T("round", alto - 1, tejado(0), 880, 708); T("round", alto - 1, tejado(0), 1040, 708);   // torres redondas de la fachada
-      T("square", Math.max(1, alto - 2), tejado(2), 880, 652); T("square", Math.max(1, alto - 2), tejado(2), 1040, 652); // torres cuadradas traseras
+      T("square", Math.max(1, alto - 2 + (estiloReino % 3 === 0 ? 1 : 0)), tejado(2), 880, 652); T("square", Math.max(1, alto - 2 + (estiloReino % 3 === 0 ? 1 : 0)), tejado(2), 1040, 652); // torres cuadradas traseras
       for (const sg of [-1, 1]) {
-        T("round", 1, tejado(3), CX + sg * 160, 756);             // extremo de cada ala (redonda baja)
-        T("square", 1, s >= 29 ? tejado(1) : null, CX + sg * 160, 664); // y su torre cuadrada trasera
+        T(cambia ? "square" : "round", 1 + (estiloReino === 1 ? 1 : 0), tejado(3), CX + sg * 160, 756);             // extremo de cada ala (según el estilo, redonda o cuadrada)
+        T(cambia ? "round" : "square", 1, s >= 29 ? tejado(1) : null, CX + sg * 160, 664); // y su torre trasera de la otra forma
       }
       o("c:porton:" + (oscuro ? "dark" : "light") + ":entreabierto", CX, 716, "castillo", { fn: "otro" });   // casa de guardia = fachada del palacio
       for (const sg of [-1, 1]) o("k:wall_banner_royal", CX + sg * 52, 690, "castillo");
+      if (estiloReino === 2 || estiloReino === 7) for (const sg of [-1, 1]) o("k:wall_banner_royal", CX + sg * 96, 690, "castillo");   // castillo ceremonial y noble: estandartes dobles
     } else if (s >= 17) {
       o("x:keep:64", CX, KY, "castillo", { e: 2 });
       o("x:castle-tower:48", CX - 84, KY + 4, "castillo", { e: 1.15 }); o("x:castle-tower:48", CX + 84, KY + 4, "castillo", { e: 1.15 });
@@ -1282,6 +1289,32 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       if (r.ok && r.ruta.length >= 2) { npc.paradas = npc.paradas.map((q) => ({ ...q, i: r.mapa[q.i] ?? 0 })); npc.ruta = r.ruta; }
       else { const p0 = r.ruta[0] ?? npc.ruta[0]; npc.ruta = [[p0[0], p0[1]], [p0[0], p0[1]]]; npc.paradas = [{ i: 0, ms: 60000, texto: npc.paradas[0]?.texto ?? npc.caminando }]; }
     }
+    // 6.1: conversaciones deterministas. Dos habitantes del mismo distrito caminan en paralelo (12 px de separación, misma ruta y mismo reloj),
+    // se detienen a la vez mirándose, hablan un rato con un diálogo corto de su zona y siguen. Nunca se cruzan ni se superponen.
+    const CHARLA: Partial<Record<string, string[]>> = {
+      mercado: ["Regateando el precio del pan", "Contando las ventas del día"], agricola: ["Hablando de la cosecha", "Comentando el clima de los campos"],
+      taller: ["Comentando el pedido de la forja", "Repasando las herramientas"], militar: ["Repasando el turno de guardia", "Comparando entrenamientos"],
+      castillo: ["Murmurando noticias de la corte", "Esperando órdenes del palacio"], barrio: ["Charlando con una vecina", "Compartiendo las noticias del barrio"],
+    };
+    const libres = npcs.filter((n) => n.ruta.length >= 3 && n.sprite !== "corte" && !/guard|king|queen|prince|jester|knight/.test(n.rol) && n.paradas.length > 0);
+    const porD = new Map<string, Npc[]>();
+    for (const n of libres) porD.set(n.d, [...(porD.get(n.d) ?? []), n]);
+    for (const [d, lista] of porD) {
+      lista.sort((a, b) => a.id.localeCompare(b.id));
+      for (let i = 0; i + 1 < lista.length; i += 2) {
+        const A = lista[i], B = lista[i + 1];
+        for (const dx of [12, -12]) {
+          const ruta = A.ruta.map(([x, y]) => [x + dx, y] as [number, number]);
+          const bien = ruta.every((q, k) => transitable(nav, q[0], q[1]) && lineaLibre(nav, q, ruta[(k + 1) % ruta.length]));
+          if (!bien) continue;
+          const frases = CHARLA[d] ?? CHARLA.barrio!, f = frases[hash32(i, d.length, 41) % frases.length];
+          B.ruta = ruta; B.vel = A.vel; B.desfase = A.desfase;
+          A.paradas = A.paradas.map((q) => ({ ...q, texto: `Conversando: ${f}`, mira: dx > 0 ? "right" : "left" }));
+          B.paradas = A.paradas.map((q) => ({ ...q, texto: `Conversando: ${f}`, mira: dx > 0 ? "left" : "right" }));
+          break;
+        }
+      }
+    }
     for (const an of fauna) {
       const p0 = ajustarPunto(nav, [an.x, an.y]); if (!p0) continue;
       an.x = p0[0]; an.y = p0[1];
@@ -1294,7 +1327,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       if (c.length) an.ruta = [[an.x, an.y], ...c];
     }
   }
-  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, bloques, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };
+  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, bloques, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, estilo: estiloReino, nombreEstilo: ESTILOS_REINO[estiloReino], rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };
 }
 
 // ---------- Habitantes: rutinas por las calles ----------
@@ -1442,7 +1475,7 @@ export function poseDe(npc: Npc, ms: number): Pose {
   let t = (ms + npc.desfase) % total;
   for (const q of tramos) {
     if (t > q.ms) { t -= q.ms; continue; }
-    if (q.parada) return { x: q.x0, y: q.y0, dir: "down", andando: false, paso: Math.floor(ms / 160), texto: q.parada.texto, accion: q.parada.accion };
+    if (q.parada) return { x: q.x0, y: q.y0, dir: q.parada.mira ?? "down", andando: false, paso: Math.floor(ms / 160), texto: q.parada.texto, accion: q.parada.accion };
     const k = q.ms > 0 ? t / q.ms : 0;
     const dx = q.x1 - q.x0, dy = q.y1 - q.y0;
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";

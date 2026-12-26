@@ -67,14 +67,15 @@ export const EDIFICIOS: Funcion[] = ["vivienda", "edificio_publico", "comercio",
 export const OBSTACULOS: Funcion[] = ["carro", "almacenaje", "puesto", "maquina_asedio", "defensa_campo"];
 
 const V = (w: number, h: number, e: number, clase: Clase, fn: Funcion = "vivienda"): Meta => ({ fn, w, h, e, frente: "sur", clase });
+/** 6.1: las casas Serene se dibujaban a 0,58 (59–70 px de alto, más que una casa noble Fan-tasy); a 0,47 miden 48 y 56 px, como su clase. */
 /** Función y huella de cada sprite de la biblioteca. Las casas dibujadas a la escala `e` ocupan lo que dice la huella. */
 export const META: Record<string, Meta> = {
   "m:casa_hay_1": V(40, 47, 0.46, "I"),
   "m:casa_hay_2": V(57, 40, 0.36, "II"),
   "m:casa_hay_3": V(76, 54, 0.42, "III"),
   "m:casa_hay_4": V(64, 64, 0.5, "III"),
-  "d:sr:casa_verde_3": V(40, 48, 0.58, "I"), "d:sr:casa_roja_3": V(40, 48, 0.58, "I"), "d:sr:casa_azul_3": V(40, 48, 0.58, "I"),
-  "d:sr:casa_verde_5": V(44, 52, 0.58, "II"), "d:sr:casa_roja_5": V(44, 52, 0.58, "II"), "d:sr:casa_azul_5": V(44, 52, 0.58, "II"),
+  "d:sr:casa_verde_3": V(40, 48, 0.47, "I"), "d:sr:casa_roja_3": V(40, 48, 0.47, "I"), "d:sr:casa_azul_3": V(40, 48, 0.47, "I"),
+  "d:sr:casa_verde_5": V(44, 52, 0.47, "II"), "d:sr:casa_roja_5": V(44, 52, 0.47, "II"), "d:sr:casa_azul_5": V(44, 52, 0.47, "II"),
   "v:village-cottage-a": V(40, 44, 0.62, "I"),
   "v:village-windmill": { fn: "molino", w: 56, h: 40, frente: "sur" },
   "v:village-haystack": { fn: "forraje", w: 24, h: 16 }, "v:village-scarecrow": { fn: "huerto", w: 12, h: 10 },

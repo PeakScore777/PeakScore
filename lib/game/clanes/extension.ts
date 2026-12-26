@@ -286,11 +286,30 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
     lista.forEach((s, i) => {
       const edificado = i < cuantos;
       let rol = "casa";
-      if (voc === "agricola") rol = i % 4 === 0 ? "granja" : i % 4 === 1 ? "granero" : i % 4 === 2 ? "establo" : i % 8 === 3 ? "molino" : "campo";
-      else if (voc === "militar") rol = i % 5 === 0 ? "cuartel" : i % 5 === 1 ? "patio" : i % 5 === 2 ? "cuartel" : i % 5 === 3 ? "entrenamiento" : "tienda";
-      else if (voc === "industrial") rol = i % 4 === 0 ? "forja" : i % 4 === 1 ? "taller" : i % 4 === 2 ? "deposito" : "taller";
-      else if (voc === "comercial") rol = s.ly === lista[0].ly || i < 10 ? (i % 5 === 2 ? "taberna" : i % 5 === 4 ? "puestos" : "tienda") : "casa";
-      plan.push({ s, voc, edificado, clase: claseDe(s.u, w), rol });
+      // 6.1: una parcela no es un solo barrio. Por distancia a la ciudad: lo más cercano al centro se abre a la calle comercial, el tramo medio
+      // es el barrio de la vocación y el extremo lejano se reserva a un uso propio (granjas, jardines, patio de armas): distritos ordenados.
+      const fr0 = lista.length > 1 ? i / (lista.length - 1) : 0.5;
+      let vocS: Vocacion = voc;
+      if (lista.length >= 10 && c.nm >= 12) {
+        // el estilo del clan inclina el reparto: comercial (calle de mercado más larga), militar (cuarteles al fondo), agrícola (granjas desde la mitad)
+        if (voc === "residencial" && ES === 4) vocS = fr0 < 0.38 ? "comercial" : voc;
+        if (voc === "residencial" && ES === 5) vocS = fr0 > 0.7 ? "militar" : voc;
+        if (voc === "residencial" && ES === 6) vocS = fr0 > 0.55 ? "agricola" : voc;
+        if (vocS === voc) {
+        if (voc === "residencial") vocS = fr0 < 0.18 ? "comercial" : fr0 > 0.82 ? "agricola" : voc;
+        else if (voc === "noble") vocS = fr0 > 0.8 ? "noble" : fr0 < 0.12 ? "comercial" : voc;
+        else if (voc === "comercial") vocS = fr0 > 0.75 ? "residencial" : voc;
+        else if (voc === "militar") vocS = fr0 > 0.85 ? "agricola" : voc;
+        else if (voc === "industrial") vocS = fr0 < 0.1 ? "comercial" : voc;
+        }
+      }
+      if (voc === "noble" && lista.length >= 10 && c.nm >= 12 && fr0 > 0.8) rol = i % 3 === 0 ? "jardin" : i % 3 === 1 ? "casa" : "monumento";
+      if (rol !== "casa") { /* rol cultural ya fijado */ }
+      else if (vocS === "agricola") rol = i % 4 === 0 ? "granja" : i % 4 === 1 ? "granero" : i % 4 === 2 ? "establo" : i % 8 === 3 ? "molino" : "campo";
+      else if (vocS === "militar") rol = i % 5 === 0 ? "cuartel" : i % 5 === 1 ? "patio" : i % 5 === 2 ? "cuartel" : i % 5 === 3 ? "entrenamiento" : "tienda";
+      else if (vocS === "industrial") rol = i % 4 === 0 ? "forja" : i % 4 === 1 ? "taller" : i % 4 === 2 ? "deposito" : "taller";
+      else if (vocS === "comercial") rol = s.ly === lista[0].ly || i < 10 ? (i % 5 === 2 ? "taberna" : i % 5 === 4 ? "puestos" : "tienda") : "casa";
+      plan.push({ s, voc: vocS, edificado, clase: claseDe(s.u, w), rol });
     });
   }
 
@@ -348,11 +367,17 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const edif = (id: string, x: number, y: number, d: Distrito, fn?: Funcion, e?: number) => colocar({ id, x: Math.round(x), y: Math.round(y), d, e: e ?? META[id]?.e, ...(fn ? { fn } : {}) });
   const deco = (id: string, x: number, y: number, d: Distrito, e?: number) => { c.poner(id, Math.round(x), Math.round(y), d, e ? { e } : {}); };
 
+  const ultimoModelo = new Map<number, string>();
   for (const q of plan) {
     if (!q.edificado) continue;
     const { s } = q, h = fr(s.clave, 5), cx = s.x + Math.round((h - 0.5) * 8);
     let ok = false;
-    if (q.voc === "agricola") {
+    if (q.rol === "jardin" || q.rol === "monumento") {
+      // distrito cultural: jardín con fuente, setos y flores, o plaza con monumento; sin edificios, pero con huella de colisión en la fuente
+      ok = true;
+      if (q.rol === "jardin") { deco("k:castle_fountain", s.x, s.y - 14, "plaza", 0.8); deco("p:jardinera_topiario", s.x - 40, s.y - 6, "plaza"); deco("p:jardinera_topiario", s.x + 40, s.y - 6, "plaza"); deco("d:sv:flowers_mixed", s.x - 30, s.y - 40, "plaza"); deco("d:sv:bush_flowers_pink", s.x + 30, s.y - 40, "plaza"); }
+      else { deco("x:knight-statue:48", s.x, s.y - 8, "plaza"); deco("m:banco_1", s.x - 36, s.y + 6, "plaza", 1.1); deco("m:banco_1", s.x + 36, s.y + 6, "plaza", 1.1); deco("m:farola_hay", s.x + 40, s.y - 30, "plaza", 0.7); }
+    } else if (q.voc === "agricola") {
       if (q.rol === "granja") { ok = edif("m:casa_hay_1", cx, s.y, "agricola", "granja"); if (ok) { deco("m:pozo_hay", s.x + 38, s.y + 20, "agricola", 0.7); deco("v:village-scarecrow", s.x - 34, s.y + 22, "agricola"); } }
       else if (q.rol === "granero") { ok = edif("m:casa_hay_2", cx, s.y, "agricola", "granero"); if (ok) deco(h < 0.5 ? "v:village-haystack" : "m:heno", s.x + 30, s.y + 22, "agricola"); }
       else if (q.rol === "establo") { ok = edif("v:village-stable", cx, s.y, "agricola"); if (ok) deco("p:barandal_caballos", s.x + 30, s.y + 20, "agricola"); }
@@ -374,7 +399,11 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         if (ok) colocar({ id: `m:puesto_${1 + ((s.clave >>> 3) % 3)}`, x: s.x + 28, y: s.y - 2, d: "mercado", e: 0.33, fn: "puesto" });
       }
     } else {
-      const ids = CLASES[q.clase].ids, modelo = ids[s.clave % ids.length], d: Distrito = "barrio";
+      // 6.1: dos solares seguidos de la misma calle nunca repiten modelo (la clase se respeta: solo cambia de modelo dentro de ella).
+      const ids = CLASES[q.clase].ids, d: Distrito = "barrio", prev = ultimoModelo.get(s.ly);
+      let modelo = ids[s.clave % ids.length];
+      if (modelo === prev) modelo = ids[(s.clave + 1) % ids.length];
+      ultimoModelo.set(s.ly, modelo);
       ok = edif(modelo, cx, s.y, d, "vivienda");
       if (ok) {
         // detrás de la casa, un arbusto o un huerto; delante, una farola cada tres solares y, en barrios nobles, un seto
@@ -404,7 +433,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   for (let y = T.y0 + 1; y < T.y0 + H - 4; y += 4) for (let x = T.x0 + 1; x < T.x0 + W - 4; x += 4) {
     let libre4 = true;
     for (let j = 0; j < 4 && libre4; j++) for (let i = 0; i < 4; i++) { const k = I(x + i, y + j); if (!ext[k] || ocu[k] || via[k] || enCampo[k]) { libre4 = false; break; } }
-    if (!libre4 || fr(x, y, 91) > 0.62) continue;
+    if (!libre4 || fr(x, y, 91) > 0.88) continue;
     const px = x * CELDA + 8 + Math.round(fr(x, y, 92) * 32), py = y * CELDA + 24 + Math.round(fr(x, y, 93) * 32);
     c.poner(ESPECIES[mod(x * 7 + y * 3, ESPECIES.length)], px, py, "campo", {});
     if (fr(x, y, 94) < 0.5) c.poner(`m:arbusto_${1 + mod(x + y, 7)}`, px + (fr(x, y, 95) < 0.5 ? -26 : 26), py + 10, "campo", { e: 0.9 });

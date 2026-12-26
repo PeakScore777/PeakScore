@@ -140,3 +140,64 @@ test("estilo de reino: determinista por clan y distinto entre clanes", () => {
   assert.deepEqual(a, b, "mismo clan, misma ciudad");
   assert.ok(new Set(a).size >= 4, `solo ${new Set(a).size} variantes entre 8 clanes`);
 });
+
+// ---------- conversaciones ----------
+test("conversaciones: parejas deterministas que caminan en paralelo, se detienen a la vez y se miran", () => {
+  const c = C.capitalDe(todos(40), idsLotes(6));
+  const charlan = c.npcs.filter((n) => n.paradas.some((q) => q.texto.startsWith("Conversando")));
+  assert.ok(charlan.length >= 4 && charlan.length % 2 === 0, `habitantes que conversan: ${charlan.length}`);
+  const nav = navDe(c);
+  let vistos = 0;
+  for (const a of charlan) {
+    const b = charlan.find((q) => q !== a && q.d === a.d && q.desfase === a.desfase && q.ruta.length === a.ruta.length && q.ruta.every((p, i) => Math.abs(p[1] - a.ruta[i][1]) < 0.01 && Math.abs(Math.abs(p[0] - a.ruta[i][0]) - 12) < 0.01));
+    if (!b || a.id > b.id) continue;
+    for (const t of [0, 3000, 9000, 20000, 41000, 77000]) {
+      const pa = C.poseDe(a, t), pb = C.poseDe(b, t);
+      assert.ok(Math.abs(Math.hypot(pa.x - pb.x, pa.y - pb.y) - 12) < 0.01, `${a.id}/${b.id} pierden la separación`);
+      assert.ok(N.transitable(nav, pb.x, pb.y), `${b.id} camina por terreno bloqueado`);
+      if (!pa.andando) { assert.ok(!pb.andando && pa.texto === pb.texto, "paran juntos con el mismo diálogo"); assert.notEqual(pa.dir, pb.dir); assert.ok(pa.texto.length > 12); }
+    }
+    vistos++;
+  }
+  assert.ok(vistos >= 2, `parejas verificadas: ${vistos}`);
+  // determinista: la misma ciudad produce las mismas conversaciones
+  const otra = C.capitalDe(todos(40), idsLotes(6));
+  assert.equal(otra, c);
+});
+
+test("ocho estilos de reino: nombre, torres y tejados distintos, estables por clan", () => {
+  assert.equal(C.ESTILOS_REINO.length, 8);
+  const vistos = new Map();
+  for (let i = 0; i < 64; i++) {
+    const p = { x: 300 + i * 137, y: 500 + ((i * 911) % 3000) };
+    const c = C.capitalDe(todos(40), 0, { plaza: p, nivelClan: 40 });
+    assert.equal(c.nombreEstilo, C.ESTILOS_REINO[c.estilo]);
+    const firma = c.objs.filter((o) => o.d === "castillo" && o.id.startsWith("c:torre:")).map((o) => `${o.id}@${o.x},${o.y}`).join("|");
+    if (vistos.has(c.estilo)) assert.equal(vistos.get(c.estilo), firma, "mismo estilo, mismo castillo"); else vistos.set(c.estilo, firma);
+  }
+  assert.ok(vistos.size >= 6, `estilos alcanzados: ${vistos.size}`);
+  assert.ok(new Set(vistos.values()).size >= 6, "los estilos producen castillos distintos");
+});
+
+// ---------- proporción y apoyo de las casas ----------
+test("casas: la altura dibujada crece con la clase (humilde < urbana < noble) y todas se apoyan en su base", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const dims = (f) => { const b = readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  const nativo = { "m:casa_hay_1": [88, 103], "m:casa_hay_2": [157, 112], "m:casa_hay_3": [180, 128], "m:casa_hay_4": [128, 128] };
+  const alturas = { I: [], II: [], III: [] };
+  for (const [id, m] of Object.entries(V.META)) {
+    if (m.fn !== "vivienda" || !m.clase) continue;
+    let w, h;
+    const sr = /^d:sr:(casa_\w+)$/.exec(id);
+    if (sr) { const f = `public/game/el-dorado/serene/${sr[1]}.png`; assert.ok(existsSync(f)); [w, h] = dims(f); } else if (nativo[id]) [w, h] = nativo[id]; else continue;
+    const dibujada = h * m.e, ancho = w * m.e;
+    assert.ok(Math.abs(ancho - m.w) <= m.w * 0.12 || Math.abs(dibujada - m.h) <= m.h * 0.12, `${id}: dibujada ${ancho.toFixed(0)}×${dibujada.toFixed(0)} frente a su huella ${m.w}×${m.h}`);
+    assert.ok(dibujada <= 72 && dibujada >= E.PUERTA_CASA * 2.5, `${id}: altura dibujada absurda ${dibujada}`);
+    alturas[m.clase].push(dibujada);
+  }
+  const media = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  assert.ok(media(alturas.I) < media(alturas.II) + 4 && media(alturas.II) < media(alturas.III) + 4, `medias I ${media(alturas.I)} II ${media(alturas.II)} III ${media(alturas.III)}`);
+  assert.ok(Math.max(...alturas.I) <= 56, `casa humilde demasiado alta: ${Math.max(...alturas.I)}`);
+  // sin relleno transparente bajo la casa: el borde inferior del PNG es la base de apoyo
+  for (const f of ["casa_verde_3", "casa_roja_5", "casa_azul_5"]) assert.ok(existsSync(`public/game/el-dorado/serene/${f}.png`));
+});

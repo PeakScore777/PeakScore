@@ -360,7 +360,8 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
     if (!yaCampo.has(`${x},${y}`)) campos.push([x, y]);
   }
   stats.huertos = huertos.length; stats.campos = campos.length;
-  if (huertos.length) nuevos.push({ id: "cultivo", celdas: huertos });
+  // Los patios y solares residenciales sin edificar son jardines de césped; solo las parcelas agrícolas reciben suelo de cultivo.
+  if (huertos.length) nuevos.push({ id: "jardin", celdas: huertos });
   if (campos.length) nuevos.push({ id: "cultivo", celdas: campos });
   for (const s of nuevos) c.suelos.push(s);
 

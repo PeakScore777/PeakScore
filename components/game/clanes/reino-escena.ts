@@ -375,13 +375,14 @@ function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: A
   const mov = pz.andando ? (sprite.anims.walk ?? anim) : anim;
   const row = mov.rows[pz.dir] ?? mov.rows.down;
   const frame = Math.floor((t + animal.desfase) / (1000 / mov.fps)) % mov.frames;
-  // 6.1: escala por especie (altura visible objetivo) y apoyo por el pivote de los pies, no por el borde del cuadro.
-  const k = escalaEspecie(animal.especie), ax = pz.x, ay = pz.y, esp = ESPECIES[animal.especie];
-  const dw = sprite.frameW * k, dh = sprite.frameH * k, [px, py] = esp ? esp.pivote : [sprite.frameW / 2, sprite.frameH];
-  sombra(g, ax, ay, Math.max(6, (esp?.alto ?? 6) * 1.3));
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  g.drawImage(sprite.image, frame * sprite.frameW, row * sprite.frameH, sprite.frameW, sprite.frameH, Math.round(ax - px * k), Math.round(ay - py * k), Math.round(dw), Math.round(dh));
-  g.imageSmoothingEnabled = false;
+  const b = sprite.bounds[row]?.[frame] ?? { left: sprite.frameW * 0.18, top: sprite.frameH * 0.12, right: sprite.frameW * 0.82, bottom: sprite.frameH - 3, width: sprite.frameW * 0.64, height: sprite.frameH * 0.78 };
+  const k = escalaFrameAnimal(b.height, animal.especie), ax = pz.x, ay = pz.y;
+  const dw = sprite.frameW * k, dh = sprite.frameH * k;
+  const dx = Math.round(ax - ((b.left + b.right + 1) / 2) * k), dy = Math.round(ay - (b.bottom + 1) * k);
+  sombra(g, ax, ay, Math.max(3, b.width * k));
+  const prev = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+  g.drawImage(sprite.image, frame * sprite.frameW, row * sprite.frameH, sprite.frameW, sprite.frameH, dx, dy, Math.round(dw), Math.round(dh));
+  g.imageSmoothingEnabled = prev;
 }
 /** 6.1: ya no hay un factor único. Cada familia y rol se escala para que su figura VISIBLE mida su altura objetivo (escala-visual.ts). */
 function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t: number, elegido: boolean) {

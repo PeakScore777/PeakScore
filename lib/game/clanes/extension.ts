@@ -79,7 +79,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const rutas: RutaExt[] = [], utiles: Record<number, number> = {};
   // Cada parcela tiene su propia trama, centrada en su centroide real. Una expansión norte o diagonal no depende de que
   // la rejilla del núcleo coincida por casualidad con ella. El estilo conserva el ritmo y un pequeño desfase de manzana.
-  const tramas = new Map(T.lotes.map((l) => {
+  const tramas = new Map<number, { pasoY: number; faseY: number; pasoX: number; faseX: number; faseSolar: number }>(T.lotes.map((l) => {
     const cx = Math.round(l.cx / CELDA - 0.5), cy = Math.round(l.cy / CELDA - 0.5);
     return [l.id, { pasoY: PASO_E_O, faseY: mod(cy + [0, 1, -1, 0, 1, -1, 0, 1][ES], PASO_E_O), pasoX: PASO_N_S, faseX: mod(cx + [0, 2, -2, 1, -1, 2, 0, -2][ES], PASO_N_S), faseSolar: mod(cx - 2, SOLAR) }];
   }));

@@ -42,7 +42,7 @@ export type Obj = {
   /** Marca de auditoría: cada nivel de cada edificio añade exactamente una mejora visible. */
   mejora?: { estructura: string; nivel: number };
 };
-export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
+export type Suelo = { id: "tierra" | "cultivo" | "jardin" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
 export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; /** 6.1: las dos capas exteriores de la masa (el muro propiamente dicho, que se dibuja con volumen) y la capa interior (camino de ronda, a ras de suelo). */ muro: C[]; ronda: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };

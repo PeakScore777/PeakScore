@@ -79,6 +79,46 @@ export function transitable(n: Nav, x: number, y: number) {
   const [cx, cy] = celdaDe(n, x, y);
   return cx >= 0 && cy >= 0 && cx < n.w && cy < n.h && n.libre[cy * n.w + cx] === 1;
 }
+
+/** Comprueba el espacio que ocupa el cuerpo, no solo el punto central. Radio en píxeles de escena. */
+export function transitableConRadio(n: Nav, x: number, y: number, radio: number) {
+  if (!transitable(n, x, y)) return false;
+  if (radio <= 0) return true;
+  const pasos = Math.max(12, Math.ceil(radio * 2));
+  for (const factor of [0.55, 1]) for (let i = 0; i < pasos; i++) {
+    const a = (i / pasos) * Math.PI * 2;
+    if (!transitable(n, x + Math.cos(a) * radio * factor, y + Math.sin(a) * radio * factor)) return false;
+  }
+  return true;
+}
+
+/** Línea de paso con volumen: ningún borde del cuerpo puede rozar una casa, torre, muro o agua. */
+export function lineaLibreConRadio(n: Nav, a: P, b: P, radio: number) {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(d / 2));
+  for (let i = 0; i <= k; i++) if (!transitableConRadio(n, a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k, radio)) return false;
+  return true;
+}
+
+/** Ajusta el centro del animal al punto más cercano con espacio libre alrededor del cuerpo. */
+export function ajustarPuntoConRadio(n: Nav, p: P, max = 8, radio = 4): [number, number] | null {
+  if (transitableConRadio(n, p[0], p[1], radio)) return [p[0], p[1]];
+  const [cx, cy] = celdaDe(n, p[0], p[1]);
+  for (let r = 1; r <= max; r++) {
+    let mejor: [number, number] | null = null, md = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (x < 0 || y < 0 || x >= n.w || y >= n.h) continue;
+      const px = n.x0 + x * PASO + PASO / 2, py = n.y0 + y * PASO + PASO / 2;
+      if (!transitableConRadio(n, px, py, radio)) continue;
+      const d = Math.hypot(px - p[0], py - p[1]);
+      if (d < md) { md = d; mejor = [px, py]; }
+    }
+    if (mejor) return mejor;
+  }
+  return null;
+}
+
 /** ¿El segmento a→b no cruza ninguna celda bloqueada? (muestreo cada 2 px: más fino que la celda). */
 export function lineaLibre(n: Nav, a: P, b: P) {
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(d / 2));

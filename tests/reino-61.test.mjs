@@ -123,12 +123,13 @@ test("animales: sus recorridos están en terreno libre y nunca cruzan agua ni ed
   assert.ok(c.fauna.length > 0);
   let conRuta = 0;
   for (const an of c.fauna) {
-    assert.ok(N.transitable(nav, an.x, an.y), `${an.id} (${an.especie}) nace en terreno bloqueado ${an.x},${an.y}`);
+    const radio = an.especie === "horse" ? 6.5 : an.especie === "dog" ? 4.5 : an.especie === "cat" ? 3.5 : 3;
+    assert.ok(N.transitableConRadio(nav, an.x, an.y, radio), `${an.id} (${an.especie}) nace demasiado cerca de una estructura ${an.x},${an.y}`);
     if (!an.ruta) continue;
     conRuta++;
     for (let i = 0; i < an.ruta.length; i++) {
       const a = an.ruta[i], b = an.ruta[(i + 1) % an.ruta.length];
-      assert.ok(N.lineaLibre(nav, a, b), `${an.id} cruza algo entre ${a} y ${b}`);
+      assert.ok(N.lineaLibreConRadio(nav, a, b, radio), `${an.id} atraviesa una estructura con el cuerpo entre ${a} y ${b}`);
     }
   }
   assert.ok(conRuta >= c.fauna.length * 0.5, "los animales se mueven");

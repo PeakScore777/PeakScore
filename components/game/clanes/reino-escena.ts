@@ -362,7 +362,7 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   try {
     if (npc.sprite === "vecino") {
-      const sheet = a.vecinos[npc.rol];
+      const sheet = a.vecinos[npc.skin ?? npc.rol];
       if (sheet) {
         const poseSet = pose.andando ? sheet.walk : sheet.idle;
         const image = poseSet.dirs[pose.dir];

@@ -1331,8 +1331,9 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
         const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
         if (transitableConRadio(nav, q[0], q[1], radio) && lineaLibreConRadio(nav, [an.x, an.y], q, radio) && lineaLibreConRadio(nav, q, [an.x, an.y], radio) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < radio * 2.5)) c.push(q);
       }
-      if (c.length) an.ruta = [[an.x, an.y], ...c];
-      else an.ruta = undefined;
+      const circuito: [number, number][] = [[an.x, an.y], ...c];
+      const seguro = c.length > 0 && circuito.every((q, i) => lineaLibreConRadio(nav, q, circuito[(i + 1) % circuito.length], radio));
+      an.ruta = seguro ? circuito : undefined;
     }
   }
   return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, bloques, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, estilo: estiloReino, nombreEstilo: ESTILOS_REINO[estiloReino], rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };

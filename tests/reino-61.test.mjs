@@ -216,6 +216,8 @@ test("NPC civiles: la población del reino usa los sprites normales del Mercado,
     else assert.equal(n.sprite, "corte", `${n.rol} debe conservar su apariencia de corte`);
   }
   assert.ok(new Set(civiles.map((n) => n.skin ?? n.rol)).size >= 7, "la población debe tener variedad de oficios y apariencias");
+  assert.ok(c.npcs.every((n) => n.sprite === "vecino"), "ningún NPC del reino puede caer al renderer de corte");
+  for (const alto of [14, 20, 28, 36, 48, 60]) assert.ok(Math.abs(E.escalaFrameCivil(alto) * alto - E.ALTURA_CIVIL) < 1e-9, "cada sprite debe quedar con idéntica altura visible");
   for (const n of civiles) {
     const skin = n.skin ?? n.rol;
     assert.ok(manifest.vecinos?.[skin], `${n.rol}: falta el sprite civil ${skin}`);

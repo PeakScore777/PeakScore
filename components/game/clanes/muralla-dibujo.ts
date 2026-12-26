@@ -101,8 +101,9 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
     if (c.o) g.drawImage(t.lado, X, Y0);
     if (c.e) g.drawImage(t.ladoEspejo, X + 13, Y0);
   }
+  const laterales = new Set(celdasConCaraLateral(fila.celdas).map((c) => `${c.x},${c.y}`));
   for (const c of fila.celdas) {
-    if (!c.s && !c.e && !c.o) continue;
+    if (!c.s && !laterales.has(`${c.x},${c.y}`)) continue;
     const X = c.x * 16, Y0 = c.y * 16 - elev;
     const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
     // Cara sur: fachada frontal del lienzo horizontal.

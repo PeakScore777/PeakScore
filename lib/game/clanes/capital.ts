@@ -572,10 +572,14 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     }
     suelos.push({ id: "camino_hay", celdas: ronda });
   }
-  // Huerto comunitario del barrio oeste (junto al bulevar): bancales con espantapájaros, cestas y un pozo de paja.
+  // Jardín comunitario del barrio oeste. Los cultivos pertenecen a los distritos agrícolas comprados, no al tejido residencial central.
   if (suma >= 18) {
-    suelos.push({ id: "cultivo", celdas: rect(17, 41, 21, 44) });
-    o("v:village-scarecrow", px(19) + 8, px(43), "residencial", { e: 0.9 }); o("m:cesta", px(22) + 6, px(42) + 8, "residencial"); o("m:saco", px(22) + 6, px(44), "residencial");
+    suelos.push({ id: "camino_losas", celdas: rect(17, 41, 21, 44) });
+    o("v:village-flower-bed", px(18), px(43), "residencial");
+    o("v:village-flower-bed", px(20), px(43), "residencial");
+    o("m:arbusto_2", px(18) + 6, px(41) + 8, "residencial", { e: 0.72 });
+    o("m:arbusto_5", px(21) - 4, px(41) + 8, "residencial", { e: 0.72 });
+    o("m:banco_1", px(19) + 8, px(44) + 4, "residencial", { e: 0.72 });
     o("m:pozo_hay", px(22) + 30, px(45), "residencial", { e: 0.7 });
   }
   // Calles de barrio: tierra batida de Fan-tasy (Tileset_Road), distinta de las avenidas de piedra. Con cruces señalizados.

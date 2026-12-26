@@ -1380,7 +1380,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   let k = 0;
   const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard", "guard", "child"] as const;
   const pielPorRol: Record<string, typeof skinsCiviles[number]> = {
-    stable_hand: "farmer", maid: "villager", guard_spear: "guard" as typeof skinsCiviles[number],
+    stable_hand: "farmer", maid: "villager", guard: "guard", guard_spear: "guard",
     guard_crossbow: "guard" as typeof skinsCiviles[number], guard_halberd: "guard" as typeof skinsCiviles[number],
     armorer: "blacksmith", knight_captain: "guard" as typeof skinsCiviles[number],
     castle_cook: "innkeeper", butler: "innkeeper", jester: "bard",

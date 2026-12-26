@@ -614,14 +614,15 @@ function MundoClanesBase({ activo = true, fortalezas, propio, regiones, explorad
             }
             g.fill("nonzero");
           }
-          g.globalAlpha = t.lab ? 0.95 : t.sinParcelas ? (t.mi ? 0.4 : 0.28) : t.mi ? 0.95 : 0.5;
-          g.lineWidth = t.lab ? 2.6 : t.mi ? 1.8 : 1.1;
-          g.strokeStyle = t.mi ? "#f2c14e" : t.color;
+          // 6.1: el límite territorial es discreto (antes el trazo amarillo continuo cruzaba la ciudad como una línea de depuración).
+          g.globalAlpha = t.lab ? 0.8 : t.sinParcelas ? (t.mi ? 0.3 : 0.22) : t.mi ? 0.5 : 0.38;
+          g.lineWidth = t.lab ? 2 : t.mi ? 1.2 : 1;
+          g.strokeStyle = t.mi ? "#cdb06a" : t.color;
           g.setLineDash(t.sinParcelas ? [3, 5] : t.mi || t.lab ? [] : [5, 4]);
           g.beginPath();
           for (const [x1, y1, x2, y2] of t.segs) { g.moveTo(sx(x1), sy(y1)); g.lineTo(sx(x2), sy(y2)); }
           // Laboratorio: un trazo oscuro debajo hace legible el perímetro sobre cualquier terreno.
-          if (t.lab) { const c0 = g.strokeStyle; g.globalAlpha = 0.55; g.lineWidth = 5; g.strokeStyle = "#0b0b0b"; g.stroke(); g.globalAlpha = 0.95; g.lineWidth = 2.6; g.strokeStyle = c0; }
+          if (t.lab) { const c0 = g.strokeStyle; g.globalAlpha = 0.4; g.lineWidth = 4; g.strokeStyle = "#0b0b0b"; g.stroke(); g.globalAlpha = 0.8; g.lineWidth = 2; g.strokeStyle = c0; }
           g.stroke();
         }
         g.setLineDash([]);
@@ -681,7 +682,9 @@ function MundoClanesBase({ activo = true, fortalezas, propio, regiones, explorad
       for (const f of pos) {
         const wpx = ancho(f) * z;
         const fx = sx(f.px), fy = sy(f.py);
-        if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
+        // 6.1: se descarta por la caja real de la ciudad, no por su centro: de cerca el centro queda fuera de pantalla y la ciudad aún la cubre.
+        const medio = dibujaCiudad(ancho(f), z) ? wpx / 2 + 80 : 80, medioY = dibujaCiudad(ancho(f), z) ? (wpx * (ALTO_REINO / ANCHO_REINO)) / 2 + 80 : 80;
+        if (fx < -medio || fy < -medioY || fx > W + medio || fy > H + medioY) continue;
         if (dibujaCiudad(ancho(f), z)) full.push({ f, fx, fy, w: wpx, h: wpx * (ALTO_REINO / ANCHO_REINO) });
         else pins.push({ f, fx, fy });
       }
@@ -699,6 +702,8 @@ function MundoClanesBase({ activo = true, fortalezas, propio, regiones, explorad
           dibujarEscenaReino(g, assetsRef.current, viva.datos, t, { lotes: viva.lotes, sinHierba: true, plaza: viva.plaza, nivelClan: viva.nivelClan });
         } else if (miniatura && viva) {
           const k = it.w / ANCHO_REINO, r = viva.rej;
+          // 6.1: al reducir la miniatura se suaviza (sin suavizado las casas y torres se pierden entre píxeles saltados).
+          g.imageSmoothingEnabled = k < 0.3; g.imageSmoothingQuality = "high";
           g.drawImage(miniatura, it.fx + (r.x0 - 960) * k, it.fy + (r.y0 - 640) * k, (r.x1 - r.x0) * k, (r.y1 - r.y0) * k);
         } else if (miniatura) {
           g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);

@@ -18,6 +18,7 @@ import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BAS
 import { componer } from "@/lib/game/clanes/composiciones";
 import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
 import { elegir, hash32 } from "@/lib/game/clanes/medieval";
+import { ajustarPunto, lineaLibre, navegacionDe, rutaSegura, transitable } from "@/lib/game/clanes/navegacion";
 import { fosoProgreso, muroAntorchas, muroEstilo, muroProgreso, nv, portonEstilo, torreEstilo, vigiaEstilo, NIVEL_MAX } from "@/lib/game/clanes/reino";
 
 export const CELDA = 16;
@@ -44,10 +45,12 @@ export type Obj = {
 export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo" | "camino_hay" | "agua_hay" | "ladrillo_real"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
-export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
+export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; /** 6.1: las dos capas exteriores de la masa (el muro propiamente dicho, que se dibuja con volumen) y la capa interior (camino de ronda, a ras de suelo). */ muro: C[]; ronda: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
+/** 6.1: volumen de piedra con almenas (cuerpos del palacio): un rectángulo de celdas que se levanta del suelo. `perfil` indexa PERFILES_MURO. */
+export type Bloque = { x0: number; y0: number; x1: number; y1: number; perfil: 2 | 3; oscuro: boolean; d: Distrito };
 export type Parada = { i: number; ms: number; texto: string; accion?: string };
 export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
-export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number };
+export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number; /** 6.1: recorrido (cíclico) por celdas libres; sin él el animal descansa en su sitio. */ ruta?: [number, number][] };
 export type Capital = {
   clave: string;
   era: number;
@@ -56,6 +59,8 @@ export type Capital = {
   suelos: Suelo[];
   muros: Muro[];
   lienzos: Lienzo[];
+  /** 6.1: cuerpos de piedra del palacio (salón del trono), con huella de colisión. */
+  bloques: Bloque[];
   foso: C[];
   objs: Obj[];
   npcs: Npc[];
@@ -329,7 +334,45 @@ function lienzoElipse(celdas: C[], progreso: number, oscuro: boolean, d: Distrit
   }
   const contrafuertes = caras.filter((c) => (c.x / CELDA) % 6 === 0).map((c) => ({ x: c.x + 4, y: c.y }));
   const antorchas = caras.filter((c) => (c.x / CELDA) % 12 === 3).map((c) => ({ x: c.x, y: c.y, baja: c.baja }));
-  return { oscuro, caras, masa: usadas, contrafuertes, antorchas, d };
+  const { muro, ronda } = capasMuro(usadas, set);
+  return { oscuro, caras, masa: usadas, muro, ronda, contrafuertes, antorchas, d };
+}
+
+/**
+ * 6.1: separa la masa en muro (las 2 capas más cercanas al exterior, ≈ 32 px de grosor) y camino de ronda (lo que queda por dentro).
+ * El exterior es todo lo que se alcanza desde fuera de la caja sin cruzar el muro ni el hueco del portón (que se sella: por él no se "entra").
+ * Un muro a medio construir (arco abierto) deja pasar el exterior por dentro: entonces toda la masa cuenta como muro.
+ */
+const TAM_MURO = 2;
+function capasMuro(usadas: C[], set: Set<string>): { muro: C[]; ronda: C[] } {
+  if (!usadas.length) return { muro: [], ronda: [] };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of usadas) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  x0 -= 2; y0 -= 2; x1 += 2; y1 += 2;
+  const W = x1 - x0 + 1, H = y1 - y0 + 1, id = (x: number, y: number) => (y - y0) * W + (x - x0);
+  const fuera = new Uint8Array(W * H), pila: number[] = [];
+  const libre = (x: number, y: number) => !set.has(`${x},${y}`) && !enHueco(x, y);
+  for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (libre(x, y) && !fuera[id(x, y)]) { fuera[id(x, y)] = 1; pila.push(x, y); }
+  for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) if (libre(x, y) && !fuera[id(x, y)]) { fuera[id(x, y)] = 1; pila.push(x, y); }
+  while (pila.length) {
+    const y = pila.pop()!, x = pila.pop()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < x0 || nx > x1 || ny < y0 || ny > y1 || fuera[id(nx, ny)] || !libre(nx, ny)) continue;
+      fuera[id(nx, ny)] = 1; pila.push(nx, ny);
+    }
+  }
+  const capa = new Map<string, number>(), cola: C[] = [];
+  for (const [x, y] of usadas) {
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => x + dx >= x0 && x + dx <= x1 && y + dy >= y0 && y + dy <= y1 && fuera[id(x + dx, y + dy)])) { capa.set(`${x},${y}`, 0); cola.push([x, y]); }
+  }
+  for (let i = 0; i < cola.length; i++) {
+    const [x, y] = cola[i], c = capa.get(`${x},${y}`)!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const kk = `${x + dx},${y + dy}`; if (set.has(kk) && !capa.has(kk)) { capa.set(kk, c + 1); cola.push([x + dx, y + dy]); } }
+  }
+  const muro: C[] = [], ronda: C[] = [];
+  for (const q of usadas) ((capa.get(`${q[0]},${q[1]}`) ?? 0) < TAM_MURO ? muro : ronda).push(q);
+  return { muro, ronda };
 }
 
 /**
@@ -413,7 +456,8 @@ export function claveCapital(niveles: Record<string, number>, lotes: number | nu
   const k = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].map((q) => nv(niveles[q])).join(".");
   const ids = idsDe(lotes);
   // Sin parcelas el territorio no depende de la plaza ni del nivel del clan: la clave se queda como siempre.
-  return ids.length ? `${k}|${ids.join(",")}|${territorioClave(op)}` : `${k}|`;
+  const estilo = op.plaza ? `~${hash32(Math.round(op.plaza.x), Math.round(op.plaza.y), 611) % 8}` : "";
+  return ids.length ? `${k}|${ids.join(",")}|${territorioClave(op)}${estilo}` : `${k}|${estilo}`;
 }
 const territorioClave = (op: OpTerritorio) => `${Math.round(op.plaza?.x ?? 5000)},${Math.round(op.plaza?.y ?? 5000)}:${Math.max(1, Math.min(40, Math.floor(op.nivelClan ?? 20)))}`;
 
@@ -430,6 +474,8 @@ export function capitalDe(niveles: Record<string, number>, lotes: number | numbe
 
 function construir(niveles: Record<string, number>, ids: number[], clave: string, op: OpTerritorio = {}): Capital {
   const n = (k: string) => nv(niveles[k]);
+  /** 6.1: identidad estable del reino (0–7), derivada de su plaza en el mundo; sin plaza es el estilo 0. */
+  const estiloReino = op.plaza ? hash32(Math.round(op.plaza.x), Math.round(op.plaza.y), 611) % 8 : 0;
   const suma = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].reduce((a, k) => a + n(k), 0);
   const era = eraDe(suma);
   const p = suma / (12 * NIVEL_MAX);
@@ -452,6 +498,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   const suelos: Suelo[] = [];
   const muros: Muro[] = [];
   const lienzos: Lienzo[] = [];
+  const bloques: Bloque[] = [];
   const npcs: Npc[] = [];
   const fauna: Animal[] = [];
   let ocultas = 0, casiLleno = false, ajustados = 0;
@@ -624,20 +671,26 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       if (s >= 27) for (const dx of [-62, 62]) for (const y of [740, 776]) o("k:pillar_marble", CX + dx, y, "castillo");
       if (s >= 31) { o("k:war_drum", CX - 118, 780, "castillo", { e: 1.2 }); o("k:war_drum", CX + 118, 780, "castillo", { e: 1.2, espejo: true }); }
     }
-    // Torreón del homenaje: dominante; sus dos torres laterales completan la silueta (cuatro torres con las de esquina).
-    if (s >= 33) {
-      o("x:keep:128", CX, KY, "castillo", { e: 1.95 });
-      for (const dx of [-146, 146]) o("x:castle-tower:64", CX + dx, KY - 4, "castillo", { e: 1.45 });
-      // 4.2: alas del palacio. Dos cuerpos de torreón (keep:64) más bajos a cada lado del torreón mayor, unidos a él por un lienzo almenado:
-      // la silueta crece en anchura y en escalones de altura en lugar de ser un solo bloque en medio de un patio.
+    // 6.1: PALACIO. Con el salón en nivel 25 o más la ciudadela ya no se resuelve con un único torreón escalado: es un conjunto de cuerpos de
+    // piedra con almenas (cuerpo principal y dos alas), una torre del homenaje que domina, torres redondas y cuadradas de alturas distintas
+    // con tejados, y la casa de guardia como fachada. Todo se apoya en celdas y tiene huella de colisión (bloques).
+    if (s >= 25) {
+      const mat: Material = oscuro ? "dark" : "light";
+      const tejado = (k: number): "blue" | "red" | "green" | "slate" => (["blue", "blue", "red", "green"] as const)[(k + estiloReino) % 4];
+      bloques.push({ x0: 55, y0: 39, x1: 64, y1: 43, perfil: 2, oscuro, d: "castillo" });
+      bloques.push({ x0: 50, y0: 41, x1: 54, y1: 46, perfil: 3, oscuro, d: "castillo" }, { x0: 65, y0: 41, x1: 69, y1: 46, perfil: 3, oscuro, d: "castillo" });
+      const alto = s >= 33 ? 4 : s >= 29 ? 3 : 2;
+      const T = (forma: "round" | "square", pisos: number, techo: "blue" | "red" | "green" | "slate" | null, x: number, y: number) => o(idTorre({ forma, material: mat, pisos: Math.max(0, Math.min(4, pisos)), techo, puerta: false }), x, y, "castillo");
+      T("square", alto + 1, "blue", CX, 676);                      // torre del homenaje (la más alta)
+      T("round", alto - 1, tejado(0), 880, 708); T("round", alto - 1, tejado(0), 1040, 708);   // torres redondas de la fachada
+      T("square", Math.max(1, alto - 2), tejado(2), 880, 652); T("square", Math.max(1, alto - 2), tejado(2), 1040, 652); // torres cuadradas traseras
       for (const sg of [-1, 1]) {
-        o("x:keep:64", CX + sg * 214, KY - 34, "castillo", { e: 1.5 });
-        for (const dx of [150, 174]) o("x:castle-wall:48:sur", CX + sg * dx + (sg > 0 ? 12 : -12), KY - 26, "castillo", { e: 0.95 });
+        T("round", 1, tejado(3), CX + sg * 160, 756);             // extremo de cada ala (redonda baja)
+        T("square", 1, s >= 29 ? tejado(1) : null, CX + sg * 160, 664); // y su torre cuadrada trasera
       }
-    } else if (s >= 25) {
-      o("x:keep:128", CX, KY, "castillo", { e: 1.45 });
-      for (const dx of [-108, 108]) o("x:castle-tower:64", CX + dx, KY - 4, "castillo", { e: 1.2 });
-    } else {
+      o("c:porton:" + (oscuro ? "dark" : "light") + ":entreabierto", CX, 716, "castillo", { fn: "otro" });   // casa de guardia = fachada del palacio
+      for (const sg of [-1, 1]) o("k:wall_banner_royal", CX + sg * 52, 690, "castillo");
+    } else if (s >= 17) {
       o("x:keep:64", CX, KY, "castillo", { e: 2 });
       o("x:castle-tower:48", CX - 84, KY + 4, "castillo", { e: 1.15 }); o("x:castle-tower:48", CX + 84, KY + 4, "castillo", { e: 1.15 });
     }
@@ -1032,8 +1085,10 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
           if (i < xs.length && xs[i] === xs[i - 1] + 1) continue;
           if (i - ini >= 5) for (let j = ini + 2; j < i - 1; j += 3) {
             const id = tipos[hash32(xs[j], y, 61) % tipos.length];
+            // 6.1: la cara de sillería mide 19 px sobre el zócalo de 7: los detalles se apoyan en ella, no en el suelo.
             const baseY = (y + 1) * CELDA - 1;
-            o(id, centro(xs[j]), id === "k:ivy_overlay_1" ? baseY + 2 : baseY, "defensa", id === "k:buttress" ? { e: 1 } : {});
+            const alza = id === "k:gargoyle" ? 8 : id === "k:buttress" || id === "k:ivy_overlay_1" ? 0 : 3;
+            o(id, centro(xs[j]), id === "k:ivy_overlay_1" ? baseY + 2 : baseY - alza, "defensa", id === "k:buttress" ? { e: 1 } : {});
           }
           ini = i;
         }
@@ -1115,7 +1170,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   let ext: ResultadoExt | null = null;
   if (T) {
     ext = planificarExtension({
-      T, ids, nm: suma / 12, suma, era, piedra, suelos, objs, foso, yPorton: YPORTON,
+      T, ids, nm: suma / 12, suma, era, piedra, suelos, objs, foso, yPorton: YPORTON, estilo: estiloReino,
       poner: (id, x, y, d, extra = {}) => { objs.push({ id, x, y, d, ...extra, ext: true }); },
     });
   }
@@ -1217,7 +1272,29 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
 
   despejarPuertas(objs);
   objs.sort((a, q) => a.y - q.y);
-  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };
+  // 6.1: navegación real. La rejilla sale de lo ya colocado (huellas, bloques, muro, foso); cada ruta se rehace con A* para que nadie
+  // atraviese una casa, la muralla o el agua, y una ruta imposible deja al habitante quieto (nunca en línea recta a través de un edificio).
+  {
+    const rejilla = T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH };
+    const nav = navegacionDe({ objs, lienzos, bloques, foso, suelos, rejilla });
+    for (const npc of npcs) {
+      const r = rutaSegura(nav, npc.ruta);
+      if (r.ok && r.ruta.length >= 2) { npc.paradas = npc.paradas.map((q) => ({ ...q, i: r.mapa[q.i] ?? 0 })); npc.ruta = r.ruta; }
+      else { const p0 = r.ruta[0] ?? npc.ruta[0]; npc.ruta = [[p0[0], p0[1]], [p0[0], p0[1]]]; npc.paradas = [{ i: 0, ms: 60000, texto: npc.paradas[0]?.texto ?? npc.caminando }]; }
+    }
+    for (const an of fauna) {
+      const p0 = ajustarPunto(nav, [an.x, an.y]); if (!p0) continue;
+      an.x = p0[0]; an.y = p0[1];
+      const h = hash32(Math.round(an.x), Math.round(an.y), 77), grande = an.especie === "horse";
+      const r0 = grande ? 36 : 22, c: [number, number][] = [];
+      for (let k = 0; k < 4 && c.length < 2; k++) {
+        const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
+        if (transitable(nav, q[0], q[1]) && lineaLibre(nav, [an.x, an.y], q) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
+      }
+      if (c.length) an.ruta = [[an.x, an.y], ...c];
+    }
+  }
+  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, bloques, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno, ajustados, T, yPorton: YPORTON, urbanismo: ext, rejilla: T ? T.bbox : { x0: 0, y0: 0, x1: CW, y1: CH } };
 }
 
 // ---------- Habitantes: rutinas por las calles ----------
@@ -1373,4 +1450,17 @@ export function poseDe(npc: Npc, ms: number): Pose {
   }
   const q = tramos[0];
   return { x: q.x0, y: q.y0, dir: "down", andando: false, paso: 0, texto: npc.caminando };
+}
+
+/** Pose de un animal: recorre su ruta despacio con pausas largas (come, descansa); siempre por celdas libres. Determinista por reloj. */
+const PSEUDO = new WeakMap<Animal, Npc>();
+export function poseAnimal(an: Animal, ms: number): Pose {
+  if (!an.ruta || an.ruta.length < 2) return { x: an.x, y: an.y, dir: an.dir, andando: false, paso: 0, texto: "Descansando" };
+  let npc = PSEUDO.get(an);
+  if (!npc) {
+    const vel = an.especie === "horse" ? 7 : an.especie === "chicken" ? 5 : 6;
+    npc = { id: an.id, rol: an.especie, nombre: an.especie, oficio: "animal", d: "plaza", ruta: an.ruta, paradas: an.ruta.map((_, i) => ({ i, ms: 3500 + ((i * 1700 + an.desfase) % 5000), texto: i % 2 ? "Comiendo" : "Descansando" })), vel, desfase: an.desfase, caminando: "Paseando" };
+    PSEUDO.set(an, npc);
+  }
+  return poseDe(npc, ms);
 }

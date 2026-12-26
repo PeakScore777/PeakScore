@@ -26,6 +26,8 @@ export type CtxExt = {
   suelos: Suelo[]; objs: Obj[]; foso: readonly (readonly [number, number])[]; yPorton: number;
   /** coloca una pieza ya validada (no se recorta contra el óvalo base) */
   poner: (id: string, x: number, y: number, d: Distrito, extra?: Partial<Obj>) => void;
+  /** 6.1: estilo arquitectónico del clan (0–7, sale del id persistente): cambia el ritmo de las calles N–S y el reparto de clases de casa. */
+  estilo?: number;
 };
 export type RutaExt = { lote: number; voc: Vocacion; puntos: [number, number][] };
 export type ResultadoExt = {
@@ -39,7 +41,7 @@ export type ResultadoExt = {
 };
 
 /** Cuadrícula global: calles E–O (las fachadas miran al sur) cada 7 celdas, fase 4 → la fila 39 del bulevar existente es una de ellas; N–S cada 18, fase 6. */
-export const PASO_E_O = 7, FASE_E_O = 4, PASO_N_S = 18, FASE_N_S = 6;
+export const PASO_E_O = 7, FASE_E_O = 4;
 /** Ancho fijo de un solar (celdas, 80 px): cabe una casa de clase III (76 px) y deja aire a las de clase I y II. */
 const SOLAR = 5;
 const mod = (a: number, b: number) => ((a % b) + b) % b;
@@ -66,6 +68,8 @@ type Solar = { lote: number; x: number; y: number; ly: number; dist: number; u: 
 
 export function planificarExtension(c: CtxExt): ResultadoExt {
   const { T } = c;
+  // 6.1: cada estilo de reino tiene su propio ritmo de callejones N–S (manzanas estrechas o anchas) y su fase; la cuadrícula E–O sigue atada al bulevar.
+  const ES = ((c.estilo ?? 0) % 8 + 8) % 8, PASO_N_S = [18, 14, 22, 16, 20, 15, 24, 17][ES], FASE_N_S = (6 + [0, 3, 7, 1, 9, 5, 2, 11][ES]) % PASO_N_S;
   const W = T.w, H = T.h, N = W * H;
   const I = (x: number, y: number) => (y - T.y0) * W + (x - T.x0);
   const dentroRej = (x: number, y: number) => x >= T.x0 && y >= T.y0 && x < T.x0 + W && y < T.y0 + H;

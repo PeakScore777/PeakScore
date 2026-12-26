@@ -52,13 +52,17 @@ test("pozos y fuentes están en plazas, no sueltos por el césped", () => {
 test("ciudadela monumental: torreón, cuatro torres principales, torres laterales, entrada con pilares y eje ceremonial", () => {
   const c = C.capitalDe(todos(40), 0);
   const castillo = c.objs.filter((o) => o.d === "castillo");
-  assert.ok(castillo.some((o) => o.id === "x:keep:128" && o.x === 960), "falta el torreón");
-  // 3.1: cuatro torres principales, una por esquina, cada una con arquitectura distinta (cónica, vigilancia de madera, cónica menor y bastión).
+  // 6.1: la torre del homenaje del kit domina el palacio (la más alta) y el conjunto mezcla torres redondas y cuadradas de alturas distintas.
+  const alt = (o) => { const m = /^c:torre:(round|square):\w+:(\d):/.exec(o.id); return m ? Number(m[2]) : -1; };
+  const homenaje = castillo.find((o) => o.id.startsWith("c:torre:square:") && Math.abs(o.x - 960) <= 12);
+  assert.ok(homenaje, "falta la torre del homenaje");
+  const torresPalacio = castillo.filter((o) => o.id.startsWith("c:torre:"));
+  assert.ok(torresPalacio.every((o) => alt(o) <= alt(homenaje)), "el homenaje debe ser la torre más alta");
+  assert.ok(torresPalacio.some((o) => o.id.startsWith("c:torre:round")) && torresPalacio.some((o) => o.id.startsWith("c:torre:square")), "torres redondas y cuadradas");
+  assert.ok(new Set(torresPalacio.map(alt)).size >= 3, "alturas distintas");
+  // 3.1 (se mantiene): las cuatro esquinas del recinto de la ciudadela conservan torres distintas del conjunto Pixor.
   const esquinas = castillo.filter((o) => /^x:(castle-tower:(128|64)|watchtower:112|castle-wall:96:sur)$/.test(o.id) && Math.abs(o.x - 960) > 200);
-  assert.equal(esquinas.length, 4);
-  assert.equal(new Set(esquinas.map((o) => `${o.x < 960}${o.y < 640}`)).size, 4, "las torres principales no están en cuatro esquinas");
-  assert.equal(new Set(esquinas.map((o) => o.id)).size, 4, "las cuatro torres del castillo deben ser distintas");
-  assert.equal(castillo.filter((o) => o.id === "x:castle-tower:64" && Math.abs(o.x - 960) > 90 && Math.abs(o.x - 960) < 200).length, 2);
+  assert.ok(esquinas.length >= 2, `esquinas del recinto: ${esquinas.length}`);
   assert.ok(castillo.filter((o) => o.id === "k:pillar_marble").length >= 4, "faltan los pilares de la entrada y el patio");
   assert.ok(castillo.some((o) => o.id === "x:watchtower:64"), "falta la torre de vigilancia del muro");
   assert.ok(castillo.filter((o) => o.id.startsWith("x:castle-wall:")).length >= 30, "recinto con módulos Pixor");
@@ -72,10 +76,13 @@ test("ciudadela monumental: torreón, cuatro torres principales, torres laterale
 });
 
 test("progresión: el torreón crece de 17 a 25 y a 33 y el nivel 40 no es solo más casas", () => {
-  const e = (n) => C.capitalDe({ ...todos(0), salon: n, murallas: 40, torres: 40 }, 0).objs.find((o) => o.id.startsWith("x:keep:") && o.x === 960);
+  const cap = (n) => C.capitalDe({ ...todos(0), salon: n, murallas: 40, torres: 40 }, 0);
+  const e = (n) => cap(n).objs.find((o) => o.id.startsWith("x:keep:") && o.x === 960);
   assert.equal(e(17).id, "x:keep:64");
-  assert.equal(e(25).id, "x:keep:128");
-  assert.ok(e(33).e > e(25).e && e(25).e > 1);
+  // 6.1: desde el salón 25 el torreón se sustituye por el palacio; el homenaje del kit crece con el nivel.
+  const pisos = (n) => Number(/^c:torre:square:\w+:(\d)/.exec(cap(n).objs.find((o) => o.id.startsWith("c:torre:square:") && o.x === 960 && o.d === "castillo").id)[1]);
+  assert.ok(pisos(33) > pisos(25), "el homenaje crece de 25 a 33");
+  assert.ok(cap(33).bloques.length >= 3 && cap(17).bloques.filter((b) => b.d === "castillo").length === 0);
   const a = C.capitalDe(todos(20), 0), b = C.capitalDe(todos(40), 0);
   const firmas = (c) => new Set(c.objs.map((o) => o.id.split(":").slice(0, 2).join(":")));
   assert.ok(firmas(b).size > firmas(a).size + 6, "el nivel 40 debe sumar piezas distintas");

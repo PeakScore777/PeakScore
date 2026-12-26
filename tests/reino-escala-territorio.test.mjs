@@ -43,19 +43,19 @@ for (const nivel of [1, 10, 20, 30, 40]) {
       assert.ok(cast.length >= 1, "falta el edificio central");
       const mx = cast.reduce((a, o) => a + o.x, 0) / cast.length;
       assert.ok(Math.abs(mx - 960) <= 60, `el castillo se descentró: ${mx}`);
-      if (nivel >= 25) assert.ok(c.objs.some((o) => o.id.startsWith("x:keep:") && Math.abs(o.x - 960) <= 12));
+      if (nivel >= 25) assert.ok(c.objs.some((o) => (o.id.startsWith("x:keep:") || o.id.startsWith("c:torre:square:")) && Math.abs(o.x - 960) <= 12));
     });
   }
 }
 
 test("el nivel 1 y el nivel 40 usan el mismo lienzo: crecer no mueve el castillo ni borra construcciones", () => {
   const a = C.capitalDe(todos(1), 0), b = C.capitalDe(todos(40), 0);
-  const kb = b.objs.find((o) => o.id.startsWith("x:keep:") && o.x === 960);
+  const kb = b.objs.find((o) => (o.id.startsWith("x:keep:") || o.id.startsWith("c:torre:square:")) && o.x === 960 && o.d === "castillo");
   assert.equal(kb.x, 960);
   assert.ok(b.objs.length > a.objs.length * 2);
   // comprar parcelas no mueve el castillo ni quita casas
   const c = C.capitalDe(todos(40), idsLotes(6));
-  const kc = c.objs.find((o) => o.id.startsWith("x:keep:") && o.x === 960);
+  const kc = c.objs.find((o) => (o.id.startsWith("x:keep:") || o.id.startsWith("c:torre:square:")) && o.x === 960 && o.d === "castillo");
   assert.deepEqual([kc.x, kc.y], [kb.x, kb.y]);
   const idsB = new Set(b.objs.map((o) => o.id));
   const idsC = new Set(c.objs.map((o) => o.id));

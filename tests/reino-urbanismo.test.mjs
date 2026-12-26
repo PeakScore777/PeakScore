@@ -16,8 +16,8 @@ const choca = (a, b, m = 0) => !(a.x1 + m <= b.x0 || a.x0 - m >= b.x1 || a.y1 + 
 test("el castillo está en el centro geométrico de la ciudad y domina la escena", () => {
   assert.deepEqual([U.CENTRO.x, U.CENTRO.y], [960, 640]);
   const c = C.capitalDe(todos(40), 6);
-  const keep = c.objs.find((o) => o.id.startsWith("x:keep:") && o.x === 960);
-  assert.ok(keep, "falta el torreón Pixor");
+  const keep = c.objs.find((o) => (o.id.startsWith("x:keep:") || o.id.startsWith("c:torre:square:")) && o.x === 960 && o.d === "castillo");
+  assert.ok(keep, "falta la torre del homenaje");
   assert.ok(Math.abs(keep.x - 960) <= 12, `torreón desplazado en x: ${keep.x}`);
   assert.ok(Math.abs(keep.y - 640) <= 90, `torreón lejos del centro en y: ${keep.y}`);
   // ninguna casa ni puesto está dentro de la ciudadela
@@ -52,7 +52,7 @@ test("una sola entrada: avenida recta del portón al castillo y puente solo sobr
 
 test("no hay torres sueltas: las de muralla van en el anillo y el resto pertenece al castillo", () => {
   const c = C.capitalDe(todos(40), 6);
-  const torres = c.objs.filter((o) => /castle-tower|watchtower/.test(o.id));
+  const torres = c.objs.filter((o) => /castle-tower|watchtower|^c:torre:/.test(o.id));
   assert.ok(torres.length >= 8);
   for (const t of torres) assert.ok(["defensa", "castillo"].includes(t.d), `torre suelta en ${t.d}: ${t.id} ${t.x},${t.y}`);
 });
@@ -141,6 +141,7 @@ test("el foso es simétrico respecto al portón y no deja tramos desconectados",
 
 test("el castillo suma dos torres principales laterales al torreón desde la ciudadela", () => {
   const c = C.capitalDe(todos(30), 6);
-  const lat = c.objs.filter((o) => o.d === "castillo" && o.id.startsWith("x:castle-tower:64") && Math.abs(o.x - 960) > 90 && Math.abs(o.x - 960) < 150 && o.y > 680 && o.y < 730);
+  // 6.1: las dos torres redondas de la fachada del palacio flanquean al homenaje (sustituyen a las cónicas Pixor).
+  const lat = c.objs.filter((o) => o.d === "castillo" && /^c:torre:round:/.test(o.id) && Math.abs(o.x - 960) > 60 && Math.abs(o.x - 960) < 150 && o.y > 680 && o.y < 730);
   assert.equal(lat.length, 2);
 });

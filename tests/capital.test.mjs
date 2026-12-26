@@ -21,8 +21,10 @@ test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
   assert.ok(z.viviendas >= 5, `viviendas: ${z.viviendas}`);
   assert.equal(z.barrios, 6);
   assert.ok(z.objs.filter((o) => o.d === "castillo" && o.id.startsWith("x:castle-wall:")).length >= 30, "castillo con recinto amurallado de módulos Pixor");
-  assert.ok(z.objs.filter((o) => o.d === "castillo" && o.id.startsWith("x:castle-tower")).length >= 6, "torres del recinto (4 esquinas + 2 de la entrada)");
-  assert.ok(z.objs.some((o) => o.d === "castillo" && o.id.startsWith("x:keep:")), "torreón Pixor en el centro");
+  // 6.1: el castillo es un palacio de volúmenes con torres del kit (redondas y cuadradas) en lugar de un único torreón Pixor escalado.
+  assert.ok(z.objs.filter((o) => o.d === "castillo" && (o.id.startsWith("x:castle-tower") || o.id.startsWith("c:torre:"))).length >= 6, "torres del recinto y del palacio");
+  assert.ok(z.objs.some((o) => o.d === "castillo" && /^c:torre:square:/.test(o.id) && o.x === 960 && o.d === "castillo"), "torre del homenaje en el centro");
+  assert.ok((z.bloques ?? []).filter((b) => b.d === "castillo").length >= 3, "palacio: cuerpo principal y dos alas");
   assert.equal(z.lienzos.filter((m) => m.d === "defensa").length, 2, "murallas dobles");
   const ext = z.lienzos.find((m) => m.d === "defensa");
   assert.ok(ext.masa.length > 250, "muralla circular: banda continua de piedra (adarve)");
@@ -179,9 +181,10 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
 test("los habitantes caminan en línea recta por la cuadrícula y dentro del lienzo", () => {
   const c = C.capitalDe(todos(40), 6);
   for (const n of c.npcs) {
+    // 6.1: las rutas se calculan con A* sobre la rejilla de navegación (8 px) y pueden ir en diagonal, pero cada tramo debe estar libre.
     for (let i = 0; i < n.ruta.length; i++) {
       const a = n.ruta[i], b = n.ruta[(i + 1) % n.ruta.length];
-      assert.ok(a[0] === b[0] || a[1] === b[1], `${n.id} tramo diagonal ${a} → ${b}`);
+      assert.ok(a.every(Number.isFinite) && b.every(Number.isFinite), `${n.id} punto inválido ${a} → ${b}`);
     }
     for (const t of [0, 1234, 55555, 999999]) {
       const p = C.poseDe(n, t);

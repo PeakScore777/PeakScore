@@ -366,8 +366,7 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   if (!im) return;
   const box = apoyo ? null : cajaOpaca(im, sx, sy, sw, sh);
   // Las casas Serene de cada categoría comparten altura visible aunque sus PNG midan 76×120, 86×102 o 134×108.
-  const casaSerene = /^d:sr:casa_(?:roja|azul|verde)_(1|3|5|7)$/.exec(o.id);
-  const altoCasa = casaSerene ? (Number(casaSerene[1]) >= 7 ? 52 : Number(casaSerene[1]) >= 5 ? 48 : 44) : 0;
+  const altoCasa = alturaCasaSerene(o.id);
   const escala = box && altoCasa ? altoCasa / box.height : e;
   const w = Math.max(1, Math.round(sw * escala)), h = Math.max(1, Math.round(sh * escala));
   // Pixor trae pivote de apoyo explícito. El resto se alinea por su silueta opaca: ni tiendas flotantes ni casas enterradas.

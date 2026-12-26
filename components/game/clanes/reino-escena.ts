@@ -64,6 +64,18 @@ function suelo(a: FortalezaAssets, cap: Capital, sinHierba = false): HTMLCanvasE
     if (s.id === "tierra" || s.id === "cultivo") {
       const im = s.id === "tierra" ? tierra : cultivo;
       for (const [x, y] of s.celdas) g.drawImage(im, (x % 2) * 16, (y % 2) * 16, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA);
+    } else if (s.id === "jardin") {
+      // Patios urbanos: césped cuidado con pequeñas flores; nunca se dibujan como hileras de cosecha.
+      for (const [x, y] of s.celdas) {
+        const X = x * CELDA, Y = y * CELDA, h = hash32(x, y, 613);
+        g.fillStyle = h % 2 ? "rgba(49, 105, 43, 0.20)" : "rgba(117, 153, 65, 0.14)";
+        g.fillRect(X + 1, Y + 1, CELDA - 2, CELDA - 2);
+        if (h % 3 === 0) {
+          g.fillStyle = h % 2 ? "#f1df9a" : "#e4a9a7";
+          g.fillRect(X + 4 + (h % 5), Y + 5, 2, 2);
+          g.fillStyle = "#d8e7a0"; g.fillRect(X + 10, Y + 10, 2, 1);
+        }
+      }
     } else if (s.id === "camino_hay") {
       // Calles de barrio: baldosas lisas de Tileset_Road, una variante por celda según su posición (nunca al azar).
       for (const [x, y] of s.celdas) { const [bx, by] = CAMINO_HAY.baldosas[hash32(x, y, 7) % CAMINO_HAY.baldosas.length]; g.drawImage(caminoHay!, bx, by, 16, 16, x * CELDA, y * CELDA, CELDA, CELDA); }

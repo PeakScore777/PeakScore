@@ -335,7 +335,6 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   }
 }
 
-const DIRS = { down: 0, up: 1, right: 2, left: 3 } as const;
 function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: Animal, t: number) {
   const sprite = a.fauna[animal.especie];
   const anim = sprite?.anims.idle ?? sprite?.anims.walk;

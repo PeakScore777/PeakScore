@@ -5,7 +5,7 @@ import { COLGANTE, ESCUDO, ESTANDARTE, GALLARDETE, TABARDO, heraldicaDe, type He
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
 import { CELDA, CH, CW, capitalDe, poseAnimal, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
-import { ESPECIES, alturaDeRol, escalaEspecie, escalaHabitante } from "@/lib/game/clanes/escala-visual";
+import { ESPECIES, alturaDeRol, escalaEspecie, escalaHabitante, escalaFrameCivil } from "@/lib/game/clanes/escala-visual";
 import { celdasMuro, sombrasMuro } from "@/lib/game/clanes/muralla-geometria";
 import { datosBloque, datosMuralla, dibujarFilaMuralla, tilesMuro } from "@/components/game/clanes/muralla-dibujo";
 import { spritePixor, PIXOR_BASE } from "@/lib/game/clanes/pixor";

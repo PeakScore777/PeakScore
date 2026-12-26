@@ -1,5 +1,5 @@
 import { imagen } from "@/lib/game/clanes/constructor/render";
-import { PERFILES_MURO, elevacionMuro, filasMuro, celdasMuro, type CeldaMuro, type FilaMuro, type PerfilMuro } from "@/lib/game/clanes/muralla-geometria";
+import { PERFILES_MURO, elevacionMuro, filasMuro, celdasMuro, celdasConCaraLateral, type CeldaMuro, type FilaMuro, type PerfilMuro } from "@/lib/game/clanes/muralla-geometria";
 
 /**
  * Royal Kingdom 6.1 — muralla con volumen. Cada celda de la masa del lienzo es una losa de adarve elevada sobre el suelo.

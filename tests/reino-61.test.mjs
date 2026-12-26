@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
 const C = await jiti.import("../lib/game/clanes/capital.ts");
@@ -213,6 +213,10 @@ test("NPC civiles: la población del reino usa los sprites normales del Mercado,
   for (const n of civiles) {
     const skin = n.skin ?? n.rol;
     assert.ok(manifest.vecinos?.[skin], `${n.rol}: falta el sprite civil ${skin}`);
+    for (const pose of ["idle", "walk"]) for (const dir of ["down", "up", "left", "right"]) {
+      const src = manifest.vecinos[skin][pose].dirs[dir];
+      assert.ok(existsSync(new URL("../public" + src, import.meta.url)), `${skin}: falta ${pose}/${dir} (${src})`);
+    }
   }
   const fuente = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
   const loader = fuente.match(/const neighborNames = \[([^\]]+)\]/)?.[1] ?? "";

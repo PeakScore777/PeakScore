@@ -352,10 +352,18 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
     }
   }
   if (!im) return;
-  const w = Math.round(sw * e), h = Math.round(sh * e);
-  // Los sprites Pixor se apoyan por su pivote (la base del edificio), no por el borde inferior del cuadro.
-  const x = apoyo ? Math.round(o.x - apoyo[0] * e) : Math.round(o.x - w / 2), y = apoyo ? Math.round(o.y - apoyo[1] * e) : Math.round(o.y - h);
-  if (apoyo ? w >= 40 : w >= 24 && o.anim !== "fuente") sombra(g, o.x, o.y, apoyo ? w * 0.55 : w);
+  const box = apoyo ? null : cajaOpaca(im, sx, sy, sw, sh);
+  // Las casas Serene de cada categoría comparten altura visible aunque sus PNG midan 76×120, 86×102 o 134×108.
+  const casaSerene = /^d:sr:casa_(?:roja|azul|verde)_(1|3|5|7)$/.exec(o.id);
+  const altoCasa = casaSerene ? (Number(casaSerene[1]) >= 7 ? 52 : Number(casaSerene[1]) >= 5 ? 48 : 44) : 0;
+  const escala = box && altoCasa ? altoCasa / box.height : e;
+  const w = Math.max(1, Math.round(sw * escala)), h = Math.max(1, Math.round(sh * escala));
+  // Pixor trae pivote de apoyo explícito. El resto se alinea por su silueta opaca: ni tiendas flotantes ni casas enterradas.
+  const centroVisible = box ? (box.left + box.right + 1) / 2 : 0;
+  const centroX = o.espejo && box ? sw - centroVisible : centroVisible;
+  const x = apoyo ? Math.round(o.x - apoyo[0] * escala) : Math.round(o.x - centroX * escala);
+  const y = apoyo ? Math.round(o.y - apoyo[1] * escala) : Math.round(o.y - ((box?.bottom ?? sh - 1) + 1) * escala);
+  if (apoyo ? w >= 40 : (box?.width ?? sw) * escala >= 16 && o.anim !== "fuente") sombra(g, o.x, o.y, apoyo ? w * 0.55 : (box?.width ?? sw) * escala);
   if (suave) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; }
   if (o.espejo) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); g.restore(); }
   else g.drawImage(im, sx, sy, sw, sh, x, y, w, h);

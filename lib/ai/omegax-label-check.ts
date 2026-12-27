@@ -56,9 +56,50 @@ liberales conservadores partido multitud tranvía balcón plaza calle palacio ig
 normal deformada deformado sana sano enferma enfermo dañada dañado intacta intacto mutada mutado original copia nueva nuevo vieja viejo
 externa externo interna interno superior inferior anterior posterior izquierda izquierdo derecha derecho central lateral principal secundaria secundario
 primaria primario madre hija hijas hijos padre entrada salida flujo inicio final antes después alto baja bajo grande pequeña pequeño
+nucleico nucleicos proteico proteica celulosa enzimático enzimática genético genética genoma genotipo fenotipo alelo alelos dominante recesivo herencia evolución selección natural
+vital unidad básica vida división energía átomo elemento elementos compuesto compuestos
 `;
 
 const KNOWN = new Set([...FUNCTION_WORDS, ...ACADEMIC_WORDS.split(/\s+/).filter(Boolean)]);
+
+/** The validated academic vocabulary (for other checks, e.g. class titles). */
+export const OMEGAX_ACADEMIC_WORDS: ReadonlySet<string> = KNOWN;
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let previous = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+
+/**
+ * A misspelling of an academic term ("celullar", "proteinna", "mitocondira"):
+ * an unknown word one or two letters away from a known one with the same
+ * start. Used to REJECT, never to correct.
+ */
+export function looksLikeMisspelledTerm(word: string): boolean {
+  const lower = word.normalize("NFC").toLocaleLowerCase("es");
+  if (lower.length < 6 || KNOWN.has(lower)) return false;
+  const bare = stripAccents(lower);
+  for (const known of KNOWN) {
+    if (known.length < 5 || stripAccents(known).slice(0, 4) !== bare.slice(0, 4)) continue;
+    const distance = editDistance(bare, stripAccents(known));
+    if (distance >= 1 && distance <= 2 && Math.abs(known.length - lower.length) <= 2) {
+      // Regular inflections of a known word are not misspellings ("células", "celulares", "mitocondrias").
+      if (/^(s|es|as|os|a|o|mente)$/.test(bare.slice(stripAccents(known).length)) && bare.startsWith(stripAccents(known))) continue;
+      if (/^(s|es)$/.test(stripAccents(known).slice(bare.length)) && stripAccents(known).startsWith(bare)) continue;
+      return true;
+    }
+  }
+  return false;
+}
 
 const stripAccents = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "");
 

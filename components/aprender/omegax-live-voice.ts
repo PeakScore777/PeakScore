@@ -7,6 +7,7 @@
  */
 
 import type { OmegaXAudioStream } from "@/components/aprender/omegax-pcm-player";
+import { audioKey, createSegmentLedger, createVoiceTrace, fingerprint, newVoiceId, pcmIsSilent, type VoiceIds } from "@/lib/ai/omegax-voice-trace";
 
 /**
  * One line being read. Audio is exposed chunk by chunk while it arrives, so
@@ -30,6 +31,25 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
   private resolveFirst!: (value: boolean) => void;
   private resolveFinished!: (value: boolean) => void;
   private firstSettled = false;
+
+  /** Ids of this line in the trace (session, turn, class line number). */
+  ids: VoiceIds = { session: "", turn: "", line: 0 };
+  /** The class stopped caring about this line (an interruption, a restart). */
+  cancelled = false;
+  /** Set by the voice: closes the provider session when the line is cancelled. */
+  onCancel: (() => void) | null = null;
+
+  /**
+   * The student interrupted (or the class restarted) while this line was being
+   * read: no more audio is accepted, the provider session is closed and the
+   * line resolves as not finished, so nothing keeps streaming into the void.
+   */
+  cancel() {
+    if (this.cancelled) return;
+    this.cancelled = true;
+    this.end(false);
+    this.onCancel?.();
+  }
 
   constructor(readonly text: string) {
     this.firstChunk = new Promise((resolve) => { this.resolveFirst = resolve; });
@@ -301,7 +321,17 @@ function expectedBytes(line: OmegaXLiveLine): number {
   return Math.round(seconds * line.sampleRate) * 2;
 }
 
+/** After a line ends, anything still arriving for it is late; the next line waits this long. */
+const SETTLE_MS = 120;
+
 export class OmegaXLiveVoice {
+  /** One trace for the whole class (ids and counters only, never text). */
+  static readonly trace = createVoiceTrace();
+  private static lineCounter = 0;
+  readonly sessionId = newVoiceId("s");
+  private readonly ledger = createSegmentLedger();
+  private lastIds: VoiceIds | null = null;
+  private seqOf = new Map<string, number>();
   private session: { sendClientContent: (payload: unknown) => void; sendRealtimeInput?: (payload: unknown) => void; close: () => void } | null = null;
   private queue: OmegaXLiveLine[] = [];
   private current: OmegaXLiveLine | null = null;
@@ -387,6 +417,14 @@ export class OmegaXLiveVoice {
    */
   stream(text: string): OmegaXLiveLine {
     const line = new OmegaXLiveLine(text);
+    OmegaXLiveVoice.lineCounter += 1;
+    line.ids = { session: this.sessionId, turn: newVoiceId("t"), line: OmegaXLiveVoice.lineCounter };
+    line.onCancel = () => {
+      OmegaXLiveVoice.trace.record("cancel", line.ids, { spoken: Math.round(line.spokenFraction * 100), bytes: line.bytes });
+      const queued = this.queue.indexOf(line);
+      if (queued >= 0) this.queue.splice(queued, 1);
+      if (this.current === line) { this.finish(true); this.close(); }
+    };
     if (!this.alive || this.draining) { line.end(false); return line; }
     this.queue.push(line);
     this.pump();
@@ -415,6 +453,7 @@ export class OmegaXLiveVoice {
       // not answer a client turn times out and the line is read by the TTS
       // fallback instead — never sent a second time to Live.
       this.usedMode = "content";
+      OmegaXLiveVoice.trace.record("send", next.ids, { words: wordCount(next.text), fp: fingerprint(next.text) });
       this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
     } catch {
       this.die();
@@ -467,14 +506,23 @@ export class OmegaXLiveVoice {
       this.pump();
     }
     if (message.goAway) {
+      if (this.current) OmegaXLiveVoice.trace.record("go-away", this.current.ids, { queued: this.queue.length });
       console.info("[OmegaX Voice] GEMINI_LIVE GoAway received; reconnecting after this line.", { sessionAgeMs: Date.now() - this.connectedAt });
       this.draining = true;
       for (const line of this.queue.splice(0)) line.end(false);
       if (!this.current) this.close();
     }
     const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean; interrupted?: boolean } | undefined;
-    if (!content || !this.current) return;
+    if (!content) return;
+    if (!this.current) {
+      // A turn that already ended (or was cancelled): its late transcript or
+      // audio is never handed to whatever line comes next.
+      if (this.lastIds) OmegaXLiveVoice.trace.record("late", this.lastIds, { sealed: true });
+      return;
+    }
     const line = this.current;
+    const sequence = (this.seqOf.get(line.ids.turn) ?? 0) + 1;
+    this.seqOf.set(line.ids.turn, sequence);
     // Live's transcript of what it just said. Once the whole sentence is in
     // it, only a short tail of audio is accepted: a reader that starts the
     // sentence again (the "stuck" repeat) is cut right there.
@@ -484,7 +532,10 @@ export class OmegaXLiveVoice {
     // heard AGAIN after the whole sentence was said. The cut then lands in the
     // pause between the sentence and its repeat, found in the audio itself.
     const transcript = (content as { outputTranscription?: { text?: string } }).outputTranscription?.text;
-    if (transcript) {
+    const transcriptVerdict = transcript ? this.ledger.accept(line.ids.turn, "transcript", fingerprint(transcript), transcript.length) : "accept";
+    if (transcriptVerdict === "duplicate") OmegaXLiveVoice.trace.record("duplicate", line.ids, { what: "transcript", chars: transcript?.length ?? 0 });
+    else if (transcript) OmegaXLiveVoice.trace.record("transcript", line.ids, { chars: transcript.length });
+    if (transcript && transcriptVerdict === "accept") {
       if (line.completeAtBytes === null) {
         line.heard += transcript;
         if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
@@ -499,6 +550,7 @@ export class OmegaXLiveVoice {
       if (extra && !line.echo && echoesSentence(line.text, extra)) {
         line.echo = true;
         line.echoWords = words(extra).length;
+        OmegaXLiveVoice.trace.record("echo", line.ids, { echoWords: line.echoWords, case: "within-line" });
         console.info("[OmegaX Voice] GEMINI_LIVE echoed the end of the sentence; cutting it.", { echoWords: line.echoWords });
       }
       if (line.completeAtBytes !== null) {
@@ -517,7 +569,15 @@ export class OmegaXLiveVoice {
       if (!data) continue;
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
       if (rate && !line.chunks.length) line.sampleRate = rate;
-      line.push(base64ToBytes(data));
+      const bytes = base64ToBytes(data);
+      // A chunk identical to the previous one of this turn (a replayed
+      // delivery) is dropped; the same sentence in another turn never is.
+      if (!pcmIsSilent(bytes) && this.ledger.accept(line.ids.turn, "audio", audioKey(bytes), bytes.byteLength) === "duplicate") {
+        OmegaXLiveVoice.trace.record("duplicate", line.ids, { what: "audio", bytes: bytes.byteLength });
+        continue;
+      }
+      line.push(bytes);
+      OmegaXLiveVoice.trace.record("audio", line.ids, { bytes: bytes.byteLength });
       this.armTimer(STALL_TIMEOUT_MS);
       // The echo is cut as soon as its audio starts arriving, not when the
       // turn ends: by then the student may already have heard it.
@@ -543,7 +603,16 @@ export class OmegaXLiveVoice {
         return;
       }
     }
+    // The provider says it was interrupted before any audio: nothing to wait
+    // for, and the session is not reused.
+    if (content.interrupted && !line.chunks.length) {
+      OmegaXLiveVoice.trace.record("interrupted", line.ids, { chunks: 0 });
+      this.draining = true;
+      this.finish(true);
+      return;
+    }
     if (content.turnComplete || (content.interrupted && line.chunks.length)) {
+      OmegaXLiveVoice.trace.record(content.interrupted ? "interrupted" : "turn-complete", line.ids, { bytes: line.bytes, spoken: Math.round(line.spokenFraction * 100) });
       // The echo is the last stretch of audio, after a pause: drop it.
       if (line.echo) {
         const echoAt = line.lastPauseAfter(expectedBytes(line) * 0.6);
@@ -560,6 +629,9 @@ export class OmegaXLiveVoice {
     const line = this.current;
     if (!line) return;
     this.current = null;
+    this.ledger.seal(line.ids.turn);
+    this.lastIds = line.ids;
+    this.seqOf.delete(line.ids.turn);
     window.clearTimeout(this.timer);
     if (line.chunks.length && !OmegaXLiveVoice.sendMode) {
       OmegaXLiveVoice.sendMode = this.usedMode;
@@ -567,7 +639,9 @@ export class OmegaXLiveVoice {
     }
     line.end(!stalled);
     if (this.draining) { this.close(); return; }
-    this.pump();
+    // The next line waits a moment: whatever the provider still sends for the
+    // line that just ended arrives while nothing is current, and is dropped.
+    if (this.queue.length) window.setTimeout(() => this.pump(), SETTLE_MS);
   }
 
   /** Percentage spoken of the line in flight, for close/abort logs. */

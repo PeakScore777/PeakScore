@@ -20,6 +20,8 @@ import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote, isTeacherEchoHeard } from "@/lib/ai/omegax-line-dedupe";
+import { OmegaXScienceDiagram } from "@/components/aprender/OmegaXScienceDiagram";
+import { buildScienceScene, validateScene } from "@/lib/ai/omegax-science-diagrams";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
@@ -31,10 +33,14 @@ import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
 import { checkOmegaXLabels, classVocabulary } from "@/lib/ai/omegax-label-check";
+import { answerOmegaXTeaching, compactOmegaXTeaching, createOmegaXTeachingMemory, isRedundantExplanation, isRepeatedQuestion, nextOmegaXStage, reduceOmegaXTeaching } from "@/lib/ai/omegax-teaching-memory";
+import { progressSubtitle, pushSubtitle, visibleSubtitle, type SubtitleLine } from "@/lib/ai/omegax-subtitles";
+import { omegaXScienceError } from "@/lib/ai/omegax-science-check";
+import { classifyOmegaXStudentIntent, omegaXIntentLine } from "@/lib/ai/omegax-student-intent";
 import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQuestion, resolveFormalQuestionId, type AnswerKey, type FormalRoute } from "@/lib/ai/omegax-formal-question";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
-import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { placeInFreshColumn, boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
 
@@ -54,11 +60,11 @@ const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
   return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
 });
 
-const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table"]);
+const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table", "science"]);
 type ImageRequest = Extract<OmegaXAction, { a: "image" }>;
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table";
+  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table" | "science";
   /** The stack (positioned block of the board) this element lives in. */
   stack: string;
   style?: OmegaXWriteStyle;
@@ -88,6 +94,8 @@ type BoardElement = {
   /** Exact-text engines: the browser writes them, no image model involved. */
   table?: Extract<OmegaXAction, { a: "table" }>;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
+  /** Scientific diagram built by code: the request is the state, the scene is derived from it. */
+  science?: { request: Omit<Extract<OmegaXAction, { a: "science" }>, "a" | "id">; pointed?: string; zoom?: string };
   /** Short honest note under an element (e.g. why the painted version is missing). */
   notice?: string;
   bornAt: number;
@@ -118,9 +126,7 @@ const MAX_VOICE_RATE = 3;
 /** Mic: once the phrase is in, a short beat in case the student keeps talking. */
 const MIC_COMMIT_AFTER_FINAL_MS = 700;
 /** Subtitle lines kept on screen: the active one plus two fading above it. */
-const SUBTITLE_LINES = 3;
 
-type SubtitleLine = { id: number; text: string; spoken: number };
 type ChatEntry = { id: number; who: "student" | "tutor"; text: string };
 
 const RATING_FACES = [
@@ -450,14 +456,27 @@ export default function OmegaXStuddyClass({
   }, []);
 
   const pendingFollowRef = useRef<BoardStack | null>(null);
+  /** The next note starts a new subtopic: it opens the next column (Studdy's flow). */
+  const freshColumnRef = useRef(false);
+  /**
+   * Pedagogical memory: route, stage of the method, ideas, analogies,
+   * questions and drawings. `teachingRef` holds what was really EXECUTED;
+   * `plannedTeachingRef` also holds the lines accepted from the block being
+   * streamed (they are parsed seconds before they are said), so a paraphrase
+   * inside the same block is caught too. It restarts from the executed
+   * memory at every block (an interrupted line never counts as said).
+   */
+  const teachingRef = useRef(createOmegaXTeachingMemory());
+  const plannedTeachingRef = useRef(createOmegaXTeachingMemory());
   /** Places a new stack with the organizer and returns its id. */
-  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean }) => {
+  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean; freshColumn?: boolean }) => {
     const geometry = geometryRef.current;
     const currentPage = lastBoardPage(stacksRef.current);
     // Reading order first. The opening drawing never leaves its column
     // (smaller slot under the theory, or the next page); notes under a
     // drawing go under it when they fit, else the general organizer.
-    const place = (request.below && request.readingOrder
+    const place = (request.freshColumn ? placeInFreshColumn(stacksRef.current, request.height, geometry) : null)
+      ?? (request.below && request.readingOrder
       ? placeInReadingOrder(stacksRef.current, request.below, request.height, geometry, undefined,
         request.wideHeight ? { height: request.wideHeight, preferred: Boolean(request.preferWide) } : undefined)
       : null)
@@ -595,6 +614,11 @@ export default function OmegaXStuddyClass({
           live.then((value) => value ?? tts),
           tts.then((value) => value ?? live),
         ]);
+        // The loser of the race is never played: a Live line that arrives
+        // after the TTS won is cancelled so it stops streaming and its
+        // session closes (it used to keep generating a sentence nobody heard).
+        const winner = source;
+        void live.then((value) => { if (value && value !== winner && value.kind === "stream") value.line.cancel(); });
       }
       if (source) {
         voiceEngineRef.current = source.kind === "stream" ? "live" : "tts";
@@ -638,14 +662,17 @@ export default function OmegaXStuddyClass({
   // ── Subtitles: the active line grows with the audio; the previous ones stay
   // above it, fading, so a pause or an error never leaves the area empty. ──
   const subtitleIdRef = useRef(0);
+  const subtitlesRef = useRef<SubtitleLine[]>([]);
   const showSubtitleLine = useCallback((text: string) => {
-    subtitleIdRef.current += 1;
-    const id = subtitleIdRef.current;
-    setSubtitles((current) => [...current.map((line) => ({ ...line, spoken: line.text.length })), { id, text, spoken: 0 }].slice(-SUBTITLE_LINES));
+    const { state, id } = pushSubtitle(subtitlesRef.current, text, subtitleIdRef.current + 1);
+    subtitleIdRef.current = Math.max(subtitleIdRef.current, id);
+    subtitlesRef.current = state;
+    setSubtitles(state);
     return id;
   }, []);
   const setSubtitleProgress = useCallback((id: number, spoken: number) => {
-    setSubtitles((current) => current.map((line) => line.id === id ? { ...line, spoken: Math.max(line.spoken, Math.min(line.text.length, spoken)) } : line));
+    subtitlesRef.current = progressSubtitle(subtitlesRef.current, id, spoken);
+    setSubtitles(subtitlesRef.current);
   }, []);
 
   /**
@@ -809,7 +836,7 @@ export default function OmegaXStuddyClass({
           },
         });
         if (!handle) { unsubscribe(); wholeLineByTts("player-failed"); return; }
-        speechEndRef.current = () => { stoppedHere = true; handle.stop(); unsubscribe(); interrupted(); };
+        speechEndRef.current = () => { stoppedHere = true; handle.stop(); unsubscribe(); if (!line.done) line.cancel(); interrupted(); };
         return;
       }
       metrics.engine("tts");
@@ -857,13 +884,18 @@ export default function OmegaXStuddyClass({
           const extra = height + geometry.gap;
           stacksRef.current = stacksRef.current.map((stack) => stack.id === current.id ? { ...stack, reserved: Math.max(stack.reserved, stack.height) + extra } : stack);
         } else {
-          stackId = openStack({ height, below: element.style !== "heading" ? drawing : undefined }).id;
+          // A new subtopic (a heading, or the note after "newcol") gets its own
+          // column to the right, whether or not the model sent "newcol".
+          const freshColumn = !underTitle && (element.style === "heading" || freshColumnRef.current);
+          stackId = openStack({ height, below: element.style !== "heading" && !freshColumn ? drawing : undefined, freshColumn }).id;
+          if (freshColumn) timing("board:fresh-column", { by: element.style === "heading" ? "heading" : "newcol" });
         }
+        freshColumnRef.current = false;
         currentStackRef.current = stackId;
       } else {
         // Drawings: a 4:3 picture (taller for a labelled painting), capped.
         const cap = Math.round(geometry.pageHeight * 0.72);
-        const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : 0.72;
+        const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : element.kind === "science" ? 0.52 : 0.72;
         // A table is sized by its rows, not by a picture aspect.
         const fixedHeight = element.table ? 56 + (element.table.rows.length + 1) * 42 + (element.table.title ? 34 : 0) : 0;
         const height = fixedHeight || Math.min(cap, Math.round(single * aspect) + 36);
@@ -1083,6 +1115,8 @@ export default function OmegaXStuddyClass({
     .slice(-40)
     .map((element) => element.image?.status === "failed"
       ? element.id + " (ILUSTRACIÓN NO DISPONIBLE «" + element.image.caption + "»: " + (element.image.error ?? "") + " — no la pidas otra vez; resume esa escena con un diagram: línea de tiempo, causas → hecho → consecuencias o secuencia)"
+      : element.science
+      ? element.id + " (diagrama científico " + element.science.request.kind + (element.science.request.stage ? ", etapa " + element.science.request.stage : "") + ", capa " + (element.science.request.step ?? "completa") + "; partes con id: membrana, nucleo, nucleolo, cromatina, cromosomas, centrosomas, huso, placa, surco)"
       : element.sketch
       ? element.id + " (dibujo «" + element.sketch.title + "»; partes ya dibujadas: " + element.sketch.parts.map((part) => part.id + "=" + (part.label ?? part.shape)).join(", ") + ")"
       : element.image?.anchors?.length
@@ -1114,7 +1148,11 @@ export default function OmegaXStuddyClass({
     // not from the model re-reading the board. The question is then closed.
     const pendingFormal = formalQuestionRef.current;
     let formalResult: { id: string; chosen: string | null; answer: string; skill?: string } | null = null;
-    if (pendingFormal && (event === "student" || event === "no-answer")) {
+    // A drawing order, a doubt or a new question is NOT the answer: the formal
+    // question stays open and keeps its clock instead of being graded "unknown".
+    const spokenIntent = event === "student" && message ? classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) }) : null;
+    const answersTheQuestion = spokenIntent === null || spokenIntent === "answer";
+    if (pendingFormal && ((event === "student" && answersTheQuestion) || event === "no-answer")) {
       const grade = event === "student" && message ? gradeOmegaXFormalAnswer(message, pendingFormal.answer) : { chosen: null, result: "unknown" as const };
       formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, ...(pendingFormal.skill ? { skill: pendingFormal.skill } : {}) };
       sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
@@ -1122,6 +1160,19 @@ export default function OmegaXStuddyClass({
       formalQuestionRef.current = null;
     }
     if (event === "student") sessionRef.current = answerOmegaXSession(sessionRef.current);
+    // The method: the stage of THIS block is decided here, from what happened.
+    {
+      const answered = event === "student" || event === "no-answer" ? answerOmegaXTeaching(teachingRef.current, event === "student") : teachingRef.current;
+      const stage = nextOmegaXStage(answered, {
+        visualDue: visualDueRef.current,
+        studentAnswered: event === "student",
+        studentWrong: Boolean(formalResult && formalResult.chosen !== null && formalResult.chosen !== formalResult.answer),
+        noAnswer: event === "no-answer",
+      });
+      teachingRef.current = { ...answered, stage };
+      plannedTeachingRef.current = teachingRef.current;
+      timing("block:stage", { stage, subtopic: teachingRef.current.current });
+    }
     try {
       const response = await fetch("/api/orby/studdy-stream", {
         method: "POST",
@@ -1139,6 +1190,8 @@ export default function OmegaXStuddyClass({
           concept: conceptRef.current,
           taught: taughtRef.current.slice(-12),
           session: compactOmegaXSession(sessionRef.current),
+          teaching: compactOmegaXTeaching(teachingRef.current),
+          ...(event === "student" && message ? { intent: omegaXIntentLine(classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) || Boolean(awaitingAnswerRef.current) }), Boolean(pendingFormal || awaitingAnswerRef.current)) } : {}),
           ...(formalResult ? { formalResult } : {}),
           event,
           message,
@@ -1155,6 +1208,7 @@ export default function OmegaXStuddyClass({
               : item.a === "image" ? "Ilustración en preparación: " + item.caption
               : item.a === "sketch" ? "Dibujo en preparación: " + item.title
               : item.a === "diagram" ? "Diagrama en preparación: " + item.title
+              : item.a === "science" ? "Diagrama científico en preparación: " + item.kind + (item.stage ? " " + item.stage : "")
               : item.a === "table" ? "Tabla en preparación: " + item.title
               : item.a === "plot" ? "Gráfica en preparación: " + (item.title || item.functions.map((fn) => fn.label).join(", "))
               : item.a === "incline" ? "Plano inclinado en preparación: " + item.title
@@ -1238,6 +1292,28 @@ export default function OmegaXStuddyClass({
             timing("line:duplicate-dropped", { kind: action.a });
             return;
           }
+          // Case B of repetition: the same idea explained again with another
+          // object of the same role ("central eléctrica" → "la planta que da
+          // energía" → "esta fábrica de energía") and nothing new; or a question
+          // the student already answered. Never while correcting a mistake.
+          const correcting = event === "student" || event === "no-answer";
+          // A claim that is false for sure (interfase as a phase of mitosis…) is
+          // never taught: better one missing sentence than a wrong fact.
+          if (omegaXScienceError(action.text)) {
+            timing("line:science-dropped", { why: omegaXScienceError(action.text) ?? "" });
+            console.warn("[OmegaX Science] Dropped a line that states a known falsehood:", action.text.slice(0, 90));
+            return;
+          }
+          if (action.a === "say" && isRedundantExplanation(plannedTeachingRef.current, action.text, correcting)) {
+            timing("line:paraphrase-dropped", {});
+            console.info("[OmegaX Memory] Paraphrase of an idea already explained, not said:", action.text.slice(0, 90));
+            return;
+          }
+          if (action.a === "ask" && action.kind !== "icfes" && isRepeatedQuestion(plannedTeachingRef.current, action.text)) {
+            timing("line:answered-question-dropped", {});
+            return;
+          }
+          plannedTeachingRef.current = reduceOmegaXTeaching(plannedTeachingRef.current, action);
           recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-40);
         }
         // Figures pretending to be a real thing (a city, a pot, an organ made
@@ -1287,6 +1363,10 @@ export default function OmegaXStuddyClass({
         // warning or tip reworded, or a question already complete on the
         // board is not written twice (see isRepeatedNote for what is allowed).
         if (action.a === "write") {
+          if (omegaXScienceError(action.text)) {
+            timing("line:science-dropped", { why: omegaXScienceError(action.text) ?? "" });
+            return;
+          }
           const note = { text: stripOmegaXInk(action.text), style: action.style, concept: action.c, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
           if (isRepeatedNote(boardNotesRef.current, note)) {
             timing("note:duplicate-dropped", { style: action.style });
@@ -1298,11 +1378,13 @@ export default function OmegaXStuddyClass({
         if ((action.a === "circle" || action.a === "highlight" || action.a === "underline" || action.a === "strike" || action.a === "box") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
-        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table") visualDelivered = true;
+        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "science") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         if (action.a === "ask") askedInBlock = true;
         lastSayRef.current = action.a === "say" ? action.text : lastSayRef.current;
+        // Headings move the focus of the planned memory too (who "esta" refers to).
+        if (action.a !== "say" && action.a !== "ask") plannedTeachingRef.current = reduceOmegaXTeaching(plannedTeachingRef.current, action);
         blockActions.push(action);
         queueRef.current.push(action);
         wake();
@@ -1599,6 +1681,7 @@ export default function OmegaXStuddyClass({
         // Only what is actually executed enters the learning state (an
         // interrupted block that was never said does not count as taught).
         sessionRef.current = reduceOmegaXSession(sessionRef.current, action);
+        teachingRef.current = reduceOmegaXTeaching(teachingRef.current, action);
         switch (action.a) {
           case "plan":
           case "assess":
@@ -1964,6 +2047,29 @@ export default function OmegaXStuddyClass({
             addElement({ id: action.id, kind: "diagram", diagram: action });
             await waitForBoard(900 + action.nodes.length * 180, generation);
             break;
+          case "science": {
+            // A diagram built by code. The same id moves to a later step or
+            // stage in place (nothing is redrawn from scratch), and a scene
+            // that fails validation is never drawn.
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const request = { kind: action.kind, stage: action.stage, variant: action.variant, step: action.step };
+            const problems = validateScene(buildScienceScene(request));
+            if (problems.length) {
+              timing("science:rejected", { id: action.id, problems: problems.length });
+              console.warn("[OmegaX Science] Scene rejected:", problems.slice(0, 3));
+              break;
+            }
+            const existing = elementsRef.current.find((item) => item.id === action.id);
+            if (existing?.science) {
+              updateElement(action.id, (element) => ({ ...element, science: { request: { ...element.science?.request, ...request, step: request.step === undefined ? undefined : element.science?.request.stage === request.stage ? Math.max(request.step, element.science?.request.step ?? 0) : request.step }, pointed: undefined, zoom: undefined } }));
+            } else {
+              addElement({ id: action.id, kind: "science", science: { request } });
+            }
+            await waitForBoard(1_000 + (request.step ?? 6) * 140, generation);
+            break;
+          }
           case "table":
             // Exact text, written by the browser: a truth table, a data table,
             // an English conjugation. Nothing goes through the image model.
@@ -2042,6 +2148,12 @@ export default function OmegaXStuddyClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             updateElement(action.target, (element) => {
+              // A part of a scientific diagram: it pulses in the attention
+              // colour and the rest dims; on the overview, a stage name zooms in.
+              if (element.science) {
+                const overview = element.science.request.kind === "mitosis-overview";
+                return { ...element, science: { ...element.science, pointed: action.part, zoom: overview && /^(interfase|profase|metafase|anafase|telofase|citocinesis)$/.test(action.part) ? action.part : undefined } };
+              }
               if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
               // Hybrid image: point at a labelled part of the painting.
               if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
@@ -2055,9 +2167,9 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "newcol":
-            // "Use another part of the board": the next note opens a new stack
-            // wherever the organizer finds room.
+            // A new subtopic: the next note opens the next column to the right.
             currentStackRef.current = "";
+            freshColumnRef.current = true;
             break;
         }
       }
@@ -2256,6 +2368,8 @@ export default function OmegaXStuddyClass({
     visualDueRef.current = false;
     blockIndexRef.current = 0;
     sessionRef.current = createOmegaXSessionState();
+    teachingRef.current = createOmegaXTeachingMemory();
+    plannedTeachingRef.current = teachingRef.current;
     questionNotesRef.current = new Map();
     formalQuestionRef.current = null;
     failuresRef.current = 0;
@@ -2265,10 +2379,12 @@ export default function OmegaXStuddyClass({
     setStacks(stacksRef.current);
     currentStackRef.current = TITLE_STACK.id;
     belowDrawingRef.current = "";
+    freshColumnRef.current = false;
     sketchIdsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
     setElements(fresh);
+    subtitlesRef.current = [];
     setSubtitles([]);
     setChatLog([]);
     setStatus("");
@@ -2352,11 +2468,10 @@ export default function OmegaXStuddyClass({
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
         <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>
-          {subtitles.map((line, index) => {
-            const age = subtitles.length - 1 - index;
-            const shown = line.text.slice(0, line.spoken);
+          {subtitles.slice(-1).map((line) => {
+            const shown = visibleSubtitle(line);
             return shown ? (
-              <p key={line.id} className={"omx-subtitle-line omx-subtitle-age-" + Math.min(age, 2)}>
+              <p key={line.id} className="omx-subtitle-line omx-subtitle-age-0" data-subtitle-id={line.id}>
                 <span className="omx-spoken">{shown}</span>
               </p>
             ) : null;
@@ -2712,6 +2827,15 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
             labels={image.anchors?.length ? image.anchors : (image.labels ?? []).map((label, index) => ({ id: "l" + (index + 1), text: label.text, region: label.region, part: "" }))} />
         )}
         {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "science" && element.science) {
+    const scene = buildScienceScene(element.science.request);
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-science-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        <OmegaXScienceDiagram id={element.id} scene={scene} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} />
       </div>
     );
   }

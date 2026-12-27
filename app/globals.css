@@ -15715,3 +15715,46 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
   background: #58b0ff;
   background-clip: padding-box;
 }
+/* ── Scientific diagrams built by code (OmegaXScienceDiagram) ── */
+.omx-sci { display: block; height: auto; overflow: visible; }
+.omx-sci text { font-family: var(--font-omx-hand, "Caveat", system-ui, sans-serif); }
+.omx-sci-part { animation: omx-sci-in 520ms ease-out both; transition: opacity 300ms ease, filter 300ms ease; }
+.omx-sci-part.is-pointed { filter: drop-shadow(0 0 3px rgba(217, 83, 74, 0.55)); }
+.omx-sci-label { animation: omx-sci-in 420ms ease-out 160ms both; transition: opacity 300ms ease; }
+@keyframes omx-sci-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .omx-sci-part, .omx-sci-label { animation: none; } }
+
+/* ── Semantic board palette (lib/ai/omegax-palette.ts) ──────────────────────
+   A colour is a function and keeps it all class long:
+   ink = text · gold = titles and the main concept · teal = explanations and
+   connections · coral = errors, warnings, what is being pointed at.
+   Three emphasis colours at most; flat fills, no gradients. The older class
+   names (blue, green, purple, orange…) stay valid and map onto these roles. */
+.omx-board, .omx-subtitle {
+  --omx-ink: #2b2a33;
+  --omx-gold: #8f5d0e; --omx-gold-fill: #fbe9b7; --omx-gold-line: #b7791f;
+  --omx-teal: #1f7a7a; --omx-teal-fill: #d6efee; --omx-teal-line: #2a8f8f;
+  --omx-coral: #c9433a; --omx-coral-fill: #fadbd6; --omx-coral-line: #d9534a;
+}
+.omx-style-heading .omx-write, .omx-style-key .omx-write { color: var(--omx-gold); }
+.omx-style-blue .omx-write, .omx-style-trick .omx-write, .omx-style-green .omx-write { color: var(--omx-teal); }
+.omx-style-warn .omx-write { color: var(--omx-coral); }
+.omx-style-quote .omx-write { color: var(--omx-ink); }
+.omx-ink-red { color: var(--omx-coral); }
+.omx-ink-blue, .omx-ink-green, .omx-ink-purple { color: var(--omx-teal); }
+.omx-ink-orange { color: var(--omx-gold); }
+.omx-underline-red { background-image: linear-gradient(var(--omx-coral-line), var(--omx-coral-line)); }
+.omx-underline-blue, .omx-underline-green, .omx-underline-purple { background-image: linear-gradient(var(--omx-teal-line), var(--omx-teal-line)); }
+.omx-underline-orange { background-image: linear-gradient(var(--omx-gold-line), var(--omx-gold-line)); }
+.omx-mark-green, .omx-mark-blue { background-image: linear-gradient(var(--omx-teal-fill), var(--omx-teal-fill)) !important; }
+.omx-mark-pink { background-image: linear-gradient(var(--omx-coral-fill), var(--omx-coral-fill)) !important; }
+.omx-mark-all .omx-write { background-image: linear-gradient(var(--omx-gold-fill), var(--omx-gold-fill)); }
+.omx-box-green, .omx-box-blue { background-color: var(--omx-teal-fill); }
+.omx-box-yellow { background-color: var(--omx-gold-fill); }
+.omx-box-pink { background-color: var(--omx-coral-fill); }
+.omx-mark { background-image: linear-gradient(var(--omx-gold-fill), var(--omx-gold-fill)); }
+.omx-sci-wrap { width: 100%; }
+.omx-sci-legend { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-family: var(--font-omx-hand, "Caveat", system-ui, sans-serif); font-size: 18px; line-height: 1.25; color: var(--omx-ink, #2b2a33); }
+.omx-sci-legend li.is-pointed { color: var(--omx-coral, #c9433a); font-weight: 700; }
+.omx-sci-legend b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--omx-ink, #2b2a33); color: #fff; font: 700 13px/1 system-ui, sans-serif; }
+.omx-sci-legend li.is-pointed b { background: var(--omx-coral-line, #d9534a); }

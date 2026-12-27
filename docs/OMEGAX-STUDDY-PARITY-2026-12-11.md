@@ -147,3 +147,40 @@ En `omegax-live-voice.ts`, si el **primer** evento `outputTranscription` ya tra�
 ### 6.5 Pendiente
 - Probar con las claves reales: el pedido de clave (`answer-key`) contra Gemini o Cloudflare, el corte temprano del eco con audio real de Gemini Live y si la pseudoescritura dentro de las imágenes bajó.
 - Si el `ask` formal llega sin `q` y en la pizarra no hay ninguna pregunta, no hay nada que recuperar: se avisa y no hay reloj.
+
+## 7. Reconstrucción metodológica (sin commit, pendiente de autorización)
+
+**Hecho y probado (pruebas sintéticas con los módulos reales; no hubo clase real con Gemini Live):**
+- Memoria pedagógica (`omegax-teaching-memory.ts`), etapas marco → zoom → visualización → calibración → corrección decididas por código, filtro de paráfrasis y de preguntas ya respondidas.
+- **Bug encontrado:** el servidor no leía `teaching`, así que la memoria nunca llegaba al modelo. Corregido en `studdy-stream/route.ts`.
+- Intención del estudiante (`omegax-student-intent.ts`): «dibuja la metafase» ya no se toma como «la B»; una instrucción, duda o pregunta nueva no consume la pregunta formal pendiente ni la califica como desconocida.
+- Verificador científico determinista (`omegax-science-check.ts`) + hechos de mitosis en el prompt: la interfase no es fase de la mitosis, anafase = cromátidas hermanas, citocinesis ≠ división del núcleo.
+- Columna nueva automática por subtema (`placeInFreshColumn`) y títulos académicos validados.
+- Pruebas: `tests/omegax-methodology.test.mjs` (8 de comportamiento). `test:orby-illustration` 180/180, `test:orby` 386/386, tsc y eslint limpios en lo tocado.
+
+**Pendiente (no hecho):** instrumentación de voz por id de línea (caso A/B) y comparación Live vs TTS; rediseño del modo specimen con QC y esquemas SVG científicos; paleta semántica; historial de subtítulos; pruebas visuales a 1918×1034, 1366×768 y móvil; clase real con Gemini Live; `npm run build` (bloqueado en el sandbox por Google Fonts).
+
+## 8. Ronda de validación (voz, specimen científico, paleta, subtítulos)
+
+Todo en `feat/founder-intro`, sin commit ni push.
+
+**Honestidad de las pruebas.** No hay credenciales de Gemini Live en este entorno: NINGUNA prueba de voz es de una clase real. Las 10 pruebas de `tests/omegax-voice-scenarios.test.mjs` ejecutan la clase real `OmegaXLiveVoice` contra una sesión simulada. Prueban idempotencia, cancelación y eventos tardíos, no lo que Google envía en producción.
+
+**Voz.** Ids de sesión/turno/línea (`lib/ai/omegax-voice-trace.ts`), trazas sin texto, libro de segmentos que descarta duplicados dentro del mismo turno (la misma frase en dos turnos NO es duplicado) y eventos tardíos, cancelación real al interrumpir (cierra la sesión y descarta audio posterior), la sesión perdedora de la carrera Live/TTS se cancela, `interrupted` sin audio libera la línea, 120 ms de asentamiento entre líneas.
+Repetición reproducible (`/tmp/old-vs-new.mjs`, misma entrega duplicada de un trozo): HEAD `97d576c` → 2 trozos de audio y transcripción duplicada; ahora → 1 trozo y transcripción única.
+
+**Specimen.** `lib/ai/omegax-science-diagrams.ts`: escenas deterministas con ids estables, etiquetas ligadas a estructuras, validador (solapes, fuera de lienzo, ilegible), pasos progresivos y foco/zoom. Mitosis completa (interfase, profase, metafase, anafase, telofase, citocinesis animal/vegetal y resumen). Acción `science` en el protocolo. Modo compacto en columnas < 460 px: números sobre la estructura + leyenda en texto.
+
+**Paleta.** Tinta, oro (concepto), verde azulado (explicación) y coral (atención); fondos planos, sin degradados.
+
+**Subtítulos.** Solo la intervención actual, ventana de ≤14 palabras ya pronunciadas, sin fragmentos sueltos.
+
+**Pruebas por viewport** (Chrome headless, `boardColumns`):
+| Viewport | Zonas | Columna | Modo | Texto de etiqueta |
+|---|---|---|---|---|
+| 1918×1034 | 3 | 570 px | etiquetas laterales | ≈15 px |
+| 1366×768 | 2 | 607 px | etiquetas laterales | ≈16 px |
+| 820×1180 | 2 | 368 px | números + leyenda | leyenda 18 px |
+| 390×844 | 1 | 351 px | números + leyenda | leyenda 18 px |
+
+**Pendiente.** Clase real con Gemini Live; `npm run build` (la fuente de Google da 403 en el entorno); recetas de diagrama más allá de la mitosis; eventos de traza de reproducción/subtítulo definidos pero aún no emitidos.

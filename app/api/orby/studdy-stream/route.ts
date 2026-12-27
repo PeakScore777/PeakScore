@@ -164,6 +164,10 @@ export async function POST(request: Request) {
     taught: (Array.isArray(body?.taught) ? body.taught : []).slice(-12).map((item) => clean(item, 90)).filter(Boolean),
     // The compact learning state of the class (bounded by the client and here).
     session: clean(body?.session, 1_400),
+    // Pedagogical memory + stage of the method, and the intent of what the
+    // student said, both decided by the client's code (bounded here).
+    teaching: clean(body?.teaching, 2_200),
+    intent: clean(body?.intent, 400),
     // The deterministic grade of a formal Saber 11 answer, validated: only a
     // letter A–D and an id survive.
     formalResult: parseFormalResult(body?.formalResult),

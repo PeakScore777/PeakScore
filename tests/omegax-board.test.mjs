@@ -93,7 +93,7 @@ test("a schematic drawing already delivered does not trigger a redundant illustr
   // Found in the browser run: empty blocks looped and each added an image.
   assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
-  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table"\) visualDelivered = true;/);
+  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "science"\) visualDelivered = true;/);
   assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
 
@@ -606,7 +606,8 @@ test("opening B: title → drawing → theory: drawing under the title, the theo
   assert.deepEqual([drawing.zone, drawing.y], [0, 64 + g3.gap]);
   const theory = layout.placeBelow(stacks, drawing, 120, g3);
   assert.deepEqual([theory.zone, theory.y], [0, drawing.y + 280 + g3.gap], "notes continue below the illustration");
-  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" \? drawing : undefined \}\)\.id;/);
+  // (a new subtopic opens its own column instead of following the drawing)
+  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn \}\)\.id;/);
   assert.match(engine, /belowDrawingRef\.current = stack\.id;/);
 });
 

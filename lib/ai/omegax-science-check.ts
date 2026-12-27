@@ -1,0 +1,33 @@
+/**
+ * Deterministic guard for well-known Saber 11 misconceptions. It runs on the
+ * text OmegaX is about to say or write, never calls a model, and only catches
+ * claims that are wrong for sure. The positive facts are in SCIENCE_FACTS,
+ * which the prompt carries too, so the model is taught and checked by the
+ * same list.
+ */
+const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export const OMEGAX_SCIENCE_FACTS = [
+  "Interfase (G1, S, G2): parte del ciclo celular, NO de la mitosis; en S se duplica el ADN.",
+  "Mitosis: profase (cromosomas se condensan, se forma el huso), metafase (alineación en la placa metafásica), anafase (se separan las cromátidas hermanas), telofase (núcleos se reorganizan, cromosomas se descondensan).",
+  "Citocinesis: división del citoplasma; es distinta de la división del núcleo. Animales: anillo contráctil y surco; vegetales: placa celular.",
+  "Mitosis: dos células hijas genéticamente idénticas; en la anafase de la mitosis NO se separan homólogos (eso es la anafase I de la meiosis).",
+] as const;
+
+const RULES: Array<{ test: RegExp; fix: string }> = [
+  { test: /interfase[^.]{0,40}\b(?:primera|segunda|tercera|cuarta|una de las)\b[^.]{0,30}fases? de la mitosis|(?:cuatro|4) fases de la mitosis[^.]{0,40}interfase|mitosis (?:tiene|consta de|se divide en) (?:cinco|5) fases/, fix: "La interfase no es fase de la mitosis" },
+  { test: /(?:en la )?anafase[^.]{0,60}se separan (?:los )?cromosomas homologos|(?:en la )?anafase[^.]{0,60}se separan (?:las )?cromatidas hermanas? en la meiosis i\b/, fix: "En la anafase mitótica se separan cromátidas hermanas" },
+  { test: /(?:en la )?metafase[^.]{0,60}(?:se separan|se duplican)\b/, fix: "En la metafase los cromosomas se alinean" },
+  { test: /(?:en la )?telofase[^.]{0,60}se condensan (?:los )?cromosomas/, fix: "En la telofase los cromosomas se descondensan" },
+  { test: /(?:en la )?profase[^.]{0,60}se duplica (?:el )?adn/, fix: "El ADN se duplica en la fase S de la interfase" },
+  { test: /citocinesis (?:es|forma parte d)e? ?(?:una )?(?:la )?(?:division|fase) del nucleo/, fix: "La citocinesis divide el citoplasma, no el núcleo" },
+  { test: /mitocondria[^.]{0,40}(?:hace|realiza|produce) (?:la )?fotosintesis|cloroplasto[^.]{0,40}respiracion celular/, fix: "Orgánulo y proceso confundidos" },
+  { test: /(?:la )?mitosis (?:produce|genera|forma) (?:celulas|gametos)[^.]{0,30}(?:diferentes|haploides|con la mitad)/, fix: "La mitosis produce células idénticas diploides" },
+];
+
+/** A short reason when the text states a known falsehood, otherwise null. */
+export function omegaXScienceError(text: string): string | null {
+  const value = plain(text);
+  for (const rule of RULES) if (rule.test.test(value)) return rule.fix;
+  return null;
+}

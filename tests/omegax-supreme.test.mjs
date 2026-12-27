@@ -10,10 +10,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
+const TRACE_SOURCE = (await readFile(new URL("../lib/ai/omegax-voice-trace.ts", import.meta.url), "utf8")).replace(/^export /gm, "");
+const inlineTrace = (text) => text.replace(/^import \{[^\n]*omegax-voice-trace";\n/m, () => TRACE_SOURCE + "\n");
 async function load(relativePath) {
   const source = (await readFile(new URL(relativePath, import.meta.url), "utf8"))
     .replace(/\r\n?/g, "\n")
-    .replace(/^import type[^\n]*\n/gm, "");
+    .replace(/^import type[^\n]*\n/gm, "")
+    .replace(/^import \{[^\n]*omegax-voice-trace";\n/m, () => TRACE_SOURCE + "\n");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import("data:text/javascript;base64," + Buffer.from(output).toString("base64"));
 }
@@ -230,7 +233,7 @@ test("case 7: slow first audio, a cut line, a complete line, an interruption —
   // In the engine: the tail starts only after the Live audio ended (no overlap),
   // an interruption is not "nothing heard", and nothing heard means one TTS of the whole line.
   assert.match(engine, /if \(stoppedHere \|\| settled\) return;/);
-  assert.match(engine, /speechEndRef\.current = \(\) => \{ stoppedHere = true; handle\.stop\(\); unsubscribe\(\); interrupted\(\); \};/);
+  assert.match(engine, /speechEndRef\.current = \(\) => \{ stoppedHere = true; handle\.stop\(\); unsubscribe\(\); if \(!line\.done\) line\.cancel\(\); interrupted\(\); \};/);
   assert.match(engine, /if \(!heard\) \{ wholeLineByTts\(line\.chunks\.length \? "player-failed" : "no-audio"\); return; \}/);
   assert.match(engine, /const interrupted = \(\) => finish\("interrupted"\);/);
   // A slow provider is capped; the class never waits forever.

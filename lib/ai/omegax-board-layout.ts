@@ -113,6 +113,20 @@ export function placeStack(stacks: readonly BoardStack[], request: PlacementRequ
 }
 
 /**
+ * A NEW SUBTOPIC opens its own column, like Studdy: the column right after
+ * the last one used on the board (the next screen when the current one is
+ * full), at the top. "newcol" alone only released the current stack and the
+ * organizer often put the next subtopic UNDER the previous one, piling every
+ * idea into one column. The camera then slides one column to it.
+ */
+export function placeInFreshColumn(stacks: readonly BoardStack[], height: number, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+  let last = -1;
+  for (const stack of stacks) last = Math.max(last, stack.page * geometry.zones + stack.zone + (stack.span === 2 ? 1 : 0));
+  const index = last + 1;
+  return { page: Math.floor(index / geometry.zones), zone: index % geometry.zones, span: 1, y: 0, height: Math.min(height, geometry.pageHeight) };
+}
+
+/**
  * Reading order: a piece placed directly under `anchor`, in the anchor's own
  * zone(s), starting at its real bottom (measured or promised). Used for the
  * opening of a class (title → theory → drawing, or title → drawing → theory)

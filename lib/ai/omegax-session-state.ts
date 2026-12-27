@@ -75,6 +75,8 @@ export function reduceOmegaXSession(state: OmegaXSessionState, action: OmegaXAct
     case "diagram":
     case "table":
       return { ...state, visuals: remember(state.visuals, action.title, CAP.visuals) };
+    case "science":
+      return { ...state, visuals: remember(state.visuals, "diagrama científico: " + action.kind + (action.stage ? " " + action.stage : ""), CAP.visuals) };
     case "plot":
       return { ...state, visuals: remember(state.visuals, "gráfica: " + (action.title || "funciones"), CAP.visuals) };
     case "ask":

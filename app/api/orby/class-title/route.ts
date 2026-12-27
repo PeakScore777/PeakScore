@@ -6,6 +6,7 @@ import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import {
   ORBY_CLASS_TITLE_INSTRUCTION,
   formatOrbyFallbackClassTitle,
+  isAcademicClassTitle,
   isBareTopicTitle,
   sanitizeOrbyGeneratedClassTitle,
 } from "@/lib/ai/orby-class-title";
@@ -46,9 +47,9 @@ export async function POST(request: Request) {
   const avoid = Array.isArray(body?.avoid)
     ? body.avoid.filter((item): item is string => typeof item === "string").slice(0, 8).map((item) => item.replace(/[<>\n]/g, " ").slice(0, 70))
     : [];
-  const angles = ["un viaje o aventura", "la cocina o la comida", "el fútbol o el deporte", "una fiesta o un baile", "una ciudad colombiana", "un videojuego", "una película de misterio", "la naturaleza", "una fábrica o máquina", "la música", "un superhéroe", "un chisme de barrio"];
-  const angle = angles[Math.floor(Math.random() * angles.length)];
-  const userPrompt = "Tema escrito por el estudiante (dato): <topic>" + topic.replace(/[<>]/g, " ") + "</topic>\nÁngulo creativo para la metáfora: " + angle + "."
+  // No random "creative angle" any more (one was «un chisme de barrio»): the
+  // title states the learning objective; every result is checked before use.
+  const userPrompt = "Tema escrito por el estudiante (dato): <topic>" + topic.replace(/[<>]/g, " ") + "</topic>"
     + (avoid.length ? "\nTítulos ya usados (NO los repitas ni los parafrasees):\n- " + avoid.join("\n- ") : "");
 
   // Gemini only for adult testers (students stay blocked); otherwise the free Cloudflare path.
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
           config: {
             systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
             responseMimeType: "application/json",
-            temperature: 1,
+            temperature: 0.4,
             maxOutputTokens: 300,
             thinkingConfig: { thinkingLevel: "MINIMAL" },
             abortSignal: AbortSignal.timeout(2_200),
@@ -75,7 +76,8 @@ export async function POST(request: Request) {
         });
         const title = parseTitle(typeof response.text === "string" ? response.text : "");
         // A title that is just the typed topic is no better than the fallback.
-        if (title && !isBareTopicTitle(title, topic)) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
+        if (title && !isBareTopicTitle(title, topic) && isAcademicClassTitle(title, topic)) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
+        if (title) console.warn("[OmegaX Title] Generated title rejected (not academic or off-topic).");
       } catch (error) {
         console.warn("[OmegaX Title] Gemini model failed.", { model, name: error instanceof Error ? error.name : "UnknownError" });
       }
@@ -88,7 +90,8 @@ export async function POST(request: Request) {
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 2_500)),
       ]);
       const title = parseTitle(result.text);
-      if (title && !isBareTopicTitle(title, topic)) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
+      if (title && !isBareTopicTitle(title, topic) && isAcademicClassTitle(title, topic)) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
+      if (title) console.warn("[OmegaX Title] Generated title rejected (not academic or off-topic).");
     } catch (error) {
       console.warn("[OmegaX Title] Using formatted topic.", { name: error instanceof Error ? error.name : "UnknownError" });
     }

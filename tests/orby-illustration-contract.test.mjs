@@ -560,7 +560,7 @@ test("mitosis and the cell cycle are drawn stage by stage, and drawings never va
   assert.match(engine, /const isNew = !sketchIdsRef\.current\.has\(action\.id\);/);
   assert.doesNotMatch(engine, /const existing = elementsRef\.current\.find\(\(element\) => element\.id === action\.id && element\.kind === "sketch"\)/);
   // A whole drawing is never erased; the chat panel shrinks the board instead of covering it.
-  assert.match(engine, /element\.kind === "sketch" \|\| element\.kind === "diagram"\)\);/);
+  assert.match(engine, /dispatchBoard\(\{ op: "REMOVE"/); // a drawing is never erased: REMOVE refuses it in the board document
   // The canvas is shifted right and scaled so the panel never covers it.
   assert.match(engine, /translateX\(\$\{chatInset\}px\) scale\(\$\{boardScale\}\)/);
   assert.match(engine, /transformOrigin: "top left"/);

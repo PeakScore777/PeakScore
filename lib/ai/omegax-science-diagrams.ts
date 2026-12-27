@@ -24,7 +24,7 @@
 import { OMEGAX_PALETTE } from "./omegax-palette";
 
 export type SciRole = "membrane" | "cytoplasm" | "nucleus" | "envelope" | "nucleolus" | "dna" | "kinetochore" | "spindle" | "centrosome" | "plate" | "wall"
-  | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
+  | "chromatid" | "centriole" | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
 /** Position of a shape whose geometry is drawn around its own origin; sx/sy squash and stretch it (condensation). */
 export type SciPose = { x: number; y: number; rot?: number; sx?: number; sy?: number };
 type SciBase = {
@@ -93,6 +93,8 @@ const LABEL_BOX = Math.ceil(LABEL_CHARS * CHAR);
 const LEAD = 16;
 const GUTTER = LABEL_BOX + LEAD + 6;
 /** Below this width the labels become numbers and a legend. */
+/** Largest zoom of a diagram: big enough to read organelles and chromosomes, bounded by its frame. */
+const MAX_SCALE = 2.6;
 export const INLINE_MIN_WIDTH = 520;
 const TITLE_H = 36;
 const MARKER_R = 11;
@@ -120,6 +122,14 @@ function chromosomeX(top: number, bottom: number): Geo {
 function chromatidV(arm: number, reach: number, toward: -1 | 1): Geo {
   const back = -toward * reach;
   return { d: `M ${f(back)} ${f(-arm)} L 0 0 L ${f(back)} ${f(arm)}`, box: [Math.min(0, back) - 5, -arm - 5, Math.max(0, back) + 5, arm + 5] };
+}
+/** A rounded capsule centred on the origin: `half` is half its length, `width` its thickness (one sister chromatid, one centriole). */
+function capsule(half: number, width: number): Geo {
+  const r = width / 2;
+  return {
+    d: `M ${f(-r)} ${f(-half + r)} A ${f(r)} ${f(r)} 0 0 1 ${f(r)} ${f(-half + r)} L ${f(r)} ${f(half - r)} A ${f(r)} ${f(r)} 0 0 1 ${f(-r)} ${f(half - r)} Z`,
+    box: [-r - 2, -half - 2, r + 2, half + 2],
+  };
 }
 /** Two centrioles at right angles around the origin. */
 function centriolePair(): Geo {
@@ -205,7 +215,11 @@ function centrosomes(stage: MitosisStage, step: number, from?: { a?: SciPose; b?
   for (const side of ["a", "b"] as const) {
     const pose = CENTROSOME[side][key];
     const previous = from?.[side];
-    out.push(S.path("centrosoma-" + side, "centrosomas", "centrosome", step, centriolePair(), { pose, ...(previous ? { from: previous } : {}) }));
+    // A centrosome is two centrioles at right angles (a short cylinder and another one standing on it).
+    const lying = (at: SciPose): SciPose => ({ ...at, rot: 90 });
+    const standing = (at: SciPose): SciPose => ({ ...at, y: at.y - 12, rot: 0 });
+    out.push(S.path("centrosoma-" + side, "centrosomas", "centriole", step, capsule(11, 6.5), { closed: true, pose: lying(pose), ...(previous ? { from: lying(previous) } : {}) }));
+    out.push(S.path("centriolo-" + side, "centrosomas", "centriole", step, capsule(11, 6.5), { closed: true, pose: standing(pose), ...(previous ? { from: standing(previous) } : {}) }));
     out.push(S.path("aster-" + side, "centrosomas", "spindle", step, aster(), { pose, width: 1.4, ...(previous ? { from: previous } : {}) }));
   }
   return out;
@@ -289,19 +303,30 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
     add(S.line("placa", "placa", "plate", 6, 0, -104, 0, 104, { dashed: true }));
     ARMS.forEach(([top, bottom], index) => {
       const y = PLATE_Y[index];
-      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top * 0.7, bottom * 0.7), { tube: true, pose: { x: 0, y }, from: PROMETAPHASE_POSE[index] }));
-      add(...kinetochores(index, 3, { x: 0, y }, PROMETAPHASE_POSE[index]));
+      // Two sister chromatids (filled capsules) crossing at the centromere; the plate is seen edge-on,
+      // so the chromosomes alternate a little in depth instead of piling up in one line.
+      const x = index % 2 ? 10.5 : -10.5;
+      const half = Math.max(top, bottom) * 1.55;
+      add(S.path("cromosoma-" + (index + 1), "cromosomas", "chromatid", 3, capsule(half, 9), { closed: true, pose: { x, y, rot: 11 }, from: PROMETAPHASE_POSE[index] }));
+      add(S.path("cromosoma-" + (index + 1) + "-hermana", "cromosomas", "chromatid", 3, capsule(half, 9), { closed: true, pose: { x, y, rot: -11 }, from: PROMETAPHASE_POSE[index] }));
+      add(...kinetochores(index, 3, { x, y }, PROMETAPHASE_POSE[index]));
     });
     add(...centrosomes("metafase", 4, { a: CENTROSOME.a.prometafase, b: CENTROSOME.b.prometafase }));
     const { a, b } = CENTROSOME;
+    // Each pole sends a small bundle of microtubules to the kinetochore on ITS side of every chromosome.
     PLATE_Y.forEach((y, k) => {
-      add(S.path("huso-m-a" + k, "huso", "spindle", 5, fibre(a.metafase.x + 14, a.metafase.y, -5, y, k % 2 ? -5 : 5), { draw: true, width: 1.7 }));
-      add(S.path("huso-m-b" + k, "huso", "spindle", 5, fibre(b.metafase.x - 14, b.metafase.y, 5, y, k % 2 ? 5 : -5), { draw: true, width: 1.7 }));
+      const x = k % 2 ? 10.5 : -10.5;
+      add(S.path("huso-m-a" + k, "huso", "spindle", 5, fibre(a.metafase.x + 14, a.metafase.y, x - 4.4, y, k % 2 ? -5 : 5), { draw: true, width: 1.6 }));
+      add(S.path("huso-m-a2" + k, "huso", "spindle", 5, fibre(a.metafase.x + 14, a.metafase.y + 6, x - 4.4, y + 1.5, k % 2 ? 9 : -9), { draw: true, width: 1 }));
+      add(S.path("huso-m-b" + k, "huso", "spindle", 5, fibre(b.metafase.x - 14, b.metafase.y, x + 4.4, y, k % 2 ? 5 : -5), { draw: true, width: 1.6 }));
+      add(S.path("huso-m-b2" + k, "huso", "spindle", 5, fibre(b.metafase.x - 14, b.metafase.y + 6, x + 4.4, y + 1.5, k % 2 ? -9 : 9), { draw: true, width: 1 }));
     });
     label("membrana", "Membrana plasmática", undefined, ellipsePoint(RX, RY, 218), "left", 1);
     label("centrosomas", "Centrosoma", "Centrosoma en un polo", [a.metafase.x, a.metafase.y], "left", 4);
     label("huso", "Fibras del huso", "Fibras del huso unidas a los cinetocoros", [-72, 20], "left", 5);
-    label("cromosomas", "Cromosomas", "Cromosomas alineados en el ecuador", [10, -45], "right", 3);
+    label("cromosomas", "Cromosomas", "Cromosomas alineados en el ecuador", [10.5, -45], "right", 3);
+    label("cromosomas", "Cromátidas", "Cromátidas hermanas: dos copias idénticas del cromosoma", [-10.5, -75], "right", 3);
+    label("cinetocoros", "Cinetocoro", "Cinetocoro: aquí se une el huso", [-14.1, -15], "left", 3);
     label("placa", "Placa metafásica", "Plano ecuatorial (placa metafásica)", [0, 104], "right", 6);
   }
 
@@ -505,11 +530,12 @@ function composeStage(build: Build, universe: [number, number, number, number], 
   const maxHeight = frame.maxHeight ?? Infinity;
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
-  const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, 1.9);
+  const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, MAX_SCALE);
   const inline = { mode: "inline" as const, legend: 0, s: frame.width >= INLINE_MIN_WIDTH ? fit(GUTTER * 2, 0) : 0 };
   const legend = legendHeightFor(build.labels, frame.width);
   const numbered = { mode: "legend" as const, legend, s: fit(PAD * 2, legend) };
-  const pick = inline.s > 0 && inline.s * 1.7 >= numbered.s ? inline : numbered;
+  // Labels beside the drawing only while the drawing stays large: below ~1.1x it is too small to read, so a numbered legend (a bigger drawing) wins.
+  const pick = inline.s >= 1.1 && inline.s * 1.7 >= numbered.s ? inline : numbered;
   const s = Math.max(0.3, Math.floor(pick.s * 100) / 100);
   const ox = f(frame.width / 2 - ((box[0] + box[2]) / 2) * s);
   const slotH = uh * s;
@@ -637,7 +663,7 @@ export function cellStage(variant: "animal" | "vegetal"): Build {
       add(S.ellipse("cloroplasto-" + k, "cloroplastos", "chloroplast", 6, 0, 0, 26, 14, { pose: { x, y, rot }, width: 2.2 }), S.path("grana-" + k, "cloroplastos", "chloroplast", 6, grana(), { pose: { x, y, rot }, width: 1.6 }));
     }
   } else {
-    for (const [x, y, k] of [[-122, -34, 0], [126, -40, 1], [-74, 92, 2]] as Array<[number, number, number]>) add(S.ellipse("lisosoma-" + k, "lisosomas", "lysosome", 6, x, y, 9, 9, { width: 2 }));
+    for (const [x, y, k] of [[-122, -34, 0], [126, -40, 1], [-52, 99, 2]] as Array<[number, number, number]>) add(S.ellipse("lisosoma-" + k, "lisosomas", "lysosome", 6, x, y, 9, 9, { width: 2 }));
     add(...[-1, 1].map((side) => S.path("centriolo-" + side, "centrosoma", "centrosome", 6, centriolePair(), { pose: { x: 20 + side * 6, y: 70 + side * 5, rot: side * 20 }, width: 3 })));
   }
   // labels, balanced on both sides

@@ -41,7 +41,9 @@ import { classifyOmegaXStudentIntent, omegaXIntentLine } from "@/lib/ai/omegax-s
 import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQuestion, resolveFormalQuestionId, type AnswerKey, type FormalRoute } from "@/lib/ai/omegax-formal-question";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
-import { placeInFreshColumn, boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { pageAtScroll, regionOf, regionBudget, placeInFreshColumn, boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { advance, compactPedagogy, createPedagogy, explanationQuality, startConcept, type Evidence } from "@/lib/ai/omegax-pedagogy";
+import { applyBoardOp, createBoard, type BoardOp, type BoardState } from "@/lib/ai/omegax-board-ops";
 
 const subscribeNever = () => () => {};
 
@@ -312,6 +314,19 @@ export default function OmegaXStuddyClass({
   const questionTextRef = useRef("");
   /** Drawings already on the board, known at once (not after React renders). */
   const sketchIdsRef = useRef(new Set<string>());
+  // The board document: EVERY change to the board goes through dispatchBoard → applyBoardOp
+  // (ids, idempotence, no implicit clear). React state only paints what the document says.
+  const boardOwnerRef = useRef("class-" + Math.random().toString(36).slice(2));
+  const boardDocRef = useRef<BoardState>(applyBoardOp(createBoard(boardOwnerRef.current), { op: "ADD", opId: "add:title", element: { id: "title", type: "title", content: title, page: 0, zone: 0, y: 0, width: 1, height: 0, region: "header", concept: "clase" } }));
+  const opSeqRef = useRef(0);
+  const dispatchBoard = useCallback((op: BoardOp extends infer T ? T extends { opId: string } ? Omit<T, "opId"> & { opId?: string } : never : never): BoardState => {
+    const next = applyBoardOp(boardDocRef.current, { ...op, opId: op.opId ?? "op" + ++opSeqRef.current } as BoardOp);
+    boardDocRef.current = next;
+    return next;
+  }, []);
+  const [viewPage, setViewPage] = useState(0);
+  // The pedagogical state machine: phase, support level and mastery per concept (lib/ai/omegax-pedagogy).
+  const pedagogyRef = useRef(createPedagogy());
   const geometryRef = useRef({ zones: 1, pageHeight: 500, gap: 16, columnWidth: 360, columnGap: 52 });
   const imagesExhaustedRef = useRef(false);
   /** In-flight image generations; aborted when the class ends or restarts. */
@@ -370,6 +385,7 @@ export default function OmegaXStuddyClass({
   // With the conversation panel open on a wide screen, the board shrinks
   // toward the right so the panel never covers drawings, labels or notes.
   const chatInset = chatOpen && viewport.width >= 1024 ? Math.min(420, viewport.width - 48) + 36 : 0;
+  // Text and drawings keep their size: a board that outgrows the screen opens a new PAGE, it never zooms out.
   const boardScale = chatInset ? (viewport.width - chatInset) / viewport.width : 1;
   const topPadding = viewport.width < 768 ? 64 : 72;
   const [pageHeight, setPageHeight] = useState(600);
@@ -432,8 +448,12 @@ export default function OmegaXStuddyClass({
     const viewWidth = (board.clientWidth - camera.chatInset) / camera.boardScale;
     const viewLeft = board.scrollLeft / camera.boardScale;
     const margin = Math.min(camera.sidePadding, 32);
-    if (left >= viewLeft && right + margin <= viewLeft + viewWidth) return null;
-    // The smallest column edge that shows the stack's right side, never past its left side.
+    // The stack is already on screen: the camera does NOT move (writing on the right never drags the left away).
+    if (left >= viewLeft - 1 && right + margin <= viewLeft + viewWidth) return null;
+    // Otherwise it goes to the start of that stack's PAGE (a page is `zones` columns), never to a mid-page column.
+    const pageStart = stack.page * camera.zones * pitch;
+    if (right + margin <= pageStart + viewWidth) return Math.round(pageStart * camera.boardScale);
+    // The panel is narrower than a page: the smallest column edge that shows the stack.
     let edge = Math.max(0, Math.ceil((right + margin - viewWidth) / pitch));
     while (edge > 0 && edge * pitch > left - camera.sidePadding + 1) edge -= 1;
     return Math.round(edge * pitch * camera.boardScale);
@@ -499,6 +519,7 @@ export default function OmegaXStuddyClass({
       ...(request.closed ? { closed: true } : {}),
       ...(request.question ? { question: request.question } : {}),
     };
+    if (stack.page > currentPage) dispatchBoard({ op: "NEW_PAGE", opId: "page:" + stack.page });
     stacksRef.current = [...stacksRef.current, stack];
     setStacks(stacksRef.current);
     // The camera follows after React rendered the new page (the board is
@@ -506,7 +527,7 @@ export default function OmegaXStuddyClass({
     // Every new stack is followed (a new column on the same screen too).
     pendingFollowRef.current = stack;
     return stack;
-  }, []);
+  }, [dispatchBoard]);
   useEffect(() => {
     const stack = pendingFollowRef.current;
     if (stack === null) return;
@@ -866,6 +887,7 @@ export default function OmegaXStuddyClass({
   const syncQuestionBoard = useCallback((retired: OmegaXQuestionRecord[]) => {
     const hidden = new Set(retired.flatMap((record) => record.elementIds));
     if (hidden.size) {
+      for (const id of hidden) dispatchBoard({ op: "ARCHIVE", id, opId: "arch:" + id });
       const retire = (list: BoardElement[]) => list.map((element) => hidden.has(element.id) ? { ...element, archived: true } : element);
       elementsRef.current = retire(elementsRef.current);
       setElements(retire);
@@ -880,7 +902,7 @@ export default function OmegaXStuddyClass({
     const alive = questionLedgerRef.current.active();
     // A formal question already has its own framed column; the marker is for single notes.
     setActiveQuestionIds(alive && alive.kind !== "formal" ? alive.elementIds : []);
-  }, []);
+  }, [dispatchBoard]);
 
   /**
    * Adds (or develops) an element. Placement is decided here, once, by the
@@ -893,6 +915,10 @@ export default function OmegaXStuddyClass({
    * - `stack` forces a stack (the parts of one Saber 11 question).
    */
   const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string }) => {
+    // An event repeated with the same id AND content (a duplicate in the stream) changes nothing.
+    const contentKey = [element.kind, element.text ?? "", element.science ? JSON.stringify(element.science.request) : "", element.sketch ? element.sketch.parts.length : "", element.image?.caption ?? "", element.plot ? JSON.stringify(element.plot.functions ?? "") : "", element.table ? JSON.stringify(element.table.rows ?? "") : ""].join("|");
+    const addOpId = "add:" + element.id + ":" + contentKey.length + ":" + contentKey.slice(0, 160);
+    if (boardDocRef.current.applied.has(addOpId)) return;
     const existing = elementsRef.current.find((item) => item.id === element.id);
     // A question of the tutor written on the board replaces the one that was alive.
     if (element.kind === "write" && element.style === "question" && !element.group && !existing) {
@@ -962,13 +988,20 @@ export default function OmegaXStuddyClass({
     }
     const placedStack = stackId;
     const followed = stacksRef.current.find((stack) => stack.id === placedStack);
+    {
+      const type = element.kind === "write" ? (element.group || element.style === "question" ? "question" : "write") : element.kind === "incline" ? "plot" : element.kind;
+      const region = regionOf({ kind: element.kind, style: element.style, group: element.group }, followed?.page ?? 0, lastBoardPage(stacksRef.current));
+      const before = boardDocRef.current.elements.get(element.id);
+      dispatchBoard({ op: "ADD", opId: addOpId, element: { id: element.id, type: type as never, content: contentKey, page: followed?.page ?? 0, zone: followed?.zone ?? 0, y: followed?.y ?? 0, width: followed?.span === 2 ? 2 : 1, height: followed?.reserved ?? 0, region, concept: conceptRef.current || "clase" } });
+      if (!before) dispatchBoard({ op: "MOVE", id: element.id, page: followed?.page ?? 0, zone: followed?.zone ?? 0, y: followed?.y ?? 0, opId: "move:" + element.id });
+    }
     if (followed) window.requestAnimationFrame(() => followStack(followed));
     setElements((current) => {
       const found = current.find((item) => item.id === element.id);
       if (found) return current.map((item) => item.id === element.id ? { ...found, ...element, marks: found.marks, stack: found.stack } : item);
       return [...current, { marks: [], ...element, stack: placedStack, bornAt: Date.now() }];
     });
-  }, [measureNote, openStack, followStack, syncQuestionBoard]);
+  }, [measureNote, openStack, followStack, syncQuestionBoard, dispatchBoard]);
 
   /**
    * Paints one class illustration. The pipeline already retries a transient
@@ -1152,8 +1185,9 @@ export default function OmegaXStuddyClass({
   }, [startClassImage]);
 
   const updateElement = useCallback((id: string, patch: (element: BoardElement) => BoardElement) => {
+    dispatchBoard({ op: "UPDATE", id, patch: { layer: 0 } });
     setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
-  }, []);
+  }, [dispatchBoard]);
 
   const boardSummary = useCallback(() => elementsRef.current
     .slice(-40)
@@ -1225,6 +1259,16 @@ export default function OmegaXStuddyClass({
       });
       teachingRef.current = { ...answered, stage };
       plannedTeachingRef.current = teachingRef.current;
+      // The pedagogical machine decides the PHASE of this block from what the student really did.
+      const graded = formalResult ? (formalResult.chosen === null ? null : formalResult.chosen === formalResult.answer) : null;
+      const evidence: Evidence = graded !== null ? { kind: "answer", correct: graded }
+        : event === "no-answer" || (formalResult && formalResult.chosen === null) ? { kind: "noAnswer" }
+        : spokenIntent === "confusion" || spokenIntent === "why" ? { kind: "confusion" }
+        : spokenIntent === "confirm" ? { kind: "confirm" }
+        : event === "student" && message ? { kind: "selfExplain", quality: explanationQuality(message) }
+        : { kind: "none" };
+      pedagogyRef.current = advance(startConcept(pedagogyRef.current, conceptRef.current), evidence);
+      timing("block:pedagogy", { phase: pedagogyRef.current.phase, support: pedagogyRef.current.support });
       timing("block:stage", { stage, subtopic: teachingRef.current.current });
     }
     try {
@@ -1244,7 +1288,8 @@ export default function OmegaXStuddyClass({
           concept: conceptRef.current,
           taught: taughtRef.current.slice(-12),
           session: compactOmegaXSession(sessionRef.current),
-          teaching: compactOmegaXTeaching(teachingRef.current),
+          // The pedagogical directive goes FIRST: the server bounds this field and the phase must survive.
+          teaching: compactPedagogy(pedagogyRef.current) + "\n" + compactOmegaXTeaching(teachingRef.current),
           ...(event === "student" && message ? { intent: omegaXIntentLine(classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) || Boolean(awaitingAnswerRef.current) }), Boolean(pendingFormal || awaitingAnswerRef.current)) } : {}),
           ...(formalResult ? { formalResult } : {}),
           event,
@@ -1736,6 +1781,11 @@ export default function OmegaXStuddyClass({
         // interrupted block that was never said does not count as taught).
         sessionRef.current = reduceOmegaXSession(sessionRef.current, action);
         teachingRef.current = reduceOmegaXTeaching(teachingRef.current, action);
+        // Pen marks are ANNOTATE operations and pointing is an ANIMATE operation on the element they name.
+        if (("target" in action) && typeof action.target === "string") {
+          if (["circle", "highlight", "underline", "strike", "box"].includes(action.a)) dispatchBoard({ op: "ANNOTATE", id: action.target, annotation: { id: action.a + ":" + String((action as { words?: string }).words ?? "") , text: action.a } });
+          else if (action.a === "point") dispatchBoard({ op: "ANIMATE", id: action.target, animation: "point:" + String((action as { part?: string }).part ?? "") });
+        }
         switch (action.a) {
           case "plan":
           case "assess":
@@ -2216,7 +2266,12 @@ export default function OmegaXStuddyClass({
             } else {
               // A whole drawing is never erased by the model: drawings stay on the
               // board for the rest of the class (only their parts can be corrected).
-              setElements((current) => current.filter((element) => element.id !== action.target || element.kind === "title" || element.kind === "sketch" || element.kind === "diagram"));
+              // Only a loose note the model wrote itself can be retired, and it is ARCHIVED (kept in
+              // the data), never deleted: drawings, questions, tables and the title are untouchable.
+              // REMOVE goes through the board document, which refuses titles, drawings, tables and questions.
+              dispatchBoard({ op: "REMOVE", id: action.target, opId: "rm:" + action.target });
+              const gone = boardDocRef.current.elements.get(action.target)?.state === "removed";
+              setElements((current) => current.map((element) => gone && element.id === action.target ? { ...element, archived: true } : element));
             }
             break;
           }
@@ -2446,6 +2501,7 @@ export default function OmegaXStuddyClass({
     blockIndexRef.current = 0;
     sessionRef.current = createOmegaXSessionState();
     teachingRef.current = createOmegaXTeachingMemory();
+    pedagogyRef.current = createPedagogy();
     plannedTeachingRef.current = teachingRef.current;
     questionNotesRef.current = new Map();
     formalQuestionRef.current = null;
@@ -2462,6 +2518,10 @@ export default function OmegaXStuddyClass({
     sketchIdsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
+    // The one global erase: a new class, requested by the class that owns the board.
+    dispatchBoard({ op: "RESET", owner: boardOwnerRef.current, opId: "reset:" + Date.now() });
+    dispatchBoard({ op: "ADD", opId: "add:title", element: { id: "title", type: "title", content: title, page: 0, zone: 0, y: 0, width: 1, height: 0, region: "header", concept: "clase" } });
+    setViewPage(0);
     setElements(fresh);
     subtitlesRef.current = [];
     setSubtitles([]);
@@ -2502,22 +2562,49 @@ export default function OmegaXStuddyClass({
   const stackElements = useMemo(() => {
     const grouped = new Map<string, BoardElement[]>();
     // The elements of a retired question stay in the data but are not painted.
-    for (const element of elements) if (!element.archived) grouped.set(element.stack, [...(grouped.get(element.stack) ?? []), element]);
+    for (const element of elements) if (!element.archived && (boardDocRef.current.elements.get(element.id)?.state ?? "visible") === "visible") grouped.set(element.stack, [...(grouped.get(element.stack) ?? []), element]);
     return grouped;
   }, [elements]);
+
+  /** Semantic region of every stack (header, kept, main, explain, notes, question): decided by the layout engine. */
+  const stackRegions = useMemo(() => {
+    const current = lastBoardPage(stacks);
+    const regions = new Map<string, ReturnType<typeof regionOf>>();
+    for (const stack of stacks) {
+      const members = elements.filter((element) => element.stack === stack.id && !element.archived);
+      const first = members.find((element) => element.kind !== "write") ?? members[0];
+      regions.set(stack.id, first ? regionOf({ kind: first.kind, style: first.style, group: first.group }, stack.page, current) : "explain");
+    }
+    return regions;
+  }, [stacks, elements]);
 
   // Full screen above the site navbar (z 1000), like Studdy. Portaled to <body>
   // so no parent stacking context can put the board under the header.
   if (!portalReady) return null;
   return createPortal(
     <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
-      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+      <BoardPager
+        pages={pageCount}
+        current={Math.min(viewPage, pageCount - 1)}
+        zones={zoneCount}
+        stacks={stacks}
+        regionOfStack={(stack) => stackRegions.get(stack.id) ?? "explain"}
+        onGo={(page) => {
+          const node = boardRef.current;
+          if (!node) return;
+          userScrolledAtRef.current = Date.now();
+          node.scrollTo({ left: Math.round(page * zoneCount * columnPitch * boardScale), behavior: "smooth" });
+        }}
+      />
+      <div ref={boardRef} data-omx-budget={JSON.stringify(Object.fromEntries(Object.entries(regionBudget(stacks, (stack) => stackRegions.get(stack.id) ?? "explain", { zones: zoneCount, pageHeight: usableHeight, columnWidth, columnGap }, Math.min(viewPage, pageCount - 1))).map(([key, value]) => [key, Math.round(value * 100)])))} className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
         onWheel={(event) => {
           // A mouse wheel moves the canvas sideways (it has no vertical scroll).
           const board = boardRef.current;
           if (board && Math.abs(event.deltaY) > Math.abs(event.deltaX)) board.scrollLeft += event.deltaY;
         }}
         onScroll={() => {
+          const node = boardRef.current;
+          if (node) setViewPage(pageAtScroll(node.scrollLeft / boardScale, columnPitch, zoneCount));
           if (programmaticScrollRef.current) return;
           userScrolledAtRef.current = Date.now();
         }}>
@@ -2531,6 +2618,8 @@ export default function OmegaXStuddyClass({
                 key={stack.id}
                 data-omx-stack={stack.id}
                 data-omx-question={stack.question}
+                data-omx-region={stackRegions.get(stack.id) ?? "explain"}
+                data-omx-page={stack.page}
                 className="omx-column absolute flex flex-col gap-4"
                 style={{ width, left: stackLeft(stack), top: stackTop(stack) }}
               >
@@ -3087,5 +3176,38 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
         );
       })}
     </svg>
+  );
+}
+
+
+/**
+ * Page indicator and overview map. The board is one long row of pages (a page
+ * is the columns that fit on screen); this is how the student goes back to
+ * what was built earlier. It only appears once there is more than one page.
+ */
+function BoardPager({ pages, current, zones, stacks, regionOfStack, onGo }: {
+  pages: number; current: number; zones: number; stacks: BoardStack[];
+  regionOfStack: (stack: BoardStack) => string; onGo: (page: number) => void;
+}) {
+  if (pages < 2) return null;
+  const cell = 18;
+  const rowH = 30;
+  const colors: Record<string, string> = { header: "#b7791f", kept: "#7d786c", main: "#2a8f8f", explain: "#2b2a33", notes: "#d9534a", question: "#b7791f" };
+  return (
+    <nav className="omx-pager" aria-label="Páginas del pizarrón" data-omx-pager>
+      <button type="button" className="omx-pager-btn" aria-label="Página anterior" disabled={current <= 0} onClick={() => onGo(current - 1)}>‹</button>
+      <span className="omx-pager-label" aria-live="polite">Página {current + 1} de {pages}</span>
+      <button type="button" className="omx-pager-btn" aria-label="Página siguiente" disabled={current >= pages - 1} onClick={() => onGo(current + 1)}>›</button>
+      <svg className="omx-minimap" width={pages * (zones * cell + 8)} height={rowH} role="group" aria-label="Vista general">
+        {Array.from({ length: pages }, (_, page) => (
+          <g key={page} transform={`translate(${page * (zones * cell + 8)} 0)`} onClick={() => onGo(page)} style={{ cursor: "pointer" }} data-omx-minimap-page={page}>
+            <rect x={0} y={0} width={zones * cell + 4} height={rowH} rx={3} fill="#fffdf8" stroke={page === current ? "#b7791f" : "#cfc9b8"} strokeWidth={page === current ? 2 : 1} />
+            {stacks.filter((stack) => stack.page === page).map((stack) => (
+              <rect key={stack.id} x={2 + stack.zone * cell} y={2 + Math.min(rowH - 8, stack.y / 40)} width={stack.span * cell - 3} height={Math.max(4, Math.min(rowH - 6, Math.max(stack.height, stack.reserved) / 40))} rx={2} fill={colors[regionOfStack(stack)] ?? "#2b2a33"} fillOpacity={0.55} />
+            ))}
+          </g>
+        ))}
+      </svg>
+    </nav>
   );
 }

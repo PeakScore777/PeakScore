@@ -164,7 +164,7 @@ test("class integration: every question opens a record, replies close it, blocks
   assert.match(classSource, /event === "continue" \|\| event === "start"\) \{\s*syncQuestionBoard\(questionLedgerRef\.current\.advance\(\)\)/);
   // Retired elements keep their data and are not painted.
   assert.match(classSource, /archived: true/);
-  assert.match(classSource, /if \(!element\.archived\) grouped\.set/);
+  assert.match(classSource, /!element\.archived && \(boardDocRef\.current\.elements\.get\(element\.id\)\?\.state \?\? "visible"\) === "visible"\) grouped\.set/);
   // The alive question is marked, and the board restart clears the ledger.
   assert.match(classSource, /data-omx-question-active/);
   assert.match(classSource, /questionLedgerRef\.current\.reset\(\)/);

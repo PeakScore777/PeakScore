@@ -226,3 +226,17 @@ No hay credenciales de Gemini Live en este entorno. Todas las pruebas de voz (`o
 **Recursos y licencias:** ver `docs/OMEGAX-ILLUSTRATION-PROVENANCE.md` (no se incorporó material de terceros).
 
 **Pendiente:** selector de modalidad, pausa de animaciones al interrumpir, estrategias pedagógicas como comportamiento (andamiaje, recuperación espaciada), validación con voz real (sin credenciales Gemini Live) y recetas de ciencia para química/física.
+
+## 12. El contenido "desaparecía" a la izquierda (causa real y corrección)
+
+**Causa real (reproducida con el motor real, no supuesta).** No se borraba nada del estado. Un encabezado abre una columna nueva; la 4.ª columna caía en la página 1, zona 0, y la cámara (`followStack`/`cameraTargetFor`) deslizaba el lienzo 626 px, de modo que la columna 1 (título, definición, metafase) salía del viewport. Además la acción `erase` del modelo filtraba notas del estado.
+
+**Solución (el zoom automático al 62 % se abandonó).**
+- **Páginas + regiones.** El lienzo sigue siendo una fila de columnas; página N = `zones` columnas. La cámara no se mueve si el bloque ya se ve; si no, salta al inicio de su página (`cameraTargetFor`). En PC lo anterior queda a la izquierda y lo nuevo se desarrolla a la derecha. Cada pila tiene región semántica (`regionOf`: cabecera, previo, ilustración principal, explicación, notas, pregunta) expuesta como `data-omx-region`/`data-omx-page`; `regionBudget` publica el reparto en `data-omx-budget` (diagnóstico, no impone el 40–55 %).
+- **Navegador de páginas + minimapa** (`BoardPager`): anterior/siguiente, "Página X de N", minimapa por regiones con clic para saltar. Solo aparece con 2+ páginas.
+- **`applyBoardOp` integrado en el flujo real** (`lib/ai/omegax-board-ops.ts`): ADD, UPDATE, MOVE, ANNOTATE, ANIMATE, ARCHIVE, REMOVE, NEW_PAGE (+RESET con dueño). `addElement`, `updateElement`, `syncQuestionBoard`, `openStack`, anotaciones, `erase` y reinicio pasan por `dispatchBoard`; un solo sistema. Idempotente por `opId` (eventos repetidos no duplican); REMOVE se niega sobre título, ilustración, boceto, imagen, diagrama, gráfica, tabla y pregunta.
+- **Máquina pedagógica** (`lib/ai/omegax-pedagogy.ts`): diagnóstico → explicación → ejemplo → práctica guiada → recuperación → autoexplicación → ICFES → retroalimentación → repaso; las transiciones dependen de la evidencia (respuesta, confusión, autoexplicación) y de la maestría. Conectada al motor (`advance`/`startConcept`) y enviada al servidor en `teaching` (primero, porque el servidor trunca a 2200).
+- **Metafase rehecha**: cromosomas como dos cromátidas hermanas (cápsulas) alineadas en la placa, cinetocoros, microtúbulos del huso por polo, centrosomas con dos centriolos, SVG reutilizable y animable. En columna estrecha se prefiere leyenda numerada (dibujo más grande) cuando el rótulo lateral exigiría escala < 1,1.
+- **Banco de pruebas**: `/dev/omegax-board` ejecuta el `OmegaXStuddyClass` real contra un tutor guionado (no prueba voz Gemini Live).
+
+**Fallos previos a esta ronda (demostrado en worktree de `1ae7dedf0`).** `npm run test:orby`: 1 fallo ("Orby resuelve su sesión en cliente…"); `omegax-studdy-parity`: "Caveat on the board" (la fuente se quitó en `50920063b`). Ambos fallan en la base.

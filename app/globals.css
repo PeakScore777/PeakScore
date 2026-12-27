@@ -15805,3 +15805,10 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 
 /* The student is talking or typing (or the class is paused): the drawing freezes in place. */
 .omx-sci-wrap[data-paused="true"] svg * { animation-play-state: paused !important; }
+
+/* Page indicator + overview map of the OmegaX board. */
+.omx-pager { position: absolute; left: 14px; bottom: 112px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 253, 248, 0.94); border: 1px solid #e4dfd2; box-shadow: 0 2px 10px rgba(43, 42, 51, 0.12); font: 600 14px/1 system-ui, sans-serif; color: #2b2a33; }
+.omx-pager-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #cfc9b8; background: #fff; font-size: 20px; line-height: 1; }
+.omx-pager-btn:disabled { opacity: 0.35; }
+.omx-pager-label { min-width: 104px; text-align: center; }
+.omx-minimap { display: block; }

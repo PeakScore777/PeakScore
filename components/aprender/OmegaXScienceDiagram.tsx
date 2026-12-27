@@ -34,6 +34,8 @@ const STYLE: Record<SciRole, { stroke: string; fill: string; width: number }> = 
   centrosome: { stroke: P.ink, fill: "none", width: 4.2 },
   plate: { stroke: P.explain.stroke, fill: "none", width: 2.6 },
   wall: { stroke: P.neutral.stroke, fill: "none", width: 5 },
+  chromatid: { stroke: P.concept.stroke, fill: P.concept.fill, width: 2.2 },
+  centriole: { stroke: P.ink, fill: I.lysosome.fill, width: 1.8 },
   mitochondria: { stroke: I.mitochondria.stroke, fill: I.mitochondria.fill, width: 2 },
   er: { stroke: I.er.stroke, fill: "none", width: 3 },
   golgi: { stroke: I.golgi.stroke, fill: "none", width: 5 },

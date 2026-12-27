@@ -31,6 +31,8 @@ const FRAMES = [
   { name: "mobile", width: 343, maxHeight: 608 },
   { name: "narrow", width: 300, maxHeight: 600 },
 ];
+// A stage drawn across two columns (3-zone screens): wide enough to write the labels beside it.
+const WIDE = { name: "two columns", width: 1196, maxHeight: 600 };
 const markup = (request, props = {}) => renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "t", request, width: 570, still: true, ...props }));
 const REQUESTS = [{ kind: "mitosis-overview" }, ...sci.MITOSIS_STAGES.map((stage) => ({ kind: "mitosis", stage })), { kind: "mitosis", stage: "citocinesis", variant: "vegetal" }];
 const sceneAt = (request, frame = FRAMES[0]) => sci.buildScienceScene(request, frame);
@@ -40,8 +42,9 @@ test("every mitosis scene passes the validator at every viewport (no overlap, no
 });
 
 test("composition is adaptive: wide columns write labels beside the drawing, narrow ones number them, and text is never below 15 px", () => {
-  assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]).mode, "inline");
-  for (const frame of FRAMES.slice(2)) assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, frame).mode, "legend", frame.name);
+  assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, WIDE).mode, "inline");
+  // A single column prefers the BIGGER drawing with a numbered legend over a tiny drawing with side labels.
+  for (const frame of FRAMES) assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, frame).mode, "legend", frame.name);
   assert.ok(sci.LABEL_FONT >= 15);
   // The drawing is never shrunk to fit labels: it uses at least 60% of the width it was given.
   for (const frame of FRAMES) {
@@ -153,10 +156,11 @@ test("biology: each stage shows the structures that define it, and only those", 
   assert.ok(has("citocinesis", "membrana") && has("citocinesis", "surco") && !has("citocinesis", "placa-celular"));
   const plant = sceneAt({ kind: "mitosis", stage: "citocinesis", variant: "vegetal" }).shapes;
   assert.ok(plant.some((s) => s.part === "placa-celular") && plant.some((s) => s.part === "pared") && !plant.some((s) => s.part === "surco"));
-  // metaphase: every chromosome centred on one vertical axis (the plate)
+  // metaphase: every centromere sits inside the thin equatorial band (the plate seen edge-on), alternating in depth
   const xs = sceneAt({ kind: "mitosis", stage: "metafase" }).shapes.filter((s) => s.part === "cromosomas").map((s) => s.pose.x);
-  assert.equal(new Set(xs).size, 1);
-  assert.equal(xs.length, 6);
+  assert.ok(xs.every((x) => Math.abs(x) <= 12), "inside the plate band");
+  assert.equal(xs.length, 12, "six chromosomes = twelve sister chromatids");
+  assert.equal(new Set(xs).size, 2, "two depths, nothing piled on one line");
   assert.ok(/interfase/i.test(sceneAt({ kind: "mitosis-overview" }).captions.map((c) => c.text).join(" ")));
 });
 
@@ -179,7 +183,7 @@ test("pointers land on the structure they name, and kinetochores sit on their ch
   }
   // spindle fibres end exactly at kinetochores' side of the plate
   const fibres = meta.shapes.filter((s) => s.id.startsWith("huso-m-"));
-  assert.equal(fibres.length, 12);
+  assert.equal(fibres.length, 24, "two microtubules per pole per chromosome");
 });
 
 test("animation has a purpose: only structures that really move declare where they come from", () => {
@@ -225,8 +229,8 @@ test("progressive drawing: a higher step only adds parts; nothing already drawn 
 });
 
 test("legibility: label text is 15 px or more and every label has a leader line and a dot (inline) or a number and a legend (narrow)", () => {
-  const inline = markup({ kind: "mitosis", stage: "metafase" }, { width: 599, maxHeight: 553 });
-  const scene = sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]);
+  const inline = markup({ kind: "mitosis", stage: "metafase" }, { width: WIDE.width, maxHeight: WIDE.maxHeight });
+  const scene = sceneAt({ kind: "mitosis", stage: "metafase" }, WIDE);
   assert.equal((inline.match(/class="omx-sci-label/g) ?? []).length, scene.labels.length);
   assert.match(inline, new RegExp('font-size="' + sci.LABEL_FONT + '"'));
   const narrow = markup({ kind: "mitosis", stage: "metafase" }, { width: 343, maxHeight: 608 });
@@ -235,7 +239,7 @@ test("legibility: label text is 15 px or more and every label has a leader line 
 });
 
 test("palette: only ink, neutrals and the three emphasis colours; no gradients; pointing adds ONE attention colour", () => {
-  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#fff", "#ffffff", "none"].map((c) => c.toLowerCase()));
+  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#e8cbe0", "#fff", "#ffffff", "none"].map((c) => c.toLowerCase()));
   for (const request of REQUESTS) {
     const svg = markup(request, { pointed: "membrana" });
     assert.equal(/gradient/i.test(svg), false);
@@ -249,7 +253,7 @@ test("palette: only ink, neutrals and the three emphasis colours; no gradients; 
 test("colour is a function of the structure: chromatids always gold tubes, the spindle always teal, in every stage", () => {
   for (const stage of ["profase", "metafase", "anafase"]) {
     const svg = markup({ kind: "mitosis", stage });
-    assert.match(svg, /omx-sci-dna[^>]*>(?:<g[^>]*>)?<path[^>]*stroke="#7d786c"|omx-sci-dna/);
+    assert.match(svg, /omx-sci-(?:dna|chromatid)/);
     assert.ok(svg.includes('stroke="#b7791f"') || svg.includes('fill="#fbe9b7"') || svg.includes('stroke="#fbe9b7"'), stage);
     assert.match(svg, /omx-sci-spindle[^>]*>(?:<g[^>]*>)?<path[^>]*stroke="#2a8f8f"/);
   }

@@ -247,3 +247,42 @@ export function drawingHeight(stack: BoardStack, usableHeight: number): number {
   const cap = Math.round(usableHeight * 0.72);
   return stack.closed && !stack.question && stack.reserved > 0 ? Math.min(cap, Math.max(160, stack.reserved - 36)) : cap;
 }
+
+export type BoardRegionName = "header" | "kept" | "main" | "explain" | "notes" | "question";
+
+/**
+ * Which semantic region an element belongs to. The layout engine, not the
+ * model, decides where it goes from this: illustrations are the MAIN region,
+ * the spoken-idea notes EXPLAIN it, short marks are NOTES, one question is the
+ * ACTIVE question, the title is the HEADER, and whatever sits on an earlier
+ * page is KEPT context.
+ */
+export function regionOf(item: { kind: string; style?: string; group?: string }, stackPage: number, currentPage: number): BoardRegionName {
+  if (item.kind === "title") return "header";
+  if (item.group || item.style === "question") return "question";
+  if (stackPage < currentPage) return "kept";
+  if (["science", "sketch", "image", "plot", "incline", "diagram", "table"].includes(item.kind)) return "main";
+  if (item.style === "warn" || item.style === "trick" || item.style === "quote") return "notes";
+  return "explain";
+}
+
+/** Share of the page area each region takes (design budget check, in 0–1). */
+export function regionBudget(stacks: readonly BoardStack[], regionOfStack: (stack: BoardStack) => BoardRegionName, geometry: { zones: number; pageHeight: number; columnWidth: number; columnGap: number }, page: number): Record<BoardRegionName, number> & { free: number } {
+  const total = geometry.zones * geometry.columnWidth * geometry.pageHeight;
+  const share: Record<BoardRegionName, number> = { header: 0, kept: 0, main: 0, explain: 0, notes: 0, question: 0 };
+  for (const stack of stacks) {
+    if (stack.page !== page) continue;
+    const width = stack.span === 2 ? geometry.columnWidth * 2 + geometry.columnGap : geometry.columnWidth;
+    share[regionOfStack(stack)] += (width * Math.max(stack.height, stack.reserved)) / total;
+  }
+  const used = Object.values(share).reduce((a, b) => a + b, 0);
+  return { ...share, free: Math.max(0, 1 - used) };
+}
+
+/** First column of a page (pages are `zones` columns wide). */
+export const pageFirstColumn = (page: number, zones: number) => page * zones;
+
+/** Page a scroll position shows (the page whose first column is nearest the left edge). */
+export function pageAtScroll(scrollLeft: number, pitch: number, zones: number): number {
+  return Math.max(0, Math.round(scrollLeft / Math.max(1, pitch * zones)));
+}

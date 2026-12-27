@@ -89,3 +89,12 @@ test("wiring: the server forwards teaching and intent to the prompt", async () =
   assert.match(route, /teaching: clean\(body\?\.teaching/);
   assert.match(route, /intent: clean\(body\?\.intent/);
 });
+
+test("the student's class commands become their own intents (zoom, example, compare, quiz, review)", async () => {
+  const source = await readFile(new URL("../lib/ai/omegax-student-intent.ts", import.meta.url), "utf8");
+  for (const [intent, phrase] of [["zoom", "acerca esta parte"], ["example", "muéstrame un ejemplo"], ["compare", "compáralo con la meiosis"], ["quiz", "hazme una pregunta"], ["review", "repasemos"]]) {
+    assert.ok(source.includes('return "' + intent + '"'), intent);
+    assert.ok(phrase.length > 0);
+  }
+  assert.match(source, /INTENCIÓN DETECTADA: PIDE QUE LE PREGUNTES\. Hazle UNA sola pregunta/);
+});

@@ -5,7 +5,7 @@ import {
   LABEL_FONT, MARKER_RADIUS, TITLE_FONT, buildScienceScene, compactLegend, placeLabels, shapePxBox,
   type ScienceRequest, type SciPose, type SciRole, type SciScene, type SciShape,
 } from "@/lib/ai/omegax-science-diagrams";
-import { OMEGAX_PALETTE } from "@/lib/ai/omegax-palette";
+import { OMEGAX_ILLUSTRATION as I, OMEGAX_PALETTE } from "@/lib/ai/omegax-palette";
 
 /**
  * Renders a scientific scene (lib/ai/omegax-science-diagrams.ts) at the width
@@ -34,6 +34,14 @@ const STYLE: Record<SciRole, { stroke: string; fill: string; width: number }> = 
   centrosome: { stroke: P.ink, fill: "none", width: 4.2 },
   plate: { stroke: P.explain.stroke, fill: "none", width: 2.6 },
   wall: { stroke: P.neutral.stroke, fill: "none", width: 5 },
+  mitochondria: { stroke: I.mitochondria.stroke, fill: I.mitochondria.fill, width: 2 },
+  er: { stroke: I.er.stroke, fill: "none", width: 3 },
+  golgi: { stroke: I.golgi.stroke, fill: "none", width: 5 },
+  lysosome: { stroke: I.lysosome.stroke, fill: I.lysosome.fill, width: 2 },
+  vacuole: { stroke: I.vacuole.stroke, fill: I.vacuole.fill, width: 2.6 },
+  chloroplast: { stroke: I.chloroplast.stroke, fill: I.chloroplast.fill, width: 2 },
+  ribosome: { stroke: I.ribosome, fill: I.ribosome, width: 0 },
+  gloss: { stroke: "none", fill: I.gloss, width: 0 },
 };
 /** A chromatid is a hollow tube: a wide gold stroke with a light one inside. */
 const TUBE = { outer: 8.2, inner: 3.4, core: P.concept.fill };
@@ -62,9 +70,10 @@ function Shape({ item, scale, pointed, dim, still }: { item: SciShape; scale: nu
   const style = STYLE[item.role];
   const base = item.width ?? style.width;
   const hot = pointed ? P.attention.stroke : style.stroke;
+  const bare = base === 0 || style.stroke === "none";
   const common = {
-    stroke: hot,
-    strokeWidth: Math.max(pointed ? base + 1 : base, MIN_PX / scale),
+    stroke: bare ? "none" : hot,
+    strokeWidth: bare ? 0 : Math.max(pointed ? base + 1 : base, MIN_PX / scale),
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     strokeDasharray: item.dashed ? "7 6" : undefined,
@@ -72,9 +81,11 @@ function Shape({ item, scale, pointed, dim, still }: { item: SciShape; scale: nu
   };
   let body;
   if (item.kind === "ellipse") {
-    body = item.role === "kinetochore"
-      ? <ellipse cx={item.cx} cy={item.cy} rx={item.rx} ry={item.ry} fill={pointed ? P.attention.stroke : P.ink} />
-      : <ellipse cx={item.cx} cy={item.cy} rx={item.rx} ry={item.ry} {...common} />;
+    body = item.role === "kinetochore" || item.role === "ribosome"
+      ? <ellipse cx={item.cx} cy={item.cy} rx={item.rx} ry={item.ry} fill={pointed ? P.attention.stroke : style.fill} />
+      : item.role === "gloss"
+        ? <ellipse cx={item.cx} cy={item.cy} rx={item.rx} ry={item.ry} fill={I.gloss} fillOpacity={0.55} />
+        : <ellipse cx={item.cx} cy={item.cy} rx={item.rx} ry={item.ry} {...common} />;
   } else if (item.kind === "line") {
     body = <line x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} {...common} pathLength={item.draw ? 1 : undefined} className={item.draw && !still ? "omx-sci-draw" : undefined} />;
   } else if (item.tube) {
@@ -116,12 +127,14 @@ const readReducedMotion = () => typeof window !== "undefined" && Boolean(window.
 
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, width: fixedWidth, still }: {
+export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, width: fixedWidth, still, paused }: {
   id: string; request: ScienceRequest; pointed?: string; zoom?: string; maxHeight?: number;
   /** Overrides the measured width (server render, tests). */
   width?: number;
   /** No animation (reduced motion, tests that look at a final frame). */
   still?: boolean;
+  /** The student is talking, typing or the class is paused: every animation freezes where it is. */
+  paused?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(0);
@@ -143,10 +156,16 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
   const focused = Boolean(pointed);
   const isPointed = (part: string) => Boolean(pointed) && (part === pointed || part.startsWith(pointed + "-"));
   const noMotion = Boolean(still) || reduced;
+  // SMIL (the morph between stages) does not obey CSS animation-play-state: freeze its clock too.
+  useEffect(() => {
+    const svg = box.current?.querySelector("svg");
+    if (!svg) return;
+    if (paused) svg.pauseAnimations?.(); else svg.unpauseAnimations?.();
+  }, [paused, scene]);
   const viewBox = sceneViewBox(scene, zoom);
 
   return (
-    <div ref={box} className={"omx-sci-wrap is-" + scene.mode} data-science={id}>
+    <div ref={box} className={"omx-sci-wrap is-" + scene.mode} data-science={id} data-paused={paused ? "true" : undefined}>
       <svg viewBox={viewBox} width={scene.w} height={scene.h} className="omx-sci" role="img" aria-label={scene.title} style={{ maxWidth: "100%", height: "auto" }}>
         <text x={scene.w / 2} y={TITLE_FONT + 4} textAnchor="middle" fontSize={TITLE_FONT} fontWeight={700} fill={P.concept.stroke} className="omx-sci-title">{scene.title}</text>
         {scene.cells.map((cell, index) => (

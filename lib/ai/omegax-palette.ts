@@ -19,3 +19,22 @@ export const OMEGAX_PALETTE = {
 
 export type OmegaXEmphasis = "concept" | "explain" | "attention";
 export const OMEGAX_EMPHASIS: readonly OmegaXEmphasis[] = ["concept", "explain", "attention"];
+
+/**
+ * ILLUSTRATION palette: the organelles of a drawing need different colours
+ * because they are different structures, but they share one identity (soft
+ * pastel fills, a darker line of the same hue). It is deliberately separate
+ * from the typographic palette above: writing stays dark ink.
+ */
+export const OMEGAX_ILLUSTRATION = {
+  cytoplasm: { stroke: "#7d786c", fill: "#fbf6ea" },
+  nucleus: { stroke: "#6b8499", fill: "#dfe8f1" },
+  mitochondria: { stroke: "#c0674b", fill: "#f6c9b8" },
+  er: { stroke: "#5f9a7e", fill: "#cfe3d8" },
+  golgi: { stroke: "#b08d2c", fill: "#f3e2a9" },
+  lysosome: { stroke: "#9a5c86", fill: "#e8cbe0" },
+  vacuole: { stroke: "#2a8f8f", fill: "#d6efee" },
+  chloroplast: { stroke: "#6a9a3a", fill: "#cfe6b8" },
+  ribosome: "#8a6f5a",
+  gloss: "#ffffff",
+} as const;

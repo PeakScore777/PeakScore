@@ -210,3 +210,19 @@ No hay credenciales de Gemini Live en este entorno. Todas las pruebas de voz (`o
 - **Preguntas**: el prompt exige alternar tipos (predicción, identificación, comparación, causa-consecuencia, aplicación, razonamiento) y opciones defendibles (errores de segregación).
 - **Composición**: una etapa de mitosis ocupa dos columnas en pantallas de 3+ zonas (escala máxima 1,9); la altura reservada la calcula el compositor; los párrafos usan una fuente de lectura clara y los títulos/marcas conservan la letra manuscrita.
 - **Voz**: sin credenciales de Gemini Live no se ejecutó ninguna clase real. Sigue **pendiente** validar con audio real: repeticiones de frases, segmentos duplicados, cancelación por interrupción, sincronía subtítulo-voz y paso de parcial a definitivo. Las pruebas existentes son simuladas.
+
+
+## 11. Reconstrucción visual y pedagógica (ronda "PROYECTO OMEGAX")
+
+**Causas técnicas del exceso de texto y de color (auditoría de solo lectura):**
+1. El prompt (`lib/ai/omegax-stream-protocol.ts`) pedía "TEORÍA PARA ESTUDIAR… la pizarra debe poder leerse sola… oraciones de 8 a 28 palabras": el pizarrón repetía la voz. Ahora pide 6–18 palabras, una o dos notas por segmento, y el sanitizador (`lib/ai/omegax-board-density.ts`, `condenseBoardNote`) recorta a la primera oración completa las notas >22 palabras (nunca toca fórmulas, números con unidades ni preguntas Saber 11).
+2. La mezcla de colores venía de la línea "VARÍA el estilo y el color…" más el CSS que pintaba párrafos enteros de oro/verde azulado. Ahora toda la escritura es tinta oscura; solo `heading` (marca dorada), `key` (negrita con marca dorada) y `warn` (coral) se distinguen; énfasis inline con `[naranja:palabra]`. Se aplica en el CSS (`app/globals.css`, bloque "ink-first") y en el sanitizador, no solo en el prompt.
+3. Pocos dibujos y genéricos: `sketch` es geometría descrita por el modelo (lienzo 100×75), `image` depende de FLUX gratuito con cupo, y el banco `orby-visual-bank.ts` tiene 25 visuales. Solo la mitosis tenía motor detallado.
+
+**Arquitectura visual nueva:** el motor de ciencia ahora tiene una receta `cell` (célula animal/vegetal grande, 6 pasos: límite celular, núcleo con doble envoltura, poros, nucléolo y cromatina, mitocondrias con crestas, retículo rugoso con ribosomas, Golgi, y lisosomas/centrosoma o vacuola/cloroplastos), con la misma composición en píxeles, validador (`part-overlap` nuevo: orgánulos sin solaparse) y etiquetas con línea guía. La paleta de **ilustración** (`OMEGAX_ILLUSTRATION`) es independiente de la tipográfica: los dibujos son pasteles multicolor, la escritura es tinta. Brillos con elipses planas (sin degradados SVG).
+
+**Animación:** el renderizador ya anima por CSS/SMIL (entrada, crecimiento, morfismo) y respeta movimiento reducido; no se instaló Motion ni Rive (Rive exige `.riv` autorados y no está instalado; el repo solo lo menciona en `app/dev/streak-lab`). Decisión: mantener CSS/SMIL.
+
+**Recursos y licencias:** ver `docs/OMEGAX-ILLUSTRATION-PROVENANCE.md` (no se incorporó material de terceros).
+
+**Pendiente:** selector de modalidad, pausa de animaciones al interrumpir, estrategias pedagógicas como comportamiento (andamiaje, recuperación espaciada), validación con voz real (sin credenciales Gemini Live) y recetas de ciencia para química/física.

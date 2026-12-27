@@ -15786,3 +15786,22 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
   line-height: 1.42;
   letter-spacing: 0.003em;
 }
+
+/* ── Ink first: writing is dark ink; colour is a mark, not a paragraph style ──
+   Titles and key notes get a gold highlighter strip behind the dark ink; only
+   warnings stay coral. Words that matter are coloured inline ([naranja:…]). */
+.omx-board .omx-style-heading .omx-write,
+.omx-board .omx-style-key .omx-write,
+.omx-board .omx-style-blue .omx-write,
+.omx-board .omx-style-green .omx-write,
+.omx-board .omx-style-trick .omx-write { color: var(--omx-ink); }
+.omx-board .omx-style-heading .omx-write,
+.omx-board .omx-style-key .omx-write {
+  background-image: linear-gradient(transparent 62%, rgba(251, 233, 183, 0.95) 62%, rgba(251, 233, 183, 0.95) 92%, transparent 92%);
+  background-repeat: no-repeat; background-size: 100% 100%;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.omx-board .omx-style-trick .omx-write { font-weight: 600; }
+
+/* The student is talking or typing (or the class is paused): the drawing freezes in place. */
+.omx-sci-wrap[data-paused="true"] svg * { animation-play-state: paused !important; }

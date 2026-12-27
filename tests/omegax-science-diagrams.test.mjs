@@ -20,7 +20,9 @@ const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "
 const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette });
 const protoSource = (await text("../lib/ai/omegax-stream-protocol.ts")).replace(/^import \{ type [^\n]*\n/gm, "");
 const guard = run(compile(await text("../lib/ai/omegax-text-guard.ts")));
-const proto = run(compile(protoSource), { "@/lib/ai/omegax-text-guard": guard });
+const density = run(compile(await text("../lib/ai/omegax-board-density.ts")));
+const modality = run(compile(await text("../lib/ai/omegax-modality.ts")));
+const proto = run(compile(protoSource), { "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
 
 const FRAMES = [
   { name: "1918x1030", width: 570, maxHeight: 742 },
@@ -293,4 +295,58 @@ test("protocol and engine agree on the allowed stages and kinds", () => {
 test("extensible: a new recipe only needs to be added to the registry", async () => {
   const source = await text("../lib/ai/omegax-science-diagrams.ts");
   assert.match(source, /const RECIPES: Record<ScienceKind/);
+});
+
+const CELLS = [{ kind: "cell", variant: "animal" }, { kind: "cell", variant: "vegetal" }];
+
+test("cell: animal and plant drawings validate at every viewport width and fill the frame", () => {
+  for (const request of CELLS) {
+    for (const [width, maxHeight] of [[1000, 760], [640, 560], [480, 700], [390, 760], [360, 900]]) {
+      const scene = sci.buildScienceScene(request, { width, maxHeight });
+      assert.deepEqual(sci.validateScene(scene), [], request.variant + " " + width);
+      assert.ok(scene.h + scene.legendHeight <= maxHeight + 2, request.variant + " height " + width);
+      assert.ok(scene.cells[0].s >= 0.5, "scale " + width);
+    }
+  }
+});
+
+test("cell: every organelle is a named part with its own label; plant-only and animal-only structures do not mix", () => {
+  const parts = (variant) => new Set(sci.buildScienceScene({ kind: "cell", variant }, { width: 900, maxHeight: 700 }).shapes.map((item) => item.part));
+  const animal = parts("animal");
+  const plant = parts("vegetal");
+  for (const part of ["nucleo", "nucleolo", "cromatina", "mitocondrias", "reticulo", "ribosomas", "golgi", "membrana"]) { assert.ok(animal.has(part), "animal " + part); assert.ok(plant.has(part), "plant " + part); }
+  for (const part of ["pared", "vacuola", "cloroplastos"]) { assert.ok(plant.has(part), part); assert.equal(animal.has(part), false, "animal has " + part); }
+  for (const part of ["lisosomas", "centrosoma"]) { assert.ok(animal.has(part), part); assert.equal(plant.has(part), false, "plant has " + part); }
+});
+
+test("cell: it is built up in steps (boundary, nucleus, energy, proteins, packaging, specific organelles) and labels follow their step", () => {
+  const scene = sci.buildScienceScene({ kind: "cell", variant: "animal" }, { width: 900, maxHeight: 700 });
+  assert.equal(scene.steps, 6);
+  const stepOf = (part) => Math.min(...scene.shapes.filter((item) => item.part === part).map((item) => item.step));
+  assert.deepEqual(["membrana", "nucleo", "mitocondrias", "reticulo", "golgi", "lisosomas"].map(stepOf), [1, 2, 3, 4, 5, 6]);
+  for (const label of scene.labels) assert.equal(label.step, stepOf(label.part), label.part);
+});
+
+test("cell: illustration colours come only from the separate illustration palette, writing stays ink", async () => {
+  const palette = await text("../lib/ai/omegax-palette.ts");
+  assert.match(palette, /export const OMEGAX_ILLUSTRATION/);
+  const illustration = palette.slice(palette.indexOf("OMEGAX_ILLUSTRATION"));
+  const allowed = new Set([...(illustration.match(/#[0-9a-fA-F]{6}/g) ?? []), "#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#fff", "#ffffff", "#2b2a33"].map((c) => c.toLowerCase()));
+  for (const request of CELLS) {
+    const svg = markup(request, {});
+    assert.equal(/gradient/i.test(svg), false);
+    for (const color of svg.match(/(?:stroke|fill)="(#[0-9a-fA-F]{3,6})"/g) ?? []) assert.ok(allowed.has(color.split('"')[1].toLowerCase()), color);
+    const organelleInk = (illustration.match(/#[0-9a-fA-F]{6}/g) ?? []).map((c) => c.toLowerCase());
+    for (const tag of svg.match(/<text[^>]*>/g) ?? []) assert.equal(organelleInk.some((c) => tag.toLowerCase().includes('fill="' + c)), false, "text never uses an illustration colour: " + tag);
+  }
+});
+
+test("animations freeze while the student talks or types: prop, CSS and the SMIL clock", async () => {
+  const renderer = await text("../components/aprender/OmegaXScienceDiagram.tsx");
+  const engine = await text("../components/aprender/OmegaXStuddyClass.tsx");
+  const css = await text("../app/globals.css");
+  assert.match(renderer, /paused\?: boolean/);
+  assert.match(renderer, /pauseAnimations/);
+  assert.match(css, /\.omx-sci-wrap\[data-paused="true"\] svg \* \{ animation-play-state: paused/);
+  assert.ok(engine.includes("frozen={paused || micOn || typing}") && engine.includes("paused={frozen}"));
 });

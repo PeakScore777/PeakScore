@@ -952,7 +952,7 @@ export default function OmegaXStuddyClass({
         // A single stage of a science diagram on a screen with three or more
         // zones takes two of them: its detail (kinetochores, microtubules,
         // membranes) needs the room, and the labels go beside it.
-        const scienceWide = element.kind === "science" && element.science?.request.kind === "mitosis" && geometry.zones >= 3;
+        const scienceWide = element.kind === "science" && (element.science?.request.kind === "mitosis" || element.science?.request.kind === "cell") && geometry.zones >= 3;
         const stack = openStack({ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true });
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
@@ -2536,7 +2536,7 @@ export default function OmegaXStuddyClass({
               >
                 {items.map((element) => (
                   <BoardItem key={element.id} element={element} activeQuestion={activeQuestionIds.includes(element.id)} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
-                    maxDrawingHeight={drawingHeight(stack, usableHeight)} />
+                    maxDrawingHeight={drawingHeight(stack, usableHeight)} frozen={paused || micOn || typing} />
                 ))}
               </div>
             );
@@ -2844,7 +2844,7 @@ function renderMarked(text: string, perChar: number, startDelay: number, bornAt 
 /** Styles whose lines may open with a bold label ("Dato clave: …"). */
 const LABEL_STYLES = new Set<OmegaXWriteStyle>(["text", "blue", "green", "list", "question", "warn", "trick"]);
 
-function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, onRetryImage }: { element: BoardElement; activeQuestion?: boolean; wideWidth?: number; maxDrawingHeight?: number; onRetryImage?: (id: string) => void }) {
+function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, frozen, onRetryImage }: { element: BoardElement; activeQuestion?: boolean; wideWidth?: number; maxDrawingHeight?: number; frozen?: boolean; onRetryImage?: (id: string) => void }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -2914,7 +2914,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, onRet
   if (element.kind === "science" && element.science) {
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-science-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXScienceDiagram id={element.id} request={element.science.request} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} />
+        <OmegaXScienceDiagram id={element.id} request={element.science.request} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} paused={frozen} />
       </div>
     );
   }

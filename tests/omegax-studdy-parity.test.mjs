@@ -127,5 +127,5 @@ test("the camera follows every note and the board uses its width: no button, no 
   assert.doesNotMatch(css, /\.omx-new-content \{/);
   // Drawings stay in one column; only a single mitosis stage on a 3+ zone screen takes two.
   assert.match(engine, /preferWide: scienceWide, closed: true/);
-  assert.match(engine, /const scienceWide = element\.kind === "science" && element\.science\?\.request\.kind === "mitosis" && geometry\.zones >= 3;/);
+  assert.ok(engine.includes('const scienceWide = element.kind === "science" && (element.science?.request.kind === "mitosis" || element.science?.request.kind === "cell") && geometry.zones >= 3;'));
 });

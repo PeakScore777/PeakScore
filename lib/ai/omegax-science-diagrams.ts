@@ -23,7 +23,8 @@
  */
 import { OMEGAX_PALETTE } from "./omegax-palette";
 
-export type SciRole = "membrane" | "cytoplasm" | "nucleus" | "envelope" | "nucleolus" | "dna" | "kinetochore" | "spindle" | "centrosome" | "plate" | "wall";
+export type SciRole = "membrane" | "cytoplasm" | "nucleus" | "envelope" | "nucleolus" | "dna" | "kinetochore" | "spindle" | "centrosome" | "plate" | "wall"
+  | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
 /** Position of a shape whose geometry is drawn around its own origin; sx/sy squash and stretch it (condensation). */
 export type SciPose = { x: number; y: number; rot?: number; sx?: number; sy?: number };
 type SciBase = {
@@ -79,7 +80,7 @@ export const OVERVIEW_GROUPS = [
   { title: "Citocinesis: citoplasma", stages: ["citocinesis"] },
 ] as const;
 export type MitosisStage = typeof MITOSIS_STAGES[number];
-export const SCIENCE_KINDS = ["mitosis", "mitosis-overview"] as const;
+export const SCIENCE_KINDS = ["mitosis", "mitosis-overview", "cell"] as const;
 export type ScienceKind = typeof SCIENCE_KINDS[number];
 
 /** Absolute text sizes in px: never scaled with the drawing. */
@@ -493,11 +494,15 @@ function legendHeightFor(labels: readonly SciLabel[], width: number): number {
  * and inline keeps the tie because labels next to the structure read faster.
  */
 export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" = "animal", frame: SciFrame = { width: 640 }): SciScene {
-  const build = mitosisStage(stage, variant);
-  const box = stageBox(build);
-  const maxHeight = frame.maxHeight ?? Infinity;
   // The same scale for every stage: the cell does not jump in size when the stage changes.
   const universe = unionBox(MITOSIS_STAGES.map((id) => stageBox(mitosisStage(id, variant))));
+  return composeStage(mitosisStage(stage, variant), universe, STAGE_TITLE[stage], frame);
+}
+
+/** One build placed in a frame as large as the frame allows (`universe`: the box every state of this diagram fits in). */
+function composeStage(build: Build, universe: [number, number, number, number], title: string, frame: SciFrame): SciScene {
+  const box = stageBox(build);
+  const maxHeight = frame.maxHeight ?? Infinity;
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
   const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, 1.9);
@@ -511,7 +516,7 @@ export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" 
   const oy = f(TITLE_H + PAD + slotH / 2 - ((box[1] + box[3]) / 2) * s);
   const h = Math.ceil(TITLE_H + PAD * 2 + slotH);
   const steps = Math.max(...build.shapes.map((item) => item.step), ...build.labels.map((label) => label.step));
-  return { w: Math.round(frame.width), h, title: STAGE_TITLE[stage], mode: pick.mode, cells: [{ ox, oy, s }], shapes: build.shapes, labels: build.labels, captions: [], steps, legendHeight: pick.legend };
+  return { w: Math.round(frame.width), h, title, mode: pick.mode, cells: [{ ox, oy, s }], shapes: build.shapes, labels: build.labels, captions: [], steps, legendHeight: pick.legend };
 }
 
 /**
@@ -567,10 +572,103 @@ export function mitosisOverviewScene(frame: SciFrame = { width: 640 }): SciScene
   return { w: Math.round(frame.width), h, title: "El ciclo celular", mode: "inline", cells, shapes, labels: [], captions, groups, steps: Math.max(...shapes.map((item) => item.step)), legendHeight: 0 };
 }
 
+
+// ── The cell: a large, detailed organelle-level illustration ────────────────
+/** A mitochondrion around its own origin: outer membrane and the folds of the inner one (cristae). */
+const mitochondrionCristae = (): Geo => ({ d: "M -15 -7 Q -12 0 -15 6 M -7 8 Q -4 1 -7 -6 M 1 -8 Q 4 0 1 7 M 9 7 Q 12 0 9 -6", box: [-17, -10, 12, 10] });
+/** Rough endoplasmic reticulum: folded flat sacs (a wavy band) next to the nucleus. */
+function reticulum(width: number, rows: number): Geo {
+  const lines: string[] = [];
+  for (let r = 0; r < rows; r += 1) {
+    const y = r * 11;
+    lines.push(`M ${f(-width / 2)} ${y} C ${f(-width / 4)} ${y - 7} ${f(-width / 8)} ${y + 7} 0 ${y} S ${f(width / 3)} ${y - 7} ${f(width / 2)} ${y}`);
+  }
+  return { d: lines.join(" "), box: [-width / 2 - 3, -12, width / 2 + 3, rows * 11 + 8] };
+}
+/** Golgi apparatus: curved flat cisternae stacked. */
+function golgiStack(): Geo {
+  const bands = [0, 1, 2, 3].map((k) => `M ${-24 + k * 2} ${k * 9} Q 0 ${k * 9 - 12} ${24 - k * 2} ${k * 9}`);
+  return { d: bands.join(" "), box: [-27, -14, 27, 33] };
+}
+/** A chloroplast's grana: three short stacks of coins. */
+const grana = (): Geo => ({ d: "M -12 -4 H -6 M -12 0 H -6 M -12 4 H -6 M -3 -4 H 3 M -3 0 H 3 M -3 4 H 3 M 6 -4 H 12 M 6 0 H 12 M 6 4 H 12", box: [-14, -7, 14, 7] });
+
+
+/** Animal and plant cell; every structure has its own id and enters at its own step. */
+export function cellStage(variant: "animal" | "vegetal"): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = (part: string, text: string, long: string | undefined, anchor: [number, number], side: "left" | "right", step: number) => labels.push({ part, text, ...(long ? { long } : {}), anchor, side, step });
+  const plant = variant === "vegetal";
+  // 1 — boundary
+  if (plant) {
+    add(S.path("pared", "pared", "wall", 1, { d: "M -150 -100 Q -150 -112 -138 -112 H 138 Q 150 -112 150 -100 V 100 Q 150 112 138 112 H -138 Q -150 112 -150 100 Z", box: [-152, -114, 152, 114] }, { closed: true, width: 7 }));
+    add(S.path("membrana", "membrana", "membrane", 1, { d: "M -141 -92 Q -141 -103 -130 -103 H 130 Q 141 -103 141 -92 V 92 Q 141 103 130 103 H -130 Q -141 103 -141 92 Z", box: [-143, -105, 143, 105] }, { closed: true, width: 2.4 }));
+  } else {
+    add(S.ellipse("membrana", "membrana", "membrane", 1, 0, 0, 160, 118, { width: 3.6 }));
+  }
+  add(S.ellipse("citoplasma", "citoplasma", "cytoplasm", 1, 0, 0, plant ? 138 : 154, plant ? 100 : 112, { width: 0 }));
+  add(S.ellipse("brillo-celula", "citoplasma", "gloss", 1, plant ? -60 : -70, plant ? -84 : -86, 52, 9, { pose: { x: 0, y: 0, rot: -10 } }));
+  // 2 — nucleus with double envelope, pores, nucleolus and chromatin
+  const nx = plant ? 62 : 30;
+  const ny = plant ? -34 : -8;
+  add(S.ellipse("nucleo-ext", "nucleo", "nucleus", 2, nx, ny, 52, 48, { width: 2.8 }), S.ellipse("nucleo-int", "nucleo", "envelope", 2, nx, ny, 46, 42));
+  for (let k = 0; k < 10; k += 1) { const a = (k / 10) * Math.PI * 2; add(S.ellipse("poro-" + k, "nucleo", "ribosome", 2, nx + 49 * Math.cos(a), ny + 45 * Math.sin(a), 1.7, 1.7)); }
+  add(S.ellipse("nucleolo", "nucleolo", "nucleolus", 2, nx + 12, ny - 8, 11, 11));
+  add(S.path("cromatina-1", "cromatina", "dna", 2, tangle(46, 1), { pose: { x: nx - 12, y: ny + 12 } }), S.path("cromatina-2", "cromatina", "dna", 2, tangle(40, 2), { pose: { x: nx - 6, y: ny + 28 } }));
+  // 3 — mitochondria
+  const mitos: Array<[number, number, number]> = plant ? [[-4, 82, 8]] : [[-110, 72, 20], [76, 84, -8], [-10, 96, 0]];
+  mitos.forEach(([x, y, rot], k) => {
+    add(S.ellipse("mito-" + k, "mitocondrias", "mitochondria", 3, 0, 0, 25, 13, { pose: { x, y, rot }, width: 2.2 }));
+    add(S.path("mito-crestas-" + k, "mitocondrias", "mitochondria", 3, mitochondrionCristae(), { pose: { x, y, rot }, width: 1.5 }));
+  });
+  // 4 — rough ER with ribosomes beside the nucleus
+  const ex = plant ? -22 : -72;
+  const ey = plant ? 6 : ny + 6;
+  add(S.path("reticulo", "reticulo", "er", 4, reticulum(plant ? 44 : 54, 4), { pose: { x: ex, y: ey }, width: 3.4 }));
+  for (let k = 0; k < 10; k += 1) add(S.ellipse("ribosoma-r" + k, "ribosomas", "ribosome", 4, ex - 22 + k * 5, ey - 5 + (k % 4) * 11 + (k % 2) * 3, 1.9, 1.9));
+  // 5 — Golgi
+  add(S.path("golgi", "golgi", "golgi", 5, golgiStack(), { pose: { x: plant ? -24 : 118, y: plant ? -74 : 14 }, width: 5.2 }));
+  // 6 — type-specific organelles
+  if (plant) {
+    add(S.ellipse("vacuola", "vacuola", "vacuole", 6, -92, 8, 38, 64, { width: 2.8 }), S.ellipse("brillo-vacuola", "vacuola", "gloss", 6, -102, -24, 13, 5, { pose: { x: 0, y: 0, rot: -60 } }));
+    for (const [x, y, rot, k] of [[116, 62, -18, 0], [52, 78, 6, 1]] as Array<[number, number, number, number]>) {
+      add(S.ellipse("cloroplasto-" + k, "cloroplastos", "chloroplast", 6, 0, 0, 26, 14, { pose: { x, y, rot }, width: 2.2 }), S.path("grana-" + k, "cloroplastos", "chloroplast", 6, grana(), { pose: { x, y, rot }, width: 1.6 }));
+    }
+  } else {
+    for (const [x, y, k] of [[-122, -34, 0], [126, -40, 1], [-74, 92, 2]] as Array<[number, number, number]>) add(S.ellipse("lisosoma-" + k, "lisosomas", "lysosome", 6, x, y, 9, 9, { width: 2 }));
+    add(...[-1, 1].map((side) => S.path("centriolo-" + side, "centrosoma", "centrosome", 6, centriolePair(), { pose: { x: 20 + side * 6, y: 70 + side * 5, rot: side * 20 }, width: 3 })));
+  }
+  // labels, balanced on both sides
+  label("membrana", "Membrana plasmática", undefined, plant ? [-141, -40] : ellipsePoint(160, 118, 200), "left", 1);
+  if (plant) label("pared", "Pared celular", "Pared celular (celulosa)", [150, 40], "right", 1);
+  label("nucleo", "Núcleo", "Núcleo con su doble envoltura y poros", [nx + 40, ny - 24], "right", 2);
+  label("nucleolo", "Nucléolo", "Nucléolo: se arman los ribosomas", [nx + 12, ny - 8], "right", 2);
+  label("cromatina", "Cromatina", "Cromatina: ADN sin condensar", [nx - 12, ny + 12], "left", 2);
+  label("mitocondrias", "Mitocondria", "Mitocondria: produce la energía (ATP)", [mitos[0][0], mitos[0][1]], plant ? "right" : "left", 3);
+  label("reticulo", "Retículo rugoso", "Retículo endoplasmático rugoso con ribosomas", [ex, ey + 12], "left", 4);
+  label("ribosomas", "Ribosomas", "Ribosomas: fabrican proteínas", [ex - 22 + 5 * 5, ey - 5 + 1 * 11 + 3], "left", 4);
+  label("golgi", "Aparato de Golgi", "Aparato de Golgi: empaqueta y envía", plant ? [-24, -64] : [118, 22], plant ? "left" : "right", 5);
+  if (plant) {
+    label("vacuola", "Vacuola", "Vacuola central: guarda agua y sales", [-92, 8], "left", 6);
+    label("cloroplastos", "Cloroplasto", "Cloroplasto: realiza la fotosíntesis", [116, 62], "right", 6);
+  } else {
+    label("lisosomas", "Lisosoma", "Lisosoma: digiere desechos", [126, -40], "right", 6);
+    label("centrosoma", "Centrosoma", "Centrosoma: organiza el huso al dividirse", [20, 70], "right", 6);
+  }
+  // Each label goes to the side its structure is on, so leader lines stay short and do not cross the drawing.
+  return { shapes, labels: labels.map((item) => ({ ...item, side: item.anchor[0] < 0 ? "left" as const : "right" as const })) };
+}
+
+export function cellScene(variant: "animal" | "vegetal" = "animal", frame: SciFrame = { width: 640 }): SciScene {
+  return composeStage(cellStage(variant), unionBox([stageBox(cellStage(variant))]), variant === "vegetal" ? "Célula vegetal" : "Célula animal", frame);
+}
+
 // ── validation ──────────────────────────────────────────────────────────────
 export type SciProblem = {
   code: "duplicate-id" | "off-canvas" | "label-target" | "label-pointer" | "label-overlap" | "label-off-canvas" | "label-on-drawing" | "leader-crossing" | "marker-overlap"
-    | "illegible" | "caption-overlap" | "cells-too-close" | "caption-on-drawing" | "too-small";
+    | "part-overlap" | "illegible" | "caption-overlap" | "cells-too-close" | "caption-on-drawing" | "too-small";
   detail: string;
 };
 const overlap = (a: [number, number, number, number], b: [number, number, number, number], margin = 0) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > margin && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > margin;
@@ -588,6 +686,18 @@ export function validateScene(scene: SciScene): SciProblem[] {
     const [l, t, r, b] = shapePxBox(scene, item);
     if (l < -1 || t < -1 || r > scene.w + 1 || b > scene.h + 1) problems.push({ code: "off-canvas", detail: item.id });
   }
+  // Distinct organelles never overlap each other (their boxes, with a 2 px tolerance).
+  const ORGANELLES = new Set<SciRole>(["mitochondria", "er", "golgi", "lysosome", "vacuole", "chloroplast", "nucleus"]);
+  const solids = new Map<string, [number, number, number, number]>();
+  for (const item of scene.shapes) {
+    if (!ORGANELLES.has(item.role) || (item.cell ?? 0) !== 0) continue;
+    const key = item.part + (item.part === "mitocondrias" || item.part === "cloroplastos" || item.part === "lisosomas" ? ":" + item.id.replace(/-(crestas|)\d*$/, "").replace(/\D+$/, "") + item.id.match(/\d+$/)?.[0] : "");
+    const [l, t, r, b] = shapePxBox(scene, item);
+    const old = solids.get(key);
+    solids.set(key, old ? [Math.min(old[0], l), Math.min(old[1], t), Math.max(old[2], r), Math.max(old[3], b)] : [l, t, r, b]);
+  }
+  const entries = [...solids.entries()];
+  for (let i = 0; i < entries.length; i += 1) for (let j = i + 1; j < entries.length; j += 1) if (overlap(entries[i][1], entries[j][1], 2)) problems.push({ code: "part-overlap", detail: entries[i][0] + " / " + entries[j][0] });
   if (LABEL_FONT < 14) problems.push({ code: "illegible", detail: "font " + LABEL_FONT });
   const parts = new Set(scene.shapes.map((item) => item.part));
   for (const label of scene.labels) if (!parts.has(label.part)) problems.push({ code: "label-target", detail: label.part });
@@ -651,6 +761,7 @@ export type ScienceRequest = { kind: ScienceKind; stage?: MitosisStage; variant?
 const RECIPES: Record<ScienceKind, (request: ScienceRequest, frame: SciFrame) => SciScene> = {
   mitosis: (request, frame) => mitosisScene(request.stage ?? "interfase", request.variant, frame),
   "mitosis-overview": (_request, frame) => mitosisOverviewScene(frame),
+  cell: (request, frame) => cellScene(request.variant, frame),
 };
 /** The scene for a request and a frame, with only the parts up to `step` (progressive drawing). */
 export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { width: 640 }): SciScene {
@@ -665,7 +776,9 @@ export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { w
 export function scienceReservedHeight(kind: ScienceKind, frame: SciFrame): number {
   const heights = kind === "mitosis-overview"
     ? [mitosisOverviewScene(frame)].map((scene) => scene.h)
-    : MITOSIS_STAGES.flatMap((stage) => (["animal", "vegetal"] as const).map((variant) => { const scene = mitosisScene(stage, variant, frame); return scene.h + scene.legendHeight; }));
+    : kind === "cell"
+      ? (["animal", "vegetal"] as const).map((variant) => { const scene = cellScene(variant, frame); return scene.h + scene.legendHeight; })
+      : MITOSIS_STAGES.flatMap((stage) => (["animal", "vegetal"] as const).map((variant) => { const scene = mitosisScene(stage, variant, frame); return scene.h + scene.legendHeight; }));
   return Math.ceil(Math.max(...heights));
 }
 

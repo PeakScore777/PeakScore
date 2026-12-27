@@ -47,8 +47,10 @@ export function filasMuro(cs: CeldaMuro[]): FilaMuro[] {
   return [...m].sort((p, q) => p[0] - q[0]).map(([y, celdas]) => ({ y, celdas: celdas.sort((p, q) => p.x - q.x) }));
 }
 
-/** Celdas que llevan cara visible (su vecina del sur no es muro). */
+/** Celdas que llevan cara visible frontal (su vecina del sur no es muro). */
 export const celdasConCara = (cs: CeldaMuro[]) => cs.filter((c) => c.s);
+/** Celdas cuyo lienzo necesita fachada lateral orientada hacia el este u oeste. */
+export const celdasConCaraLateral = (cs: CeldaMuro[]) => cs.filter((c) => c.e || c.o);
 
 /** Tramos continuos de cara (celdas de una misma fila consecutivas en x). */
 export function tramosCara(cs: CeldaMuro[]): { y: number; x0: number; x1: number }[] {

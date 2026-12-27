@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
+import { existsSync, readFileSync } from "node:fs";
 
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
 const C = await jiti.import("../lib/game/clanes/capital.ts");
@@ -27,6 +28,7 @@ test("muralla: volumen real (cara, repisa y parapeto), grosor de al menos dos ce
     // el muro es la banda de piedra: nunca una alfombra (sin celdas aisladas) y con caras visibles al sur.
     const cs = M.celdasMuro(ext.muro);
     assert.ok(M.celdasConCara(cs).length > 40, "cara frontal visible");
+    assert.ok(M.celdasConCaraLateral(cs).length > 40, "los lienzos verticales también necesitan fachada de piedra");
     const set = new Set(ext.muro.map(([x, y]) => `${x},${y}`));
     const visto = new Set(), pila = [ext.muro[0]];
     while (pila.length) { const [x, y] = pila.pop(); const k = `${x},${y}`; if (visto.has(k) || !set.has(k)) continue; visto.add(k); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) pila.push([x + dx, y + dy]); }
@@ -51,7 +53,9 @@ test("escala: habitantes del tamaño de una persona, más bajos que la puerta de
     assert.ok(h <= E.PUERTA_CASA, `${rol}: ${h} px supera la puerta (${E.PUERTA_CASA})`);
     assert.ok(h >= 6, `${rol}: ${h} px es demasiado pequeño`);
   }
-  assert.ok(E.alturaDeRol("child") < E.alturaDeRol("guard"));
+  assert.equal(new Set(["elder", "guard", "hero", "king", "queen", "prince", "princess", "noble_lord", "noble_lady", "jester", "farmer", "merchant", "blacksmith"].map(E.alturaDeRol)).size, 1, "todos los habitantes tienen la misma altura");
+  // 6.2: los adultos comparten una sola altura; el niño es la única excepción y es claramente más bajo (escala de niño controlada).
+  assert.ok(E.alturaDeRol("child") < E.ALTURA_ADULTO && E.alturaDeRol("child") >= 6 && E.alturaDeRol("child") >= E.ALTURA_ADULTO * 0.6, "el niño es más bajo que el adulto sin ser diminuto");
   // la familia de sprites grandes (vecinos 48×64) y la corte (16×32) terminan con la misma altura visible
   assert.ok(Math.abs(E.NATIVO.vecino * E.escalaHabitante("vecino", "guard") - E.NATIVO.corte * E.escalaHabitante("corte", "guard")) < 0.01);
 });
@@ -121,12 +125,13 @@ test("animales: sus recorridos están en terreno libre y nunca cruzan agua ni ed
   assert.ok(c.fauna.length > 0);
   let conRuta = 0;
   for (const an of c.fauna) {
-    assert.ok(N.transitable(nav, an.x, an.y), `${an.id} (${an.especie}) nace en terreno bloqueado ${an.x},${an.y}`);
+    const radio = an.especie === "horse" ? 6.5 : an.especie === "dog" ? 4.5 : an.especie === "cat" ? 3.5 : 3;
+    assert.ok(N.transitableConRadio(nav, an.x, an.y, radio), `${an.id} (${an.especie}) nace demasiado cerca de una estructura ${an.x},${an.y}`);
     if (!an.ruta) continue;
     conRuta++;
     for (let i = 0; i < an.ruta.length; i++) {
       const a = an.ruta[i], b = an.ruta[(i + 1) % an.ruta.length];
-      assert.ok(N.lineaLibre(nav, a, b), `${an.id} cruza algo entre ${a} y ${b}`);
+      assert.ok(N.lineaLibreConRadio(nav, a, b, radio), `${an.id} atraviesa una estructura con el cuerpo entre ${a} y ${b}`);
     }
   }
   assert.ok(conRuta >= c.fauna.length * 0.5, "los animales se mueven");
@@ -200,4 +205,42 @@ test("casas: la altura dibujada crece con la clase (humilde < urbana < noble) y 
   assert.ok(Math.max(...alturas.I) <= 56, `casa humilde demasiado alta: ${Math.max(...alturas.I)}`);
   // sin relleno transparente bajo la casa: el borde inferior del PNG es la base de apoyo
   for (const f of ["casa_verde_3", "casa_roja_5", "casa_azul_5"]) assert.ok(existsSync(`public/game/el-dorado/serene/${f}.png`));
+});
+
+
+test("escala y apoyo: las casas Serene tienen altura visible común por categoría y anclaje por silueta", () => {
+  // 6.2: la altura sale de la CATEGORÍA de la casa (I humilde, II urbana, III noble: ALTURA_VIVIENDA), medida sobre la silueta opaca, no del número de modelo.
+  // Serene: modelos 3/4 → I, 1/5/6 → II, 2/7/8 → III. Todas las casas de una categoría miden lo mismo, sin importar color ni modelo.
+  const porClase = { I: ["casa_verde_3", "casa_azul_3", "casa_roja_4"], II: ["casa_verde_1", "casa_azul_5", "casa_roja_6"], III: ["casa_verde_7", "casa_azul_2", "casa_roja_8"] };
+  for (const [clase, ids] of Object.entries(porClase)) for (const id of ids) assert.equal(E.alturaCasaSerene("d:sr:" + id), E.ALTURA_VIVIENDA[clase], `${id} (${clase})`);
+  assert.ok(E.alturaCasaSerene("d:sr:casa_verde_3") < E.alturaCasaSerene("d:sr:casa_verde_1") && E.alturaCasaSerene("d:sr:casa_verde_1") < E.alturaCasaSerene("d:sr:casa_verde_7"), "I < II < III");
+  assert.equal(E.alturaCasaSerene("m:casa_hay_4"), null);
+  for (const especie of ["chicken", "cat", "dog", "horse"]) {
+    const target = E.ESPECIES[especie].alto;
+    assert.ok(Math.abs(E.escalaFrameAnimal(20, especie) * 20 - target) < 1e-9);
+  }
+});
+
+test("NPC civiles: la población del reino usa los sprites normales del Mercado, no hojas de guerreros gigantes", () => {
+  const c = C.capitalDe(todos(40), idsLotes(6));
+  const civiles = c.npcs.filter((n) => n.sprite === "vecino");
+  assert.ok(civiles.length >= 12, `pocos habitantes civiles: ${civiles.length}`);
+  const manifest = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
+  const requeridos = new Set(["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "guard", "priestess", "bard", "child", "elder"]);
+  assert.ok(new Set(civiles.map((n) => n.skin ?? n.rol)).size >= 7, "la población debe tener variedad de oficios y apariencias");
+  assert.ok(c.npcs.every((n) => n.sprite === "vecino"), "ningún NPC del reino puede caer al renderer de corte");
+  for (const alto of [14, 20, 28, 36, 48, 60]) assert.ok(Math.abs(E.escalaFrameCivil(alto) * alto - E.ALTURA_CIVIL) < 1e-9, "cada sprite debe quedar con idéntica altura visible");
+  for (const n of civiles) {
+    const skin = n.skin ?? n.rol;
+    assert.ok(manifest.vecinos?.[skin], `${n.rol}: falta el sprite civil ${skin}`);
+    for (const pose of ["idle", "walk"]) for (const dir of ["down", "up", "left", "right"]) {
+      const src = manifest.vecinos[skin][pose].dirs[dir];
+      assert.ok(existsSync(new URL("../public" + src, import.meta.url)), `${skin}: falta ${pose}/${dir} (${src})`);
+    }
+  }
+  const fuente = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  const loader = fuente.match(/const neighborNames = \[([^\]]+)\]/)?.[1] ?? "";
+  for (const skin of requeridos) assert.ok(loader.includes(`"${skin}"`), `el cargador no incluye ${skin}`);
+  const rolesNoMilitares = new Set(["stable_hand", "maid", "armorer", "knight_captain", "castle_cook", "butler", "jester", "guard_spear", "guard_crossbow", "guard_halberd"]);
+  for (const n of c.npcs.filter((q) => rolesNoMilitares.has(q.rol))) assert.equal(n.sprite, "vecino", `${n.rol} sigue usando el sprite de corte`);
 });

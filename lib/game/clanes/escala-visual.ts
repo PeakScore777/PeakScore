@@ -8,7 +8,11 @@
 import { SIL_CORTE, SIL_FAUNA, SIL_HAY, SIL_SERENE, SIL_VECINO } from "@/lib/game/clanes/siluetas";
 export const PUERTA_CASA = 12;
 /** Altura visible objetivo de una persona adulta (px). */
-export const ALTURA_ADULTO = 12;
+export const ALTURA_ADULTO = 10;
+/** Altura objetivo de un habitante en px de escena (misma que el adulto: la integración 6.2 unifica ambas constantes). */
+export const ALTURA_CIVIL = ALTURA_ADULTO;
+/** Escala para dibujar un cuadro cuya figura opaca mide `altoOpaco` px, de modo que quede a la altura civil. */
+export const escalaFrameCivil = (altoOpaco: number) => ALTURA_CIVIL / Math.max(1, altoOpaco);
 
 /** Altura visible del sprite nativo, medida sobre el PNG (px de un cuadro en reposo, de cabeza a pies). */
 export const NATIVO = { vecino: 60, corte: 28 } as const;
@@ -25,7 +29,7 @@ const TRAJE: Record<string, string> = {
 };
 export const trajeCivil = (rol: string): string => ((FAMILIAS_CIVILES as readonly string[]).includes(rol) ? rol : TRAJE[rol] ?? "villager");
 /** Altura visible objetivo (px de escena) de cada persona. Todos los adultos miden lo mismo; solo los niños son algo más bajos. */
-const ALTURA_ROL: Record<string, number> = { child: 9 };
+const ALTURA_ROL: Record<string, number> = { child: 7.5 };
 export const alturaDeRol = (rol: string) => ALTURA_ROL[rol] ?? ALTURA_ADULTO;
 /** Altura visible (px del PNG) que mide la figura más alta de ese rol en la familia: viene de las siluetas opacas medidas. */
 export const altoNativo = (familia: "vecino" | "corte", rol: string) => (familia === "vecino" ? SIL_VECINO[rol]?.alto : SIL_CORTE[rol]?.alto) ?? NATIVO[familia];
@@ -37,7 +41,7 @@ export const escalaHabitante = (familia: "vecino" | "corte", rol: string) => alt
 /** Fauna: altura visible objetivo (px) por especie; altura, largo y pivote reales salen de SIL_FAUNA (silueta medida de perfil). */
 export type Especie = { alto: number; nativo: number; largo: number; pivote: [number, number]; radio: number };
 const OBJETIVO: Record<string, { alto: number; radio: number }> = {
-  chicken: { alto: 4, radio: 2.4 }, rabbit: { alto: 4.5, radio: 2.4 }, cat: { alto: 5, radio: 3.4 }, dog: { alto: 7, radio: 4.8 }, horse: { alto: 17, radio: 8.5 },
+  chicken: { alto: 4, radio: 2.4 }, rabbit: { alto: 4.5, radio: 2.4 }, cat: { alto: 5, radio: 3.4 }, dog: { alto: 6.5, radio: 4.8 }, horse: { alto: 15, radio: 8.5 },
 };
 export const ESPECIES: Record<string, Especie> = Object.fromEntries(Object.entries(SIL_FAUNA).map(([k, v]) => [k, { alto: OBJETIVO[k].alto, nativo: v.alto, largo: v.largo, pivote: v.pivote, radio: OBJETIVO[k].radio }]));
 export const escalaEspecie = (especie: string) => { const e = ESPECIES[especie]; return e ? e.alto / e.nativo : 0.25; };
@@ -63,5 +67,12 @@ export const medidasSerene = (id: string) => { const m = /^d:sr:casa_(?:roja|azu
 /** Escala de una casa de paja Fan-tasy dibujada como vivienda de la categoría `clase` (misma regla que las Serene: altura de clase sin pasar del ancho de clase). */
 export function escalaHay(id: string, clase: "I" | "II" | "III"): number {
   const t = SIL_HAY[id]; if (!t) return 0.45;
-  return Math.min(ALTURA_VIVIENDA[clase] / t.h, ANCHO_VIVIENDA[clase] / t.w);
+  // Las casas hay anchas (clase III) se colocan con ±4 px de variación en un solar de 80: 8 px de holgura para que dos vecinas nunca se solapen.
+  const ancho = clase === "III" ? ANCHO_VIVIENDA.III - 8 : ANCHO_VIVIENDA[clase];
+  return Math.min(ALTURA_VIVIENDA[clase] / t.h, ancho / t.w);
 }
+
+/** Escala para dibujar un cuadro de animal cuya figura opaca mide `altoOpaco` px a la altura visible de su especie. */
+export const escalaFrameAnimal = (altoOpaco: number, especie: string) => (ESPECIES[especie]?.alto ?? 4.2) / Math.max(1, altoOpaco);
+/** Altura visible (px de escena) de una casa Serene: la de su categoría, sacada de su silueta opaca (`medidasSerene`). */
+export function alturaCasaSerene(id: string): number | null { return medidasSerene(id)?.h ?? null; }

@@ -1,5 +1,5 @@
 import { imagen } from "@/lib/game/clanes/constructor/render";
-import { PERFILES_MURO, elevacionMuro, filasMuro, celdasMuro, type CeldaMuro, type FilaMuro, type PerfilMuro } from "@/lib/game/clanes/muralla-geometria";
+import { PERFILES_MURO, elevacionMuro, filasMuro, celdasMuro, celdasConCaraLateral, type CeldaMuro, type FilaMuro, type PerfilMuro } from "@/lib/game/clanes/muralla-geometria";
 
 /**
  * Royal Kingdom 6.1 — muralla con volumen. Cada celda de la masa del lienzo es una losa de adarve elevada sobre el suelo.
@@ -104,15 +104,32 @@ export function dibujarFilaMuralla(g: CanvasRenderingContext2D, fila: FilaMuro, 
   for (const c of fila.celdas) {
     if (!c.s) continue;
     const X = c.x * 16, Y0 = c.y * 16 - elev;
+    const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
     g.drawImage(t.frente, X, Y0 + 16 - p.parapeto);
     g.drawImage(t.repisa, X, Y0 + 16);
-    const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
     g.drawImage(t.caras[variante], X, Y0 + 16 + p.repisa);
-    // Cantos de la cara: una línea oscura donde el muro termina o gira, para que cada tramo se lea como un bloque.
     g.fillStyle = P.borde;
     if (c.o) g.fillRect(X, Y0 + 16, 1, p.repisa + p.cara);
     if (c.e) g.fillRect(X + 15, Y0 + 16, 1, p.repisa + p.cara);
     antesCara?.(c);
+  }
+  // Las caras este/oeste se giran 90 grados: una muralla vertical también tiene altura y una fachada visible,
+  // no una hilera de losas cenitales. Las esquinas dibujan ambas caras y cierran el volumen.
+  for (const c of celdasConCaraLateral(fila.celdas)) {
+    const X = c.x * 16, Y0 = c.y * 16 - elev;
+    const variante = (c.v >>> 3) % 7 === 0 ? 3 : (c.v >>> 5) % 3;
+    const cara = (este: boolean) => {
+      g.save();
+      if (este) { g.translate(X + 16, Y0 + 16); g.rotate(-Math.PI / 2); }
+      else { g.translate(X, Y0); g.rotate(Math.PI / 2); }
+      g.drawImage(t.frente, 0, 0, 16, p.parapeto);
+      g.drawImage(t.repisa, 0, p.parapeto, 16, p.repisa);
+      g.drawImage(t.caras[variante], 0, p.parapeto + p.repisa, 16, p.cara);
+      g.restore();
+      antesCara?.(c);
+    };
+    if (c.e) cara(true);
+    if (c.o) cara(false);
   }
 }
 

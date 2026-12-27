@@ -6,7 +6,7 @@ import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
 import { CELDA, CH, CW, capitalDe, poseAnimal, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
 import { hundirApoyo } from "@/lib/game/clanes/apoyos";
-import { ESPECIES, alturaDeRol, escalaEspecie, escalaHabitante, pieNativo, trajeCivil } from "@/lib/game/clanes/escala-visual";
+import { ESPECIES, altoNativo, alturaDeRol, escalaEspecie, escalaHabitante, pieNativo, trajeCivil } from "@/lib/game/clanes/escala-visual";
 import { celdasMuro, sombrasMuro } from "@/lib/game/clanes/muralla-geometria";
 import { datosBloque, datosMuralla, dibujarFilaMuralla, tilesMuro } from "@/components/game/clanes/muralla-dibujo";
 import { spritePixor, PIXOR_BASE } from "@/lib/game/clanes/pixor";
@@ -358,7 +358,8 @@ function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: A
   const mov = pz.andando ? (sprite.anims.walk ?? anim) : anim;
   const row = mov.rows[pz.dir] ?? mov.rows.down;
   const frame = Math.floor((t + animal.desfase) / (1000 / mov.fps)) % mov.frames;
-  // 6.1: escala por especie (altura visible objetivo) y apoyo por el pivote de los pies, no por el borde del cuadro.
+  // 6.2: UNA escala por especie (altura de perfil medida, siluetas.ts): el animal no cambia de tamaño al girar ni entre animaciones. Los pies
+  // (suelo medido) quedan sobre el punto de la ruta, donde está la sombra.
   const k = escalaEspecie(animal.especie), ax = pz.x, ay = pz.y, esp = ESPECIES[animal.especie];
   const dw = sprite.frameW * k, dh = sprite.frameH * k, [px, py] = esp ? esp.pivote : [sprite.frameW / 2, sprite.frameH];
   sombra(g, ax, ay, Math.max(6, (esp?.alto ?? 6) * 1.3));
@@ -376,14 +377,14 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
   const x = Math.round(pose.x), y = Math.round(pose.y);
   if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 1, 9, 4, 0, 0, Math.PI * 2); g.stroke(); }
   sombra(g, x, y, Math.round(alturaDeRol(npc.rol) * 0.85));
-  const traje = trajeCivil(npc.rol);
+  const traje = npc.skin ?? trajeCivil(npc.rol);
   const sheet = a.vecinos[traje] ?? a.vecinos.villager;
   if (!sheet) return;
   const poseSet = pose.andando ? sheet.walk : sheet.idle;
   const image = poseSet.dirs[pose.dir];
   if (!image) return;
   const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
-  const w = poseSet.frameW, h = poseSet.frameH, k = escalaHabitante("vecino", npc.rol);
+  const w = poseSet.frameW, h = poseSet.frameH, k = alturaDeRol(npc.rol) / altoNativo("vecino", traje);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   try {
     g.drawImage(image, frame * w, 0, w, h, Math.round(x - (w * k) / 2), Math.round(y - pieNativo("vecino", traje) * k), Math.round(w * k), Math.round(h * k));

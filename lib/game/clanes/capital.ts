@@ -11,7 +11,7 @@
  * decide la densidad de viviendas, el material de las calles y la población.
  */
 import { recinto } from "@/lib/game/clanes/constructor/autotile";
-import { planificarExtension, type ResultadoExt } from "@/lib/game/clanes/extension";
+import { planificarExtension, type ResultadoExt, type RutaExt } from "@/lib/game/clanes/extension";
 import { despejarPuertas, funcionDe } from "@/lib/game/clanes/validador";
 import { corona, dentroDesp, radioContorno, radioOvalo, territorioDe, type Plaza, type Territorio } from "@/lib/game/clanes/territorio-reino";
 import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BASE, casasPlan, patiosPlan } from "@/lib/game/clanes/ciudad";
@@ -19,7 +19,7 @@ import { componer } from "@/lib/game/clanes/composiciones";
 import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
 import { elegir, hash32 } from "@/lib/game/clanes/medieval";
 import { ESPECIES as ESPECIES_FAUNA, FAMILIAS_CIVILES, escalaHay, escalaSerene } from "@/lib/game/clanes/escala-visual";
-import { ajustarCuerpo, cuerpoLibre, lineaLibre, navegacionDe, rutaSegura, tramoCuerpoLibre, transitable } from "@/lib/game/clanes/navegacion";
+import { ajustarCuerpo, ajustarPuntoConRadio, cuerpoLibre, lineaLibre, lineaLibreConRadio, navegacionDe, rutaSegura, tramoCuerpoLibre, transitable, transitableConRadio } from "@/lib/game/clanes/navegacion";
 import { fosoProgreso, muroAntorchas, muroEstilo, muroProgreso, nv, portonEstilo, torreEstilo, vigiaEstilo, NIVEL_MAX } from "@/lib/game/clanes/reino";
 
 export const CELDA = 16;
@@ -51,7 +51,7 @@ export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: bo
 export type Bloque = { x0: number; y0: number; x1: number; y1: number; perfil: 2 | 3; oscuro: boolean; d: Distrito };
 export const ESTILOS_REINO = ["Fortaleza compacta", "Ciudadela concéntrica", "Castillo y plaza central", "Calles medievales irregulares", "Reino comercial", "Reino militar", "Reino agrícola", "Reino noble"] as const;
 export type Parada = { i: number; ms: number; texto: string; accion?: string; /** 6.1: hacia dónde mira durante la parada (charla con un compañero). */ mira?: "left" | "right" | "up" | "down" };
-export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
+export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino"; /** clave del habitante civil en manifest.vecinos */ skin?: string };
 export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number; /** 6.1: recorrido (cíclico) por celdas libres; sin él el animal descansa en su sitio. */ ruta?: [number, number][] };
 export type Capital = {
   clave: string;
@@ -578,6 +578,9 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   if (suma >= 18) {
     suelos.push({ id: "jardin", celdas: rect(17, 41, 21, 44) });
     o("v:village-flower-bed", px(19) + 8, px(43), "residencial"); o("m:banco_1", px(22) + 6, px(42) + 8, "residencial");
+    o("v:village-flower-bed", px(18), px(43), "residencial");
+    o("m:arbusto_2", px(18) + 6, px(41) + 8, "residencial", { e: 0.72 });
+    o("m:arbusto_5", px(21) - 4, px(41) + 8, "residencial", { e: 0.72 });
     o("m:pozo_hay", px(22) + 30, px(45), "residencial", { e: 0.7 });
   }
   // Calles de barrio: tierra batida de Fan-tasy (Tileset_Road), distinta de las avenidas de piedra. Con cruces señalizados.
@@ -1280,7 +1283,7 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
       patrullaOrto.push(d(c1) <= d(c2) ? c1 : c2);
     }
   });
-  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: ext ? ext.campesinos : [], muro: patrullaOrto, yPorton: YPORTON });
+  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: ext ? ext.campesinos : [], rutas: ext?.rutas ?? [], muro: patrullaOrto, yPorton: YPORTON });
 
   despejarPuertas(objs);
   objs.sort((a, q) => a.y - q.y);
@@ -1324,17 +1327,21 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
     // sitio a ≤ 48 px el animal no aparece. Cada tramo de su ruta se recorre con el cuerpo libre (muestreo cada 2 px).
     for (let i = fauna.length - 1; i >= 0; i--) {
       const an = fauna[i], rad = ESPECIES_FAUNA[an.especie]?.radio ?? 3;
-      const p0 = ajustarCuerpo(nav, [an.x, an.y], rad);
+      // Dos medidas de cuerpo independientes (la silueta medida y el radio de navegación) y el animal debe cumplir las DOS, en su punto de partida y en cada tramo.
+      const radN = an.especie === "horse" ? 6.5 : an.especie === "dog" ? 4.5 : an.especie === "cat" ? 3.5 : 3;
+      const ambos = (q: [number, number]) => cuerpoLibre(nav, q[0], q[1], rad) && transitableConRadio(nav, q[0], q[1], radN);
+      let p0 = ajustarCuerpo(nav, [an.x, an.y], rad);
+      if (p0 && !ambos(p0)) { const alt = ajustarPuntoConRadio(nav, p0, 12, Math.max(radN, rad)); p0 = alt && ambos(alt) ? alt : null; }
       if (!p0) { fauna.splice(i, 1); continue; }
       an.x = p0[0]; an.y = p0[1];
       const h = hash32(Math.round(an.x), Math.round(an.y), 77), grande = an.especie === "horse";
       const r0 = grande ? 36 : 22, c: [number, number][] = [];
       for (let k = 0; k < 8 && c.length < 2; k++) {
         const ang = ((h + k * 3) % 8) * (Math.PI / 4), q: [number, number] = [an.x + Math.cos(ang) * r0, an.y + Math.sin(ang) * r0 * 0.6];
-        if (cuerpoLibre(nav, q[0], q[1], rad) && tramoCuerpoLibre(nav, [an.x, an.y], q, rad) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
+        if (ambos(q) && tramoCuerpoLibre(nav, [an.x, an.y], q, rad) && !c.some((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) < 8)) c.push(q);
       }
       // la ruta es un ciclo: se validan TODOS sus tramos, incluido el de vuelta al inicio
-      const ciclo = (r: [number, number][]) => r.every((q, k) => tramoCuerpoLibre(nav, q, r[(k + 1) % r.length], rad));
+      const ciclo = (r: [number, number][]) => r.every((q, k) => { const z = r[(k + 1) % r.length]; return tramoCuerpoLibre(nav, q, z, rad) && lineaLibreConRadio(nav, q, z, radN); });
       while (c.length && !ciclo([[an.x, an.y], ...c])) c.pop();
       if (c.length) an.ruta = [[an.x, an.y], ...c];
     }
@@ -1387,12 +1394,25 @@ function ruta(...nodos: Nodo[]): [number, number][] {
   return todos.map((k) => [N[k][0], N[k][1]]);
 }
 
-function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; muro: [number, number][]; yPorton: number }) {
+function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][]; rutas: RutaExt[]; muro: [number, number][]; yPorton: number }) {
   const { n, era, viviendas, s, campos, muro, yPorton } = ctx;
   let k = 0;
-  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "vecino") => {
+  const skinsCiviles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard", "guard", "child"] as const;
+  const pielPorRol: Record<string, typeof skinsCiviles[number]> = {
+    stable_hand: "farmer", maid: "villager", guard: "guard", guard_spear: "guard",
+    guard_crossbow: "guard" as typeof skinsCiviles[number], guard_halberd: "guard" as typeof skinsCiviles[number],
+    armorer: "blacksmith", knight_captain: "guard" as typeof skinsCiviles[number],
+    castle_cook: "innkeeper", butler: "innkeeper", jester: "bard",
+    king: "elder", queen: "priestess", prince: "villager", princess: "priestess",
+    noble_lord: "merchant", noble_lady: "innkeeper", royal_advisor: "elder",
+    ambassador: "fisherman", court_wizard: "bard", herald: "bard",
+  };
+  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", _sprite: Npc["sprite"] = "vecino") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
-    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite });
+    const skin = pielPorRol[rol] ?? (skinsCiviles.includes(rol as typeof skinsCiviles[number]) ? rol as typeof skinsCiviles[number] : skinsCiviles[k % skinsCiviles.length]);
+    // Toda la población, incluidos los cargos de la corte, usa habitantes civiles del Mercado.
+    // El rol/oficio sigue siendo semántico; la apariencia siempre es una hoja civil normal.
+    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite: "vecino", skin });
     k++;
   };
   const quieto = (rol: string, oficio: string, d: Distrito, x: number, y: number, texto: string, accion?: string) =>
@@ -1445,7 +1465,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     add("noble_lord", "Señor", "residencial", ruta("plaza", "lO", "lOC", "lO"), [{ i: 2, ms: 3000, texto: "Revisando sus tierras" }], 14, "Paseando");
   }
   const vecinos = Math.min(12, Math.max(4, Math.ceil(viviendas * 0.75)));
-  const roles = ["villager", "farmer", "merchant", "child", "elder", "innkeeper"] as const;
+  const roles = ["villager", "farmer", "merchant", "innkeeper", "blacksmith", "fisherman", "elder", "priestess", "bard"] as const;
   const recorridos: Nodo[][] = [
     ["lON", "lOC", "lO", "plaza", "lO", "lOC"], ["lO", "lOS", "sur", "plazaS", "plaza", "lO"], ["lRN", "lRC", "lR", "plaza", "lR", "lRC"],
     ["xO", "lO", "plaza", "lO"], ["xE", "lR", "plaza", "lR"], ["lOS", "sur", "lRS", "sur"], ["lOC", "castillo", "lRC", "castillo"],
@@ -1457,6 +1477,23 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   }
   // Campesinos de los barrios comprados
   for (let i = 0; i < Math.min(6, campos.length); i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
+
+  // Habitantes de las parcelas compradas: cada distrito tiene un oficio y una ruta real de ida y vuelta.
+  // No se teletransportan ni cruzan el terreno: rutaSegura vuelve a calcular todos los tramos contra la navegación del reino.
+  const oficios: Record<RutaExt["voc"], { rol: string; oficio: string; d: Distrito; trabajo: string; vuelta: string; vel: number; sprite: Npc["sprite"] }> = {
+    agricola: { rol: "farmer", oficio: "Labrador", d: "agricola", trabajo: "Revisando la cosecha", vuelta: "Volviendo de los campos", vel: 14, sprite: "vecino" },
+    militar: { rol: "guard", oficio: "Guardia", d: "militar", trabajo: "Vigilando el distrito", vuelta: "Regresando al cuartel", vel: 15, sprite: "vecino" },
+    residencial: { rol: "villager", oficio: "Vecino", d: "residencial", trabajo: "Visitando a los vecinos", vuelta: "Volviendo a casa", vel: 16, sprite: "vecino" },
+    comercial: { rol: "merchant", oficio: "Comerciante", d: "mercado", trabajo: "Revisando los puestos", vuelta: "Llevando mercancía al mercado", vel: 15, sprite: "vecino" },
+    noble: { rol: "noble_lady", oficio: "Noble", d: "cultural", trabajo: "Paseando por los jardines", vuelta: "Regresando a la corte", vel: 13, sprite: "vecino" },
+    industrial: { rol: "blacksmith", oficio: "Artesano", d: "taller", trabajo: "Revisando el taller", vuelta: "Llevando materiales", vel: 15, sprite: "vecino" },
+  };
+  for (const rt of ctx.rutas) {
+    if (rt.puntos.length < 2) continue;
+    const o = oficios[rt.voc], ida = rt.puntos, fin = ida.length - 1;
+    const circuito: [number, number][] = [...ida, ...ida.slice(1, -1).reverse()];
+    add(o.rol, o.oficio, o.d, circuito, [{ i: 0, ms: 2500, texto: o.vuelta }, { i: fin, ms: 5000, texto: o.trabajo }], o.vel, o.vuelta, o.sprite);
+  }
 }
 
 // ---------- Movimiento (determinista: la posición sale del reloj, no hay estado) ----------

@@ -69,7 +69,7 @@ type Solar = { lote: number; x: number; y: number; ly: number; dist: number; u: 
 export function planificarExtension(c: CtxExt): ResultadoExt {
   const { T } = c;
   // 6.1: cada estilo de reino tiene su propio ritmo de callejones N–S (manzanas estrechas o anchas) y su fase; la cuadrícula E–O sigue atada al bulevar.
-  const ES = ((c.estilo ?? 0) % 8 + 8) % 8, PASO_N_S = [18, 14, 22, 16, 20, 15, 24, 17][ES], FASE_N_S = (6 + [0, 3, 7, 1, 9, 5, 2, 11][ES]) % PASO_N_S;
+  const ES = ((c.estilo ?? 0) % 8 + 8) % 8, PASO_N_S = [18, 14, 22, 16, 20, 15, 24, 17][ES];
   const W = T.w, H = T.h, N = W * H;
   const I = (x: number, y: number) => (y - T.y0) * W + (x - T.x0);
   const dentroRej = (x: number, y: number) => x >= T.x0 && y >= T.y0 && x < T.x0 + W && y < T.y0 + H;
@@ -77,6 +77,13 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const enBase = (x: number, y: number) => ((x + 0.5 - ecx) / ia) ** 2 + ((y + 0.5 - ecy) / ib) ** 2 <= 0.8801;
   const stats: ResultadoExt["stats"] = { solares: 0, edificados: 0, rechazados: {}, calles: 0, huertos: 0, jardines: 0, campos: 0, conectadas: true };
   const rutas: RutaExt[] = [], utiles: Record<number, number> = {};
+  // Cada parcela tiene su PROPIA trama (fases independientes), no la rejilla del núcleo: una expansión norte o diagonal no depende de que
+  // ambas coincidan por casualidad. Las fases salen del número de parcela y del estilo, NUNCA del centroide ni del nivel: el centroide
+  // crece con el territorio y movería todos los solares una celda al subir de nivel (lo ya construido no se mueve).
+  const tramas = new Map<number, { pasoY: number; faseY: number; pasoX: number; faseX: number; faseSolar: number }>(T.lotes.map((l) => {
+    return [l.id, { pasoY: PASO_E_O, faseY: mod(l.id * 3 + 1 + [0, 1, -1, 0, 1, -1, 0, 1][ES], PASO_E_O), pasoX: PASO_N_S, faseX: mod(l.id * 7 + 2 + [0, 2, -2, 1, -1, 2, 0, -2][ES], PASO_N_S), faseSolar: mod(l.id * 2 + 3, SOLAR) }];
+  }));
+  const trama = (lote: number) => tramas.get(lote);
   if (!T.ids.length) return { rutas, stats, utiles, campesinos: [] };
 
   // ---- 1. Dueño de cada celda: la parcela dueña, o la más cercana a menos de 6 celdas (el tramo de unión con la ciudad base) ----
@@ -125,9 +132,10 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
     // nudo de la cuadrícula (fila ≡ fase mod 7, columna ≡ fase mod 18) útil y de esta parcela más cercano al centroide
     let tx = 0, ty = 0, best = Infinity;
     for (let y = lt.y0; y <= lt.y1; y++) for (let x = lt.x0; x <= lt.x1; x++) {
-      if (mod(y - FASE_E_O, PASO_E_O) !== 0 || mod(x - FASE_N_S, PASO_N_S) > 1) continue;
+      const tr = trama(lt.id);
+      if (!tr || mod(y - tr.faseY, tr.pasoY) !== 0 || mod(x - tr.faseX, tr.pasoX) > 1) continue;
       if (!dentroRej(x, y)) continue;
-      const k = I(x, y); if (!ext[k] || dueno[k] !== lt.id || T.dIn[k] < 8) continue;
+      const k = I(x, y); if (!ext[k] || dueno[k] !== lt.id || T.dIn[k] < 8 || ocu[k]) continue;
       const d = Math.hypot(x - cx, y - cy); if (d < best) { best = d; tx = x; ty = y; }
     }
     if (!isFinite(best)) continue;
@@ -140,7 +148,10 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
       const xx = x + dx, yy = y + dy; if (!dentroRej(xx, yy)) continue;
       const k = I(xx, yy); if (ocu[k] !== 1 && T.dentro[k] && T.dIn[k] >= 4 && !via[k]) via[k] = 1;
     }
-    rutas.push({ lote: lt.id, voc: vocacionDe(lt.id), puntos: ruta.filter((_, i) => i % 3 === 0).map(([x, y]) => [x * CELDA + 8, y * CELDA + 8] as [number, number]) });
+    const puntos = ruta.filter((_, i) => i % 3 === 0);
+    const fin = ruta[ruta.length - 1];
+    if (puntos[puntos.length - 1] !== fin) puntos.push(fin);
+    rutas.push({ lote: lt.id, voc: vocacionDe(lt.id), puntos: puntos.map(([x, y]) => [x * CELDA + 8, y * CELDA + 8] as [number, number]) });
   }
 
   /** Dijkstra con penalización por giro: prefiere tramos rectos, reutiliza calles existentes y esquiva edificios. */
@@ -164,9 +175,10 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         if (nd === (d + 2) % 4) continue;
         const nx = x + DX[nd], ny = y + DY[nd]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const q = ny * W + nx; if (!T.dentro[q] || T.dIn[q] < 4) continue;
+        // No se enruta por edificios, decoraciones ni solares reservados: solo puede reutilizar una calle existente.
+        if (ocu[q] && !via[q] && q !== meta) continue;
         let cc = 1;
         if (via[q]) cc = reusar || via[q] === 9 ? 0.3 : 0.45;
-        if (ocu[q] === 1) cc += 60; else if (ocu[q]) cc += 4;
         if (nd !== d) cc += 2.5;
         const ns = q * 4 + nd, ng = g + cc;
         if (ng < coste[ns]) { coste[ns] = ng; prev[ns] = s; push(ng, ns); }
@@ -181,12 +193,11 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   // ---- 4. Cuadrícula global: calles E–O (bandas de solares) y conectores N–S, solo sobre suelo útil de cada parcela ----
   const bandas: Banda[] = [];
   for (let y = T.y0; y < T.y0 + H; y++) {
-    if (mod(y - FASE_E_O, PASO_E_O) !== 0) continue;
     let x = T.x0;
     while (x < T.x0 + W) {
       const k = dentroRej(x, y) ? I(x, y) : -1;
       if (k < 0 || !ext[k] || ocu[k] && !via[k]) { x++; continue; }
-      const lote = dueno[k]; let b = x;
+      const lote = dueno[k], tr = trama(lote); if (!tr || mod(y - tr.faseY, tr.pasoY) !== 0) { x++; continue; } let b = x;
       while (b + 1 < T.x0 + W && ext[I(b + 1, y)] && dueno[I(b + 1, y)] === lote && !(ocu[I(b + 1, y)] && !via[I(b + 1, y)])) b++;
       if (b - x + 1 >= 14 && !T.aislados.includes(lote)) bandas.push({ lote, r: y, a: x, b });
       x = b + 1;
@@ -194,12 +205,11 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   }
   for (const bd of bandas) for (let x = bd.a; x <= bd.b; x++) { const k = I(x, bd.r); if (!via[k]) via[k] = 2; }
   for (let x = T.x0; x < T.x0 + W; x++) {
-    if (mod(x - FASE_N_S, PASO_N_S) > 1) continue;
     let y = T.y0;
     while (y < T.y0 + H) {
       const k = I(x, y);
       if (!ext[k] || ocu[k] && !via[k]) { y++; continue; }
-      const lote = dueno[k]; let b = y;
+      const lote = dueno[k], tr = trama(lote); if (!tr || mod(x - tr.faseX, tr.pasoX) > 1) { y++; continue; } let b = y;
       while (b + 1 < T.y0 + H && ext[I(x, b + 1)] && dueno[I(x, b + 1)] === lote && !(ocu[I(x, b + 1)] && !via[I(x, b + 1)])) b++;
       if (b - y + 1 >= 10 && !T.aislados.includes(lote)) for (let yy = y; yy <= b; yy++) { const q = I(x, yy); if (!via[q]) via[q] = 3; }
       y = b + 1;
@@ -244,8 +254,24 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
         }
       }
       if (!mejor) {
-        // Sin camino posible: si es un fragmento diminuto se descarta; si es una red de verdad, queda constancia (el test lo ve).
-        if (lista.length < 24) for (const k of lista) via[k] = 0; else { stats.conectadas = false; }
+        // Si las fases locales de dos parcelas no coinciden, no dejamos una calle colgando: unimos la red con A* por suelo libre.
+        const bases = comps.flatMap((l, ci) => esBase[ci] ? l : []);
+        let origen = -1, destino = -1, distancia = Infinity;
+        for (const k of lista) for (const q of bases) {
+          const d = Math.abs((k % W) - (q % W)) + Math.abs(((k / W) | 0) - ((q / W) | 0));
+          if (d < distancia) { distancia = d; origen = k; destino = q; }
+        }
+        const rutaA = origen >= 0 && destino >= 0
+          ? camino([T.x0 + (origen % W), T.y0 + ((origen / W) | 0)], [T.x0 + (destino % W), T.y0 + ((destino / W) | 0)], true)
+          : null;
+        if (rutaA && rutaA.length > 1) {
+          for (const [x, y] of rutaA) { const q = I(x, y); if (via[q] !== 9) via[q] = 3; }
+          esBase[i] = true;
+          continue;
+        }
+        // Solo se descartan islas diminutas; una calle importante sin conexión queda marcada como error de planificación.
+        if (lista.length < 24) for (const k of lista) via[k] = 0;
+        else stats.conectadas = false;
         continue;
       }
       let x = mejor.from % W, y = (mejor.from / W) | 0; const tx = mejor.to % W, ty = (mejor.to / W) | 0;
@@ -260,8 +286,9 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const clave = (l: number, x: number, y: number) => hash32(l * 977 + 13, x, y);
   for (const bd of bandas) {
     const ly = bd.r, alto = 5;
-    // los solares se reparten desde un múltiplo global de SOLAR para que las parcelas vecinas compartan la misma trama
-    for (let sx = Math.ceil(bd.a / SOLAR) * SOLAR; sx + SOLAR - 1 <= bd.b; sx += SOLAR) {
+    // Alineados a la trama de esta parcela, no al origen global: aprovecha los lóbulos norte y diagonales.
+    const faseSolar = trama(bd.lote)?.faseSolar ?? 0;
+    for (let sx = bd.a + mod(faseSolar - bd.a, SOLAR); sx + SOLAR - 1 <= bd.b; sx += SOLAR) {
       let ok = true;
       for (let y = ly - alto; y <= ly - 1 && ok; y++) for (let x = sx; x < sx + SOLAR; x++) { if (!dentroRej(x, y)) { ok = false; break; } const k = I(x, y); if (!ext[k] || ocu[k] || via[k] || dueno[k] !== bd.lote) { ok = false; break; } }
       if (!ok) continue;
@@ -274,7 +301,7 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
 
   // ---- 6. Vocaciones: qué se construye en cada solar y cuántos solares están edificados con este nivel ----
   const p = Math.min(1, c.suma / (12 * 40));
-  const f = Math.max(0.3, Math.min(0.9, 0.3 + 0.6 * p));
+  const f = Math.max(0.3, Math.min(1, 0.3 + 0.7 * p));
   const porLote = new Map<number, Solar[]>();
   for (const s of solares) porLote.set(s.lote, [...(porLote.get(s.lote) ?? []), s]);
   type Plan = { s: Solar; voc: Vocacion; edificado: boolean; clase: "I" | "II" | "III"; rol: string };
@@ -343,12 +370,18 @@ export function planificarExtension(c: CtxExt): ResultadoExt {
   const agr = new Set(T.ids.filter((id) => vocacionDe(id) === "agricola"));
   const yaCampo = new Set(campos.map(([x, y]) => `${x},${y}`));
   for (let k = 0; k < N; k++) {
-    if (!ext[k] || via[k] || ocu[k] === 1 || dueno[k] < 0 || !agr.has(dueno[k]) || T.dIn[k] < 6) continue;
+    if (!ext[k] || via[k] || ocu[k] === 1 || dueno[k] < 0 || !agr.has(dueno[k]) || T.lote[k] !== dueno[k] || T.dIn[k] < 6) continue;
     const x = T.x0 + (k % W), y = T.y0 + ((k / W) | 0);
-    const fila = mod(y - FASE_E_O, PASO_E_O);
+    const tr = trama(dueno[k]);
+    if (!tr) continue;
+    const fila = mod(y - tr.faseY, tr.pasoY);
     if (fila < 2 || mod(x, 12) === 11) continue;
     if (!yaCampo.has(`${x},${y}`)) campos.push([x, y]);
   }
+  // Todo suelo vivo pertenece a una parcela comprada: ni campos ni jardines en celdas sin dueño (el relleno entre parcelas no es parcela).
+  const propia = ([x, y]: C, agricola: boolean) => { if (!dentroRej(x, y)) return false; const l = T.lote[(y - T.y0) * W + (x - T.x0)]; return l >= 0 && (vocacionDe(l) === "agricola") === agricola; };
+  for (let i = campos.length - 1; i >= 0; i--) if (!propia(campos[i], true)) campos.splice(i, 1);
+  for (let i = jardines.length - 1; i >= 0; i--) if (!propia(jardines[i], false)) jardines.splice(i, 1);
   stats.huertos = 0; stats.jardines = jardines.length; stats.campos = campos.length;
   if (jardines.length) nuevos.push({ id: "jardin", celdas: jardines });
   if (campos.length) nuevos.push({ id: "cultivo", celdas: campos });

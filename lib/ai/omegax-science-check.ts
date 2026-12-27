@@ -14,6 +14,8 @@ export const OMEGAX_SCIENCE_FACTS = [
   "Mitosis: dos células hijas genéticamente idénticas; en la anafase de la mitosis NO se separan homólogos (eso es la anafase I de la meiosis).",
   "Ciclo celular = interfase (G1, S, G2) + división: mitosis (reparte el núcleo: profase, metafase, anafase, telofase) y citocinesis (reparte el citoplasma). Las dos células hijas existen cuando termina la citocinesis.",
   "La citocinesis completa la separación del citoplasma y puede empezar durante la anafase tardía o la telofase, es decir, se solapa con el final de la mitosis.",
+  "Ciclo celular = interfase + fase M; mitosis = división del núcleo (dos núcleos hijos con los cromosomas duplicados repartidos); citocinesis = separación del citoplasma. No son todas 'fases de la mitosis'.",
+  "Envoltura nuclear: completa en la profase inicial; se fragmenta al final de la profase (prometafase), lo que deja a los microtúbulos del huso alcanzar los cromosomas y unirse a los cinetocoros.",
   "Cada cromosoma duplicado tiene dos cromátidas hermanas unidas por el centrómero; los cinetocoros son los puntos donde se unen las fibras del huso; en la anafase cada cromátida pasa a ser un cromosoma hijo.",
 ] as const;
 
@@ -27,6 +29,9 @@ const RULES: Array<{ test: RegExp; fix: string }> = [
   { test: /(?:la )?mitosis (?:divide|separa|reparte) (?:todo )?(?:el )?citoplasma|(?:la )?mitosis (?:es|consiste en) (?:la )?(?:division|separacion) del citoplasma/, fix: "La mitosis reparte el núcleo; el citoplasma lo divide la citocinesis" },
   { test: /(?:en la )?anafase[^.]{0,60}(?:se duplican|se duplica) (?:los )?cromosomas|(?:en la )?anafase[^.]{0,40}(?:se )?(?:forma|forman) (?:el )?huso/, fix: "En la anafase las cromátidas ya duplicadas se separan; el ADN se duplicó en S" },
   { test: /(?:los )?cinetocoros?[^.]{0,40}(?:son|es) (?:los )?(?:centrosomas?|centriolos?)/, fix: "El cinetocoro es de los cromosomas, no del centrosoma" },
+  { test: /envoltura nuclear[^.]{0,40}desaparece[^.]{0,30}(?:al comenzar|al empezar|al inicio|apenas|en cuanto|nada mas)[^.]{0,30}profase|(?:al comenzar|al empezar|al inicio de|apenas (?:empieza|comienza|arranca|inicia)) (?:la )?profase[^.]{0,50}(?:desaparece|se desintegra|se rompe)[^.]{0,20}(?:la )?(?:envoltura|membrana) nuclear|(?:al comenzar|al empezar|al inicio de|apenas (?:empieza|comienza|arranca|inicia)) (?:la )?profase[^.]{0,50}(?:envoltura|membrana) nuclear[^.]{0,30}(?:desaparece|se desintegra|se rompe)/, fix: "La envoltura nuclear se fragmenta al final de la profase (prometafase), no al empezar" },
+  { test: /(?:citocinesis|interfase)[^.]{0,30}(?:es|son) (?:una|otra) (?:de las )?fases? de la mitosis/, fix: "Interfase y citocinesis no son fases de la mitosis" },
+  { test: /(?:cromosomas|cromatidas)[^.]{0,60}(?:se rompen|se destruyen)[^.]{0,20}(?:y )?(?:la )?celula (?:muere|se muere)/, fix: "Una segregación errónea produce células con cromosomas de más o de menos, no una muerte segura" },
   { test: /mitocondria[^.]{0,40}(?:hace|realiza|produce) (?:la )?fotosintesis|cloroplasto[^.]{0,40}respiracion celular/, fix: "Orgánulo y proceso confundidos" },
   { test: /(?:la )?mitosis (?:produce|genera|forma) (?:celulas|gametos)[^.]{0,30}(?:diferentes|haploides|con la mitad)/, fix: "La mitosis produce células idénticas diploides" },
 ];

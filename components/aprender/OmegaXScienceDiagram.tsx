@@ -156,6 +156,12 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
             ))}
           </g>
         ))}
+        {(scene.groups ?? []).map((group) => (
+          <g key={group.title} className="omx-sci-group">
+            <text x={group.x} y={group.y} fontSize={LABEL_FONT + 1} fontWeight={700} fill={P.explain.stroke}>{group.title}</text>
+            <line x1={group.x + group.title.length * (LABEL_FONT + 1) * 0.54 + 8} y1={group.y - 5} x2={group.x2} y2={group.y - 5} stroke={P.explain.stroke} strokeWidth={1.4} opacity={0.55} />
+          </g>
+        ))}
         {scene.captions.map((caption) => <text key={caption.text} x={caption.x} y={caption.y} textAnchor="middle" fontSize={LABEL_FONT} fontWeight={600} fill={P.ink} className="omx-sci-caption">{caption.text}</text>)}
         {labels.map((label) => {
           const hot = isPointed(label.part);

@@ -171,3 +171,21 @@ test("class integration: every question opens a record, replies close it, blocks
   // A replaced formal question loses its clock.
   assert.match(classSource, /record\.kind === "formal" && record\.archivedReason === "replaced"\) && formalQuestionRef\.current/);
 });
+
+test("27/12 audit: a Saber 11 question is the active one from the moment its notes appear, and the ask completes that record", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  // the record opens when the question group is gathered (before the "ask")
+  assert.match(source, /questionTextRef\.current = parts\.map[^\n]*\n[\s\S]{0,400}questionLedgerRef\.current\.open\(\{ kind: "formal", text: questionTextRef\.current, elementIds: parts\.map/);
+  // the ask attaches to it instead of opening (and archiving) a second one
+  assert.match(source, /questionLedgerRef\.current\.attach\(current\.id, formalParts\)/);
+  // simulate 160 s (multiple choice, formal) then 184 s (written PREGUNTA card): only the second is alive
+  const ledger = createOmegaXQuestionLedger();
+  const first = ledger.open({ kind: "formal", text: "Cromosomas en la profase", elementIds: ["q1-ctx", "q1-stem", "q1-a", "q1-b"] });
+  assert.equal(first.archived.length, 0);
+  const second = ledger.open({ kind: "conversational", text: "¿Qué pasa con la envoltura nuclear apenas arranca la profase?", elementIds: ["w9"] });
+  assert.deepEqual(second.archived.map((r) => r.id), [first.record.id]);
+  assert.deepEqual(second.archived[0].elementIds, ["q1-ctx", "q1-stem", "q1-a", "q1-b"]);
+  assert.equal(ledger.history().filter((r) => r.status !== "archived").length, 1);
+  assert.equal(ledger.active().id, second.record.id);
+});

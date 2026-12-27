@@ -62,13 +62,22 @@ export type SciScene = {
   /** Anchors in cell units of `cells[0]`; use placeLabels for pixels. */
   labels: SciLabel[];
   captions: Array<{ text: string; x: number; y: number }>;
+  /** Group headings of the overview (interfase / mitosis / citocinesis), each with a rule under it. */
+  groups?: Array<{ title: string; x: number; y: number; x2: number }>;
   steps: number;
   /** Height of the legend list (HTML, below the SVG); 0 in inline mode. */
   legendHeight: number;
 };
 export type SciFrame = { width: number; maxHeight?: number };
 
-export const MITOSIS_STAGES = ["interfase", "profase", "metafase", "anafase", "telofase", "citocinesis"] as const;
+export const MITOSIS_STAGES = ["interfase", "profase", "prometafase", "metafase", "anafase", "telofase", "citocinesis"] as const;
+/** The overview shows the cycle in three groups: interfase | mitosis (four phases; prometafase is the end of prophase) | citocinesis. */
+export const OVERVIEW_STAGES = ["interfase", "profase", "metafase", "anafase", "telofase", "citocinesis"] as const satisfies readonly (typeof MITOSIS_STAGES[number])[];
+export const OVERVIEW_GROUPS = [
+  { title: "Interfase", stages: ["interfase"] },
+  { title: "Mitosis: núcleo", stages: ["profase", "metafase", "anafase", "telofase"] },
+  { title: "Citocinesis: citoplasma", stages: ["citocinesis"] },
+] as const;
 export type MitosisStage = typeof MITOSIS_STAGES[number];
 export const SCIENCE_KINDS = ["mitosis", "mitosis-overview"] as const;
 export type ScienceKind = typeof SCIENCE_KINDS[number];
@@ -175,7 +184,8 @@ const RY = 112;
 const ARMS: Array<[number, number]> = [[14, 12], [11, 11], [14, 14], [11, 12], [14, 12], [11, 11]];
 const PLATE_Y = [-75, -45, -15, 15, 45, 75];
 const PROPHASE_POSE: SciPose[] = [{ x: -30, y: -30, rot: 28 }, { x: 22, y: -34, rot: -22 }, { x: -34, y: 10, rot: -14 }, { x: 28, y: 18, rot: 34 }, { x: -4, y: -4, rot: 8 }, { x: 4, y: 34, rot: -30 }];
-const CENTROSOME = { a: { interfase: { x: -96, y: -60 }, profase: { x: -122, y: -30 }, metafase: { x: -134, y: 0 }, anafase: { x: -152, y: 0 }, telofase: { x: -156, y: 0 } }, b: { interfase: { x: -84, y: -50 }, profase: { x: 122, y: 30 }, metafase: { x: 134, y: 0 }, anafase: { x: 152, y: 0 }, telofase: { x: 156, y: 0 } } };
+const PROMETAPHASE_POSE: SciPose[] = [{ x: -22, y: -52, rot: 14 }, { x: 14, y: -26, rot: -10 }, { x: -18, y: 4, rot: -6 }, { x: 16, y: 26, rot: 12 }, { x: -10, y: 48, rot: 4 }, { x: 8, y: 72, rot: -12 }];
+const CENTROSOME = { a: { interfase: { x: -96, y: -60 }, profase: { x: -112, y: -44 }, prometafase: { x: -128, y: -16 }, metafase: { x: -134, y: 0 }, anafase: { x: -152, y: 0 }, telofase: { x: -156, y: 0 } }, b: { interfase: { x: -84, y: -50 }, profase: { x: 108, y: 44 }, prometafase: { x: 128, y: 16 }, metafase: { x: 134, y: 0 }, anafase: { x: 152, y: 0 }, telofase: { x: 156, y: 0 } } };
 
 /** A pose displaced along the rotated axes of another: where a kinetochore sits on its chromosome. */
 function offsetPose(pose: SciPose, dx: number, dy = 0): SciPose {
@@ -228,22 +238,49 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
   }
 
   if (stage === "profase") {
+    // Early prophase: the nuclear envelope is still whole; chromatin condenses into
+    // duplicated chromosomes; the centrosomes separate and start short microtubules.
+    // The spindle is NOT formed yet.
     add(S.ellipse("membrana", "membrana", "membrane", 1, 0, 0, RX, RY));
-    add(...envelope("nucleo", 0, 0, 70, 66, 2, true));
+    add(...envelope("nucleo", 0, 0, 72, 66, 2));
     ARMS.forEach(([top, bottom], index) => {
       const pose = PROPHASE_POSE[index];
-      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top, bottom), { tube: true, pose, from: { ...pose, sx: 0.4, sy: 2.4 } }));
+      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top * 0.8, bottom * 0.8), { tube: true, pose, from: { ...pose, sx: 0.4, sy: 2.4 } }));
       add(...kinetochores(index, 3, pose, { ...pose, sx: 0.4, sy: 2.4 }));
     });
     add(...centrosomes("profase", 4, { a: CENTROSOME.a.interfase, b: CENTROSOME.b.interfase }));
     const { a, b } = CENTROSOME;
-    for (const [k, [dx, dy]] of ([[46, 4], [42, 26], [38, 46]] as Array<[number, number]>).entries()) add(S.path("huso-p-a" + k, "huso", "spindle", 5, fibre(a.profase.x + 12, a.profase.y + 6, a.profase.x + dx + 12, a.profase.y + dy, 4), { draw: true, width: 1.7 }));
-    for (const [k, [dx, dy]] of ([[46, 4], [42, 26], [38, 46]] as Array<[number, number]>).entries()) add(S.path("huso-p-b" + k, "huso", "spindle", 5, fibre(b.profase.x - 12, b.profase.y - 6, b.profase.x - dx - 12, b.profase.y - dy, 4), { draw: true, width: 1.7 }));
+    for (const [k, [dx, dy]] of ([[26, -6], [24, 10], [20, 24]] as Array<[number, number]>).entries()) add(S.path("microtubulo-a" + k, "microtubulos", "spindle", 5, fibre(a.profase.x + 12, a.profase.y + 6, a.profase.x + 12 + dx, a.profase.y + 6 + dy, 2), { draw: true, width: 1.5 }));
+    for (const [k, [dx, dy]] of ([[26, -6], [24, 10], [20, 24]] as Array<[number, number]>).entries()) add(S.path("microtubulo-b" + k, "microtubulos", "spindle", 5, fibre(b.profase.x - 12, b.profase.y - 6, b.profase.x - 12 - dx, b.profase.y - 6 - dy, 2), { draw: true, width: 1.5 }));
     label("membrana", "Membrana plasmática", undefined, ellipsePoint(RX, RY, 232), "left", 1);
-    label("centrosomas", "Centrosomas", "Centrosomas que migran a los polos", [a.profase.x, a.profase.y], "left", 4);
-    label("nucleo", "Envoltura nuclear", "Envoltura nuclear que se deshace", [-60, 30], "left", 2);
-    label("cromosomas", "Cromosomas", "Cromosomas condensados (dos cromátidas)", [28, 20], "right", 3);
-    label("huso", "Huso mitótico", "Huso mitótico que empieza a formarse", [b.profase.x - 50, b.profase.y - 10], "right", 5);
+    label("centrosomas", "Centrosomas", "Centrosomas que se separan hacia los polos", [a.profase.x, a.profase.y], "left", 4);
+    label("nucleo", "Envoltura nuclear", "Envoltura nuclear todavía completa", [-62, 36], "left", 2);
+    label("cromosomas", "Cromosomas", "Cromatina condensada: cromosomas duplicados (dos cromátidas)", [28, 20], "right", 3);
+    label("microtubulos", "Microtúbulos", "Microtúbulos que empiezan a formar el huso", [b.profase.x - 36, b.profase.y - 14], "right", 5);
+  }
+
+  if (stage === "prometafase") {
+    // The envelope breaks into fragments; microtubules reach the chromosomes through
+    // the old nucleus and attach to their kinetochores; chromosomes start to move.
+    add(S.ellipse("membrana", "membrana", "membrane", 1, 0, 0, RX, RY));
+    add(...envelope("nucleo", 0, 0, 72, 66, 2, true));
+    ARMS.forEach(([top, bottom], index) => {
+      const pose = PROMETAPHASE_POSE[index];
+      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top * 0.8, bottom * 0.8), { tube: true, pose, from: PROPHASE_POSE[index] }));
+      add(...kinetochores(index, 3, pose, PROPHASE_POSE[index]));
+    });
+    add(...centrosomes("prometafase", 4, { a: CENTROSOME.a.profase, b: CENTROSOME.b.profase }));
+    const { a, b } = CENTROSOME;
+    PROMETAPHASE_POSE.forEach((pose, k) => {
+      // Fibres run from each pole to the kinetochore that faces it, crossing the broken envelope.
+      add(S.path("huso-p-a" + k, "huso", "spindle", 5, fibre(a.prometafase.x + 14, a.prometafase.y, pose.x - 3.6, pose.y, k % 2 ? -4 : 4), { draw: true, width: 1.6 }));
+      if (k % 2 === 0) add(S.path("huso-p-b" + k, "huso", "spindle", 5, fibre(b.prometafase.x - 14, b.prometafase.y, pose.x + 3.6, pose.y, k % 2 ? 4 : -4), { draw: true, width: 1.6 }));
+    });
+    label("membrana", "Membrana plasmática", undefined, ellipsePoint(RX, RY, 232), "left", 1);
+    label("nucleo", "Envoltura nuclear", "Envoltura nuclear que se fragmenta", [-66, 30], "left", 2);
+    label("centrosomas", "Centrosomas", "Centrosomas ya en los polos", [a.prometafase.x, a.prometafase.y], "left", 4);
+    label("huso", "Microtúbulos", "Microtúbulos que entran y se unen a los cinetocoros", [-70, -30], "left", 5);
+    label("cromosomas", "Cromosomas", "Cromosomas que empiezan a moverse", [8, 72], "right", 3);
   }
 
   if (stage === "metafase") {
@@ -251,10 +288,10 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
     add(S.line("placa", "placa", "plate", 6, 0, -104, 0, 104, { dashed: true }));
     ARMS.forEach(([top, bottom], index) => {
       const y = PLATE_Y[index];
-      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top * 0.7, bottom * 0.7), { tube: true, pose: { x: 0, y }, from: PROPHASE_POSE[index] }));
-      add(...kinetochores(index, 3, { x: 0, y }, PROPHASE_POSE[index]));
+      add(S.path("cromosoma-" + (index + 1), "cromosomas", "dna", 3, chromosomeX(top * 0.7, bottom * 0.7), { tube: true, pose: { x: 0, y }, from: PROMETAPHASE_POSE[index] }));
+      add(...kinetochores(index, 3, { x: 0, y }, PROMETAPHASE_POSE[index]));
     });
-    add(...centrosomes("metafase", 4, { a: CENTROSOME.a.profase, b: CENTROSOME.b.profase }));
+    add(...centrosomes("metafase", 4, { a: CENTROSOME.a.prometafase, b: CENTROSOME.b.prometafase }));
     const { a, b } = CENTROSOME;
     PLATE_Y.forEach((y, k) => {
       add(S.path("huso-m-a" + k, "huso", "spindle", 5, fibre(a.metafase.x + 14, a.metafase.y, -5, y, k % 2 ? -5 : 5), { draw: true, width: 1.7 }));
@@ -431,9 +468,11 @@ export const MARKER_RADIUS = MARKER_R;
 
 // ── composition ─────────────────────────────────────────────────────────────
 const STAGE_TITLE: Record<MitosisStage, string> = {
-  interfase: "Interfase", profase: "Profase", metafase: "Metafase", anafase: "Anafase", telofase: "Telofase", citocinesis: "Citocinesis",
+  interfase: "Interfase", profase: "Profase (inicial)", prometafase: "Prometafase", metafase: "Metafase", anafase: "Anafase", telofase: "Telofase", citocinesis: "Citocinesis",
 };
 const CAPTION_H = 30;
+/** Names in the overview captions: the stage name alone. */
+const STAGE_TITLE_SHORT: Record<MitosisStage, string> = { interfase: "Interfase", profase: "Profase", prometafase: "Prometafase", metafase: "Metafase", anafase: "Anafase", telofase: "Telofase", citocinesis: "Citocinesis" };
 
 function stageBox(build: Build): [number, number, number, number] {
   return unionBox(build.shapes.map(shapeBox));
@@ -461,12 +500,12 @@ export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" 
   const universe = unionBox(MITOSIS_STAGES.map((id) => stageBox(mitosisStage(id, variant))));
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
-  const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, 2.4);
+  const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, 1.9);
   const inline = { mode: "inline" as const, legend: 0, s: frame.width >= INLINE_MIN_WIDTH ? fit(GUTTER * 2, 0) : 0 };
   const legend = legendHeightFor(build.labels, frame.width);
   const numbered = { mode: "legend" as const, legend, s: fit(PAD * 2, legend) };
   const pick = inline.s > 0 && inline.s * 1.7 >= numbered.s ? inline : numbered;
-  const s = f(Math.max(0.3, pick.s));
+  const s = Math.max(0.3, Math.floor(pick.s * 100) / 100);
   const ox = f(frame.width / 2 - ((box[0] + box[2]) / 2) * s);
   const slotH = uh * s;
   const oy = f(TITLE_H + PAD + slotH / 2 - ((box[1] + box[3]) / 2) * s);
@@ -475,37 +514,57 @@ export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" 
   return { w: Math.round(frame.width), h, title: STAGE_TITLE[stage], mode: pick.mode, cells: [{ ox, oy, s }], shapes: build.shapes, labels: build.labels, captions: [], steps, legendHeight: pick.legend };
 }
 
-/** The six stages in a grid chosen to make each cell as large as the frame allows. */
+/**
+ * The cycle in three labelled groups, top to bottom: Interfase, Mitosis (its
+ * four phases) and Citocinesis. Cells flow left to right inside a group; the
+ * number of columns is the one that makes each cell as large as the frame allows.
+ */
 export function mitosisOverviewScene(frame: SciFrame = { width: 640 }): SciScene {
-  const builds = MITOSIS_STAGES.map((stage) => mitosisStage(stage));
-  const universe = unionBox(builds.map(stageBox));
+  const builds = new Map(OVERVIEW_STAGES.map((stage) => [stage, mitosisStage(stage)] as const));
+  const universe = unionBox([...builds.values()].map(stageBox));
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
   const maxHeight = frame.maxHeight ?? Infinity;
-  const options = ([2, 3] as const).map((columns) => {
-    const rows = Math.ceil(MITOSIS_STAGES.length / columns);
-    const cellW = (frame.width - PAD * 2) / columns;
-    const s = Math.min((cellW - PAD * 2) / uw, (maxHeight - TITLE_H - PAD - rows * (CAPTION_H + PAD)) / (rows * uh), 1.6);
-    return { columns, rows, cellW, s };
+  const GROUP_H = 30;
+  const options = ([1, 2, 3, 4] as const).map((columns) => {
+    const rowsOf = (count: number) => Math.ceil(count / Math.min(columns, count || 1));
+    const rows = OVERVIEW_GROUPS.reduce((total, group) => total + rowsOf(group.stages.length), 0);
+    const cellW = (frame.width - PAD * 2) / Math.max(1, Math.min(columns, 4));
+    const fixed = TITLE_H + OVERVIEW_GROUPS.length * (GROUP_H + PAD) + rows * (CAPTION_H + PAD);
+    const s = Math.min((cellW - PAD * 2) / uw, (maxHeight - fixed) / (rows * uh), 1.6);
+    return { columns, rows, cellW, s, fixed };
   });
-  // Fewer rows reads better as a sequence: three columns win unless two give a clearly larger cell.
-  const best = options[1].s >= options[0].s * 0.9 ? options[1] : options[0];
-  const s = f(Math.max(0.25, best.s));
+  const best = options.reduce((winner, option) => option.s > winner.s * 1.04 ? option : winner);
+  const s = Math.max(0.25, Math.floor(best.s * 100) / 100);
   const cellH = uh * s + CAPTION_H + PAD;
   const cells: SciCell[] = [];
   const shapes: SciShape[] = [];
   const captions: SciScene["captions"] = [];
-  MITOSIS_STAGES.forEach((stage, index) => {
-    const col = index % best.columns;
-    const row = Math.floor(index / best.columns);
-    const cx = PAD + best.cellW * col + best.cellW / 2;
-    const top = TITLE_H + PAD + row * cellH;
-    cells.push({ ox: f(cx - ((universe[0] + universe[2]) / 2) * s), oy: f(top + (uh * s) / 2 - ((universe[1] + universe[3]) / 2) * s), s });
-    for (const item of builds[index].shapes) shapes.push({ ...item, id: stage + "-" + item.id, part: stage + "-" + item.part, cell: index, from: undefined, morph: undefined, draw: undefined });
-    captions.push({ text: (index + 1) + ". " + STAGE_TITLE[stage], x: f(cx), y: f(top + uh * s + LABEL_FONT + 6) });
-  });
-  const h = Math.ceil(TITLE_H + PAD + best.rows * cellH);
-  return { w: Math.round(frame.width), h, title: "Interfase y mitosis", mode: "inline", cells, shapes, labels: [], captions, steps: Math.max(...shapes.map((item) => item.step)), legendHeight: 0 };
+  const groups: SciScene["groups"] = [];
+  let top = TITLE_H;
+  let number = 0;
+  for (const group of OVERVIEW_GROUPS) {
+    groups.push({ title: group.title, x: PAD, y: f(top + LABEL_FONT), x2: f(frame.width - PAD) });
+    top += GROUP_H + PAD / 2;
+    const perRow = Math.min(best.columns, group.stages.length);
+    group.stages.forEach((stage, index) => {
+      const row = Math.floor(index / perRow);
+      const col = index % perRow;
+      const inRow = Math.min(perRow, group.stages.length - row * perRow);
+      // A row with fewer cells than columns is centred.
+      const left = PAD + (frame.width - PAD * 2 - inRow * best.cellW) / 2;
+      const cx = left + best.cellW * col + best.cellW / 2;
+      const y0 = top + row * cellH;
+      const cell = cells.length;
+      cells.push({ ox: f(cx - ((universe[0] + universe[2]) / 2) * s), oy: f(y0 + (uh * s) / 2 - ((universe[1] + universe[3]) / 2) * s), s });
+      for (const item of builds.get(stage)!.shapes) shapes.push({ ...item, id: stage + "-" + item.id, part: stage + "-" + item.part, cell, from: undefined, morph: undefined, draw: undefined });
+      number += 1;
+      captions.push({ text: number + ". " + STAGE_TITLE_SHORT[stage], x: f(cx), y: f(y0 + uh * s + LABEL_FONT + 6) });
+    });
+    top += Math.ceil(group.stages.length / perRow) * cellH + PAD / 2;
+  }
+  const h = Math.ceil(top);
+  return { w: Math.round(frame.width), h, title: "El ciclo celular", mode: "inline", cells, shapes, labels: [], captions, groups, steps: Math.max(...shapes.map((item) => item.step)), legendHeight: 0 };
 }
 
 // ── validation ──────────────────────────────────────────────────────────────
@@ -575,6 +634,11 @@ export function validateScene(scene: SciScene): SciProblem[] {
       if (cellBoxes.some((cellBox) => overlap(box, cellBox, 1))) problems.push({ code: "caption-on-drawing", detail: c.text });
     }
     for (let i = 0; i < scene.captions.length; i += 1) for (let j = i + 1; j < scene.captions.length; j += 1) if (overlap(captionBox(scene.captions[i]), captionBox(scene.captions[j]))) problems.push({ code: "caption-overlap", detail: scene.captions[i].text + " / " + scene.captions[j].text });
+    for (const g of scene.groups ?? []) {
+      const box: [number, number, number, number] = [g.x, g.y - LABEL_FONT, g.x + g.title.length * CHAR, g.y + 4];
+      if (box[2] > scene.w) problems.push({ code: "label-off-canvas", detail: g.title });
+      if (cellBoxes.some((cellBox) => overlap(box, cellBox, 1))) problems.push({ code: "caption-on-drawing", detail: g.title });
+    }
     if (cellBoxes.some((box) => box[2] - box[0] < 80)) problems.push({ code: "too-small", detail: "overview cell narrower than 80 px" });
   } else if (drawing[2] - drawing[0] < Math.min(scene.w * 0.4, 200)) {
     problems.push({ code: "too-small", detail: "drawing " + Math.round(drawing[2] - drawing[0]) + " px wide" });

@@ -512,7 +512,7 @@ test("drawings never overlap notes: fresh column known at once, height capped to
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   // One column, like Studdy: a two-column slot left half-empty columns.
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: false, closed: true, below: anchor, readingOrder: true \}\);/);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true \}\);/);
   assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });

@@ -57,9 +57,19 @@ test("each diagram draws exactly what the explanation of that stage says", () =>
   // interphase: nucleus, nucleolus, loose chromatin, centrosome; NO condensed chromosomes or spindle
   assert.ok(["nucleo", "nucleolo", "cromatina", "centrosomas"].every((p) => parts("interfase").has(p)));
   assert.ok(!parts("interfase").has("cromosomas") && !parts("interfase").has("huso"));
-  // prophase: condensed chromosomes with kinetochores, spindle forming, envelope dashed (breaking)
-  assert.ok(["cromosomas", "cinetocoros", "huso", "centrosomas"].every((p) => parts("profase").has(p)));
-  assert.match(labels("profase"), /se deshace/);
+  // early prophase: condensed duplicated chromosomes, envelope STILL WHOLE (solid), centrosomes separating, short microtubules, NO formed spindle
+  assert.ok(["cromosomas", "cinetocoros", "microtubulos", "centrosomas", "nucleo"].every((p) => parts("profase").has(p)));
+  assert.ok(!parts("profase").has("huso"));
+  assert.ok(stage("profase").shapes.filter((s) => s.part === "nucleo").every((s) => !s.dashed), "envelope intact in early prophase");
+  assert.match(labels("profase"), /todavía completa/);
+  assert.match(labels("profase"), /empiezan a formar el huso/);
+  // prometaphase: envelope fragmenting (dashed), microtubules reach the kinetochores
+  assert.ok(stage("prometafase").shapes.filter((s) => s.part === "nucleo").every((s) => s.dashed));
+  assert.ok(["huso", "cinetocoros", "cromosomas"].every((p) => parts("prometafase").has(p)));
+  assert.match(labels("prometafase"), /se fragmenta/);
+  assert.match(labels("prometafase"), /se unen a los cinetocoros/);
+  // the spindle fibres of prometaphase are fewer than in metaphase (still forming)
+  assert.ok(stage("prometafase").shapes.filter((s) => s.part === "huso").length < stage("metafase").shapes.filter((s) => s.part === "huso").length);
   // metaphase: spindle fibres bound to kinetochores, plate; the plate label says equatorial plane
   assert.ok(["placa", "huso", "cinetocoros", "cromosomas"].every((p) => parts("metafase").has(p)));
   assert.match(labels("metafase"), /plano ecuatorial/);
@@ -85,6 +95,33 @@ test("no stage label contradicts the definition: nothing calls cytokinesis a pha
     for (const label of stage(name, variant).labels) assert.equal(check.omegaXScienceError(label.long ?? label.text), null, label.text);
   }
   const overview = sci.buildScienceScene({ kind: "mitosis-overview" }, { width: 600 });
-  assert.equal(overview.title, "Interfase y mitosis");
   assert.equal(overview.captions.length, 6);
+  assert.deepEqual(overview.groups.map((g) => g.title), ["Interfase", "Mitosis: núcleo", "Citocinesis: citoplasma"]);
+  // citocinesis and interfase are never inside the mitosis group
+  const mitosisTop = overview.groups[1].y, cytoTop = overview.groups[2].y;
+  const nameY = (name) => overview.captions.find((c) => c.text.includes(name)).y;
+  assert.ok(nameY("Interfase") < mitosisTop && nameY("Citocinesis") > cytoTop);
+  for (const phase of ["Profase", "Metafase", "Anafase", "Telofase"]) assert.ok(nameY(phase) > mitosisTop && nameY(phase) < cytoTop, phase);
+});
+
+test("27/12 audit: the envelope does not vanish when prophase starts; interphase/cytokinesis are not mitosis phases; no 'they break and the cell dies'", () => {
+  const wrong = [
+    "Al comenzar la profase la envoltura nuclear desaparece.",
+    "Apenas empieza la profase, la membrana nuclear se desintegra.",
+    "La envoltura nuclear desaparece al empezar la profase.",
+    "La citocinesis es una de las fases de la mitosis.",
+    "Si los cromosomas se separan enredados se rompen y la célula muere.",
+  ];
+  for (const sentence of wrong) assert.ok(check.omegaXScienceError(sentence), sentence);
+  const right = [
+    "La envoltura nuclear sigue completa en la profase inicial y se fragmenta al final de la profase, en la prometafase.",
+    "Al fragmentarse la envoltura, los microtúbulos llegan a los cromosomas y se unen a los cinetocoros.",
+    "Si los cromosomas no se reparten bien, una célula hija puede recibir cromosomas de más o de menos.",
+    "El ciclo celular comprende la interfase y la fase M; la fase M incluye la mitosis y la citocinesis.",
+  ];
+  for (const sentence of right) assert.equal(check.omegaXScienceError(sentence), null, sentence);
+  assert.match(protocol, /NUNCA digas que la envoltura desaparece al comenzar la profase/);
+  assert.match(protocol, /PREGUNTAS VARIADAS Y DEFENDIBLES/);
+  assert.match(protocol, /errores de segregación/);
+  assert.match(protocol, /Una sola pregunta activa a la vez/);
 });

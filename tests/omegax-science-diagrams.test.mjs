@@ -133,10 +133,12 @@ test("biology: each stage shows the structures that define it, and only those", 
   const has = (stage, part, variant) => sceneAt({ kind: "mitosis", stage, variant }).shapes.some((s) => s.part === part);
   assert.ok(has("interfase", "nucleo") && has("interfase", "nucleolo") && has("interfase", "cromatina") && has("interfase", "centrosomas"));
   assert.ok(!has("interfase", "cromosomas") && !has("interfase", "huso"));
-  // prophase: condensed chromosomes (sister chromatids), kinetochores, spindle forming, envelope breaking (dashed)
-  assert.ok(has("profase", "cromosomas") && has("profase", "huso") && has("profase", "cinetocoros"));
-  const envelope = sceneAt({ kind: "mitosis", stage: "profase" }).shapes.filter((s) => s.part === "nucleo");
-  assert.ok(envelope.length === 2 && envelope.every((s) => s.dashed), "double envelope, fragmenting");
+  // early prophase: condensed chromosomes, kinetochores, initial microtubules (no formed spindle), envelope still whole
+  assert.ok(has("profase", "cromosomas") && has("profase", "microtubulos") && has("profase", "cinetocoros") && !has("profase", "huso"));
+  const whole = sceneAt({ kind: "mitosis", stage: "profase" }).shapes.filter((s) => s.part === "nucleo");
+  assert.ok(whole.length === 2 && whole.every((s) => !s.dashed), "double envelope, intact");
+  const broken = sceneAt({ kind: "mitosis", stage: "prometafase" }).shapes.filter((s) => s.part === "nucleo");
+  assert.ok(broken.length === 2 && broken.every((s) => s.dashed), "double envelope, fragmenting");
   // metaphase: plate, spindle attached to kinetochores, no nucleus
   assert.ok(has("metafase", "placa") && has("metafase", "huso") && has("metafase", "cinetocoros") && !has("metafase", "nucleo"));
   // anaphase: sister chromatids separated, no plate, no nucleus
@@ -181,7 +183,8 @@ test("pointers land on the structure they name, and kinetochores sit on their ch
 test("animation has a purpose: only structures that really move declare where they come from", () => {
   const moving = (stage) => sceneAt({ kind: "mitosis", stage }).shapes.filter((s) => s.from || s.morph || s.draw).map((s) => s.part);
   // prophase: chromosomes condense (from a loose, stretched pose), centrosomes migrate, spindle grows
-  assert.ok(moving("profase").includes("cromosomas") && moving("profase").includes("centrosomas") && moving("profase").includes("huso"));
+  assert.ok(moving("profase").includes("cromosomas") && moving("profase").includes("centrosomas") && moving("profase").includes("microtubulos"));
+  assert.ok(moving("prometafase").includes("huso") && moving("prometafase").includes("cromosomas"));
   const condense = sceneAt({ kind: "mitosis", stage: "profase" }).shapes.find((s) => s.id === "cromosoma-1");
   assert.ok(condense.from.sy > 1 && condense.from.sx < 1, "starts stretched and thin, ends compact");
   // metaphase: chromosomes travel from their prophase position to the plate

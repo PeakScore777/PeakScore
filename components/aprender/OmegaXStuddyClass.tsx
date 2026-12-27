@@ -949,7 +949,11 @@ export default function OmegaXStuddyClass({
         const anchor = opening ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
         // One column, like Studdy: a two-column slot left half-empty columns
         // and pushed the next drawing to a new screen.
-        const stack = openStack({ height, wideHeight, preferWide: false, closed: true, below: anchor, readingOrder: true });
+        // A single stage of a science diagram on a screen with three or more
+        // zones takes two of them: its detail (kinetochores, microtubules,
+        // membranes) needs the room, and the labels go beside it.
+        const scienceWide = element.kind === "science" && element.science?.request.kind === "mitosis" && geometry.zones >= 3;
+        const stack = openStack({ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true });
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
         currentStackRef.current = "";
@@ -1814,7 +1818,15 @@ export default function OmegaXStuddyClass({
             if (formal?.ok) {
               // One question alive: the formal one replaces whatever was asked before.
               const formalParts = questionStackRef.current ? elementsRef.current.filter((element) => element.stack === questionStackRef.current).map((element) => element.id) : [];
-              syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: action.text, elementIds: formalParts }).archived);
+              // Already opened when its notes were gathered: the ask completes that
+              // record instead of opening (and archiving) a second one.
+              const current = questionLedgerRef.current.active();
+              if (current && current.status === "pending" && current.kind === "formal" && current.elementIds.some((id) => formalParts.includes(id))) {
+                questionLedgerRef.current.attach(current.id, formalParts);
+                syncQuestionBoard([]);
+              } else {
+                syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: action.text, elementIds: formalParts }).archived);
+              }
               // The question is complete on the board (every note written, the
               // teacher finished asking). Its stack is closed: nothing else is
               // added to it, and later content goes elsewhere.
@@ -1972,6 +1984,10 @@ export default function OmegaXStuddyClass({
               const stack = openStack({ height, wideHeight, preferWide: height > geometry.pageHeight * 0.55, question: questionId });
               questionStackRef.current = stack.id;
               questionTextRef.current = parts.map((part) => stripOmegaXInk(part.text)).join(" ");
+              // The moment a Saber 11 question starts to appear it IS the one
+              // active question: whatever was asked before leaves the board now,
+              // not when the "ask" arrives seconds later.
+              syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: questionTextRef.current, elementIds: parts.map((part) => part.id) }).archived);
             } else if (!questionId && action.style === "heading") {
               questionGroupRef.current = null;
             }

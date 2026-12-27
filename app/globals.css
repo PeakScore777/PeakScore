@@ -15768,3 +15768,21 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
    confused with the notes around it. Earlier questions are not painted. */
 .omx-item.omx-question-active { padding: 6px 12px 6px 14px; border-left: 4px solid var(--omx-gold, #b7791f); background: var(--omx-gold-fill, #fbe9b7); border-radius: 6px; }
 .omx-item.omx-question-active::before { content: "Pregunta"; display: block; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--omx-gold, #b7791f); margin-bottom: 2px; }
+
+/* ── Legibility of long notes: handwriting for titles, key words and marks;
+   a clear reading face for explanatory paragraphs (the notes are measured
+   with these same classes, so the layout follows the font). ── */
+.omx-board { --font-omx-read: "Atkinson Hyperlegible", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif; }
+.omx-board .omx-style-text .omx-write,
+.omx-board .omx-style-quote .omx-write,
+.omx-board .omx-style-blue .omx-write,
+.omx-board .omx-style-green .omx-write,
+.omx-board .omx-style-list .omx-write,
+.omx-board .omx-style-trick .omx-write,
+.omx-board .omx-style-warn .omx-write,
+.omx-board .omx-style-question .omx-write {
+  font-family: var(--font-omx-read);
+  font-size: clamp(18px, 1.5vw, 24px);
+  line-height: 1.42;
+  letter-spacing: 0.003em;
+}

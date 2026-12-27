@@ -201,3 +201,12 @@ No hay credenciales de Gemini Live en este entorno. Todas las pruebas de voz (`o
 
 ### Pruebas
 `npm run test:orby-illustration` y `npm run test:orby` (ver informe). Fallos previos y ajenos: parity "Caveat on the board" (fuente retirada en `app/layout.tsx`) y "Orby resuelve su sesión en cliente…".
+
+## 10. Ronda del 27/12/2026
+
+- **Pregunta única (causa de la repetición)**: la pregunta de selección múltiple se registraba en el registro solo cuando llegaba la acción `ask`, segundos después de aparecer sus notas; una tarjeta "PREGUNTA" posterior convivía con ella. Ahora el registro abre la pregunta formal en cuanto se reúnen sus notas (archiva la anterior al instante) y el `ask` solo la completa. Un único estado (`questionLedgerRef`) decide qué elementos se pintan, cuál lleva la marca "Pregunta" y si corre el reloj formal.
+- **Etapas**: nueva `prometafase` y profase inicial redefinida (envoltura completa, cromatina que se condensa, centrosomas que se separan, microtúbulos cortos, sin huso formado). Prometafase: envoltura fragmentada y microtúbulos unidos a los cinetocoros. La vista general agrupa Interfase | Mitosis: núcleo (profase, metafase, anafase, telofase) | Citocinesis: citoplasma.
+- **Definición y envoltura**: prompt, hechos y verificador (`omegax-science-check.ts`) distinguen ciclo celular = interfase + fase M, mitosis = división del núcleo, citocinesis = citoplasma; rechazan "la envoltura desaparece al comenzar la profase", "la citocinesis es una fase de la mitosis" y "se rompen y la célula muere".
+- **Preguntas**: el prompt exige alternar tipos (predicción, identificación, comparación, causa-consecuencia, aplicación, razonamiento) y opciones defendibles (errores de segregación).
+- **Composición**: una etapa de mitosis ocupa dos columnas en pantallas de 3+ zonas (escala máxima 1,9); la altura reservada la calcula el compositor; los párrafos usan una fuente de lectura clara y los títulos/marcas conservan la letra manuscrita.
+- **Voz**: sin credenciales de Gemini Live no se ejecutó ninguna clase real. Sigue **pendiente** validar con audio real: repeticiones de frases, segmentos duplicados, cancelación por interrupción, sincronía subtítulo-voz y paso de parcial a definitivo. Las pruebas existentes son simuladas.

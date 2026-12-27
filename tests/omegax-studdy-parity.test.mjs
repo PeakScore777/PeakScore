@@ -25,8 +25,9 @@ test("colored ink: [rojo:…] and [azul:…] become plain text with colored rang
   assert.equal(parsed.text, "Liberales (Gaitán) vs. Conservadores (El Gobierno)");
   assert.deepEqual(parsed.inks, [{ start: 0, end: 9, color: "red" }, { start: 23, end: 36, color: "blue" }]);
   assert.equal(parsed.text.slice(parsed.inks[1].start, parsed.inks[1].end), "Conservadores");
-  // Ordinary brackets and unknown colors are left as written.
-  assert.equal(ink.parseOmegaXInk("Ver [1] y [gris:nada]").text, "Ver [1] y [gris:nada]");
+  // Ordinary brackets stay; a tag that is not a colour of ink is never shown as a token
+  // (root cause of "[key:ciclo celular]" on the board): its words are kept.
+  assert.equal(ink.parseOmegaXInk("Ver [1] y [gris:nada]").text, "Ver [1] y nada");
   assert.equal(ink.stripOmegaXInk("[verde:Mitosis]: 2 células"), "Mitosis: 2 células");
   // Never more than six colored ranges in a note.
   assert.equal(ink.parseOmegaXInk(Array.from({ length: 9 }, (_, i) => `[rojo:p${i}]`).join(" ")).inks.length, 6);

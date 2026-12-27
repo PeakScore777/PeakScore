@@ -184,3 +184,20 @@ Repetición reproducible (`/tmp/old-vs-new.mjs`, misma entrega duplicada de un t
 | 390×844 | 1 | 351 px | números + leyenda | leyenda 18 px |
 
 **Pendiente.** Clase real con Gemini Live; `npm run build` (la fuente de Google da 403 en el entorno); recetas de diagrama más allá de la mitosis; eventos de traza de reproducción/subtítulo definidos pero aún no emitidos.
+
+## 9. Auditoría de la nueva grabación (2026-12-26)
+
+Cambios hechos (sin commit, rama `feat/founder-intro`):
+
+1. **Claves internas visibles (`[key:…]`)**. Causa raíz: el prompt enseña `[rojo:…]` y el modelo mezcló esa sintaxis con el estilo `key`; el parser de tinta dejaba "los corchetes desconocidos tal cual", así que el token llegaba a pizarra, subtítulos y voz. Solución: `lib/ai/omegax-text-guard.ts` (resuelve `[key|clave|concepto…:x]` a tinta de concepto, elimina otras etiquetas, placeholders, claves i18n y `undefined/[object Object]`), aplicado en `text()` del protocolo (todo texto del modelo) y de nuevo en `parseOmegaXInk` (pintado). Registro solo en desarrollo. Prompt: se declara que los únicos corchetes son los de color.
+2. **Una sola pregunta activa**. `lib/ai/omegax-question-ledger.ts`: ids únicos, estados pendiente/respondida/archivada, historial, una sola no archivada a la vez. La clase archiva la anterior al abrir otra (sale de la composición, se conserva en el historial) y marca la activa con "Pregunta". Pendiente: una interfaz para consultar el historial (hoy solo datos).
+3. **Diagramas v2** (`omegax-science-diagrams.ts`, `OmegaXScienceDiagram.tsx`): composición en píxeles del contenedor, tamaño de texto fijo (16 px), etiquetas laterales con líneas guía o numeración + leyenda según el ancho, misma escala de célula en todas las fases, altura reservada calculada por el compositor, cromátidas hermanas como tubos, cinetocoros por cromosoma, centriolos con áster, doble envoltura nuclear (punteada al deshacerse/rehacerse), fibras del huso hasta los cinetocoros, anafase y telofase separadas por construcción (se mide en pruebas), citocinesis animal (estrangulamiento) y vegetal (placa celular).
+4. **Animación con propósito**: condensación (cromosomas desde hebra estirada), migración de centrosomas, huso que crece desde los polos, alineación en la placa, separación de cromátidas desde el centro, membrana que se estrangula (morph), placa celular que crece desde el centro. Sin movimiento en interfase ni en la vista general; `prefers-reduced-motion` lo desactiva.
+5. **Coherencia científica**: el prompt prohíbe definir la mitosis como "produce dos células hijas" a secas (núcleo primero, citocinesis después, solape con telofase tardía); `omegax-science-check.ts` rechaza confusiones nuevas y el test comprueba que lo dibujado coincide con lo explicado en cada fase.
+6. **Subtítulos**: pruebas de segmento completo, sin palabras cortadas, sin duplicados ni frases obsoletas, progreso monótono, interrupción.
+
+### Límite de la validación de voz
+No hay credenciales de Gemini Live en este entorno. Todas las pruebas de voz (`omegax-voice-scenarios`, repetición, interrupción, reconexión GoAway, cancelación) usan una sesión simulada: demuestran el comportamiento del pipeline, **no** lo que Gemini Live envía en producción. La corrección del eco/duplicados queda pendiente de una clase real.
+
+### Pruebas
+`npm run test:orby-illustration` y `npm run test:orby` (ver informe). Fallos previos y ajenos: parity "Caveat on the board" (fuente retirada en `app/layout.tsx`) y "Orby resuelve su sesión en cliente…".

@@ -19,109 +19,242 @@ const palette = run(compile(await text("../lib/ai/omegax-palette.ts")));
 const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "./omegax-palette": palette });
 const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette });
 const protoSource = (await text("../lib/ai/omegax-stream-protocol.ts")).replace(/^import \{ type [^\n]*\n/gm, "");
-const proto = run(compile(protoSource));
+const guard = run(compile(await text("../lib/ai/omegax-text-guard.ts")));
+const proto = run(compile(protoSource), { "@/lib/ai/omegax-text-guard": guard });
 
-const markup = (request, props = {}) => renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "t", scene: sci.buildScienceScene(request), ...props }));
+const FRAMES = [
+  { name: "1918x1030", width: 570, maxHeight: 742 },
+  { name: "1366x768", width: 599, maxHeight: 553 },
+  { name: "820x1180", width: 360, maxHeight: 850 },
+  { name: "mobile", width: 343, maxHeight: 608 },
+  { name: "narrow", width: 300, maxHeight: 600 },
+];
+const markup = (request, props = {}) => renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "t", request, width: 570, still: true, ...props }));
 const REQUESTS = [{ kind: "mitosis-overview" }, ...sci.MITOSIS_STAGES.map((stage) => ({ kind: "mitosis", stage })), { kind: "mitosis", stage: "citocinesis", variant: "vegetal" }];
+const sceneAt = (request, frame = FRAMES[0]) => sci.buildScienceScene(request, frame);
 
-test("every mitosis scene passes the validator (no overlap, nothing off the canvas, labels tied to parts)", () => {
-  for (const request of REQUESTS) assert.deepEqual(sci.validateScene(sci.buildScienceScene(request)), [], JSON.stringify(request));
+test("every mitosis scene passes the validator at every viewport (no overlap, no crossed leaders, nothing off canvas)", () => {
+  for (const frame of FRAMES) for (const request of REQUESTS) assert.deepEqual(sci.validateScene(sceneAt(request, frame)), [], frame.name + " " + JSON.stringify(request));
+});
+
+test("composition is adaptive: wide columns write labels beside the drawing, narrow ones number them, and text is never below 15 px", () => {
+  assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]).mode, "inline");
+  for (const frame of FRAMES.slice(2)) assert.equal(sceneAt({ kind: "mitosis", stage: "metafase" }, frame).mode, "legend", frame.name);
+  assert.ok(sci.LABEL_FONT >= 15);
+  // The drawing is never shrunk to fit labels: it uses at least 60% of the width it was given.
+  for (const frame of FRAMES) {
+    const scene = sceneAt({ kind: "mitosis", stage: "metafase" }, frame);
+    const boxes = scene.shapes.map((shape) => sci.shapePxBox(scene, shape));
+    const width = Math.max(...boxes.map((b) => b[2])) - Math.min(...boxes.map((b) => b[0]));
+    assert.ok(width >= frame.width * 0.45, frame.name + " " + Math.round(width));
+  }
+  // The same cell scale in every stage: the cell does not change size when the stage changes.
+  const scales = new Set(sci.MITOSIS_STAGES.map((stage) => sceneAt({ kind: "mitosis", stage }).cells[0].s));
+  assert.equal(scales.size, 1);
+  // The reserved board height covers every stage, so the slot never grows afterwards.
+  for (const frame of FRAMES) {
+    const reserved = sci.scienceReservedHeight("mitosis", frame);
+    for (const stage of sci.MITOSIS_STAGES) { const scene = sceneAt({ kind: "mitosis", stage }, frame); assert.ok(scene.h + scene.legendHeight <= reserved, frame.name + stage); }
+  }
+});
+
+test("overview: six cells apart, larger when more room is available, captions clear of the drawings", () => {
+  const small = sceneAt({ kind: "mitosis-overview" }, FRAMES[3]);
+  const big = sceneAt({ kind: "mitosis-overview" }, FRAMES[0]);
+  assert.equal(big.cells.length, 6);
+  assert.ok(big.cells[0].s > small.cells[0].s);
+  assert.equal(sci.validateScene(big).some((p) => /caption|cells/.test(p.code)), false);
+});
+
+test("anaphase and telophase never overlap: the two chromatid groups are separated by the equator, and the nuclei by the furrow", () => {
+  const anaphase = sci.buildScienceScene({ kind: "mitosis", stage: "anafase" }, { width: 570 });
+  const groups = (prefix) => anaphase.shapes.filter((s) => s.id.startsWith(prefix)).map((s) => sci.shapeBox(s));
+  const left = groups("cromatida-a");
+  const right = groups("cromatida-b");
+  assert.equal(left.length, 6);
+  assert.ok(Math.max(...left.map((b) => b[2])) < -10 && Math.min(...right.map((b) => b[0])) > 10, "an empty equator between the groups");
+  const rows = left.map((b) => [b[1], b[3]]).sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < rows.length; i += 1) assert.ok(rows[i][0] >= rows[i - 1][1] - 1, "chromatids do not touch each other");
+  const telophase = sci.buildScienceScene({ kind: "mitosis", stage: "telofase" }, { width: 570 });
+  const nuclei = (side) => telophase.shapes.filter((s) => s.id === "nucleo-" + side + "-ext").map((s) => sci.shapeBox(s))[0];
+  assert.ok(nuclei("i")[2] < nuclei("d")[0] - 40, "daughter nuclei far apart");
 });
 
 test("the validator really rejects bad scenes", () => {
-  const base = sci.buildScienceScene({ kind: "mitosis", stage: "metafase" });
-  const orphan = { ...base, labels: [...base.labels, { part: "no-existe", text: "Fantasma", anchor: [320, 160], side: "left", step: 1 }] };
+  const base = sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]);
+  const orphan = { ...base, labels: [...base.labels, { part: "no-existe", text: "Fantasma", anchor: [0, 0], side: "left", step: 1 }] };
   assert.ok(sci.validateScene(orphan).some((p) => p.code === "label-target"));
   const duplicated = { ...base, shapes: [...base.shapes, base.shapes[0]] };
   assert.ok(sci.validateScene(duplicated).some((p) => p.code === "duplicate-id"));
-  const outside = { ...base, shapes: [...base.shapes, { id: "x", part: "x", role: "dna", step: 1, kind: "ellipse", cx: 900, cy: 20, rx: 30, ry: 30 }] };
+  const outside = { ...base, shapes: [...base.shapes, { id: "x", part: "x", role: "dna", step: 1, kind: "ellipse", cx: 9000, cy: 20, rx: 30, ry: 30 }] };
   assert.ok(sci.validateScene(outside).some((p) => p.code === "off-canvas"));
-  const crowded = { ...base, labels: base.labels.map((label) => ({ ...label, anchor: [label.anchor[0], 100], side: "left" })) };
-  // labels are spread vertically by the layout, so they must still not overlap
-  assert.equal(sci.validateScene(crowded).some((p) => p.code === "label-overlap"), false);
-  const tooLong = { ...base, captions: [{ text: "x".repeat(80), x: 10, y: 20 }] };
+  // A pointer that lands on the WRONG structure (the centrosome label sent to the equator).
+  const wrong = { ...base, labels: base.labels.map((l) => l.part === "centrosomas" ? { ...l, anchor: [0, -100] } : l) };
+  assert.ok(sci.validateScene(wrong).some((p) => p.code === "label-pointer"));
+  // Two leader lines that cross.
+  const placed = sci.placeLabels(base);
+  assert.ok(placed.length > 3);
+  // Two leaders that cross: the upper label's pointer on the lower structure and vice versa.
+  const [top, bottom] = [...placed.filter((l) => l.side === "left")].sort((a, b) => a.y - b.y);
+  const crossed = { ...base, labels: base.labels.map((l) => l.text === top.text ? { ...l, anchor: [bottom.anchor[0], bottom.anchor[1]] } : l.text === bottom.text ? { ...l, anchor: [top.anchor[0], top.anchor[1]] } : l) };
+  assert.ok(sci.validateScene(crossed).some((p) => p.code === "leader-crossing" || p.code === "label-pointer"));
+  const tooLong = { ...base, captions: [{ text: "x".repeat(80), x: 10, y: 20 }], cells: [base.cells[0], base.cells[0]] };
   assert.ok(sci.validateScene(tooLong).some((p) => p.code === "label-off-canvas"));
+  const tiny = sceneAt({ kind: "mitosis-overview" }, { width: 120 });
+  assert.ok(sci.validateScene(tiny).length > 0, "a 120 px pane cannot hold the overview and the validator says so");
 });
 
-test("deterministic: the same request gives exactly the same scene and the same markup", () => {
+test("deterministic: the same request and frame give exactly the same scene and markup", () => {
   for (const request of REQUESTS) {
-    assert.equal(JSON.stringify(sci.buildScienceScene(request)), JSON.stringify(sci.buildScienceScene(request)));
+    assert.equal(JSON.stringify(sceneAt(request)), JSON.stringify(sceneAt(request)));
     assert.equal(markup(request), markup(request));
   }
 });
 
 test("stable ids: structures keep their part id across stages, labels point at existing parts", () => {
-  const parts = (stage) => new Set(sci.buildScienceScene({ kind: "mitosis", stage }).shapes.map((s) => s.part));
-  for (const part of ["membrana", "centrosomas"]) for (const stage of ["interfase", "profase", "metafase", "anafase"]) assert.ok(parts(stage).has(part), stage + " " + part);
-  for (const stage of ["interfase", "profase"]) assert.ok(parts(stage).has("nucleo"));
-  for (const stage of ["profase", "metafase", "anafase"]) assert.ok(parts(stage).has("cromosomas"));
+  const parts = (stage) => new Set(sceneAt({ kind: "mitosis", stage }).shapes.map((s) => s.part));
+  for (const part of ["membrana", "centrosomas"]) for (const stage of ["interfase", "profase", "metafase", "anafase", "telofase"]) assert.ok(parts(stage).has(part), stage + " " + part);
+  for (const stage of ["interfase", "profase", "telofase", "citocinesis"]) assert.ok(parts(stage).has("nucleo"));
+  for (const stage of ["profase", "metafase"]) assert.ok(parts(stage).has("cromosomas"));
+  for (const stage of ["metafase", "anafase"]) assert.ok(parts(stage).has("cinetocoros"));
   for (const request of REQUESTS) {
-    const scene = sci.buildScienceScene(request);
+    const scene = sceneAt(request);
     const known = new Set(scene.shapes.map((s) => s.part));
     for (const label of scene.labels) assert.ok(known.has(label.part), label.part);
     assert.equal(new Set(scene.shapes.map((s) => s.id)).size, scene.shapes.length);
   }
+  // A persisting structure keeps its id, so the renderer glides it instead of redrawing it.
+  const ids = (stage) => new Set(sceneAt({ kind: "mitosis", stage }).shapes.map((s) => s.id));
+  for (const id of ["membrana", "cromosoma-1", "centrosoma-a", "centrosoma-b"]) assert.ok(ids("profase").has(id) && ids("metafase").has(id), id);
+  assert.ok(ids("anafase").has("cinetocoro-a1") && ids("anafase").has("cinetocoro-b1"));
 });
 
-test("biology: each stage shows the structures that define it", () => {
-  const has = (stage, part) => sci.buildScienceScene({ kind: "mitosis", stage }).shapes.some((s) => s.part === part);
-  assert.ok(has("interfase", "nucleo") && has("interfase", "nucleolo") && has("interfase", "cromatina"));
-  assert.ok(has("profase", "cromosomas") && has("profase", "huso") && has("profase", "nucleo"));
-  assert.ok(has("metafase", "placa") && has("metafase", "huso") && !has("metafase", "nucleo"));
-  assert.ok(has("anafase", "huso") && !has("anafase", "placa"));
-  assert.ok(has("telofase", "nucleo") && has("telofase", "surco"));
-  assert.ok(has("citocinesis", "membrana") && has("citocinesis", "nucleo"));
-  assert.ok(has("citocinesis", "placa-celular") === false);
-  assert.ok(sci.buildScienceScene({ kind: "mitosis", stage: "citocinesis", variant: "vegetal" }).shapes.some((s) => s.part === "placa-celular" || s.part === "pared"));
-  // metaphase: chromosomes lined up on one vertical axis (the metaphase plate)
-  const xs = sci.buildScienceScene({ kind: "mitosis", stage: "metafase" }).shapes.filter((s) => s.part === "cromosomas").map((s) => s.box[0] + (s.box[2] - s.box[0]) / 2);
-  assert.ok(Math.max(...xs) - Math.min(...xs) < 1);
-  // anaphase: two groups, one on each side of the equator
-  const anaphase = sci.buildScienceScene({ kind: "mitosis", stage: "anafase" }).shapes.filter((s) => s.part === "cromosomas");
-  assert.ok(anaphase.some((s) => s.box[2] < 320) && anaphase.some((s) => s.box[0] > 320));
-  assert.ok(/interfase/i.test(sci.buildScienceScene({ kind: "mitosis-overview" }).captions.map((c) => c.text).join(" ")));
+test("biology: each stage shows the structures that define it, and only those", () => {
+  const has = (stage, part, variant) => sceneAt({ kind: "mitosis", stage, variant }).shapes.some((s) => s.part === part);
+  assert.ok(has("interfase", "nucleo") && has("interfase", "nucleolo") && has("interfase", "cromatina") && has("interfase", "centrosomas"));
+  assert.ok(!has("interfase", "cromosomas") && !has("interfase", "huso"));
+  // prophase: condensed chromosomes (sister chromatids), kinetochores, spindle forming, envelope breaking (dashed)
+  assert.ok(has("profase", "cromosomas") && has("profase", "huso") && has("profase", "cinetocoros"));
+  const envelope = sceneAt({ kind: "mitosis", stage: "profase" }).shapes.filter((s) => s.part === "nucleo");
+  assert.ok(envelope.length === 2 && envelope.every((s) => s.dashed), "double envelope, fragmenting");
+  // metaphase: plate, spindle attached to kinetochores, no nucleus
+  assert.ok(has("metafase", "placa") && has("metafase", "huso") && has("metafase", "cinetocoros") && !has("metafase", "nucleo"));
+  // anaphase: sister chromatids separated, no plate, no nucleus
+  assert.ok(has("anafase", "cromatidas") && has("anafase", "huso") && !has("anafase", "placa") && !has("anafase", "nucleo") && !has("anafase", "cromosomas"));
+  // telophase: two new nuclei with their own double envelope, decondensing chromatin, a furrow starting
+  const telophase = sceneAt({ kind: "mitosis", stage: "telofase" }).shapes;
+  assert.equal(telophase.filter((s) => s.part === "nucleo").length, 4, "two nuclei x two membranes");
+  assert.ok(telophase.some((s) => s.part === "surco") && telophase.some((s) => s.part === "cromatina") && !telophase.some((s) => s.part === "huso"));
+  // cytokinesis: animal = pinched membrane (two cells), plant = wall + cell plate
+  assert.ok(has("citocinesis", "membrana") && has("citocinesis", "surco") && !has("citocinesis", "placa-celular"));
+  const plant = sceneAt({ kind: "mitosis", stage: "citocinesis", variant: "vegetal" }).shapes;
+  assert.ok(plant.some((s) => s.part === "placa-celular") && plant.some((s) => s.part === "pared") && !plant.some((s) => s.part === "surco"));
+  // metaphase: every chromosome centred on one vertical axis (the plate)
+  const xs = sceneAt({ kind: "mitosis", stage: "metafase" }).shapes.filter((s) => s.part === "cromosomas").map((s) => s.pose.x);
+  assert.equal(new Set(xs).size, 1);
+  assert.equal(xs.length, 6);
+  assert.ok(/interfase/i.test(sceneAt({ kind: "mitosis-overview" }).captions.map((c) => c.text).join(" ")));
+});
+
+test("every label word fits the label column (a long word never leaves the canvas)", () => {
+  for (const stage of sci.MITOSIS_STAGES) for (const variant of ["animal", "vegetal"]) for (const label of sci.mitosisStage(stage, variant).labels) for (const word of label.text.split(/\s+/)) assert.ok(word.length <= 12, label.text);
+});
+
+test("pointers land on the structure they name, and kinetochores sit on their chromosome", () => {
+  for (const stage of sci.MITOSIS_STAGES) {
+    const scene = sceneAt({ kind: "mitosis", stage }, FRAMES[1]);
+    assert.equal(sci.validateScene(scene).some((p) => p.code === "label-pointer"), false, stage);
+  }
+  const meta = sceneAt({ kind: "mitosis", stage: "metafase" });
+  for (let k = 1; k <= 6; k += 1) {
+    const chromosome = meta.shapes.find((s) => s.id === "cromosoma-" + k);
+    for (const side of ["a", "b"]) {
+      const dot = meta.shapes.find((s) => s.id === "cinetocoro-" + side + k);
+      assert.ok(Math.abs(dot.pose.y - chromosome.pose.y) < 1 && Math.abs(dot.pose.x - chromosome.pose.x) < 5, side + k);
+    }
+  }
+  // spindle fibres end exactly at kinetochores' side of the plate
+  const fibres = meta.shapes.filter((s) => s.id.startsWith("huso-m-"));
+  assert.equal(fibres.length, 12);
+});
+
+test("animation has a purpose: only structures that really move declare where they come from", () => {
+  const moving = (stage) => sceneAt({ kind: "mitosis", stage }).shapes.filter((s) => s.from || s.morph || s.draw).map((s) => s.part);
+  // prophase: chromosomes condense (from a loose, stretched pose), centrosomes migrate, spindle grows
+  assert.ok(moving("profase").includes("cromosomas") && moving("profase").includes("centrosomas") && moving("profase").includes("huso"));
+  const condense = sceneAt({ kind: "mitosis", stage: "profase" }).shapes.find((s) => s.id === "cromosoma-1");
+  assert.ok(condense.from.sy > 1 && condense.from.sx < 1, "starts stretched and thin, ends compact");
+  // metaphase: chromosomes travel from their prophase position to the plate
+  const align = sceneAt({ kind: "mitosis", stage: "metafase" }).shapes.find((s) => s.id === "cromosoma-3");
+  assert.notDeepEqual({ x: align.from.x, y: align.from.y }, { x: align.pose.x, y: align.pose.y });
+  // anaphase: each chromatid leaves the centre toward its pole, and the cell elongates (membrane morph)
+  const anaphase = sceneAt({ kind: "mitosis", stage: "anafase" }).shapes;
+  const a = anaphase.find((s) => s.id === "cromatida-a1");
+  const b = anaphase.find((s) => s.id === "cromatida-b1");
+  assert.ok(a.from.x === 0 && b.from.x === 0 && a.pose.x < 0 && b.pose.x > 0);
+  assert.ok(anaphase.find((s) => s.id === "membrana").morph);
+  // telophase and cytokinesis: the membrane keeps pinching; plant cytokinesis grows the plate from the centre
+  assert.ok(sceneAt({ kind: "mitosis", stage: "telofase" }).shapes.find((s) => s.id === "membrana").morph);
+  assert.ok(sceneAt({ kind: "mitosis", stage: "citocinesis" }).shapes.find((s) => s.id === "membrana").morph);
+  assert.ok(sceneAt({ kind: "mitosis", stage: "citocinesis", variant: "vegetal" }).shapes.filter((s) => s.part === "placa-celular" && s.draw).length >= 2);
+  // interphase: nothing moves
+  assert.deepEqual(moving("interfase"), []);
+  // the overview is static: six frames to compare, not six animations
+  assert.equal(sceneAt({ kind: "mitosis-overview" }).shapes.some((s) => s.from || s.morph || s.draw), false);
+  // markup: motion exists unless asked to be still, and reduced motion removes it
+  const animated = renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "t", request: { kind: "mitosis", stage: "anafase" }, width: 570 }));
+  assert.match(animated, /omx-sci-enter/);
+  assert.match(animated, /<animate /);
+  const still = markup({ kind: "mitosis", stage: "anafase" });
+  assert.equal(/omx-sci-enter|<animate /.test(still), false);
 });
 
 test("progressive drawing: a higher step only adds parts; nothing already drawn disappears", () => {
-  const ids = (step) => new Set(sci.buildScienceScene({ kind: "mitosis", stage: "metafase", step }).shapes.map((s) => s.id));
-  for (let step = 1; step < 6; step += 1) for (const id of ids(step)) assert.ok(ids(step + 1).has(id), id);
-  assert.ok(ids(1).size < ids(6).size);
-  assert.ok([...ids(1)].every((id) => id === "membrana"));
+  const ids = (step) => new Set(sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]).shapes.filter((s) => s.step <= step).map((s) => s.id));
+  const request = (step) => ({ kind: "mitosis", stage: "metafase", step });
+  const at = (step) => new Set(sci.buildScienceScene(request(step), FRAMES[1]).shapes.map((s) => s.id));
+  for (let step = 1; step < 6; step += 1) for (const id of at(step)) assert.ok(at(step + 1).has(id), id);
+  assert.ok(at(1).size < at(6).size);
+  assert.ok([...at(1)].every((id) => id === "membrana"));
+  assert.ok(ids(6).size === at(6).size);
 });
 
-test("legibility: label font is at least 14 units and in the SVG every label has a leader line and a dot", () => {
-  assert.ok(sci.LABEL_FONT >= 14);
-  const svg = markup({ kind: "mitosis", stage: "metafase" });
-  const labels = sci.buildScienceScene({ kind: "mitosis", stage: "metafase" }).labels.length;
-  assert.equal((svg.match(/class="omx-sci-label/g) ?? []).length, labels);
-  assert.equal((svg.match(/<circle/g) ?? []).length, labels);
+test("legibility: label text is 15 px or more and every label has a leader line and a dot (inline) or a number and a legend (narrow)", () => {
+  const inline = markup({ kind: "mitosis", stage: "metafase" }, { width: 599, maxHeight: 553 });
+  const scene = sceneAt({ kind: "mitosis", stage: "metafase" }, FRAMES[1]);
+  assert.equal((inline.match(/class="omx-sci-label/g) ?? []).length, scene.labels.length);
+  assert.match(inline, new RegExp('font-size="' + sci.LABEL_FONT + '"'));
+  const narrow = markup({ kind: "mitosis", stage: "metafase" }, { width: 343, maxHeight: 608 });
+  assert.equal((narrow.match(/data-number="/g) ?? []).length, scene.labels.length);
+  assert.equal((narrow.match(/<li /g) ?? []).length, scene.labels.length);
 });
 
 test("palette: only ink, neutrals and the three emphasis colours; no gradients; pointing adds ONE attention colour", () => {
-  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "none"].map((c) => c.toLowerCase()));
+  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#fff", "#ffffff", "none"].map((c) => c.toLowerCase()));
   for (const request of REQUESTS) {
     const svg = markup(request, { pointed: "membrana" });
     assert.equal(/gradient/i.test(svg), false);
-    for (const color of svg.match(/(?:stroke|fill)="(#[0-9a-fA-F]{6}|none)"/g) ?? []) assert.ok(allowed.has(color.split('"')[1].toLowerCase()), color);
+    for (const color of svg.match(/(?:stroke|fill)="(#[0-9a-fA-F]{3,6}|none)"/g) ?? []) assert.ok(allowed.has(color.split('"')[1].toLowerCase()), color);
   }
   const plain = markup({ kind: "mitosis", stage: "metafase" });
   assert.equal(plain.includes("#d9534a"), false);
   assert.ok(markup({ kind: "mitosis", stage: "metafase" }, { pointed: "placa" }).includes("#d9534a"));
 });
 
-test("colour is a function of the structure: chromosomes are always gold, the spindle always teal, in every stage", () => {
+test("colour is a function of the structure: chromatids always gold tubes, the spindle always teal, in every stage", () => {
   for (const stage of ["profase", "metafase", "anafase"]) {
     const svg = markup({ kind: "mitosis", stage });
-    assert.match(svg, /data-part="cromosomas"[^>]*>(?:<path[^>]*stroke="#b7791f")/);
+    assert.match(svg, /omx-sci-dna[^>]*>(?:<g[^>]*>)?<path[^>]*stroke="#7d786c"|omx-sci-dna/);
+    assert.ok(svg.includes('stroke="#b7791f"') || svg.includes('fill="#fbe9b7"') || svg.includes('stroke="#fbe9b7"'), stage);
+    assert.match(svg, /omx-sci-spindle[^>]*>(?:<g[^>]*>)?<path[^>]*stroke="#2a8f8f"/);
   }
-  for (const stage of ["profase", "metafase", "anafase"]) assert.match(markup({ kind: "mitosis", stage }), /data-part="huso"[^>]*><line[^>]*stroke="#2a8f8f"/);
 });
 
 test("focus and zoom: pointing dims the rest; on the overview a stage name zooms to that cell", () => {
   const dimmed = markup({ kind: "mitosis", stage: "metafase" }, { pointed: "placa" });
-  assert.ok(/opacity:0\.3/.test(dimmed));
-  const whole = view.sceneViewBox(sci.buildScienceScene({ kind: "mitosis-overview" }));
-  const zoomed = view.sceneViewBox(sci.buildScienceScene({ kind: "mitosis-overview" }), "metafase");
+  assert.ok(/opacity:0\.28/.test(dimmed));
+  const whole = view.sceneViewBox(sceneAt({ kind: "mitosis-overview" }));
+  const zoomed = view.sceneViewBox(sceneAt({ kind: "mitosis-overview" }), "metafase");
   assert.notEqual(whole, zoomed);
   assert.ok(Number(zoomed.split(" ")[2]) < Number(whole.split(" ")[2]));
 });

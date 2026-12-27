@@ -12,6 +12,9 @@ export const OMEGAX_SCIENCE_FACTS = [
   "Mitosis: profase (cromosomas se condensan, se forma el huso), metafase (alineación en la placa metafásica), anafase (se separan las cromátidas hermanas), telofase (núcleos se reorganizan, cromosomas se descondensan).",
   "Citocinesis: división del citoplasma; es distinta de la división del núcleo. Animales: anillo contráctil y surco; vegetales: placa celular.",
   "Mitosis: dos células hijas genéticamente idénticas; en la anafase de la mitosis NO se separan homólogos (eso es la anafase I de la meiosis).",
+  "Ciclo celular = interfase (G1, S, G2) + división: mitosis (reparte el núcleo: profase, metafase, anafase, telofase) y citocinesis (reparte el citoplasma). Las dos células hijas existen cuando termina la citocinesis.",
+  "La citocinesis completa la separación del citoplasma y puede empezar durante la anafase tardía o la telofase, es decir, se solapa con el final de la mitosis.",
+  "Cada cromosoma duplicado tiene dos cromátidas hermanas unidas por el centrómero; los cinetocoros son los puntos donde se unen las fibras del huso; en la anafase cada cromátida pasa a ser un cromosoma hijo.",
 ] as const;
 
 const RULES: Array<{ test: RegExp; fix: string }> = [
@@ -20,7 +23,10 @@ const RULES: Array<{ test: RegExp; fix: string }> = [
   { test: /(?:en la )?metafase[^.]{0,60}(?:se separan|se duplican)\b/, fix: "En la metafase los cromosomas se alinean" },
   { test: /(?:en la )?telofase[^.]{0,60}se condensan (?:los )?cromosomas/, fix: "En la telofase los cromosomas se descondensan" },
   { test: /(?:en la )?profase[^.]{0,60}se duplica (?:el )?adn/, fix: "El ADN se duplica en la fase S de la interfase" },
-  { test: /citocinesis (?:es|forma parte d)e? ?(?:una )?(?:la )?(?:division|fase) del nucleo/, fix: "La citocinesis divide el citoplasma, no el núcleo" },
+  { test: /citocinesis (?:es|forma parte d)e? ?(?:una )?(?:la )?(?:division|fase|parte) (?:de(?:l| la)? )?(?:division )?(?:del )?nucleo/, fix: "La citocinesis divide el citoplasma, no el núcleo" },
+  { test: /(?:la )?mitosis (?:divide|separa|reparte) (?:todo )?(?:el )?citoplasma|(?:la )?mitosis (?:es|consiste en) (?:la )?(?:division|separacion) del citoplasma/, fix: "La mitosis reparte el núcleo; el citoplasma lo divide la citocinesis" },
+  { test: /(?:en la )?anafase[^.]{0,60}(?:se duplican|se duplica) (?:los )?cromosomas|(?:en la )?anafase[^.]{0,40}(?:se )?(?:forma|forman) (?:el )?huso/, fix: "En la anafase las cromátidas ya duplicadas se separan; el ADN se duplicó en S" },
+  { test: /(?:los )?cinetocoros?[^.]{0,40}(?:son|es) (?:los )?(?:centrosomas?|centriolos?)/, fix: "El cinetocoro es de los cromosomas, no del centrosoma" },
   { test: /mitocondria[^.]{0,40}(?:hace|realiza|produce) (?:la )?fotosintesis|cloroplasto[^.]{0,40}respiracion celular/, fix: "Orgánulo y proceso confundidos" },
   { test: /(?:la )?mitosis (?:produce|genera|forma) (?:celulas|gametos)[^.]{0,30}(?:diferentes|haploides|con la mitad)/, fix: "La mitosis produce células idénticas diploides" },
 ];

@@ -21,7 +21,7 @@ import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gr
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote, isTeacherEchoHeard } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXScienceDiagram } from "@/components/aprender/OmegaXScienceDiagram";
-import { buildScienceScene, validateScene } from "@/lib/ai/omegax-science-diagrams";
+import { buildScienceScene, scienceReservedHeight, validateScene } from "@/lib/ai/omegax-science-diagrams";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
@@ -31,6 +31,7 @@ import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio }
 import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalCheck, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
+import { createOmegaXQuestionLedger, type OmegaXQuestionRecord } from "@/lib/ai/omegax-question-ledger";
 import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
 import { checkOmegaXLabels, classVocabulary } from "@/lib/ai/omegax-label-check";
 import { answerOmegaXTeaching, compactOmegaXTeaching, createOmegaXTeachingMemory, isRedundantExplanation, isRepeatedQuestion, nextOmegaXStage, reduceOmegaXTeaching } from "@/lib/ai/omegax-teaching-memory";
@@ -86,6 +87,8 @@ type BoardElement = {
   marksAt?: Record<string, number>;
   /** Elements of one Saber 11 question (they share one stack). */
   group?: string;
+  /** The question it belonged to was retired: kept in the data, never painted. */
+  archived?: boolean;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
@@ -261,6 +264,9 @@ export default function OmegaXStuddyClass({
   /** What the class has learnt so far (compact; see omegax-session-state). */
   const sessionRef = useRef<OmegaXSessionState>(createOmegaXSessionState());
   /** Notes of each Saber 11 question, by its "q", in the order they arrived. */
+  /** The one question alive on the board, and the history of all of them. */
+  const questionLedgerRef = useRef(createOmegaXQuestionLedger());
+  const [activeQuestionIds, setActiveQuestionIds] = useState<string[]>([]);
   const questionNotesRef = useRef(new Map<string, Array<{ text: string; style: OmegaXWriteStyle; q?: string }>>());
   /** The formal question waiting for an answer (validated), and its key. */
   const formalQuestionRef = useRef<OmegaXFormalQuestion | null>(null);
@@ -852,6 +858,31 @@ export default function OmegaXStuddyClass({
 
   // ── Board operations ──
   /**
+   * Applies what the question ledger decided to the board: the elements of a
+   * retired question stop being painted (they stay in the data and the
+   * history), a formal question that was replaced loses its clock, and the one
+   * question that is alive is marked. Called after every ledger change.
+   */
+  const syncQuestionBoard = useCallback((retired: OmegaXQuestionRecord[]) => {
+    const hidden = new Set(retired.flatMap((record) => record.elementIds));
+    if (hidden.size) {
+      const retire = (list: BoardElement[]) => list.map((element) => hidden.has(element.id) ? { ...element, archived: true } : element);
+      elementsRef.current = retire(elementsRef.current);
+      setElements(retire);
+      timing("question:archived", { count: retired.length, reason: retired[0]?.archivedReason ?? "" });
+    }
+    // A pending formal question that another question replaced is over: its clock stops.
+    if (retired.some((record) => record.kind === "formal" && record.archivedReason === "replaced") && formalQuestionRef.current) {
+      questionTimerRef.current?.stop();
+      questionTimerRef.current = null;
+      formalQuestionRef.current = null;
+    }
+    const alive = questionLedgerRef.current.active();
+    // A formal question already has its own framed column; the marker is for single notes.
+    setActiveQuestionIds(alive && alive.kind !== "formal" ? alive.elementIds : []);
+  }, []);
+
+  /**
    * Adds (or develops) an element. Placement is decided here, once, by the
    * spatial organizer; an element never moves after the student saw it.
    * - Same id again: the element develops in place.
@@ -863,6 +894,12 @@ export default function OmegaXStuddyClass({
    */
   const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string }) => {
     const existing = elementsRef.current.find((item) => item.id === element.id);
+    // A question of the tutor written on the board replaces the one that was alive.
+    if (element.kind === "write" && element.style === "question" && !element.group && !existing) {
+      const questionText = element.text ?? "";
+      const opened = questionLedgerRef.current.open({ kind: classifyOmegaXQuestion(questionText), text: questionText, elementIds: [element.id] });
+      syncQuestionBoard(opened.archived);
+    }
     let stackId = existing?.stack ?? element.stack;
     if (!stackId) {
       const geometry = geometryRef.current;
@@ -898,8 +935,11 @@ export default function OmegaXStuddyClass({
         const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : element.kind === "science" ? 0.52 : 0.72;
         // A table is sized by its rows, not by a picture aspect.
         const fixedHeight = element.table ? 56 + (element.table.rows.length + 1) * 42 + (element.table.title ? 34 : 0) : 0;
-        const height = fixedHeight || Math.min(cap, Math.round(single * aspect) + 36);
-        const wideHeight = fixedHeight || Math.min(cap, Math.round(wide * aspect) + 36);
+        // A code-built science diagram reserves exactly the height its own
+        // composition needs at this column width (never a guessed aspect).
+        const scienceHeight = (width: number) => element.kind === "science" && element.science ? Math.min(cap, scienceReservedHeight(element.science.request.kind, { width: width - 8, maxHeight: cap }) + 8) : 0;
+        const height = fixedHeight || scienceHeight(single) || Math.min(cap, Math.round(single * aspect) + 36);
+        const wideHeight = fixedHeight || scienceHeight(wide) || Math.min(cap, Math.round(wide * aspect) + 36);
         // The opening drawing follows the reading order of the chosen
         // sequence: under the title (title → drawing → theory) or under the
         // first explanation (title → theory → drawing) — never in whichever
@@ -924,7 +964,7 @@ export default function OmegaXStuddyClass({
       if (found) return current.map((item) => item.id === element.id ? { ...found, ...element, marks: found.marks, stack: found.stack } : item);
       return [...current, { marks: [], ...element, stack: placedStack, bornAt: Date.now() }];
     });
-  }, [measureNote, openStack, followStack]);
+  }, [measureNote, openStack, followStack, syncQuestionBoard]);
 
   /**
    * Paints one class illustration. The pipeline already retries a transient
@@ -1158,6 +1198,16 @@ export default function OmegaXStuddyClass({
       sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
       timing("question:graded", { q: pendingFormal.id, result: grade.result });
       formalQuestionRef.current = null;
+    }
+    // The question ledger follows the class: an answer closes the pending question
+    // (it stays visible during the feedback), a doubt or a drawing order does not,
+    // and a block that is not a reply moves the class on.
+    if (event === "student" && message && answersTheQuestion) {
+      if (questionLedgerRef.current.answer(message)) syncQuestionBoard([]);
+    } else if (event === "no-answer") {
+      if (questionLedgerRef.current.answer("")) syncQuestionBoard([]);
+    } else if (event === "continue" || event === "start") {
+      syncQuestionBoard(questionLedgerRef.current.advance());
     }
     if (event === "student") sessionRef.current = answerOmegaXSession(sessionRef.current);
     // The method: the stage of THIS block is decided here, from what happened.
@@ -1508,7 +1558,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, startAnswerKey, title, topic, wake]);
+  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, startAnswerKey, syncQuestionBoard, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -1762,6 +1812,9 @@ export default function OmegaXStuddyClass({
               if (generation !== generationRef.current) break;
             }
             if (formal?.ok) {
+              // One question alive: the formal one replaces whatever was asked before.
+              const formalParts = questionStackRef.current ? elementsRef.current.filter((element) => element.stack === questionStackRef.current).map((element) => element.id) : [];
+              syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: action.text, elementIds: formalParts }).archived);
               // The question is complete on the board (every note written, the
               // teacher finished asking). Its stack is closed: nothing else is
               // added to it, and later content goes elsewhere.
@@ -1829,6 +1882,14 @@ export default function OmegaXStuddyClass({
               boardNotesRef.current = [...boardNotesRef.current, { text: boardQuestion, style: "question" }].slice(-80);
               lastWriteRef.current = waitForBoard(writeDuration(boardQuestion) + 120, generation);
               timing("question:written", { chars: boardQuestion.length });
+            } else {
+              // Asked out loud without a new note (too long to write, or already on the board):
+              // it is still the tutor's new question, and the previous one retires.
+              const onBoard = boardQuestion ? elementsRef.current.find((element) => element.kind === "write" && !element.archived && normalizeForEcho(element.text ?? "").includes(questionKey)) : undefined;
+              const alive = questionLedgerRef.current.pending();
+              if (!(alive && onBoard && alive.elementIds.includes(onBoard.id))) {
+                syncQuestionBoard(questionLedgerRef.current.open({ kind: classifyOmegaXQuestion(action.text), text: action.text, elementIds: onBoard ? [onBoard.id] : [] }).archived);
+              }
             }
             trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
             await lastSpeechRef.current;
@@ -2055,7 +2116,7 @@ export default function OmegaXStuddyClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             const request = { kind: action.kind, stage: action.stage, variant: action.variant, step: action.step };
-            const problems = validateScene(buildScienceScene(request));
+            const problems = validateScene(buildScienceScene(request, { width: geometryRef.current.columnWidth - 8 }));
             if (problems.length) {
               timing("science:rejected", { id: action.id, problems: problems.length });
               console.warn("[OmegaX Science] Scene rejected:", problems.slice(0, 3));
@@ -2372,6 +2433,8 @@ export default function OmegaXStuddyClass({
     plannedTeachingRef.current = teachingRef.current;
     questionNotesRef.current = new Map();
     formalQuestionRef.current = null;
+    questionLedgerRef.current.reset();
+    setActiveQuestionIds([]);
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
@@ -2422,7 +2485,8 @@ export default function OmegaXStuddyClass({
 
   const stackElements = useMemo(() => {
     const grouped = new Map<string, BoardElement[]>();
-    for (const element of elements) grouped.set(element.stack, [...(grouped.get(element.stack) ?? []), element]);
+    // The elements of a retired question stay in the data but are not painted.
+    for (const element of elements) if (!element.archived) grouped.set(element.stack, [...(grouped.get(element.stack) ?? []), element]);
     return grouped;
   }, [elements]);
 
@@ -2455,7 +2519,7 @@ export default function OmegaXStuddyClass({
                 style={{ width, left: stackLeft(stack), top: stackTop(stack) }}
               >
                 {items.map((element) => (
-                  <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
+                  <BoardItem key={element.id} element={element} activeQuestion={activeQuestionIds.includes(element.id)} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
                     maxDrawingHeight={drawingHeight(stack, usableHeight)} />
                 ))}
               </div>
@@ -2764,7 +2828,7 @@ function renderMarked(text: string, perChar: number, startDelay: number, bornAt 
 /** Styles whose lines may open with a bold label ("Dato clave: …"). */
 const LABEL_STYLES = new Set<OmegaXWriteStyle>(["text", "blue", "green", "list", "question", "warn", "trick"]);
 
-function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { element: BoardElement; wideWidth?: number; maxDrawingHeight?: number; onRetryImage?: (id: string) => void }) {
+function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, onRetryImage }: { element: BoardElement; activeQuestion?: boolean; wideWidth?: number; maxDrawingHeight?: number; onRetryImage?: (id: string) => void }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -2780,7 +2844,7 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
 
   if (element.kind === "write") {
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "") + (element.box ? " omx-boxed omx-box-" + element.box : "")}>
+      <div data-omx-el={element.id} data-omx-question-active={activeQuestion ? "true" : undefined} className={"omx-item relative omx-style-" + (element.style ?? "text") + (activeQuestion ? " omx-question-active" : "") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "") + (element.box ? " omx-boxed omx-box-" + element.box : "")}>
         <p className="omx-write">{renderMarked(element.text ?? "", CHAR_MS, 0, element.bornAt, {
           marks: element.marks, markColors: element.markColors, marksAt: element.marksAt, circled: element.circleWords,
           inks: element.inks, underlines: element.underlines, strikes: element.strikes, labels: LABEL_STYLES.has(element.style ?? "text"),
@@ -2832,10 +2896,9 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
   }
 
   if (element.kind === "science" && element.science) {
-    const scene = buildScienceScene(element.science.request);
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-science-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXScienceDiagram id={element.id} scene={scene} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} />
+        <OmegaXScienceDiagram id={element.id} request={element.science.request} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} />
       </div>
     );
   }

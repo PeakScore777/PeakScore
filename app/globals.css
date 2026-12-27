@@ -15718,11 +15718,16 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 /* ── Scientific diagrams built by code (OmegaXScienceDiagram) ── */
 .omx-sci { display: block; height: auto; overflow: visible; }
 .omx-sci text { font-family: var(--font-omx-hand, "Caveat", system-ui, sans-serif); }
-.omx-sci-part { animation: omx-sci-in 520ms ease-out both; transition: opacity 300ms ease, filter 300ms ease; }
+.omx-sci-part { transition: opacity 300ms ease, filter 300ms ease; }
+.omx-sci-part.omx-sci-fade { animation: omx-sci-in 520ms ease-out both; }
+.omx-sci-pose { transform-box: view-box; transform-origin: 0 0; }
+.omx-sci-draw { stroke-dasharray: 1; animation: omx-sci-grow 1200ms ease-out both; }
+@keyframes omx-sci-enter { from { transform: var(--sci-from); } to { transform: var(--sci-to); } }
+@keyframes omx-sci-grow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .omx-sci-part.is-pointed { filter: drop-shadow(0 0 3px rgba(217, 83, 74, 0.55)); }
 .omx-sci-label { animation: omx-sci-in 420ms ease-out 160ms both; transition: opacity 300ms ease; }
 @keyframes omx-sci-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .omx-sci-part, .omx-sci-label { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .omx-sci-part, .omx-sci-label, .omx-sci-pose, .omx-sci-draw { animation: none !important; transition: none !important; } }
 
 /* ── Semantic board palette (lib/ai/omegax-palette.ts) ──────────────────────
    A colour is a function and keeps it all class long:
@@ -15758,3 +15763,8 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-sci-legend li.is-pointed { color: var(--omx-coral, #c9433a); font-weight: 700; }
 .omx-sci-legend b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--omx-ink, #2b2a33); color: #fff; font: 700 13px/1 system-ui, sans-serif; }
 .omx-sci-legend li.is-pointed b { background: var(--omx-coral-line, #d9534a); }
+
+/* The one question that is alive: a gold rule and a small tag, so it is never
+   confused with the notes around it. Earlier questions are not painted. */
+.omx-item.omx-question-active { padding: 6px 12px 6px 14px; border-left: 4px solid var(--omx-gold, #b7791f); background: var(--omx-gold-fill, #fbe9b7); border-radius: 6px; }
+.omx-item.omx-question-active::before { content: "Pregunta"; display: block; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--omx-gold, #b7791f); margin-bottom: 2px; }

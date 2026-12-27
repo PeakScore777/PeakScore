@@ -12,6 +12,8 @@
  *    ("¿Qué crees que pasa en una ciudad cuando…?").
  */
 
+import { safeOmegaXText } from "./omegax-text-guard";
+
 export type OmegaXInkColor = "red" | "blue" | "green" | "purple" | "orange";
 export type OmegaXInk = { start: number; end: number; color: OmegaXInkColor };
 
@@ -25,8 +27,11 @@ const INK_NAMES: Record<string, OmegaXInkColor> = {
 
 const INK_MARKUP = /\[(rojo|roja|red|azul|blue|verde|green|morado|morada|purple|naranja|orange):\s*([^\[\]\n]{1,60}?)\s*\]/gi;
 
-/** Plain text of a note plus the colored ranges of its markup. Unknown brackets stay as written. */
-export function parseOmegaXInk(raw: string): { text: string; inks: OmegaXInk[] } {
+/** Plain text of a note plus the colored ranges of its markup. Internal tokens were resolved first (omegax-text-guard). */
+export function parseOmegaXInk(input: string): { text: string; inks: OmegaXInk[] } {
+  // Last line of defence at paint time: a note that did not come through the
+  // protocol (restored session, fallback board) is resolved here too.
+  const raw = safeOmegaXText(input);
   const inks: OmegaXInk[] = [];
   let text = "";
   let cursor = 0;

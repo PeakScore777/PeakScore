@@ -291,7 +291,6 @@ const ChispaHeartLike = memo(function ChispaHeartLike({
           checked={checked}
           onChange={onChange}
           aria-label="Me gusta"
-          aria-pressed={checked}
         />
         <div className="ps-chispa-heart-svg-container" aria-hidden="true">
           <svg viewBox="0 0 24 24" className="ps-chispa-heart-outline" xmlns="http://www.w3.org/2000/svg">
@@ -680,12 +679,6 @@ function ChispaBookmarkCheckbox({
   );
 }
 
-function formatCount(value: number) {
-  if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
-  if (value >= 1_000) return (value / 1_000).toFixed(value >= 10_000 ? 0 : 1).replace(".", ",") + " mil";
-  return String(Math.max(0, value));
-}
-
 export default function ChispasFeed({
   items,
   initialVideoId,
@@ -727,7 +720,6 @@ export default function ChispasFeed({
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
   const followBurstTimerRef = useRef<number | null>(null);
-  const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
   const [engagement, setEngagement] = useState<Map<string, ReactionState>>(
     () => new Map(orderedItems.map((item) => [item.id, { likes: item.likes, reaction: item.reaction }])),
@@ -792,7 +784,7 @@ export default function ChispasFeed({
   const viewHeartbeatAtRef = useRef<Map<string, number>>(new Map());
   const lastMediaPositionByIdRef = useRef<Map<string, number>>(new Map());
   const accumulatedPlaybackSecondsByIdRef = useRef<Map<string, number>>(new Map());
-  const [viewCounts, setViewCounts] = useState<Map<string, number>>(
+  const [, setViewCounts] = useState<Map<string, number>>(
     () => new Map(orderedItems.map((item) => [item.id, item.views])),
   );
   const progressBarRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -1326,7 +1318,7 @@ export default function ChispasFeed({
         video.pause();
       }
     });
-  }, [activeIndex, muted, paused]);
+  }, [activeIndex, muted, paused, orderedItems]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

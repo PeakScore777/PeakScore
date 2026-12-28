@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Eye, FileText, X } from "lucide-react";
+import { ChevronRight, Eye, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
@@ -843,6 +843,7 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false, compact = f
     fallbackFailed,
     thumbnailVisible,
     resolveThumbnailLoad,
+    item,
   ]);
 
   return (
@@ -1374,7 +1375,7 @@ export default function CreatorChannelVideos({
       setLoading(false);
       setContentPageLoading(false);
     }
-  }, [contentPage, initialOwnerId, channelContentRefreshKey]);
+  }, [contentPage, initialOwnerId]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {

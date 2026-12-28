@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowLeft, CalendarDays, Check, Eye, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Eye, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";

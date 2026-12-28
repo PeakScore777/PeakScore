@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import * as tus from "tus-js-client";
-import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, useRef, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 import CreatorPdfThumbnail, { createCreatorPdfPagePreviewFile } from "./CreatorPdfThumbnail";
@@ -583,7 +583,6 @@ export default function CreatorCourseWizard({
   const [scheduledTime, setScheduledTime] = useState("00:00");
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- capture the client clock once for future-date validation.
     setScheduleClock(Date.now());
   }, []);
   const [calendarMonth, setCalendarMonth] = useState(() => dateInputToCalendarDate(scheduledDate));
@@ -626,24 +625,20 @@ export default function CreatorCourseWizard({
 
   useEffect(() => {
     if (!videoFile) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- revoke and clear the preview when its source File is removed.
       setVideoPreviewUrl(null);
       return;
     }
     const url = URL.createObjectURL(videoFile);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the object URL created for this selected File.
     setVideoPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [videoFile]);
 
   useEffect(() => {
     if (!thumbnailFile) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- revoke and clear the preview when its source File is removed.
       setThumbnailPreviewUrl(null);
       return;
     }
     const url = URL.createObjectURL(thumbnailFile);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the object URL created for this selected File.
     setThumbnailPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
@@ -674,13 +669,9 @@ export default function CreatorCourseWizard({
     let cancelled = false;
     let result: Awaited<ReturnType<typeof compressCreatorVideo>> | null = null;
     let objectUrl: string | null = null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear preview state before processing a different source video.
     setPreparedPreview(null);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- discard an error belonging to the previous source video.
     setPreviewError("");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset progress for the new optimization job.
     setPreviewProgress(0);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the optimizer state for the newly selected source video.
     setPreviewStatus("optimizing");
     void compressCreatorVideo(previewSourceFile, (progress) => {
       if (!cancelled) setPreviewProgress(Math.max(0, Math.min(100, Math.round(progress * 100))));
@@ -1043,9 +1034,6 @@ export default function CreatorCourseWizard({
   const tomorrowScheduleDate = scheduleClock === null
     ? ""
     : addDaysToDateInput(formatDateInputInTimeZone(new Date(scheduleClock), SCHEDULE_TIME_ZONE), 1);
-  const dayAfterTomorrowScheduleDate = tomorrowScheduleDate
-    ? addDaysToDateInput(tomorrowScheduleDate, 1)
-    : "";
   const visibleCalendarMonths = useMemo(
     () => [
       calendarMonth,

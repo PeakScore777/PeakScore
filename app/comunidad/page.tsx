@@ -3,14 +3,13 @@
 import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
+  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Bot,
   MicOff, CameraOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -190,6 +189,8 @@ const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet. Comprueba tu conexi
 // Backend and provider diagnostics must never be printed in the browser console.
 function keepCommunityDiagnosticsPrivate(_message: string, _details?: unknown) {
   // Intentionally omit provider and backend diagnostics from the browser console.
+  void _message;
+  void _details;
 }
 
 const miguelMissingStatusRpcWarnings = new Set<string>();
@@ -1479,7 +1480,6 @@ export default function CommunityPage() {
   }, []);
   useEffect(() => {
     const audio = communityHeaderBannerAudioRef.current;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset playback UI when the selected community banner changes.
     setCommunityHeaderBannerAudioPlaying(false);
     if (audio) { audio.pause(); audio.currentTime = 0; }
     return () => audio?.pause();
@@ -1672,12 +1672,10 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!attachmentFile) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the object URL is derived from a newly selected File.
       setAttachmentPreviewUrl(null);
       return;
     }
     const previewUrl = URL.createObjectURL(attachmentFile);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- publish the browser-created preview URL for this File.
     setAttachmentPreviewUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [attachmentFile]);
@@ -2209,13 +2207,9 @@ export default function CommunityPage() {
     if (!isMobileMeetingViewport || !meetingJoinRequested || isMeetingChannel) return;
     meetingMobilePanelActionsRef.current?.leave();
     updateCommunityVoicePresence(null);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- close an active desktop meeting when the viewport becomes a mobile drawer.
     setMeetingJoinRequested(false);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the completed session state with the same viewport transition.
     setMeetingJoinCompleted(false);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- release the joined-channel reference after leaving it.
     setJoinedMeetingChannel(null);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the now-obsolete meeting error.
     setMeetingJoinError("");
     handleMeetingMobilePanelActionsChange(null);
   }, [isMobileMeetingViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);
@@ -5939,7 +5933,7 @@ export default function CommunityPage() {
         await loadMessages(channel.id);
       }
       shouldStickToBottomRef.current = true;
-    } catch (publishError) {
+    } catch {
       setPollError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo publicar la encuesta. Inténtalo de nuevo.");
     } finally {
       setPollSubmitting(false);
@@ -7323,7 +7317,6 @@ export default function CommunityPage() {
                   </div>
                 )
               ) : (
-                // eslint-disable-next-line react-hooks/refs -- this render callback builds message JSX; ref reads remain inside event handlers/effects.
                 visibleMessages.map((message, index) => {
                     const repliedMessage = message.reply_to_message_id
                     ? messageById.get(message.reply_to_message_id) ?? null

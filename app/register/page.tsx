@@ -15,17 +15,11 @@ import {
   ChevronLeft,
   Clock3,
   GraduationCap,
-  Heart,
-  Camera,
-  MapPin,
   MessageCircle,
   School,
   Search,
-  Sparkles,
   Target,
   Trophy,
-  Users,
-  PlayCircle,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -307,7 +301,6 @@ const PROFESSOR_GOALS = [
 function ChoiceCard({
   label,
   description,
-  Icon,
   accent,
   onClick,
   selected = false,
@@ -758,21 +751,6 @@ export default function RegisterPage() {
     higher: "Educación superior",
     other: "Otra etapa educativa",
   } as Record<string, string>)[answers.educationLevel] ?? "Por definir";
-
-  const examDateText =
-    answers.examDateType === "no_date"
-      ? "Aún no tengo fecha"
-      : answers.examDateType === "already_taken"
-        ? "Ya presenté el examen"
-        : answers.examDateType === "lt_month"
-          ? "En menos de un mes"
-          : answers.examDateType === "1_3_months"
-            ? "En 1 a 3 meses"
-            : answers.examDateType === "over_3_months"
-              ? "En más de 3 meses"
-              : answers.examDate
-                ? new Date(answers.examDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })
-                : "Por definir";
 
   const roleChoice = (persona: Persona) => {
     const exists = PERSONAS.some((item) => item.id === persona);

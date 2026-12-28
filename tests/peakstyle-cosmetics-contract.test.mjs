@@ -133,7 +133,7 @@ testCase("avatar and banner uploads are authenticated, rate-limited and re-encod
   assert.match(assetRoute, /supabaseAdmin\.rpc\("update_my_peakstyle_asset"/);
   assert.match(assetRoute, /getOwnedProfileAssetPath/);
   assert.match(sanitizer, /canvas\.encode\("png"\)/);
-  assert.match(sanitizer, /hasPersonalMetadata\(output, declaredMime\)/);
+  assert.match(sanitizer, /hasPersonalMetadata\(output, outputMime\)/);
   assert.match(sanitizer, /No se permiten imágenes animadas/);
   assert.match(sanitizer, /chunkType === "ANIM" \|\| chunkType === "ANMF"/);
   assert.match(sanitizer, /bytes\[dataOffset\] & 0x02/);

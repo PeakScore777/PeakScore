@@ -50,13 +50,14 @@ testCase("only public free content is discoverable in the Explorer", () => {
   assert.match(explorer, /\.eq\("visibility", "public"\)/);
   assert.match(detailPage, /\.eq\("id", id\)\s*\.maybeSingle\(\)/);
   assert.match(detailView, /content\.publication_status === "published"[\s\S]*content\.access_type === "free"[\s\S]*content\.visibility !== "private"/);
-  assert.match(detailPage, /if \(content\.access_type === "premium"\) notFound\(\)/);
+  assert.match(detailPage, /contentAccess\.access_type === "premium" && !canPreviewPremium/);
+  assert.match(detailPage, /<PremiumCreatorContentGate/);
 });
 
 testCase("Premium videos publish directly to the teacher profile and stay out of Explorer", () => {
   assert.match(premiumProfileMigration, /when v_content\.content_type = 'course' and v_content\.access_type = 'premium' then 'published'/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);
-  assert.match(premiumProfileMigration, /drop constraint if exists creator_contents_premium_review/);
+  assert.match(premiumProfileMigration, /v_next_status := 'published'/);
   assert.match(wizard, /createBlurredPremiumThumbnail\(thumbnailToUpload\)/);
   assert.match(wizard, /set_creator_premium_preview_path/);
   assert.match(wizard, /Publicar video Premium/);
@@ -158,7 +159,9 @@ testCase("access cards never shift or scale on hover", () => {
 });
 
 testCase("Premium video publishing is separate from Premium material review", () => {
-  assert.match(wizard, /submitContent\(contentType === "course" \? "normal" : "premium_review"\)/);
+  assert.match(wizard, /async function submitContent\(intent: "normal" \| "premium_draft" = "normal"\)/);
+  assert.match(wizard, /const isPremiumDraft = access === "premium" && intent === "premium_draft"/);
+  assert.match(wizard, /isPremiumDraft \? "private" : "public"/);
   assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
   assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"[\s\S]*contentType === "course" \? "public"/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);

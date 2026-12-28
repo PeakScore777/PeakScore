@@ -190,12 +190,10 @@ export default function CreatorPdfThumbnail({ cacheKey, url, file, title, classN
 
   useEffect(() => {
     if (!file) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- use the provided remote URL when there is no local File.
       setNativePreviewUrl(url ?? null);
       return;
     }
     const objectUrl = URL.createObjectURL(file);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the object URL created for the local PDF preview.
     setNativePreviewUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [file, url]);

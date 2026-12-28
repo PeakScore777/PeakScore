@@ -980,12 +980,7 @@ export default function CommunityMeetingRoom({
 
     document.addEventListener("pointerdown", handleOutsideMeetingPointer, true);
     return () => document.removeEventListener("pointerdown", handleOutsideMeetingPointer, true);
-  }, [
-    soundboardOpen,
-    deviceMenu !== null,
-    moreMenuOpen || chatOpen || participantsOpen,
-    closeMobileMeetingSheet,
-  ]);
+  }, []);
 
   const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;

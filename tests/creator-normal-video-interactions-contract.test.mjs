@@ -122,7 +122,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /orientation\.lock\?\.\("landscape"\)/);
   assert.match(player, /orientationBeforeFullscreenRef\.current = orientation\.type/);
   assert.match(player, /orientation\.lock\?\.\(previousOrientation\)/);
-  assert.match(player, /orientation\.unlock\?\(\)/);
+  assert.match(player, /orientation\.unlock\?\.\(\)/);
   assert.match(player, /ps-video-mobile-fullscreen/);
   assert.match(globalCss, /html\.ps-video-mobile-fullscreen \[data-peakscore-global-navbar="true"\]/);
   assert.match(globalCss, /\[data-ps-creator-video-player="true"\]:fullscreen/);

@@ -20,7 +20,6 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261121162133_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261130153658_20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -33,7 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130195223_community_poll_no_change.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202040253_keruv_public_protection_chat.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/keruv/commands/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261204214256_keruv_founder_clean_chat.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -257,14 +256,14 @@ testCase("message popovers keep internal clicks active and close when hovering a
   assert.match(page, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
   assert.match(page, /if \(messageMenuFor && messageMenuFor !== message\.id\)/);
   assert.match(page, /if \(reactionPickerFor && reactionPickerFor !== message\.id\)/);
-  assert.match(page, /const \[hoveredMessageId, setHoveredMessageId\] = useState<string \| null>\(null\)/);
-  assert.match(page, /hoveredMessageId === message\.id \|\| messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
+  assert.match(page, /const hoveredMessageActionsRef = useRef<HTMLElement \| null>\(null\)/);
+  assert.match(page, /hoveredMessageActionsRef\.current/);
   assert.match(communityThemeCss, /community-chat-message-actions:not\(\.is-actions-visible\):not\(\.is-menu-open\)/);
 
 });
 
 testCase("message action bar uses black surfaces in dark mode and white surfaces in light mode", () => {
-  assert.match(communityThemeCss, /community-chat-message-actions[\s\S]*?top: 5px !important/);
+  assert.match(communityThemeCss, /community-chat-message-actions[\s\S]*?margin-top: 3px/);
   assert.match(communityThemeCss, /background: #000000 !important/);
   assert.match(communityThemeCss, /background: #ffffff !important/);
   assert.match(communityThemeCss, /background: #1b1f26 !important/);
@@ -494,7 +493,7 @@ testCase("remote inserts are coalesced without refetching the current user's opt
 });
 
 testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep read access while disabling chat actions", () => {
-  assert.match(page, /community-chat-rafael-warning-pill/);
+  assert.match(page, /community-chat-message-rafael-warning/);
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(page, /communityTimeoutRestriction/);
   assert.match(page, /get_my_community_access_status/);
@@ -502,11 +501,11 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /className="community-chat-timeout-countdown"/);
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
   assert.match(page, /const disabled = \(\s*!rawValue\.trim\(\) && !attachmentFile\s*\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
   assert.match(page, /composerSendButtonRef\.current\.disabled !== disabled/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
-  assert.match(chatCoreStyles, /\.community-chat-rafael-warning-pill/);
+  assert.match(chatCoreStyles, /\.community-chat-message-rafael-warning/);
   assert.match(chatCoreStyles, /\.community-chat-timeout-note/);
 });
 
@@ -567,7 +566,7 @@ testCase("CommunityPage initializes activeSpace before effects and derived moder
 
 testCase("community composer and send button honor all active write restrictions", () => {
   assert.match(page, /isCommunityInteractionBlocked = isCommunityTimedOut \|\| isCommunityRaidHeld \|\| isCommunityMiguelUrgentHeld/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
   assert.ok(page.includes("const disabled = ("));
   assert.ok(page.includes("!rawValue.trim() && !attachmentFile"));
   assert.ok(page.includes("Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;"));
@@ -657,10 +656,10 @@ testCase("channel chat keeps the composer pinned to the bottom on mobile and des
   const feedStart = page.indexOf('<div ref={feedScrollRef}');
   const composerStart = page.indexOf('className={"community-chat-composer-wrap"', feedStart);
   assert.ok(feedStart >= 0 && composerStart > feedStart, "the feed and composer must remain separate siblings");
-  assert.match(communityThemeCss, /\.root :global\(\.community-chat-column\)[\s\S]{0,260}display: flex !important[\s\S]*?flex-direction: column !important/);
-  assert.match(communityThemeCss, /\.root :global\(\.community-chat-column > \.community-channel-body\)[\s\S]{0,320}display: flex !important[\s\S]*?flex-direction: column !important[\s\S]*?min-height: 0 !important/);
-  assert.match(communityThemeCss, /\.root :global\(\.community-channel-body > \.community-chat-scroll\)[\s\S]{0,260}flex: 1 1 0% !important[\s\S]*?min-height: 0 !important/);
-  assert.match(communityThemeCss, /\.root :global\(\.community-channel-body > \.community-chat-composer-wrap\)[\s\S]{0,180}flex: 0 0 auto !important[\s\S]*?margin-top: auto !important/);
+  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,260}display: flex !important[\s\S]*?flex-direction: column !important/);
+  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,320}display: flex !important[\s\S]*?flex-direction: column !important[\s\S]*?min-height: 0 !important/);
+  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,260}flex: 1 1 0% !important[\s\S]*?min-height: 0 !important/);
+  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,180}flex: 0 0 auto !important[\s\S]*?margin-top: auto !important/);
   assert.match(page, /new ResizeObserver\(preserveLatestMessage\)/);
   assert.match(page, /if \(!shouldStickToBottomRef\.current\) return;/);
 });
@@ -771,9 +770,9 @@ testCase("meeting session/channel composite foreign key is indexed for joins and
 });
 
 testCase("KÉRUV blocked-link notices are private to the author and source message", () => {
-  assert.match(route, /async function publishKeruvNotice\(\s*channelId: string,\s*key: string,\s*targetUserId: string,\s*sourceMessageId: string,/);
-  assert.match(route, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
-  assert.match(route, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
+  assert.match(keruvCommandRoute, /async function publishKeruvNotice\(\s*channelId: string,\s*key: string,\s*targetUserId: string,\s*sourceMessageId: string,/);
+  assert.match(keruvCommandRoute, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
+  assert.match(keruvCommandRoute, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
 });
 
 

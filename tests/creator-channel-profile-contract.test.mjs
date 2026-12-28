@@ -840,7 +840,7 @@ test("al cerrar el asistente tras publicar se refresca de inmediato el listado d
   assert.ok(manager.includes("void loadContents();"));
   assert.ok(videos.includes('window.addEventListener("peakscore:creator-content-refresh", refreshChannelContent)'));
   assert.ok(videos.includes("setChannelContentRefreshKey((value) => value + 1)"));
-  assert.ok(videos.includes("[contentPage, initialOwnerId, channelContentRefreshKey]"));
+  assert.ok(videos.includes("[loadChannelItems, channelContentRefreshKey]"));
   assert.ok(videos.includes("[ownerId, premiumContentPage, managementMode, channelContentRefreshKey]"));
 });
 

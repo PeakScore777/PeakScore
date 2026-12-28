@@ -73,7 +73,7 @@ test("si falla la optimización opcional, el PDF original sigue subiéndose sin 
 test("el proyecto fija Node 22 y comprueba el binario nativo antes de iniciar", () => {
   assert.equal(packageJson.engines?.node, ">=22.0.0");
   assert.equal(packageJson.dependencies?.["qpdf-compress"], "0.8.2");
-  assert.equal(packageJson.scripts?.predev, "node scripts/ensure-qpdf-compress.mjs");
+  assert.equal(packageJson.scripts?.["check:qpdf"], "node scripts/ensure-qpdf-compress.mjs");
   assert.match(preflight, /qpdf_compress\.node/);
   assert.match(preflight, /diagnostic-only/);
   assert.match(preflight, /process\.exit\(0\)/);

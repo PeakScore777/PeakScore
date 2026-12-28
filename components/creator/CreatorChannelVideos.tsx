@@ -1382,7 +1382,7 @@ export default function CreatorChannelVideos({
       void loadChannelItems();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [loadChannelItems]);
+  }, [loadChannelItems, channelContentRefreshKey]);
 
   useEffect(() => {
     if (!ownerId) return;

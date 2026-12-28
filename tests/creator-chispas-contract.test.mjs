@@ -550,7 +550,7 @@ test("Chispas no rerenderiza toda la lista para actualizar la barra de progreso"
   assert.match(feed, /progressBarRefs\.current\.get\(item\.id\)/);
   assert.match(feed, /progressBar\.style\.transform = "scaleX\("/);
   assert.doesNotMatch(feed, /setPlaybackProgress|playbackProgress/);
-  assert.match(feed, /\}, \[activeIndex, muted, paused\]\);/);
+  assert.match(feed, /\}, \[activeIndex, muted, paused, orderedItems\]\);/);
 });
 
 test("los likes rápidos leen el estado optimista más reciente y no pisan clics posteriores", () => {

@@ -5,8 +5,8 @@ import test from "node:test";
 const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute, thumbnailRoute] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121223656_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125234000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261125234523_community_profile_banner_gif_uploads.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),

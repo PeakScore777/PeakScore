@@ -47,7 +47,7 @@ testCase("community image sanitizer re-encodes raster files and fails closed if 
   assert.match(imageSanitizer, /stripWebpPrivateMetadata\(output\)/);
   assert.match(imageSanitizer, /stripPngPrivateMetadata\(output\)/);
   assert.match(imageSanitizer, /stripJpegPrivateMetadata\(output\)/);
-  assert.match(imageSanitizer, /hasPersonalMetadata\(output, declaredMime\)/);
+  assert.match(imageSanitizer, /hasPersonalMetadata\(output, outputMime\)/);
   assert.match(imageSanitizer, /No se pudo procesar la imagen\. Prueba con otra foto\./);
   assert.doesNotMatch(imageSanitizer, /No se pudo garantizar la eliminación de metadatos privados/);
   assert.match(imageSanitizer, /\["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "iCCP"\]/);

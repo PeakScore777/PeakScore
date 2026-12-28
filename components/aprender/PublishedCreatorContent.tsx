@@ -49,6 +49,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- this is the local transition frame for the new count prop.
     setFrame((current) => current.current === formatted
       ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
       : {
@@ -258,7 +259,9 @@ function CreatorVideoPlayer({
   useEffect(() => {
     autoPlayAttemptedRef.current = false;
     hasStartedPlaybackRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a different media source starts a fresh playback UI state.
     setPlaying(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show buffering until the new video reports readiness.
     setIsBuffering(true);
   }, [src]);
 
@@ -947,7 +950,10 @@ function CreatorClassReviewDialog({
   }, [suggestions]);
 
   useEffect(() => {
-    if (hasRequiredFields) setShowRequiredBorder(false);
+    if (hasRequiredFields) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- remove validation styling once the required review fields become complete.
+      setShowRequiredBorder(false);
+    }
   }, [hasRequiredFields]);
 
   function chooseRating(index: number) {

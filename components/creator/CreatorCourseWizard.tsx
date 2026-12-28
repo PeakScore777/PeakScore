@@ -575,11 +575,17 @@ export default function CreatorCourseWizard({
   const [access, setAccess] = useState<AccessType>("free");
   const [visibility, setVisibility] = useState<ContentVisibility>(documentMode ? "public" : "private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
+  const [scheduleClock, setScheduleClock] = useState<number | null>(null);
   const [scheduledDate, setScheduledDate] = useState(() => {
     const tomorrow = addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1);
     return tomorrow > MAX_SCHEDULE_DATE ? MAX_SCHEDULE_DATE : tomorrow;
   });
   const [scheduledTime, setScheduledTime] = useState("00:00");
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- capture the client clock once for future-date validation.
+    setScheduleClock(Date.now());
+  }, []);
   const [calendarMonth, setCalendarMonth] = useState(() => dateInputToCalendarDate(scheduledDate));
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
@@ -620,20 +626,24 @@ export default function CreatorCourseWizard({
 
   useEffect(() => {
     if (!videoFile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- revoke and clear the preview when its source File is removed.
       setVideoPreviewUrl(null);
       return;
     }
     const url = URL.createObjectURL(videoFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the object URL created for this selected File.
     setVideoPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [videoFile]);
 
   useEffect(() => {
     if (!thumbnailFile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- revoke and clear the preview when its source File is removed.
       setThumbnailPreviewUrl(null);
       return;
     }
     const url = URL.createObjectURL(thumbnailFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the object URL created for this selected File.
     setThumbnailPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
@@ -664,9 +674,13 @@ export default function CreatorCourseWizard({
     let cancelled = false;
     let result: Awaited<ReturnType<typeof compressCreatorVideo>> | null = null;
     let objectUrl: string | null = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear preview state before processing a different source video.
     setPreparedPreview(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- discard an error belonging to the previous source video.
     setPreviewError("");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset progress for the new optimization job.
     setPreviewProgress(0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the optimizer state for the newly selected source video.
     setPreviewStatus("optimizing");
     void compressCreatorVideo(previewSourceFile, (progress) => {
       if (!cancelled) setPreviewProgress(Math.max(0, Math.min(100, Math.round(progress * 100))));
@@ -1019,12 +1033,19 @@ export default function CreatorCourseWizard({
   const scheduleReady = Boolean(
     scheduledAtDate &&
     Number.isFinite(scheduledAtDate.getTime()) &&
-    scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000 &&
+    scheduleClock !== null &&
+    scheduledAtDate.getTime() >= scheduleClock + 16 * 60 * 1000 &&
     scheduledDate <= MAX_SCHEDULE_DATE
   );
-  const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
-  const tomorrowScheduleDate = addDaysToDateInput(formatDateInputInTimeZone(new Date(), SCHEDULE_TIME_ZONE), 1);
-  const dayAfterTomorrowScheduleDate = addDaysToDateInput(tomorrowScheduleDate, 1);
+  const minimumScheduleDate = scheduleClock === null
+    ? MAX_SCHEDULE_DATE
+    : formatDateInputInTimeZone(new Date(scheduleClock + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
+  const tomorrowScheduleDate = scheduleClock === null
+    ? ""
+    : addDaysToDateInput(formatDateInputInTimeZone(new Date(scheduleClock), SCHEDULE_TIME_ZONE), 1);
+  const dayAfterTomorrowScheduleDate = tomorrowScheduleDate
+    ? addDaysToDateInput(tomorrowScheduleDate, 1)
+    : "";
   const visibleCalendarMonths = useMemo(
     () => [
       calendarMonth,

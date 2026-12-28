@@ -58,6 +58,7 @@ function RollingStatNumber({ value }: { value: number }) {
   const [frame, setFrame] = useState({ previous: formatted, current: formatted, previousValue: safeValue, currentValue: safeValue, revision: 0 });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- preserve the outgoing digits for the count-transition animation.
     setFrame((current) => current.current === formatted
       ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
       : {

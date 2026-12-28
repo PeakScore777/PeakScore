@@ -56,13 +56,17 @@ export default function LoginPage() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("peakscore_last_auth_method");
-      if (saved === "google" || saved === "apple" || saved === "email") setLastMethod(saved);
+      if (saved === "google" || saved === "apple" || saved === "email") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the user's previous sign-in method from browser storage.
+        setLastMethod(saved);
+      }
     } catch {
       // El acceso sigue funcionando aunque el navegador bloquee localStorage.
     }
 
     const authError = new URLSearchParams(window.location.search).get("auth_error");
     if (authError === "oauth") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- surface the OAuth callback error encoded in the incoming URL.
       setError("No pudimos completar el acceso con el proveedor. Inténtalo nuevamente.");
     }
   }, []);

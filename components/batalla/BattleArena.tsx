@@ -376,6 +376,7 @@ export default function BattleArena() {
 
   useEffect(() => {
     if (areBattleAssetsReady && areRenderedBattleImagesReady && isEquippedAvatarReady) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- leave the loading gate only after all decoded assets are ready.
       setIsBattlePreparing(false);
     }
   }, [areBattleAssetsReady, areRenderedBattleImagesReady, isEquippedAvatarReady]);

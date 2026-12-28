@@ -1479,6 +1479,7 @@ export default function CommunityPage() {
   }, []);
   useEffect(() => {
     const audio = communityHeaderBannerAudioRef.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset playback UI when the selected community banner changes.
     setCommunityHeaderBannerAudioPlaying(false);
     if (audio) { audio.pause(); audio.currentTime = 0; }
     return () => audio?.pause();
@@ -1671,10 +1672,12 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!attachmentFile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the object URL is derived from a newly selected File.
       setAttachmentPreviewUrl(null);
       return;
     }
     const previewUrl = URL.createObjectURL(attachmentFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- publish the browser-created preview URL for this File.
     setAttachmentPreviewUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [attachmentFile]);
@@ -2206,9 +2209,13 @@ export default function CommunityPage() {
     if (!isMobileMeetingViewport || !meetingJoinRequested || isMeetingChannel) return;
     meetingMobilePanelActionsRef.current?.leave();
     updateCommunityVoicePresence(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close an active desktop meeting when the viewport becomes a mobile drawer.
     setMeetingJoinRequested(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the completed session state with the same viewport transition.
     setMeetingJoinCompleted(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- release the joined-channel reference after leaving it.
     setJoinedMeetingChannel(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the now-obsolete meeting error.
     setMeetingJoinError("");
     handleMeetingMobilePanelActionsChange(null);
   }, [isMobileMeetingViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);

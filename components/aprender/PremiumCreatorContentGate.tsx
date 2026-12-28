@@ -139,6 +139,7 @@ export default function PremiumCreatorContentGate({
 
   useEffect(() => {
     if (!premiumInfoOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear a stale notice when the Premium dialog closes.
       setPurchaseNotice(false);
       return;
     }

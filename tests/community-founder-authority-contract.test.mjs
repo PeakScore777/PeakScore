@@ -91,7 +91,8 @@ testCase("founder control uses a scoped, non-generic dialog and the new communit
     readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   ]);
   assert.match(page, /communityTheme\.root/);
-  assert.match(page, /aria-label=\{isFounder \? "Abrir control central de founder" : "Abrir ajustes de la comunidad"\}/);
+  assert.match(page, /title="Configuración de la comunidad"/);
+  assert.match(page, /openFounderStudio\("branding"\)/);
   assert.match(studio, /tabButton\("members", "Miembros"/);
   assert.match(studio, /tabButton\("roles", "Roles"/);
   assert.match(studio, /manage_community_member_role|\/api\/community\/roles/);

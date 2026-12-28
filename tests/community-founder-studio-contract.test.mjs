@@ -184,8 +184,8 @@ testCase("role order is automatic and no manual position or separate-list contro
 });
 
 testCase("profile loading and connection failure use PeakScore black surfaces and blue retry controls", () => {
-  assert.match(profileLoader, /ps-community-profile-loading-card/);
-  assert.match(profileLoader, /Conectando con PeakScore Community/);
+  assert.match(profileLoader, /ps-community-profile-loader-card/);
+  assert.match(profileLoader, /ps-community-astro-loader-label/);
   assert.match(profileLoader, /if \(!isMeetingLoader\)/);
   assert.match(communityPage, /No se pudo cargar el perfil/);
   assert.match(communityPage, /ps-community-profile-retry-button/);

@@ -159,13 +159,16 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   useEffect(() => {
     if (!thumbnailFile) return;
     const url = URL.createObjectURL(thumbnailFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- make the selected thumbnail File previewable.
     setThumbnailPreview(url);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an uploaded thumbnail supersedes the generated video poster.
     setAutoPosterPreview(null);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
 
   useEffect(() => {
     if (thumbnailPreview || thumbnailFile || item.content_type !== "course" || !item.video_preview_url) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the generated poster when the source no longer qualifies.
       setAutoPosterPreview(null);
       return;
     }

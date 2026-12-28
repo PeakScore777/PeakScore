@@ -387,7 +387,7 @@ const boatFrames = new Map<string, Sprite>();
 function boatAsset(name: string, heading: number): Sprite | null {
   const meta = BOAT_ASSETS[name];
   if (!meta) return null;
-  let img = boatImages.get(name);
+  const img = boatImages.get(name);
   if (!img) {
     boatImages.set(name, "cargando");
     const next = new Image();

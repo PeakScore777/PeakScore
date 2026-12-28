@@ -21,10 +21,6 @@ type Props = {
  */
 export default function CommunityVoiceLiquidBackground({ enableOnMobile = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  // The flag only differs between separately mounted lobby/offline instances.
-  // Keep the effect dependency list empty and stable for Fast Refresh.
-  const enableOnMobileRef = useRef(enableOnMobile);
-  enableOnMobileRef.current = enableOnMobile;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -86,7 +82,7 @@ export default function CommunityVoiceLiquidBackground({ enableOnMobile = false 
       canvas.dataset.liquidRipple = "off";
     };
 
-    const shouldRun = () => desktopViewport.matches || enableOnMobileRef.current;
+    const shouldRun = () => desktopViewport.matches || enableOnMobile;
 
     const start = () => {
       if (!shouldRun() || initFrame) return;
@@ -168,7 +164,7 @@ export default function CommunityVoiceLiquidBackground({ enableOnMobile = false 
       initFrame = 0;
       dispose();
     };
-  }, []);
+  }, [enableOnMobile]);
 
   return (
     <canvas

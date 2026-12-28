@@ -125,7 +125,10 @@ test("Miguel hold state reaches the chat, attachments, reactions and message edi
   assert.match(page, /isCommunityInteractionBlocked/);
   assert.match(page, /Protección temporal de MIGUEL/);
   assert.match(page, /communityWriteHoldRemainingSeconds/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /const canWriteActiveChannel = Boolean\(/);
+  assert.match(page, /isStaffOnlyWriteChannel \? canWriteStaffOnlyChannels : !activeChannel\.is_read_only/);
+  assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /\{canWriteActiveChannel \? \(/);
   assert.match(messageRoute, /COMMUNITY_RAID_NEW_MEMBER_HOLD/);
   assert.match(attachmentRoute, /COMMUNITY_RAID_NEW_MEMBER_HOLD/);
   assert.match(attachmentRoute, /MIGUEL_RAID_NEW_MEMBER_HOLD/);

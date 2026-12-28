@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
+const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, legacyCommunityStyles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261129091500_peakstyle_banner_source_tracking.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -36,9 +36,7 @@ const [migration, nameplateDeleteMigration, bannerSourceMigration, route, namepl
   readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
-const styles = communityGlobalBaseStyles + "\n" + profileGlobalStyles + "\n" + editorGlobalStyles;
-
-const styles = communityGlobalBaseStyles + "\n" + profileGlobalStyles;
+const styles = legacyCommunityStyles + "\n" + communityGlobalBaseStyles + "\n" + profileGlobalStyles + "\n" + editorGlobalStyles;
 
 
 testCase("PeakStyle uses the existing profiles.coins wallet and never adds a real-money payment path", () => {

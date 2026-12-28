@@ -215,6 +215,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   }, [item.id]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load comment records and publish the async result to the dialog.
     void loadComments();
   }, [loadComments]);
 

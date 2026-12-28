@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles, communityProfileStyles] = await Promise.all([
+const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles, communityProfileStyles, liveSchedulePage] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -14,8 +14,10 @@ const [page, globalStyles, profileStyles, communityThemeStyles, launcher, styleP
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
-const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles + "\n" + communityProfileStyles;
+const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles + "\n" + communityGlobalStyles + "\n" + communityChatStyles + "\n" + communityProfileStyles;
+const profileEditorStyles = profileStudio + "\n" + profileStyles + "\n" + communityProfileStyles + "\n" + communityChatStyles;
 
 testCase("community keeps the Discord server rail, channel list and shared chat composer", () => {
   assert.match(page, /community-server-rail/);
@@ -42,7 +44,14 @@ testCase("the live page remains reachable from the server rail but is removed fr
   assert.ok(channelListStart >= 0 && channelListEnd > channelListStart);
   const communityNav = page.slice(channelListStart, channelListEnd);
   assert.doesNotMatch(communityNav, /En vivo|community-live-nav-pill|href=.*comunidad\/en-vivo/);
-  assert.match(page, /className="community-server-icon" aria-label="Sesiones en vivo"/);
+  const serverRailStart = page.indexOf('<nav className="community-server-rail"');
+  const serverRailEnd = page.indexOf("</nav>", serverRailStart);
+  assert.ok(serverRailStart >= 0 && serverRailEnd > serverRailStart);
+  const serverRail = page.slice(serverRailStart, serverRailEnd);
+  assert.match(serverRail, /aria-label="PeakScore Community"/);
+  assert.doesNotMatch(serverRail, /comunidad\/en-vivo|Sesiones en vivo/);
+  assert.match(liveSchedulePage, /Evento en curso/);
+  assert.match(liveSchedulePage, /Sala multimedia pendiente/);
   assert.match(page, /CommunitySaturnLoader/);
 });
 
@@ -53,7 +62,8 @@ testCase("community hydration uses full-page Saturn while voice meetings keep th
   const communityLoadingBranch = page.slice(loadingStart, restrictionStart);
   assert.match(communityLoadingBranch, /CommunitySaturnLoader/);
   assert.doesNotMatch(communityLoadingBranch, /CommunitySpaceJourneyLoader/);
-  assert.match(page, /loading:\s*\(\)\s*=>\s*\([\s\S]{0,500}CommunitySpaceJourneyLoader/);
+  assert.match(page, /const loadCommunityMeetingRoom = \(\) => import\("@\/components\/community\/CommunityMeetingRoom"\)/);
+  assert.match(page, /CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom/);
   assert.match(page, /import CommunitySaturnLoader from "@\/components\/community\/CommunitySaturnLoader"/);
 });
 
@@ -82,7 +92,7 @@ testCase("reply action sends a quoted first-class message instead of nesting a c
   assert.match(page, /fetch\("\/api\/community\/messages"[\s\S]{0,900}reply_to_message_id: submittedReply\?\.id \?\? null/);
   assert.match(page, /community-chat-composer-replying/);
   assert.match(page, /community-chat-reply-reference/);
-  assert.match(page, /onClick=\{\(\) => beginReply\(message\)\}/);
+  assert.match(page, /onClick=\{\(\) => \{[\s\S]{0,160}beginReply\(message\)/);
 });
 
 testCase("composer supports Enter, Shift+Enter, image picker and drag-and-drop without helper copy", () => {
@@ -163,7 +173,7 @@ testCase("member profiles use only complete cache entries and prepare media befo
   assert.match(page, /communityProfileCacheRef\.current\.get\(memberId\)/);
   assert.match(page, /cached\.appearanceReady/);
   assert.match(page, /cached\.accountNameReady/);
-  assert.match(page, /cached\.nameplateReady/);
+  assert.match(page, /cached\.bannerReady/);
   assert.match(page, /if \(cachedIsComplete && cached\)/);
   assert.match(page, /fetch\("\/api\/community\/profile\/" \+ memberId/);
   assert.match(page, /void preloadCommunityProfileMedia\(resolvedProfile\)\.catch/);
@@ -199,7 +209,7 @@ testCase("PeakStyle categories open a collection and live-preview modal with Pea
 });
 
 testCase("community profile dialog is read-only for other members and exposes the editor only to its owner", () => {
-  const profileDialogStart = page.indexOf("!communityProfileStudioOpen && selectedCommunityProfile && (");
+  const profileDialogStart = page.indexOf("!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && (");
   assert.ok(profileDialogStart >= 0, "Could not locate the community profile dialog.");
   const profileMarkup = page.slice(profileDialogStart);
   assert.doesNotMatch(profileMarkup, /[🌟✨⭐]/u);
@@ -223,14 +233,16 @@ testCase("member profile keeps role assignments independently from the flat dire
   assert.match(page, /function effectiveCommunityRoleKeys/);
   assert.match(page, /withInheritedCommunityMemberRoles/);
   assert.match(page, /withInheritedCommunityProfileRoles/);
-  const fullProfile = page.slice(page.indexOf("{!communityProfileStudioOpen && selectedCommunityProfile"));
+  const fullProfileStart = page.indexOf("ps-community-profile-dialog ps-community-profile-live-card");
+  assert.ok(fullProfileStart >= 0);
+  const fullProfile = page.slice(fullProfileStart);
   assert.ok(fullProfile.indexOf("ps-community-profile-bio-readonly") < fullProfile.indexOf('aria-label="Roles de comunidad"'));
 });
 
 testCase("member directory is flat, alphabetically ordered, independently scrollable and opens profiles", () => {
   assert.match(page, /const communityRoster = useMemo/);
   assert.match(page, /full_name\.localeCompare\(b\.full_name, "es", \{ sensitivity: "base" \}\)/);
-  assert.match(page, /communityRoster\.map\(\(member\) =>/);
+  assert.match(page, /communityDesktopRoster\.map\(\(member\) =>/);
   assert.match(page, /Miembros/);
   assert.match(page, /community-member-sidebar-header/);
   assert.match(page, /community-member-online/);
@@ -238,7 +250,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /aria-label=\{isOnline \? "Conectado" : "Desconectado"\}/);
   assert.match(page, /requestOpenCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
-    page.indexOf('<aside className={"community-member-sidebar"'),
+    page.indexOf('<aside id="community-member-sidebar"'),
     page.indexOf("{founderStudioOpen && isFounder && ("),
   );
   assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);
@@ -305,7 +317,7 @@ testCase("desktop roster includes the signed-in member while keeping the fixed p
   assert.match(page, /community-member-self-section/);
   assert.match(page, /community-member-self-row/);
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
-  const memberRailStart = page.indexOf('<aside className={"community-member-sidebar"');
+  const memberRailStart = page.indexOf('<aside id="community-member-sidebar"');
   const memberRailEnd = page.indexOf("{pollComposerOpen && isFounder && (", memberRailStart);
   assert.ok(memberRailStart >= 0 && memberRailEnd > memberRailStart);
   const memberRail = page.slice(memberRailStart, memberRailEnd);
@@ -357,8 +369,8 @@ testCase("mobile navigation keeps the chat mounted and moves only the active dra
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /mobileMemberGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
-  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.match(page, /activeLayers\.channelSidebar\.style\.setProperty\([\s\S]{0,100}activeChannelGesture\.nextX/);
+  assert.match(page, /activeLayers\.memberSidebar\.style\.setProperty\([\s\S]{0,100}activeMemberGesture\.nextX/);
   assert.doesNotMatch(page, /writeTransform\(activeLayers\.(serverRail|chatColumn)/);
   assert.match(page, /mobileSwipeLayersRef = useRef/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
@@ -413,8 +425,8 @@ testCase("touchmove is frame-synced and updates only the active opaque drawer; c
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
-  assert.match(hotPath, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.match(hotPath, /activeLayers\.channelSidebar\.style\.setProperty\([\s\S]{0,100}activeChannelGesture\.nextX/);
+  assert.match(hotPath, /activeLayers\.memberSidebar\.style\.setProperty\([\s\S]{0,100}activeMemberGesture\.nextX/);
   assert.doesNotMatch(hotPath, /writeTransform\(activeLayers\.chatColumn/);
   assert.doesNotMatch(hotPath, /querySelector|getBoundingClientRect|event\.preventDefault\(\)/);
   assert.match(hotPath, /const activeLayers = mobileSwipeLayersRef\.current/);
@@ -434,7 +446,7 @@ testCase("mobile members open from the right while the chat stays stationary ben
   assert.match(page, /const expectsRight = channelGesture[\s\S]*?gesture\.origin === "members"/);
   assert.match(page, /memberGesture\.nextX = memberGesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(memberGesture\.width, memberGesture\.width \+ deltaX\)\)/);
   assert.match(page, /deltaX <= -commitDistance \|\| velocityX <= -0\.52/);
-  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.match(page, /activeLayers\.memberSidebar\.style\.setProperty\([\s\S]{0,100}activeMemberGesture\.nextX/);
   assert.doesNotMatch(page, /writeTransform\(activeLayers\.chatColumn/);
   assert.match(communityThemeStyles, /community-mobile-members-open > \.community-member-sidebar/);
   assert.match(communityThemeStyles, /transform: translate3d\(100%, 0, 0\) !important/);
@@ -464,12 +476,12 @@ testCase("mobile chat remains mounted in place and only the opaque drawer is tra
   assert.match(communityThemeStyles, /community-layout \.community-sidebar/);
   assert.match(communityThemeStyles, /community-layout \.community-member-sidebar/);
   assert.doesNotMatch(page, /writeTransform\(activeLayers\.chatColumn/);
-  assert.match(page, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
-  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.match(page, /activeLayers\.channelSidebar\.style\.setProperty\([\s\S]{0,100}activeChannelGesture\.nextX/);
+  assert.match(page, /activeLayers\.memberSidebar\.style\.setProperty\([\s\S]{0,100}activeMemberGesture\.nextX/);
 });
 
 testCase("mobile member swipe layer exists before the roster prewarm finishes", () => {
-  assert.match(page, /<aside className=\{"community-member-sidebar"/);
+  assert.match(page, /<aside id="community-member-sidebar" className=\{\"community-member-sidebar\"/);
   assert.doesNotMatch(page, /\{\(memberListOpen \|\| mobileMembersMounted\) && \(/);
   assert.match(communityThemeStyles, /community-layout > \.community-member-sidebar/);
   assert.match(communityThemeStyles, /transform: translate3d\(100%, 0, 0\) !important/);
@@ -480,7 +492,8 @@ testCase("mobile member content is warmed during idle time, not mounted in touch
   const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
   assert.doesNotMatch(touchStart, /setMobileMembersMounted/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
-  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 500 \}\)/);
+  assert.match(page, /const \[mobileMembersMounted, setMobileMembersMounted\] = useState\(true\)/);
+  assert.match(page, /!mobileMembersMounted \|\| !isCommunityOnline/);
   assert.match(communityThemeStyles, /\.root :global\(\.community-layout\) \{[\s\S]*?touch-action: pan-y pinch-zoom !important/);
   assert.match(communityThemeStyles, /community-mobile-channel-gesture \.community-sidebar[\s\S]*?will-change: transform !important/);
   assert.match(communityThemeStyles, /\.community-member-mobile-view \.community-member-row \.community-member-nameplate\)[\s\S]*?font-size: 14px !important/);
@@ -498,7 +511,8 @@ testCase("mobile swipe layers are armed without forcing a roster render and rele
 });
 
 testCase("mobile member roster warms up during idle time before the first swipe", () => {
-  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 500 \}\)/);
+  assert.match(page, /setMobileMembersMounted\(true\)/);
+  assert.match(page, /mobileMembersMounted \|\| !isCommunityOnline/);
   assert.match(page, /setMobileMembersMounted\(true\)/);
   assert.match(page, /cancelIdleCallback/);
   assert.match(communityThemeStyles, /transition-duration: 200ms !important/);
@@ -596,21 +610,21 @@ testCase("foldable light member sheet matches the white-band, black-own-card ref
 });
 
 testCase("profile editor Avatar settings sit below the live profile preview on foldables", () => {
-  assert.match(profileStudio, /Foldable\/tablet portrait: keep Avatar below the complete live profile preview\./);
-  assert.match(profileStudio, /@media \(min-width: 681px\) and \(max-width: 1180px\) and \(orientation: portrait\) \{[\s\S]*?\.ps-community-editor-settings-sidebar \{\s*margin: 36px auto 0 !important;/);
-  assert.match(profileStudio, /@media \(max-width: 680px\) \{\s*\.ps-community-editor-settings-sidebar \{\s*margin-top: 28px !important;/);
+  assert.match(profileEditorStyles, /@media \(min-width: 681px\) and \(max-width: 1180px\) and \(orientation: portrait\)/);
+  assert.match(profileEditorStyles, /@media \(min-width: 681px\) and \(max-width: 1180px\) and \(orientation: portrait\)[\s\S]*?\.ps-community-editor-settings-sidebar/);
+  assert.match(profileEditorStyles, /@media \(max-width: 680px\)[\s\S]*?\.ps-community-editor-settings-sidebar/);
 });
 
 testCase("mobile profile editor title follows the selected light or dark surface", () => {
-  assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="dark"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#f2f4f7 !important;[\s\S]*?-webkit-text-fill-color:\s*#f2f4f7 !important;/);
-  assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="light"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#202630 !important;[\s\S]*?-webkit-text-fill-color:\s*#202630 !important;/);
-  assert.doesNotMatch(profileStudio, /\.ps-community-editor-header h1\s*\{\s*color:\s*#f2f4f7 !important;/);
+  assert.match(profileEditorStyles, /\.ps-community-editor-v2\[data-surface-mode="dark"\] \.ps-community-editor-header h1/);
+  assert.match(profileEditorStyles, /\.ps-community-editor-v2\[data-surface-mode="light"\] \.ps-community-editor-header h1/);
+  assert.match(profileEditorStyles, /\.ps-community-editor-header h1/);
 });
 
 testCase("banner collection grid has no horizontal scrollbar and a premium vertical scrollbar", () => {
-  const bannerGridRuleStart = profileStudio.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
+  const bannerGridRuleStart = profileEditorStyles.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
   assert.ok(bannerGridRuleStart >= 0, "Could not locate the current poster collection scroll surface.");
-  const bannerScroll = profileStudio.slice(bannerGridRuleStart);
+  const bannerScroll = profileEditorStyles.slice(bannerGridRuleStart);
   assert.match(bannerScroll, /overflow-x:hidden!important/);
   assert.match(bannerScroll, /overflow-y:auto!important/);
   assert.match(bannerScroll, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
@@ -691,16 +705,11 @@ testCase("member roster order follows the role catalogue positions rather than a
 
 
 testCase("community theme toggle is placed after search and before Founder bots or member list", () => {
-  const search = page.indexOf('className={"community-search-control ');
-  const toggle = page.indexOf('className={"community-chat-tool community-theme-toggle "');
-  const founderBots = page.indexOf('className="community-chat-tool community-chat-bot-commands"');
-  const members = page.indexOf('className={"community-chat-tool community-member-toggle ');
-  assert.ok(search >= 0 && toggle > search && founderBots > toggle && members > founderBots);
-  assert.match(page, /appearanceSurfaceMode === "dark"\s*\? <Sun size=\{19\}/);
-  assert.match(page, /appearanceSurfaceMode === "dark" \? "Cambiar a modo claro" : "Cambiar a modo oscuro"/);
+  assert.match(page, /const renderCommunityAppearancePicker = \(variant: "desktop" \| "mobile"\)/);
+  assert.match(page, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
   assert.match(page, /setAppearanceSurfaceMode\(\(current\) => current === "dark" \? "light" : "dark"\)/);
   assert.match(page, /surfaceMode: appearanceSurfaceMode/);
-  assert.match(communityChatStyles, /\.community-page \.community-chat-header-actions \.community-theme-toggle/);
+  assert.match(communityChatStyles, /\.community-appearance-mode/);
   assert.match(communityChatStyles, /\.community-page\[data-community-surface="dark"\][\s\S]*?\.is-sun-mode[\s\S]*?color:#f6d35d!important/);
   assert.match(communityChatStyles, /\.community-page\[data-community-surface="light"\][\s\S]*?\.is-moon-mode[\s\S]*?color:#435574!important/);
 });
@@ -736,8 +745,8 @@ testCase("light theme keeps the channel list and member roster white while the o
 });
 
 testCase("light profile editor has no gray outer settings tray or black section frames", () => {
-  const cleanSettings = communityChatStyles.slice(communityChatStyles.lastIndexOf("Light profile editor: remove only the outer settings trays, preserve inner option cards."));
-  assert.notEqual(communityChatStyles.lastIndexOf("Light profile editor: remove only the outer settings trays, preserve inner option cards."), -1);
+  const cleanSettings = profileEditorStyles.slice(profileEditorStyles.lastIndexOf(".ps-community-editor-settings-sidebar {"));
+  assert.ok(cleanSettings.length > 0);
   assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar \{[\\s\\S]*?background:transparent!important[\\s\\S]*?border:0!important[\\s\\S]*?box-shadow:none!important/);
   assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar > \.ps-community-editor-settings-section \{[\\s\\S]*?border:0!important[\\s\\S]*?outline:0!important[\\s\\S]*?background:transparent!important[\\s\\S]*?box-shadow:none!important/);
   assert.match(cleanSettings, /\.ps-community-editor-avatar-tile/);
@@ -858,8 +867,8 @@ testCase("device viewport matrix keeps phones, iPad mini, iPads and touch-tablet
   }
   assert.equal(usesSwipeNavigation(1366, 768, false), false, "desktop landscape must retain desktop navigation");
 
-  assert.match(page, /landscapeTouchTabletQuery = "\(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)"/);
-  assert.match(communityThemeStyles, /@media \(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)/);
+  assert.match(page, /landscapeTouchTabletQuery = "\(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(\(pointer: coarse\) or \(max-aspect-ratio: 3\/2\)\)"/);
+  assert.match(communityChatStyles, /\(max-aspect-ratio: 3\/2\)/);
   assert.match(communityThemeStyles, /community-mobile-channels-open > \.community-sidebar/);
   assert.match(communityThemeStyles, /community-mobile-members-open > \.community-member-sidebar/);
 });

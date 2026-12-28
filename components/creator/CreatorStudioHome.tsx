@@ -196,8 +196,11 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
   const [fallbackFailed, setFallbackFailed] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset thumbnail fallback state when the content item changes.
     setCachedPoster(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset thumbnail fallback state when the content item changes.
     setUsingFallback(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset thumbnail fallback state when the content item changes.
     setFallbackFailed(false);
 
     if (item.thumbnail_url) return;
@@ -206,6 +209,7 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
     try {
       const cached = window.localStorage.getItem(cacheKey);
       if (cached?.startsWith("data:image/")) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the generated poster from the browser cache.
         setCachedPoster(cached);
         return;
       }
@@ -561,6 +565,7 @@ export default function CreatorStudioHome() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch the initial creator library and populate its remote state.
     void loadContents();
   }, [loadContents]);
 

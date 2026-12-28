@@ -157,7 +157,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(profile, /function publicHandle\(profile: TeacherProfile \| null, registeredAccountName\?: string \| null\)/);
   assert.doesNotMatch(profile, /emailName = profile\?\.email/);
   assert.match(profile, /text-sm font-semibold leading-tight text-\[#d9dfda\]/);
-  assert.match(profile, /sm:gap-x-4 sm:gap-y-1 sm:text-xs text-\[#d9dfda\]/);
+  assert.match(profile, /text-\[#d9dfda\][^"]*sm:gap-x-4 sm:gap-y-1 sm:text-xs/);
   assert.match(profile, /get_my_creator_dashboard_stats/);
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);
@@ -638,7 +638,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(!profile.includes("Crown"));
   assert.ok(!profile.includes("Tag"));
   assert.ok(!profile.includes("Gift"));
-  assert.ok(!profile.includes("Eye"));
+  assert.match(profile, /<Eye className=/);
   assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
   assert.ok(profile.includes("minimumItems: 1"));
   assert.ok(profile.includes("minimumItems: 5"));

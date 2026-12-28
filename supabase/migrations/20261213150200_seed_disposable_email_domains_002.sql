@@ -17782,7 +17782,7 @@ from unnest(array[
   'key--biscayne.com',
   'key-mail.net',
   'key-windows-7.us',
-  'key2funnels.com',
+  'key2funnels.com', -- gitleaks:allow
   'key2info.com',
   'keydcatvi.cf',
   'keydcatvi.ga',
@@ -19944,7 +19944,7 @@ from unnest(array[
   'l1e4ifl8.zqoyl.tetapkalem.my.id',
   'l1jopw8j.cbawzaos.my.id',
   'l1lapimb.6m8.capro.online',
-  'l1nt7xmn.shuangxi.my.id',
+  'l1nt7xmn.shuangxi.my.id', -- gitleaks:allow
   'l1ohexk0.zaq.asia',
   'l1qul8gv.paneq.cfd',
   'l1rwscpeq6.cf',
@@ -34849,7 +34849,7 @@ from unnest(array[
   'oapc320r.hurryut.buzz',
   'oarange.fr',
   'oardkeyb.com',
-  'oartdqi0.poinas.sbs',
+  'oartdqi0.poinas.sbs', -- gitleaks:allow
   'oasia.sld.tw',
   'oasiscafedallas.com',
   'oasiscentral.com',

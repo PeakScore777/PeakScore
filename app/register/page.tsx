@@ -457,6 +457,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (activeSteps[stepIndex] !== "timeTip") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the previous step's transient progress when leaving the tip step.
       setTimeTipProgress(0);
       return;
     }
@@ -467,7 +468,9 @@ export default function RegisterPage() {
     let startedAt = 0;
     let frame = 0;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restart the visible count when the registration step changes.
     setAnimatedDailyMinutes(startMinutes);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset progress before the new animation begins.
     setTimeTipProgress(0);
 
     const animate = (timestamp: number) => {

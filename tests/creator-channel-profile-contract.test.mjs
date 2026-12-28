@@ -211,7 +211,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /signal: abortController\.signal/);
   assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
   assert.match(videos, /CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE/);
-  assert.match(videos, /const hasNextPage = fetchedRows\.length > ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(videos, /const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD/);
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /Gratuitos/);
   assert.match(videos, /<h2 className="mb-4 text-base font-extrabold text-\[#eef2ee\]">Gratuitos<\/h2>/);
@@ -506,7 +506,8 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /ModularCubeLoader/);
   assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
-  assert.match(videos, /Array\.from\(\{ length: contentLoadingCount \}/);
+  assert.match(videos, /contentLoadingCount !== null && contentLoadingCount > 0/);
+  assert.match(videos, /Array\.from\(\{ length: 4/);
   assert.match(videos, /thumbnailVisible && !imageLoaded && !thumbnailTimedOut/);
   assert.match(videos, /const startThumbnailDeadline = \(\) => \{[\s\S]*?setThumbnailTimedOut\(true\)[\s\S]*?\}, 2500\)/);
   assert.match(videos, /setThumbnailTimedOut\(true\)/);
@@ -923,7 +924,7 @@ test("el perfil Creator presenta la descripción estilo YouTube y conserva las c
 });
 
 test("el avatar del canal recupera su posición móvil anterior y conserva el tamaño de escritorio", () => {
-  assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
+  assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 col-start-1 row-start-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
   assert.doesNotMatch(profile, /top-\[24px\]|sm:top-\[10px\]/);
   assert.match(profile, /size-\[96px\]/);
 });

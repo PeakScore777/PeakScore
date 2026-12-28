@@ -780,7 +780,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
-  assert.match(rightAside, /translate-y-\[70px\]/);
+  assert.match(rightAside, /translate-y-\[60px\]/);
   assert.match(rightAside, /sm:translate-y-\[90px\]/);
   assert.doesNotMatch(rightAside, /translate-y-\[50px\]/);
   assert.match(rightAside, /style=\\{desktopCommentsLayout \\? \\{ position: "relative", left: -90 \\} : undefined\\}/);

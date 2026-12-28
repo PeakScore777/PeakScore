@@ -144,7 +144,10 @@ testCase("YouTube-style scheduling uses a compact date calendar, direct time inp
   assert.ok(wizard.includes("display: none;"));
   assert.doesNotMatch(wizard, /isScheduleZoneHelpOpen|scheduleTimeZone|UTC−5|Zona horaria/);
   assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));
-  assert.ok(wizard.includes("const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);"));
+  assert.ok(wizard.includes("const [scheduleClock, setScheduleClock] = useState<number | null>(null);"));
+  assert.ok(wizard.includes("setScheduleClock(Date.now())"));
+  assert.match(wizard, /const minimumScheduleDate = scheduleClock === null[\s\S]*?new Date\(scheduleClock \+ 16 \* 60 \* 1000\)/);
+  assert.match(wizard, /scheduledAtDate\.getTime\(\) >= scheduleClock \+ 16 \* 60 \* 1000/);
   assert.doesNotMatch(wizard, /Seleccionar hora de publicación|Fecha rápida|label: "Mañana"|label: "Pasado mañana"/);
 });
 
@@ -156,7 +159,7 @@ testCase("access cards never shift or scale on hover", () => {
 
 testCase("Premium video publishing is separate from Premium material review", () => {
   assert.match(wizard, /submitContent\(contentType === "course" \? "normal" : "premium_review"\)/);
-  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Enviar a revisión"/);
+  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
   assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"[\s\S]*contentType === "course" \? "public"/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);
   assert.match(premiumProfileMigration, /access_type = 'free'[\s\S]*or \(content_type = 'course' and access_type = 'premium'\)/);
@@ -172,7 +175,7 @@ testCase("Premium private saving leaves the content editable as a draft", () => 
 
 testCase("Premium videos publish without commercial review while pending materials remain visibly in review", () => {
   assert.match(creatorHome, /case "pending_review": return "En revisión"/);
-  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Enviar a revisión"/);
+  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
   assert.match(premiumProfileMigration, /when v_content\.content_type = 'course' and v_content\.access_type = 'premium' then 'published'/);
 });
 

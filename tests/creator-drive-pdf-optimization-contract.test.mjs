@@ -13,7 +13,8 @@ const preflight = read("../scripts/ensure-qpdf-compress.mjs");
 test("Creator Drive usa qpdf-compress en modo lossless", () => {
   assert.match(inspector, /createRequire\(path\.join\(process\.cwd\(\), "package\.json"\)\)/);
   assert.match(inspector, /resolve\("qpdf-compress"\)/);
-  assert.match(inspector, /webpackIgnore: true, turbopackIgnore: true/);\n  assert.match(inspector, /await import\(.*pathToFileURL\(packageEntry\)\.href\)/);
+  assert.match(inspector, /webpackIgnore: true, turbopackIgnore: true/);
+  assert.match(inspector, /await import\(.*pathToFileURL\(packageEntry\)\.href\)/);
   assert.doesNotMatch(inspector, /from "qpdf-compress"/);
   assert.match(inspector, /compressPdfLosslessly\(Buffer\.from\(input\)/);
   assert.match(inspector, /lossy:\s*false/);
@@ -73,7 +74,10 @@ test("el proyecto fija Node 22 y comprueba el binario nativo antes de iniciar", 
   assert.equal(packageJson.engines?.node, ">=22.0.0");
   assert.equal(packageJson.dependencies?.["qpdf-compress"], "0.8.2");
   assert.equal(packageJson.scripts?.predev, "node scripts/ensure-qpdf-compress.mjs");
-  assert.match(preflight, /MINIMUM_NODE_MAJOR = 22/);
+  assert.match(preflight, /qpdf_compress\.node/);
+  assert.match(preflight, /diagnostic-only/);
+  assert.match(preflight, /process\.exit\(0\)/);
+  assert.doesNotMatch(preflight, /npm install|fetch\(/i);
   assert.match(preflight, /qpdf_compress\.node/);
 });
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, page] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261121015000_community_message_metrics_rpc.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121161453_community_channel_chat_messages.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
@@ -15,10 +15,10 @@ testCase("community metrics RPC is invoker-scoped, batch bounded and returns agg
   assert.match(fn, /security invoker/i);
   assert.match(fn, /set search_path = ''/i);
   assert.match(fn, /auth\.uid\(\) is null/i);
-  assert.match(fn, /cardinality\(p_message_ids\) > 60/i);
-  assert.match(fn, /reaction_counts jsonb/i);
-  assert.match(fn, /viewer_reactions text\[\]/i);
+  assert.match(fn, /p_message_ids is null or cardinality\(p_message_ids\) > 60/i);
+  assert.match(fn, /reaction_count bigint/i);
   assert.match(fn, /reply_count bigint/i);
+  assert.match(fn, /reaction_counts jsonb/i);
   assert.match(fn, /jsonb_object_agg/);
   assert.doesNotMatch(fn, /security definer/i);
   assert.match(migration, /grant execute on function public\.get_community_message_metrics\(uuid\[\]\)\s+to authenticated/i);

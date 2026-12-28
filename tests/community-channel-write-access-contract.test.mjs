@@ -34,9 +34,9 @@ testCase("the professor room is hidden from ordinary members through private-cha
 
 testCase("private channel navigation visibly renders a hash with a small corner lock", () => {
   assert.match(page, /community-private-channel-glyph[\s\S]*?community-private-channel-hash[^>]*>#[\s\S]*?community-private-channel-lock/);
-  assert.match(styles, /\\.community-private-channel-hash[\\s\\S]*?visibility: visible/);
-  assert.match(styles, /\\.community-private-channel-lock[\\s\\S]*?position: absolute[\\s\\S]*?right: -2px[\\s\\S]*?bottom: -1px/);
-});;
+  assert.match(styles, /\.community-private-channel-hash[\s\S]*?visibility:\s*visible/i);
+  assert.match(styles, /\.community-private-channel-lock[\s\S]*?position:\s*absolute[\s\S]*?right:\s*-2px[\s\S]*?bottom:\s*-1px/i);
+});
 
 testCase("members without channel write permission see only the notice, not composer controls", () => {
   assert.match(page, /\{canWriteActiveChannel \? \([\s\S]*?<form onSubmit=\{\(event\) => void sendMessage\(event\)\}/);

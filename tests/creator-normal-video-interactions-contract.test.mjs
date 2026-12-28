@@ -115,7 +115,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /playbackFeedback === "pause"/);
   assert.match(player, /playbackFeedback === "play"/);
   assert.match(player, /touchAction: "manipulation"/);
-  assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
+  assert.match(player, /showSave=\{false\}/);
   assert.match(player, /aspect-\[4\/3\] w-full overflow-hidden bg-black sm:aspect-video/);
   assert.match(player, /object-cover sm:object-contain/);
   assert.match(player, /data-ps-creator-video-player="true"/);

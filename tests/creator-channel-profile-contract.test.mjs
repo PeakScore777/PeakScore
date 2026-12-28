@@ -311,7 +311,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.equal((videos.match(/view_count: viewCountByContentId\.get\(row\.id\) \?\? 0/g) ?? []).length, 2);
   assert.match(videos, /const viewCount = Number\.isFinite\(item\.view_count\)/);
   assert.match(videos, /min-w-\[38px\] shrink-0 items-center justify-center/);
-  assert.match(videos, /String\(viewCount\)/);
+  assert.match(videos, /formatSocialCount\(viewCount\)/);
   assert.match(videos, /<Eye className="h-3\.5 w-3\.5" \/>/);
   assert.match(explorerContentPage, /content\.content_type === "material"[\s\S]*?from\("creator_content_views"\)[\s\S]*?upsert\([\s\S]*?onConflict: "content_id,viewer_id", ignoreDuplicates: true/);
   assert.match(explorerContentPage, /user\.id !== content\.owner_id/);

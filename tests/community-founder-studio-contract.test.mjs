@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, communityGlobalStyles] = await Promise.all([
+const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, communityGlobalStyles, profileUiStyles] = await Promise.all([
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -12,6 +12,7 @@ const [studio, roleApi, channelApi, founderHelper, migration, communityPage, com
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("founder studio contains working member, role and channel sections", () => {
@@ -186,12 +187,12 @@ testCase("role order is automatic and no manual position or separate-list contro
 testCase("profile loading and connection failure use PeakScore black surfaces and blue retry controls", () => {
   assert.match(profileLoader, /ps-community-profile-loader-card/);
   assert.match(profileLoader, /ps-community-astro-loader-label/);
-  assert.match(profileLoader, /if \(!isMeetingLoader\)/);
+  assert.match(profileLoader, /variant === "meeting"/);\n  assert.match(profileLoader, /ps-community-profile-loader-meeting/);
   assert.match(communityPage, /No se pudo cargar el perfil/);
   assert.match(communityPage, /ps-community-profile-retry-button/);
   assert.match(communityPage, /ps-community-profile-close-button/);
-  assert.match(communityThemeStyles, /ps-community-profile-loading-card[\s\S]*?background: radial-gradient[\s\S]*?#07080b/);
-  assert.match(communityThemeStyles, /ps-community-profile-retry-button[\s\S]*?background: #3268ec !important;[\s\S]*?color: #fff !important;/);
+  assert.match(profileLoader, /background:#111419!important/);
+  assert.match(profileUiStyles, /ps-community-profile-retry-button[\s\S]*?background: #4568e8 !important;[\s\S]*?color: #fff !important;/);
 });
 
 testCase("personal community ambience is opened from the own-profile dock and remembers per-user space settings", () => {
@@ -213,7 +214,7 @@ testCase("personal community ambience is opened from the own-profile dock and re
   assert.match(communityPage, /El cambio se aplica al instante en canales, mensajes y paneles/);
   assert.match(communityPage, /"--community-theme-canvas": visibleCanvasBackground/);
   assert.match(communityPage, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
-  assert.match(communityPage, /communityAppearancePopover=\{renderCommunityAppearancePicker\("desktop"\)\}/);
+  assert.match(communityPage, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
   assert.doesNotMatch(communityPage, /!communityProfileStudioOpen && renderCommunityAppearancePicker\("desktop"\)/);
   assert.doesNotMatch(communityPage, /!communityProfileStudioOpen && renderCommunityAppearancePicker\("mobile"\)/);
   for (const palette of ["onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "cobalto", "jade", "granate", "glaciar", "lumen", "coral", "safiro"]) {

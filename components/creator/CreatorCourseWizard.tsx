@@ -1122,6 +1122,7 @@ export default function CreatorCourseWizard({
       setSubmitError(message);
       return;
     }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the attempted validation state once the required fields are complete.
     setDetailsValidationAttempted(false);
     setRightsValidationAttempted(false);
     setSubmitError("");
@@ -2107,6 +2108,7 @@ export default function CreatorCourseWizard({
 
   useEffect(() => {
     if (step === 1 && detailsValidationAttempted && detailsStepReady) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the attempted validation state once the required fields are complete.
       setDetailsValidationAttempted(false);
     }
   }, [step, detailsValidationAttempted, detailsStepReady]);

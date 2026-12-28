@@ -7,6 +7,9 @@
  * Pure module shared by the server route and the client engine.
  */
 
+import { isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
+import { sanitizeChart, sanitizeMap, type ChartAction, type MapAction } from "@/lib/ai/omegax-data-visuals";
+import { sanitizeSim, type SimAction } from "@/lib/ai/omegax-simulations";
 import { safeOmegaXText } from "@/lib/ai/omegax-text-guard";
 import { condenseBoardNote } from "@/lib/ai/omegax-board-density";
 import { OMEGAX_MODALITY_PROMPT } from "@/lib/ai/omegax-modality";
@@ -54,9 +57,14 @@ export type OmegaXAction =
   | { a: "strike"; target: string; words?: string }
   /** A soft colored panel behind a whole note (Studdy's mint summary block). */
   | { a: "box"; target: string; color?: OmegaXMarkColor }
-  | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: OmegaXImageLabel[]; mode: "scene" | "specimen" }
+  | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: OmegaXImageLabel[]; mode: "scene" | "specimen"; /** A real archive photograph (lib/ai/omegax-photo-archive.ts): nothing is generated. */ photo?: string }
   | { a: "plot"; id: string; title: string; functions: OmegaXPlotFunction[]; x: [number, number]; y: [number, number]; points: OmegaXPlotPoint[] }
   | { a: "incline"; id: string; title: string; angle: number; forces: OmegaXInclineForce[]; motion?: "up" | "down" | "rest" }
+  /** Real geography (Natural Earth) and statistics computed from the data: lib/ai/omegax-data-visuals.ts. */
+  | MapAction
+  | ChartAction
+  /** A relation the student manipulates; the browser computes every value: lib/ai/omegax-simulations.ts. */
+  | SimAction
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "sketch"; id: string; title: string; parts: OmegaXSketchPart[] }
   /**
@@ -65,14 +73,14 @@ export type OmegaXAction =
    * the same id with a higher "step" draws only what is new; "stage" moves the
    * same diagram to the next stage. First recipe: mitosis.
    */
-  | { a: "science"; id: string; kind: "mitosis" | "mitosis-overview" | "cell"; stage?: "interfase" | "profase" | "prometafase" | "metafase" | "anafase" | "telofase" | "citocinesis"; variant?: "animal" | "vegetal"; step?: number }
+  | { a: "science"; id: string; kind: "mitosis" | "mitosis-overview" | "cell" | "nucleus" | "mitochondria" | "dna" | "chromosome" | "neuron" | "membrane" | "circuit" | "wave" | "atom" | "molecule" | "vector" | "pythagoras" | "timeline" | "argument" | "history"; items?: string[]; stage?: "interfase" | "profase" | "prometafase" | "metafase" | "anafase" | "telofase" | "citocinesis"; variant?: "animal" | "vegetal" | "compare"; reveal?: "build" | "layers"; step?: number }
   /**
    * A table with real browser text (never pixels): a truth table, a small
    * data table, an English conjugation table. "truth" tables are COMPUTED
    * here from the operator, so the rows can never be wrong.
    */
   | { a: "table"; id: string; title: string; headers: string[]; rows: string[][]; highlight?: number; kind?: OmegaXTruthOperator }
-  | { a: "point"; target: string; part: string }
+  | { a: "point"; target: string; part: string; zoom?: boolean }
   | { a: "connect"; target: string; from: string; to: string; label?: string; color?: OmegaXSketchColor }
   | { a: "erase"; target: string; part?: string }
   | { a: "newcol" };
@@ -128,7 +136,7 @@ export const OMEGAX_APPROACHES = [
 ] as const;
 export type OmegaXApproach = (typeof OMEGAX_APPROACHES)[number];
 
-export const OMEGAX_PLANNED_VISUALS = ["none", "image", "sketch", "diagram", "plot", "incline", "table", "science", "point"] as const;
+export const OMEGAX_PLANNED_VISUALS = ["none", "image", "sketch", "diagram", "plot", "incline", "map", "chart", "table", "science", "sim", "point"] as const;
 export type OmegaXPlannedVisual = (typeof OMEGAX_PLANNED_VISUALS)[number];
 
 /**
@@ -285,7 +293,8 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       };
     }
     case "plan": {
-      const goal = text(raw.goal, 160).replace(/\n/g, " ");
+      // A plan with its route and no goal is still a route: losing it left the class without knowing what is missing.
+      const goal = text(raw.goal, 160).replace(/\n/g, " ") || (Array.isArray(raw.outline) ? text(raw.outline[0], 70).replace(/\n/g, " ") : "");
       if (!goal) return null;
       const approach = OMEGAX_APPROACHES.includes(raw.approach as OmegaXApproach) ? raw.approach as OmegaXApproach : "conceptual";
       const visual = OMEGAX_PLANNED_VISUALS.includes(raw.visual as OmegaXPlannedVisual) ? raw.visual as OmegaXPlannedVisual : "none";
@@ -351,6 +360,7 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     }
     case "image": {
       const elementId = id(raw.id);
+      if (elementId && isArchivePhoto(raw.photo)) return { a: "image", id: elementId, mode: "scene", photo: raw.photo, caption: PHOTO_ARCHIVE[raw.photo].caption, prompt: PHOTO_ARCHIVE[raw.photo].caption, labels: [...PHOTO_ARCHIVE[raw.photo].labels] };
       const prompt = text(raw.prompt, 400).replace(/\n/g, " ");
       if (!elementId || prompt.length < 8) return null;
       const scene = text(raw.scene, 950).replace(/\n/g, " ");
@@ -416,6 +426,10 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       });
       return { a: "plot", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), functions, x: range(raw.x, [-5, 5]), y: range(raw.y, [-5, 5]), points };
     }
+    case "sim": {
+      const elementId = id(raw.id);
+      return elementId ? sanitizeSim(raw, elementId) : null;
+    }
     case "incline": {
       // An inclined-plane free-body diagram whose geometry is computed from the angle.
       const elementId = id(raw.id);
@@ -424,6 +438,12 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       const forces = (Array.isArray(raw.forces) ? raw.forces : ["weight", "normal"]).filter((force): force is OmegaXInclineForce => allowed.includes(force as OmegaXInclineForce));
       const motion = raw.motion === "up" || raw.motion === "down" || raw.motion === "rest" ? raw.motion : undefined;
       return { a: "incline", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), angle: num(raw.angle, 5, 75, 30), forces: [...new Set(forces.length ? forces : ["weight", "normal"] as OmegaXInclineForce[])], ...(motion ? { motion } : {}) };
+    }
+    case "map":
+    case "chart": {
+      const elementId = id(raw.id);
+      if (!elementId) return null;
+      return raw.a === "map" ? sanitizeMap(raw, elementId) : sanitizeChart(raw, elementId);
     }
     case "table": {
       const elementId = id(raw.id);
@@ -441,7 +461,7 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       if (headers.length < 2) return null;
       const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 10).flatMap((line) => {
         if (!Array.isArray(line)) return [];
-        const cells = line.slice(0, headers.length).map((cell) => text(cell, 40).replace(/\n/g, " "));
+        const cells = line.slice(0, headers.length).map((cell) => text(cell, 90).replace(/\n/g, " "));
         // Short rows are padded, never dropped: a half-written table still reads.
         while (cells.length < headers.length) cells.push("");
         return cells.some((cell) => cell) ? [cells] : [];
@@ -485,7 +505,8 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     }
     case "science": {
       const elementId = id(raw.id);
-      const kind = raw.kind === "mitosis" || raw.kind === "mitosis-overview" || raw.kind === "cell" ? raw.kind : null;
+      const kinds = ["mitosis", "mitosis-overview", "cell", "nucleus", "mitochondria", "dna", "chromosome", "neuron", "membrane", "circuit", "wave", "atom", "molecule", "vector", "pythagoras", "timeline", "argument", "history"] as const;
+      const kind = kinds.find((item) => item === raw.kind) ?? null;
       if (!elementId || !kind) return null;
       const stages = ["interfase", "profase", "prometafase", "metafase", "anafase", "telofase", "citocinesis"] as const;
       const stage = stages.find((item) => item === raw.stage);
@@ -493,7 +514,9 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       return {
         a: "science", id: elementId, kind,
         ...(kind === "mitosis" ? { stage: stage ?? "interfase" } : {}),
-        ...(raw.variant === "vegetal" ? { variant: "vegetal" as const } : {}),
+        ...(raw.variant === "vegetal" ? { variant: "vegetal" as const } : kind === "cell" && raw.variant === "compare" ? { variant: "compare" as const } : {}),
+        ...(raw.reveal === "build" || raw.reveal === "layers" ? { reveal: raw.reveal } : {}),
+        ...((kind === "timeline" || kind === "argument" || kind === "circuit") && Array.isArray(raw.items) ? { items: raw.items.slice(0, kind === "timeline" ? 18 : 6).map((item) => text(item, 90).replace(/\n/g, " ")).filter(Boolean) } : {}),
         ...(Number.isFinite(step) && step >= 1 && step <= 8 ? { step: Math.floor(step) } : {}),
       };
     }
@@ -516,7 +539,7 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     case "point": {
       const target = id(raw.target);
       const part = id(raw.part);
-      return target && part ? { a: "point", target, part } : null;
+      return target && part ? { a: "point", target, part, ...(raw.zoom === true ? { zoom: true } : {}) } : null;
     }
     case "newcol":
       return { a: "newcol" };
@@ -555,7 +578,8 @@ export function createOmegaXLineParser(onAction: (action: OmegaXAction) => void)
   };
 }
 
-export type OmegaXClassEvent = "start" | "continue" | "student" | "no-answer";
+/** "resume": the student came back to a class he had left; the message says the last sentence he heard. */
+export type OmegaXClassEvent = "start" | "continue" | "student" | "no-answer" | "resume";
 
 /**
  * A label on a painted illustration. The text lives in the board's SVG layer
@@ -643,13 +667,18 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
   plot (motor SVG de PRECISIÓN): gráfica CALCULADA desde la fórmula (cuadrícula, ejes con flechas, escala numerada, curva exacta). "expr" usa x, números, + - * / ^, paréntesis, sin, cos, tan, sqrt, abs, ln, log, exp, pi (ej. "2*x+1", "x^2-4", "sin(x)", "1/x"). Hasta 3 funciones para comparar; "points" son puntos clave [x, y, "etiqueta"] (vértice, cortes, intersecciones) y DEBEN cumplir la función. Elige "x" y "y" para que se vea lo importante.
 {"a":"incline","id":"p1","title":"Bloque en plano inclinado","angle":30,"forces":["weight","normal","friction","components"],"motion":"down"}
   incline (motor SVG de PRECISIÓN): plano inclinado con el ángulo θ, ángulo recto, bloque apoyado y vectores CALCULADOS: weight (mg, vertical), normal (N, perpendicular a la superficie), friction (f, paralela y contraria al movimiento), applied (F, hacia arriba del plano), components (mg sen θ y mg cos θ punteadas). motion: up, down o rest.
+{"a":"map","id":"mp1","preset":"regiones-colombia"}
+  FOTO DE ARCHIVO REAL (derechos verificados, no gasta imágenes): {"a":"image","id":"ft1","photo":"trinchera-somme-1916"}. Úsala para la vida en las trincheras de la Primera Guerra Mundial; señala con "point" alambre, troncos, descanso, casco, fusil o escalon. Di que es una fotografía de 1916, no una reconstrucción.
+  map (geografía REAL, Natural Earth): nunca pidas un mapa con "image" ni lo dibujes con sketch. "preset": "regiones-colombia" (seis regiones por límites naturales) o "primera-guerra" (fronteras de 1914 y 1920, bandos y frentes por época). Con "primera-guerra" envía "period": 0 antes de la guerra (Triple Alianza y Triple Entente), 1 agosto de 1914, 2 fines de 1915, 3 1917, 4 1918, 5 después de los tratados; para avanzar reenvía el MISMO id con otro period. No mezcles bandos de años distintos. Para otro mapa: {"a":"map","id":"mp2","title":"Caribe colombiano","view":"colombia","rivers":true,"groups":[{"label":"Caribe","members":["Atlántico","Bolívar","Magdalena"]}],"places":["Cartagena","Barranquilla"]}. "view": colombia (miembros = departamentos), europa, america o mundo (miembros = países en español). Tú solo NOMBRAS lugares; el sistema pone las coordenadas y omite los que no conoce. Las fronteras son las actuales: si hablas de otra época, dilo en voz.
+{"a":"chart","id":"ch1","title":"Libros leídos por curso","type":"bar","labels":["9A","10B","11A"],"values":[12,18,9],"unit":"libros","stats":true}
+  chart (estadística EXACTA): type bar, histogram (values = datos crudos, el sistema agrupa), pie, line, scatter (con "x"), numberline (recta numérica: values = posiciones, labels = nombres). "stats":true calcula media, mediana, moda y rango; no los calcules tú ni digas otros. Si los datos son inventados para el ejercicio, dilo.
 {"a":"table","id":"t1","title":"Tabla de verdad de la conjunción","kind":"and","highlight":0}
   table (motor de TEXTO EXACTO, lo escribe el navegador): tabla con encabezados y filas. Con "kind" ("and","or","xor","not","if","iff") las filas de la TABLA DE VERDAD las calcula el sistema (V V, V F, F V, F F) y tú solo eliges el operador y la fila que resaltas con "highlight" (0 es la primera): así la lógica nunca sale mal. Sin "kind" la usas para datos, comparaciones, conjugaciones en inglés o distribución de puntajes: {"a":"table","id":"t2","title":"Present simple","headers":["Forma","Ejemplo"],"rows":[["Afirmativo","She works every day."],["Negativo","She does not work on Sundays."],["Interrogativo","Does she work today?"]]}. TODO el texto académico (inglés, fórmulas, números, opciones) va aquí o en notas, NUNCA dentro de una imagen generada.
 {"a":"image","id":"cu1","mode":"scene","caption":"El cuadernillo y la hoja de respuestas","prompt":"cuadernillo del examen sobre el pupitre","scene":"A school exam booklet and its bubble answer sheet lying on a wooden desk, drawn as a textbook illustration. The booklet is a stapled paperback with a pale cover and a slightly curled corner; beside it a separate sheet printed with neat rows of small empty bubbles in columns; a yellow pencil rests diagonally across the desk. Soft top-down three-quarter view, clean ink outlines, flat muted colors, plain light background, no readable writing anywhere."}
   CUADERNILLO, HOJA DE RESPUESTAS, PUPITRE O SALÓN DE EXAMEN: son objetos del mundo real, así que van SIEMPRE como "image" dibujada (como arriba), NUNCA como un documento con texto. La ilustración sirve para que el estudiante VEA cómo se ve el examen; las palabras del cuadernillo no se leen en el dibujo y no hacen falta. Si el estudiante te pide ver un cuadernillo, DIBÚJALO y no le pongas una pregunta. Si lo que quiere es practicar, eso no es un dibujo: la pregunta se ESCRIBE en la pizarra con notas, igual que la teoría (ver CÓMO SE VE UNA PREGUNTA TIPO SABER 11).
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
 {"a":"sketch","id":"s1","title":"Partes de una célula","parts":["mem|blob|50|38|86|64|blue|fill|Membrana celular|top","nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left"]}
-  science: DIAGRAMA CIENTÍFICO HECHO POR CÓDIGO (el motor dibuja con coordenadas exactas y etiquetas ligadas; tú solo eliges qué mostrar). {"a":"science","id":"mit","kind":"mitosis","stage":"metafase","step":3}. kind "mitosis" muestra UNA etapa en grande (stage: interfase | profase | prometafase | metafase | anafase | telofase | citocinesis; variant "vegetal" en citocinesis para la placa celular); kind "cell" dibuja UNA célula grande y detallada (variant "animal" o "vegetal"; step 1 a 6: límite celular, núcleo con nucléolo y cromatina, mitocondrias, retículo rugoso con ribosomas, Golgi, y lisosomas/centrosoma o vacuola/cloroplastos) con "point" por parte: membrana, pared, nucleo, nucleolo, cromatina, mitocondrias, reticulo, ribosomas, golgi, lisosomas, centrosoma, vacuola, cloroplastos; úsalo SIEMPRE para estructura celular en vez de sketch o image; kind "mitosis-overview" muestra el ciclo en tres grupos (interfase | mitosis con sus cuatro fases | citocinesis). PARA MITOSIS USA SIEMPRE "science" (nunca sketch ni image): es el único recurso con núcleo, membrana, cromosomas, huso y placa correctos. El "step" (1 a 6) dibuja por capas: 1 membrana, 2 núcleo, 3 cromosomas, 4 centrosomas, 5 huso, 6 placa o surco; vuelve a enviar el MISMO id con otro step o con otro stage para avanzar sin redibujar. Cada parte tiene un id estable para "point": membrana, nucleo, nucleolo, cromatina, cromosomas, cromatidas (anafase), cinetocoros, centrosomas, microtubulos (profase), huso, placa, surco, pared, placa-celular; interfase muestra núcleo con nucléolo y cromatina; profase (inicial) cromatina que se condensa en cromosomas duplicados, envoltura nuclear TODAVÍA COMPLETA, centrosomas que se separan y microtúbulos cortos (el huso aún NO está formado); prometafase la envoltura se fragmenta y los microtúbulos entran y se unen a los cinetocoros (no la dibujes antes de explicarla); metafase cromosomas en la placa unidos al huso por los cinetocoros; anafase cromátidas ya separadas hacia cada polo; telofase dos núcleos nuevos y el surco; citocinesis dos células (o placa celular en vegetales). Nombra SOLO lo que esa etapa dibuja; en la vista general, "point" con el nombre de la etapa (interfase, profase, metafase, anafase, telofase, citocinesis) acerca el zoom a esa célula. Recuerda: la interfase NO es una fase de la mitosis.
+  science: DIAGRAMA CIENTÍFICO HECHO POR CÓDIGO (el motor dibuja con coordenadas exactas y etiquetas ligadas; tú solo eliges qué mostrar). {"a":"science","id":"mit","kind":"mitosis","stage":"metafase","step":3}. kind "mitosis" muestra UNA etapa en grande (stage: interfase | profase | prometafase | metafase | anafase | telofase | citocinesis; variant "vegetal" en citocinesis para la placa celular; la interfase va ANTES de la mitosis y no es una fase suya; usa el MISMO id en todas las etapas: el tablero conserva la célula, muestra encima qué se conserva y qué cambia, y tu "say" debe explicar ese mismo cambio); kind "cell" dibuja UNA célula grande y detallada (variant "animal" o "vegetal"; step 1 a 6: límite celular, núcleo con nucléolo y cromatina, mitocondrias, retículo rugoso con ribosomas, Golgi, y lisosomas/centrosoma o vacuola/cloroplastos) con "point" por parte: membrana, pared, nucleo, nucleolo, cromatina, mitocondrias, reticulo, ribosomas, golgi, lisosomas, centrosoma, vacuola, cloroplastos; úsalo SIEMPRE para estructura celular en vez de sketch o image; kind "nucleus" | "mitochondria" | "dna" | "chromosome" | "neuron" | "membrane" dibujan UNA estructura grande con su propia composición (núcleo con envoltura, poros, nucléolo y retículo; mitocondria con crestas; doble hélice con pares de bases; del ADN al cromosoma; neurona con mielina; membrana con bicapa y proteínas): úsalos en vez de sketch cuando el tema sea esa estructura (step 1 a 5 las va armando); FÍSICA/QUÍMICA/MATEMÁTICAS: kind "circuit" (circuito en serie con pila, interruptor, resistencia y bombillo; dibuja primero el circuito cerrado con su corriente convencional que sale del + y gira en el mismo sentido siempre; "items":["abierto"] lo dibuja con el interruptor abierto, sin corriente y con el bombillo apagado; el step 7 añade los electrones que van al revés), "wave" (partes de una onda), "atom" (protones, neutrones, capas y electrones), "molecule" (molécula de agua: enlace covalente y polaridad), "vector" (suma de vectores y componentes), "pythagoras" (triángulo rectángulo con sus cuadrados). SOCIALES/LECTURA CRÍTICA: kind "timeline" con "items" ["1810: Grito de Independencia", …] (2 a 6 hitos, en orden) y kind "argument" con "items" [tesis, apoyo 1, apoyo 2…] (2 a 5 frases cortas); kind "history" dibuja la ESCENA HISTÓRICA ILUSTRADA del Bogotazo (Bogotá 1948: cerros, Plaza de Bolívar con el Capitolio y la Catedral, tranvía, multitud, edificios con humo e incendios, espacio del retrato de Gaitán y una línea de tiempo corta) como reconstrucción ilustrativa, con reveal "build"/"layers" y "point" por parte: cerros, capitolio, catedral, tranvia, multitud, edificios, humo, incendio, retrato, hito-conferencia, hito-asesinato, hito-violencia, hito-frente; la línea de tiempo es COMPLEMENTARIA: para un hecho histórico con escena disponible usa "history", no "timeline"; sus palabras son tuyas, la geometría y las flechas las pone el motor; kind "mitosis-overview" muestra el ciclo en tres grupos (interfase | mitosis con sus cuatro fases | citocinesis). PARA MITOSIS USA SIEMPRE "science" (nunca sketch ni image): es el único recurso con núcleo, membrana, cromosomas, huso y placa correctos. El "step" (1 a 6) dibuja por capas: 1 membrana, 2 núcleo, 3 cromosomas, 4 centrosomas, 5 huso, 6 placa o surco; vuelve a enviar el MISMO id con otro step o con otro stage para avanzar sin redibujar. Cada parte tiene un id estable para "point": membrana, nucleo, nucleolo, cromatina, cromosomas, cromatidas (anafase), cinetocoros, centrosomas, microtubulos (profase), huso, placa, surco, pared, placa-celular; interfase muestra núcleo con nucléolo y cromatina; profase (inicial) cromatina que se condensa en cromosomas duplicados, envoltura nuclear TODAVÍA COMPLETA, centrosomas que se separan y microtúbulos cortos (el huso aún NO está formado); prometafase la envoltura se fragmenta y los microtúbulos entran y se unen a los cinetocoros (no la dibujes antes de explicarla); metafase cromosomas en la placa unidos al huso por los cinetocoros; anafase cromátidas ya separadas hacia cada polo; telofase dos núcleos nuevos y el surco; citocinesis dos células (o placa celular en vegetales). Nombra SOLO lo que esa etapa dibuja; en la vista general, "point" con el nombre de la etapa (interfase, profase, metafase, anafase, telofase, citocinesis) acerca el zoom a esa célula. Recuerda: la interfase NO es una fase de la mitosis. ILUSTRACIONES PINTADAS: cuando la pieza es una de las cinco ilustraciones de referencia (célula animal o vegetal, mitocondria, neurona, metafase) el motor la dibuja como pintura y los ids de "point" son los de esa pieza — animal-cell: membrana, citoplasma, nucleo, nucleolo, reticulo-rugoso, reticulo-liso, golgi, mitocondria, ribosomas, lisosoma; plant-cell: pared, membrana, citoplasma, vacuola, cloroplasto, nucleo, nucleolo, mitocondria, reticulo-rugoso, golgi; neuron: dendritas, soma, nucleo, glia, terminales, axon, mielina, nodo-ranvier, cono-axonico, impulso; mitochondria: membrana-externa, espacio-intermembranoso, membrana-interna, crestas, matriz, adn-mitocondrial, ribosomas; metaphase: membrana, cromosomas, cromatidas, centromero, cinetocoros, huso, centrosomas, centriolos, placa.
   sketch: DIBUJO A MANO ALZADA que haces tú en la pizarra (SOLO para esquemas: fases, ciclos, vectores, átomos, circuitos, mapas de conceptos; NUNCA para personas, multitudes, edificios, ciudades, vehículos, fuego, paisajes, órganos realistas ni escenas). Cada parte es un texto con campos separados por |:
   id|forma|x|y|w|h|color|fill|etiqueta|lado      (en line y arrow, w y h son el punto FINAL x2,y2; deja fill vacío si no va relleno; etiqueta y lado son opcionales)
   Lienzo 100 de ancho × 75 de alto; x,y es el CENTRO. Colores: blue, purple, green, orange, red, pink, yellow, teal, gray, brown. Lado de la etiqueta: left, right, top o bottom. Un campo 11 opcional es el ángulo en grados (rota la parte).
@@ -806,6 +835,8 @@ export function buildOmegaXTurnPrompt(input: {
   teaching?: string;
   /** What the student's words were (answer, draw order, confusion…), decided by code. */
   intent?: string;
+  /** Verified anchors for this block (lib/ai/omegax-knowledge.ts), at the depth of this student. */
+  knowledge?: string;
   /** The deterministic grade of the student's answer to a formal question. */
   formalResult?: { id: string; chosen: string | null; answer: string; skill?: string };
 }): string {
@@ -816,6 +847,8 @@ export function buildOmegaXTurnPrompt(input: {
       ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». PRIMERO analiza QUÉ ES ese mensaje antes de reaccionar: ¿una pregunta real, una respuesta a tu última pregunta, un saludo, un chiste, un apodo o una grosería (p. ej. «sapa», «boba»), una queja, una petición de cambio, o algo sin sentido? Reacciona SOLO a lo que realmente es: NUNCA digas «buena pregunta» ni similares si no hizo una pregunta. REACCIONES VIVAS (varía cada vez, nunca la misma frase): si te llama con OTRO NOMBRE (Alfredo, Gemini, Siri, ChatGPT, Studdy…), hazte la ofendida de forma teatral o suelta una carcajada, y corrígelo con gracia («¿Alfredo? ¿Tengo cara de Alfredo? Soy OmegaX, ¡apúntalo!»), luego sigue. Si te cuenta un CHISTE o se pone a molestar, ríete de verdad o sígueselo con otro chiste corto, y luego pídele atención con picardía («bueno, bueno, ojos aquí que viene lo bueno») y retoma la explicación de una forma más divertida (una analogía absurda, una mini escena). Ante un insulto o apodo, responde con humor seguro de sí, sin ofenderte de verdad ni sermonear, y vuelve al tema. Si solo saluda, salúdalo de vuelta con energía y sigue. Ante una respuesta, evalúala (acierto, parcialmente, error) y explica por qué. Si responde a una pregunta tipo Saber 11, sigue lo indicado en ENTRENAMIENTO ICFES: correcta, descarte de cada distractor con su tipo de trampa, tip en la pizarra y en qué paso del método se desvió si falló. Tu PRIMERA línea es un say corto (máximo 15 palabras) acorde a eso; después explica, escribe o dibuja solo si hace falta. Si pidió un estilo o un cambio, aplícalo desde ya. Si pidió que DIBUJES algo, este bloque es el dibujo COMPLETO (6 a 12 partes con sketch, una por una, cada una con su say que la explica y point cuando vuelvas a ella), y al final una nota que lo resume. Si pregunta por OTRO tema del ICFES aunque no sea el de la clase (p. ej. «¿qué fue el Bogotazo?», «explícame seno y coseno»), explícalo de verdad y completo como profe: idea clave en voz, apuntes en la pizarra y, si ayuda, un dibujo o diagrama; luego pregúntale si quiere seguir con eso o volver al tema de la clase. Si no, retoma la clase donde iba, sin repetir lo ya explicado. NO REPITAS LO QUE YA ENTENDIÓ: si respondió bien, confírmalo y profundiza con algo nuevo en vez de volver a explicar la teoría que ya está en la pizarra, y no escribas otra advertencia que diga lo que ya hay escrito (señálala con \"point\" o \"highlight\")."
       : input.event === "no-answer"
         ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada. Si era una pregunta tipo Saber 11 con opciones, resuélvela como tutora de élite: aplica el método en voz alta, di cuál es la correcta y por qué, descarta CADA una de las otras opciones nombrando su tipo de trampa, encierra o resalta la clave en la pizarra y escribe el tip como nota \"warn\". Si era una pregunta corta, respóndela tú en una o dos frases y márcalo en la pizarra. Luego sigue con la clase. No vuelvas a hacer esa misma pregunta ni la repitas con otras palabras."
+        : input.event === "resume"
+          ? "EL ESTUDIANTE VOLVIÓ A ESTA MISMA CLASE y eligió continuar. La pizarra sigue como la dejó.\n" + (input.message ?? "") + "\nTu primer \"say\" lo recibe en una frase corta y enlaza con esa última idea (nombra el concepto, sin volver a presentarte ni saludar como en una clase nueva). Después sigue EXACTAMENTE desde ahí: no reinicies, no resumas toda la clase y no escribas otra vez lo que ya está en la pizarra."
         : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";
   const taught = (input.taught ?? []).filter(Boolean).slice(-12);
   return [
@@ -835,9 +868,10 @@ export function buildOmegaXTurnPrompt(input: {
     "ENFOQUES POSIBLES (elige el que pida el contenido; repetir uno está bien si es el correcto, rotar por rotar no): " + OMEGAX_APPROACH_GUIDE,
     "ESTADO DE APRENDIZAJE DE ESTA CLASE (compacto):\n" + (input.session || "(clase recién empezada)"),
     ...(input.teaching ? ["MÉTODO Y MEMORIA PEDAGÓGICA (lo decide el sistema con lo que de verdad pasó en la clase; síguelo):\n" + input.teaching] : []),
+    ...(input.knowledge ? [input.knowledge] : []),
     ...(input.formalResult ? ["EVALUACIÓN AUTOMÁTICA DE LA PREGUNTA SABER 11 «" + input.formalResult.id + "»: " + (input.formalResult.chosen ? "eligió " + input.formalResult.chosen + "; " : "no se reconoce una letra en su respuesta; ") + "la correcta es " + input.formalResult.answer + (input.formalResult.skill ? " (competencia: " + input.formalResult.skill + ")" : "") + ". Corrige partiendo de ESTO: dile si acertó, por qué la correcta se sostiene con el texto, y por qué su opción (si eligió otra) es un distractor; si no se entiende qué eligió, pídele la letra en una frase."] : []),
     ...(input.intent && input.event === "student" ? [input.intent] : []),
-    ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
+    ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") && !input.intent?.includes("YA HECHO POR EL SISTEMA") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
     ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), un \"diagram\" si lo que explicas es una relación o una secuencia, una \"table\" si es texto exacto (tabla de verdad, datos, inglés) o una \"image\" dibujada si es material del examen (un cuadernillo, una hoja de respuestas). No ilustres un título abstracto."] : []),
     ...(input.imagesAvailable === false ? ["HOY NO HAY CUPO DE IMÁGENES: no uses \"image\". Lo preciso sigue en SVG (plot, incline, sketch de esquemas, diagram). Una escena real (una ciudad, una persona, una multitud, un órgano) NO se imita con figuras: descríbela con la voz de forma vívida y resume en la pizarra con un diagram (línea de tiempo, causas → hecho → consecuencias)."] : []),
     "QUÉ HACER EN ESTE BLOQUE: " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),

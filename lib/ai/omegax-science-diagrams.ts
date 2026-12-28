@@ -22,9 +22,10 @@
  * the membrane pinches, the cell plate grows.
  */
 import { OMEGAX_PALETTE } from "./omegax-palette";
+import { ART_META, ART_LAYERS, artKeyFor, artLayerOf, type ArtKey, type ArtReveal } from "./omegax-art";
 
 export type SciRole = "membrane" | "cytoplasm" | "nucleus" | "envelope" | "nucleolus" | "dna" | "kinetochore" | "spindle" | "centrosome" | "plate" | "wall"
-  | "chromatid" | "centriole" | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
+  | "chromatid" | "centriole" | "base" | "basepair" | "lipid" | "protein" | "neuron" | "myelin" | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
 /** Position of a shape whose geometry is drawn around its own origin; sx/sy squash and stretch it (condensation). */
 export type SciPose = { x: number; y: number; rot?: number; sx?: number; sy?: number };
 type SciBase = {
@@ -43,11 +44,15 @@ type SciBase = {
   draw?: boolean;
   /** A path with the same commands as `d` that the outline morphs from (a membrane that pinches). */
   morph?: string;
+  /** Dashes that travel along the path (electric current: "fwd" with the path, "rev" against it, "electrons": round dots with the path); static in still frames. */
+  flow?: "fwd" | "rev" | "electrons";
 };
 export type SciShape = SciBase & (
   | { kind: "ellipse"; cx: number; cy: number; rx: number; ry: number }
   | { kind: "path"; d: string; box: [number, number, number, number]; closed?: boolean }
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number }
+  /** A symbol that belongs ON the drawing (an element, a charge, a terminal sign); names stay in `labels`. Centred on (cx, cy). */
+  | { kind: "text"; cx: number; cy: number; text: string; size: number }
 );
 /** `text` is what is written beside the drawing; `long` is what the legend says on a narrow screen. */
 export type SciLabel = { part: string; text: string; long?: string; anchor: [number, number]; side: "left" | "right"; step: number };
@@ -66,6 +71,14 @@ export type SciScene = {
   /** Group headings of the overview (interfase / mitosis / citocinesis), each with a rule under it. */
   groups?: Array<{ title: string; x: number; y: number; x2: number }>;
   steps: number;
+  /** An illustrated piece (omegax-art) drawn in place of generated shapes; its parts are labelled and pointed by id. */
+  art?: ArtKey;
+  /** A second piece in `cells[1]` (comparison: both drawn at the same height, each keeping its own proportions). */
+  art2?: ArtKey;
+  /** How the piece enters: layers of the build order up to `layerStep` (build: the rest is absent; layers: the rest is ghosted). */
+  reveal?: ArtReveal;
+  layerStep?: number;
+  credit?: string;
   /** Height of the legend list (HTML, below the SVG); 0 in inline mode. */
   legendHeight: number;
 };
@@ -80,7 +93,7 @@ export const OVERVIEW_GROUPS = [
   { title: "Citocinesis: citoplasma", stages: ["citocinesis"] },
 ] as const;
 export type MitosisStage = typeof MITOSIS_STAGES[number];
-export const SCIENCE_KINDS = ["mitosis", "mitosis-overview", "cell"] as const;
+export const SCIENCE_KINDS = ["mitosis", "mitosis-overview", "cell", "nucleus", "mitochondria", "dna", "chromosome", "neuron", "membrane", "circuit", "wave", "atom", "molecule", "vector", "pythagoras", "timeline", "argument", "history"] as const;
 export type ScienceKind = typeof SCIENCE_KINDS[number];
 
 /** Absolute text sizes in px: never scaled with the drawing. */
@@ -99,6 +112,8 @@ export const INLINE_MIN_WIDTH = 520;
 const TITLE_H = 36;
 const MARKER_R = 11;
 const PAD = 10;
+/** Room for the credit line under an adapted illustration. */
+export const CREDIT_H = 26;
 
 // ── geometry helpers ────────────────────────────────────────────────────────
 const f = (value: number) => Math.round(value * 10) / 10;
@@ -167,13 +182,13 @@ function fibre(x1: number, y1: number, x2: number, y2: number, bow: number): Geo
 /**
  * Outline of a cell that elongates and pinches: half-length `a`, half-height
  * `b`, and `waist` the half-height left at the middle (b = no pinch, ~0 =
- * two cells joined by a thread). Always 72 points, so two outlines morph.
+ * two cells joined by a thread). Always 180 points, so two outlines morph.
  */
 function outline(a: number, b: number, waist: number): Geo {
   const points: string[] = [];
   const sigma = a * 0.36;
-  for (let k = 0; k < 72; k += 1) {
-    const t = (k / 72) * Math.PI * 2;
+  for (let k = 0; k < 180; k += 1) {
+    const t = (k / 180) * Math.PI * 2;
     const x = a * Math.cos(t);
     const height = b - (b - waist) * Math.exp(-((x / sigma) ** 2));
     points.push(`${k === 0 ? "M" : "L"} ${f(x)} ${f(height * Math.sin(t))}`);
@@ -181,10 +196,23 @@ function outline(a: number, b: number, waist: number): Geo {
   return { d: points.join(" ") + " Z", box: [-a, -b, a, b] };
 }
 
+/** The two sunk stretches of an `outline` around the equator, drawn over the membrane so the furrow is read as part of it. */
+function furrow(a: number, b: number, waist: number, reach: number): SciShape[] {
+  const sigma = a * 0.36;
+  const y = (x: number) => (b - (b - waist) * Math.exp(-((x / sigma) ** 2))) * Math.sqrt(1 - (x / a) ** 2);
+  return ([-1, 1] as const).map((sign) => {
+    const points: string[] = [];
+    for (let x = -reach; x <= reach; x += 4) points.push(`${x === -reach ? "M" : "L"} ${f(x)} ${f(sign * y(x))}`);
+    const low = waist, high = y(reach);
+    return S.path("surco-" + (sign < 0 ? "a" : "b"), "surco", "plate", 6, { d: points.join(" "), box: [-reach, sign < 0 ? -high : low, reach, sign < 0 ? -low : high] }, { width: 4.6 });
+  });
+}
+
 type Build = { shapes: SciShape[]; labels: SciLabel[] };
 const S = {
   ellipse: (id: string, part: string, role: SciRole, step: number, cx: number, cy: number, rx: number, ry: number, extra: Partial<SciBase> = {}): SciShape => ({ id, part, role, step, kind: "ellipse", cx, cy, rx, ry, ...extra }),
   path: (id: string, part: string, role: SciRole, step: number, geo: Geo, extra: Partial<SciBase> & { closed?: boolean } = {}): SciShape => ({ id, part, role, step, kind: "path", d: geo.d, box: geo.box, ...extra }),
+  text: (id: string, part: string, role: SciRole, step: number, cx: number, cy: number, text: string, size: number): SciShape => ({ id, part, role, step, kind: "text", cx: f(cx), cy: f(cy), text, size }),
   line: (id: string, part: string, role: SciRole, step: number, x1: number, y1: number, x2: number, y2: number, extra: Partial<SciBase> = {}): SciShape => ({ id, part, role, step, kind: "line", x1: f(x1), y1: f(y1), x2: f(x2), y2: f(y2), ...extra }),
 };
 
@@ -335,10 +363,12 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
     ARMS.forEach(([top, bottom], index) => {
       const y = PLATE_Y[index];
       const arm = ((top + bottom) / 2) * 0.62;
-      add(S.path("cromatida-a" + (index + 1), "cromatidas", "dna", 3, chromatidV(arm, 11, -1), { tube: true, pose: { x: -70, y }, from: { x: 0, y } }));
-      add(S.path("cromatida-b" + (index + 1), "cromatidas", "dna", 3, chromatidV(arm, 11, 1), { tube: true, pose: { x: 70, y }, from: { x: 0, y } }));
-      add(S.ellipse("cinetocoro-a" + (index + 1), "cinetocoros", "kinetochore", 3, 0, 0, 2.6, 2.6, { pose: { x: -70, y }, from: { x: -3.6, y } }));
-      add(S.ellipse("cinetocoro-b" + (index + 1), "cinetocoros", "kinetochore", 3, 0, 0, 2.6, 2.6, { pose: { x: 70, y }, from: { x: 3.6, y } }));
+      // Each sister leaves from the place its chromosome had in metaphase: the drawing continues, it does not restart.
+      const x0 = index % 2 ? 10.5 : -10.5;
+      add(S.path("cromatida-a" + (index + 1), "cromatidas", "dna", 3, chromatidV(arm, 11, -1), { tube: true, pose: { x: -70, y }, from: { x: x0, y } }));
+      add(S.path("cromatida-b" + (index + 1), "cromatidas", "dna", 3, chromatidV(arm, 11, 1), { tube: true, pose: { x: 70, y }, from: { x: x0, y } }));
+      add(S.ellipse("cinetocoro-a" + (index + 1), "cinetocoros", "kinetochore", 3, 0, 0, 2.6, 2.6, { pose: { x: -70, y }, from: { x: x0 - 3.6, y } }));
+      add(S.ellipse("cinetocoro-b" + (index + 1), "cinetocoros", "kinetochore", 3, 0, 0, 2.6, 2.6, { pose: { x: 70, y }, from: { x: x0 + 3.6, y } }));
     });
     add(...centrosomes("anafase", 4, { a: CENTROSOME.a.metafase, b: CENTROSOME.b.metafase }));
     const { a, b } = CENTROSOME;
@@ -347,7 +377,7 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
       add(S.path("huso-n-b" + k, "huso", "spindle", 5, fibre(b.anafase.x - 14, b.anafase.y, 72, y, k % 2 ? 4 : -4), { draw: true, width: 1.7 }));
     });
     label("membrana", "Membrana plasmática", undefined, ellipsePoint(172, 100, 222), "left", 1);
-    label("cromatidas", "Cromátidas hermanas", "Cromátidas hermanas ya separadas", [-70, -45], "left", 3);
+    label("cromatidas", "Cromátidas separadas", "Cromátidas hermanas ya separadas", [-70, -45], "left", 3);
     label("huso", "Fibras del huso", "Fibras del huso que se acortan", [-112, 15], "left", 5);
     label("centrosomas", "Polo de la célula", undefined, [b.anafase.x, b.anafase.y], "right", 4);
     label("cromatidas", "Un juego completo", "Cada polo recibe un juego completo de cromosomas", [70, 45], "right", 3);
@@ -364,45 +394,81 @@ export function mitosisStage(stage: MitosisStage, variant: "animal" | "vegetal" 
       add(S.path("cromatina-" + key + "2", "cromatina", "dna", 3, tangle(54, 2), { pose: { x: cx + 2, y: -14 }, from: { x: side * 70, y: -6, sx: 0.4, sy: 0.4 } }));
     }
     add(...centrosomes("telofase", 4, { a: CENTROSOME.a.anafase, b: CENTROSOME.b.anafase }));
-    add(S.path("surco-a", "surco", "plate", 6, { d: "M -9 -84 L 0 -72 L 9 -84", box: [-11, -86, 11, -70] }), S.path("surco-b", "surco", "plate", 6, { d: "M -9 84 L 0 72 L 9 84", box: [-11, 70, 11, 86] }));
+    if (variant === "animal") add(...furrow(178, 96, 60, 30));
     label("membrana", "Membrana plasmática", undefined, ellipsePoint(178, 96, 214), "left", 1);
     label("nucleo", "Núcleo nuevo", "Núcleo que se forma en cada polo", [-88, 36], "left", 2);
     label("cromatina", "Cromatina", "Cromosomas que se descondensan", [-70, -6], "left", 3);
-    label("surco", "Surco de división", "Surco: inicio de la división del citoplasma", [0, -76], "right", 6);
+    label("surco", "Surco de división", "Surco: inicio de la división del citoplasma", [0, -60], "right", 6);
     label("nucleolo", "Nucléolo", "Nucléolo que reaparece", [100, -12], "right", 2);
   }
 
   if (stage === "citocinesis") {
     if (variant === "vegetal") {
-      add(S.path("pared", "pared", "wall", 1, { d: "M -140 -100 H 140 V 100 H -140 Z", box: [-140, -100, 140, 100] }, { closed: true }));
+      // the plant cell: a rigid wall, the membrane just inside it, and cytoplasm filling both daughter cells
+      // The SAME cell of the earlier stages (asPlant): it does not change size when it divides.
+      add(...plantCell());
       for (const side of [-1, 1] as const) {
         const key = side < 0 ? "i" : "d";
-        add(...envelope("nucleo-" + key, side * 72, 0, 46, 54, 2));
-        add(S.path("cromatina-" + key, "cromatina", "dna", 3, tangle(50, 1), { pose: { x: side * 72, y: 8 } }));
+        add(...envelope("nucleo-" + key, side * 88, 0, 50, 58, 2));
+        add(S.ellipse("nucleolo-" + key, "nucleolo", "nucleolus", 2, side * 88 + 8, -8, 9, 9));
+        add(S.path("cromatina-" + key + "1", "cromatina", "dna", 3, tangle(56, 1), { pose: { x: side * 88 - 2, y: 12 } }), S.path("cromatina-" + key + "2", "cromatina", "dna", 3, tangle(50, 2), { pose: { x: side * 88 + 2, y: -14 } }));
       }
-      add(S.line("placa-celular-a", "placa-celular", "plate", 6, 0, 0, 0, -100, { draw: true, width: 3 }), S.line("placa-celular-b", "placa-celular", "plate", 6, 0, 0, 0, 100, { draw: true, width: 3 }));
-      for (const y of [-80, -50, -20, 20, 50, 80]) add(S.ellipse("vesicula-" + y, "placa-celular", "plate", 6, 0, y, 4, 4));
-      label("pared", "Pared celular", undefined, [-140, -64], "left", 1);
-      label("nucleo", "Núcleo hijo", "Núcleo de la célula hija", [-72, 40], "left", 2);
-      label("placa-celular", "Placa celular", "Placa celular que crece del centro hacia afuera", [0, -100], "right", 6);
-      label("cromatina", "Cromatina", "Cromatina de la célula hija", [72, 10], "right", 3);
+      add(S.line("placa-celular-a", "placa-celular", "plate", 6, 0, 0, 0, -78, { draw: true, width: 6 }), S.line("placa-celular-b", "placa-celular", "plate", 6, 0, 0, 0, 78, { draw: true, width: 6 }));
+      // Golgi vesicles carry the wall material to the middle and fuse into the plate
+      // (the centre is already fused; the free vesicles are at its growing edges, up to the membrane)
+      for (const y of [-102, -94, -86, 86, 94, 102]) add(S.ellipse("vesicula-" + y, "placa-celular", "centriole", 6, (Math.abs(y) === 94 ? -1 : 1) * 6, y, 6, 4.2, { width: 1.8 }));
+      label("pared", "Pared celular", undefined, [-170, -70], "left", 1);
+      label("nucleo", "Núcleo hijo", "Núcleo de la célula hija", [-88, 42], "left", 2);
+      label("placa-celular", "Placa celular", "Placa celular que crece del centro hacia afuera", [0, -60], "right", 6);
+      label("cromatina", "Cromatina", "Cromatina de la célula hija", [92, 14], "right", 3);
     } else {
       add(S.path("membrana", "membrana", "membrane", 1, outline(178, 96, 9), { closed: true, morph: outline(178, 96, 60).d }));
       for (const side of [-1, 1] as const) {
-        const cx = side * 88;
+        const cx = side * 104;
         const key = side < 0 ? "i" : "d";
-        add(...envelope("nucleo-" + key, cx, 0, 54, 58, 2));
+        add(...envelope("nucleo-" + key, cx, 0, 42, 48, 2));
         add(S.ellipse("nucleolo-" + key, "nucleolo", "nucleolus", 2, cx + 8, -8, 9, 9));
-        add(S.path("cromatina-" + key + "1", "cromatina", "dna", 3, tangle(60, 1), { pose: { x: cx - 2, y: 12 } }), S.path("cromatina-" + key + "2", "cromatina", "dna", 3, tangle(54, 2), { pose: { x: cx + 2, y: -14 } }));
+        add(S.path("cromatina-" + key + "1", "cromatina", "dna", 3, tangle(50, 1), { pose: { x: cx - 1, y: 12 } }), S.path("cromatina-" + key + "2", "cromatina", "dna", 3, tangle(46, 2), { pose: { x: cx + 1, y: -14 } }));
       }
-      add(S.path("surco-a", "surco", "plate", 6, { d: "M -9 -46 L 0 -34 L 9 -46", box: [-11, -48, 11, -32] }), S.path("surco-b", "surco", "plate", 6, { d: "M -9 46 L 0 34 L 9 46", box: [-11, 32, 11, 48] }));
-      label("membrana", "Dos células hijas", "Dos células hijas idénticas", ellipsePoint(178, 96, 214), "left", 1);
-      label("nucleo", "Núcleo hijo", "Cada célula hija con su núcleo", [-88, 40], "left", 2);
-      label("surco", "Constricción", "Membrana que se estrangula y divide el citoplasma", [0, -34], "right", 6);
-      label("cromatina", "Cromatina", "Cromatina de cada núcleo", [90, 12], "right", 3);
+      // The furrow itself: the membrane sunk at the equator, and the actin ring that tightens it, seen edge-on at the neck.
+      add(...furrow(178, 96, 9, 44));
+      add(S.ellipse("anillo", "anillo", "centriole", 6, 0, 0, 5, 12, { width: 3 }));
+      const pull = (sign: -1 | 1) => `M 0 ${sign * 88} V ${sign * 44} M -8 ${sign * 55} L 0 ${sign * 43} L 8 ${sign * 55}`;
+      add(S.path("contraccion-a", "surco", "plate", 6, { d: pull(-1), box: [-10, -88, 10, -43] }, { width: 3 }), S.path("contraccion-b", "surco", "plate", 6, { d: pull(1), box: [-10, 43, 10, 88] }, { width: 3 }));
+      label("membrana", "Dos células hijas", "Dos células hijas, con el mismo número de cromosomas", ellipsePoint(178, 96, 214), "left", 1);
+      label("nucleo", "Núcleo hijo", "Cada célula hija con su núcleo", [-104, 36], "left", 2);
+      label("surco", "Surco de segmentación", "Surco de segmentación: la membrana se estrangula hacia adentro", [0, -44], "right", 6);
+      label("anillo", "Anillo contráctil", "Anillo contráctil de actina y miosina: aprieta el ecuador", [4, 6], "right", 6);
+      label("cromatina", "Cromatina", "Cromatina de cada núcleo", [112, 22], "right", 3);
     }
   }
-  return { shapes, labels };
+  if (stage === "citocinesis" && variant === "animal") {
+    // The daughter nuclei glide from their place in telophase to the centre of each daughter cell.
+    for (const item of shapes) if (/^nucle/.test(item.id) && !item.pose) { const side = item.id.includes("-i") ? 1 : -1; item.pose = { x: 0, y: 0 }; item.from = { x: 16 * side, y: 0 }; }
+  }
+  return variant === "vegetal" && stage !== "citocinesis" ? asPlant(stage, { shapes, labels }) : { shapes, labels };
+}
+
+/** Rigid wall with the membrane just inside: one size for every stage. */
+function plantCell(): SciShape[] {
+  return [
+    S.path("pared", "pared", "wall", 1, { d: "M -170 -118 H 170 V 118 H -170 Z", box: [-170, -118, 170, 118] }, { closed: true }),
+    S.path("membrana", "membrana", "membrane", 1, { d: "M -152 -110 H 152 Q 162 -110 162 -100 V 100 Q 162 110 152 110 H -152 Q -162 110 -162 100 V -100 Q -162 -110 -152 -110 Z", box: [-162, -110, 162, 110] }, { closed: true, width: 2.4 }),
+  ];
+}
+
+/**
+ * The same stage in a plant cell: rigid wall with the membrane inside, a spindle WITHOUT centrosomes (higher plants have no
+ * centrioles) and no furrow. In telophase the vesicles already gather at the equator.
+ */
+function asPlant(stage: MitosisStage, { shapes, labels }: Build): Build {
+  const kept = shapes.filter((item) => item.part !== "membrana" && item.part !== "centrosomas" && item.part !== "surco" && !item.id.startsWith("microtubulo-"));
+  const wall = plantCell();
+  const plate = stage === "telofase" ? [-30, -15, 0, 15, 30].map((y, k) => S.ellipse("vesicula-t" + k, "placa-celular", "centriole", 6, k % 2 ? 4 : -4, y, 6, 4.4, { width: 1.8 })) : [];
+  const out = labels.filter((item) => !["membrana", "centrosomas", "surco", "microtubulos"].includes(item.part));
+  out.unshift({ part: "pared", text: "Pared celular", anchor: [-170, -70], side: "left", step: 1 });
+  if (plate.length) out.push({ part: "placa-celular", text: "Vesículas", long: "Vesículas de Golgi que empiezan la placa celular", anchor: [4, -15], side: "right", step: 6 });
+  return { shapes: [...wall, ...kept, ...plate], labels: out };
 }
 
 // ── pose-aware boxes ────────────────────────────────────────────────────────
@@ -411,6 +477,7 @@ export function shapeBox(item: SciShape): [number, number, number, number] {
   let box: [number, number, number, number];
   if (item.kind === "ellipse") box = [item.cx - item.rx, item.cy - item.ry, item.cx + item.rx, item.cy + item.ry];
   else if (item.kind === "line") box = [Math.min(item.x1, item.x2), Math.min(item.y1, item.y2), Math.max(item.x1, item.x2), Math.max(item.y1, item.y2)];
+  else if (item.kind === "text") box = [item.cx - item.text.length * item.size * 0.3, item.cy - item.size * 0.5, item.cx + item.text.length * item.size * 0.3, item.cy + item.size * 0.5];
   else box = item.box;
   const pose = item.pose;
   if (!pose) return box;
@@ -462,14 +529,29 @@ export function placeLabels(scene: SciScene): PlacedLabel[] {
   });
   for (const side of ["left", "right"] as const) {
     const column = placed.filter((item) => item.side === side).sort((a, b) => a.anchorPx[1] - b.anchorPx[1] || a.anchorPx[0] - b.anchorPx[0]);
-    for (const item of column) item.y = Math.min(Math.max(item.y, TITLE_H), scene.h - item.height - 2);
-    for (let index = 1; index < column.length; index += 1) column[index].y = Math.max(column[index].y, column[index - 1].y + column[index - 1].height + 6);
-    // A column pushed past the bottom is pulled back up as a block.
-    for (let index = column.length - 1; index >= 0; index -= 1) {
-      const limit = index === column.length - 1 ? scene.h - 2 : column[index + 1].y - 6;
-      if (column[index].y + column[index].height > limit) column[index].y = limit - column[index].height;
+    const stack = () => {
+      for (const item of column) item.y = Math.min(Math.max(item.anchorPx[1] - item.height / 2, TITLE_H), scene.h - item.height - 2);
+      for (let index = 1; index < column.length; index += 1) column[index].y = Math.max(column[index].y, column[index - 1].y + column[index - 1].height + 6);
+      // A column pushed past the bottom is pulled back up as a block.
+      for (let index = column.length - 1; index >= 0; index -= 1) {
+        const limit = index === column.length - 1 ? scene.h - 2 : column[index + 1].y - 6;
+        if (column[index].y + column[index].height > limit) column[index].y = limit - column[index].height;
+      }
+      for (const item of column) item.leaderTo = [side === "left" ? left + 4 : right - 4, f(item.y + item.height / 2)];
+    };
+    stack();
+    // Anchors far apart in x can make neighbours' leaders cross once the labels are stacked: swap the order of the pair and stack again.
+    for (let round = 0; round < 24; round += 1) {
+      let swapped = false;
+      for (let i = 0; i < column.length && !swapped; i += 1) for (let j = i + 1; j < column.length && !swapped; j += 1) {
+        if (cross(column[i].anchorPx, column[i].leaderTo, column[j].anchorPx, column[j].leaderTo)) {
+          [column[i], column[j]] = [column[j], column[i]];
+          swapped = true;
+        }
+      }
+      if (!swapped) break;
+      stack();
     }
-    for (const item of column) item.leaderTo = [side === "left" ? left + 4 : right - 4, f(item.y + item.height / 2)];
   }
   return placed;
 }
@@ -493,6 +575,19 @@ export function compactLegend(scene: SciScene): Array<{ number: number; part: st
 export const MARKER_RADIUS = MARKER_R;
 
 // ── composition ─────────────────────────────────────────────────────────────
+/** What stays on the drawing and what the stage adds or takes away. The board shows it above the cell, with the cycle. */
+export const MITOSIS_CHANGE: Record<MitosisStage, { keeps: string; change: string; plant?: string }> = {
+  interfase: { keeps: "", change: "La célula crece y copia su ADN (fase S). Todavía no hay mitosis: el núcleo está entero y el ADN, sin condensar.", plant: "La célula crece y copia su ADN (fase S). Todavía no hay mitosis." },
+  profase: { keeps: "membrana y núcleo.", change: "la cromatina se condensa en 6 cromosomas de dos cromátidas y los centrosomas se separan.", plant: "la cromatina se condensa en 6 cromosomas de dos cromátidas; no hay centrosomas." },
+  prometafase: { keeps: "los 6 cromosomas.", change: "la envoltura nuclear se rompe y los microtúbulos se unen a los cinetocoros." },
+  metafase: { keeps: "cromosomas, cinetocoros y huso.", change: "los 6 cromosomas se alinean en el ecuador, cada uno unido a los dos polos." },
+  anafase: { keeps: "huso y cinetocoros.", change: "las cromátidas hermanas se separan: 6 cromosomas viajan a cada polo." },
+  telofase: { keeps: "un juego de 6 en cada polo.", change: "se forma un núcleo en cada polo y el ADN se descondensa. El huso desaparece.", plant: "se forma un núcleo en cada polo y llegan vesículas al centro." },
+  citocinesis: { keeps: "los dos núcleos hijos.", change: "un surco estrangula la membrana y divide el citoplasma. Ya no es mitosis.", plant: "las vesículas se fusionan en una placa que crece del centro a los bordes. Ya no es mitosis." },
+};
+/** Height kept above the cell for the cycle strip and its two lines. */
+export const cycleHeight = (width: number) => (width < 700 ? 112 : width < 1000 ? 84 : 62);
+
 const STAGE_TITLE: Record<MitosisStage, string> = {
   interfase: "Interfase", profase: "Profase (inicial)", prometafase: "Prometafase", metafase: "Metafase", anafase: "Anafase", telofase: "Telofase", citocinesis: "Citocinesis",
 };
@@ -505,12 +600,16 @@ function stageBox(build: Build): [number, number, number, number] {
 }
 
 /** Rows of the legend once wrapped to the width of the column (18 px text, about 9 px per character). */
-function legendHeightFor(labels: readonly SciLabel[], width: number): number {
+function legendHeightFor(labels: readonly SciLabel[], width: number, columns = 1): number {
   if (!labels.length) return 0;
-  const perLine = Math.max(14, Math.floor((width - 44) / 9));
+  const perLine = Math.max(14, Math.floor((width / columns - 44) / 9));
   const rows = labels.reduce((total, label) => total + Math.ceil((label.long ?? label.text).length / perLine), 0);
-  return rows * 23 + labels.length * 3 + 12;
+  // Two columns balance to half the rows (plus the one that does not split evenly).
+  const shown = columns > 1 ? Math.ceil(rows / columns) + 1 : rows;
+  return shown * 23 + Math.ceil(labels.length / columns) * 3 + 12;
 }
+/** An art piece beside a wide column keeps its legend in two columns, so the painting gets the height. */
+export const ART_LEGEND_TWO_COLUMNS_FROM = 520;
 
 /**
  * One stage, as large as the frame allows. Two compositions compete: labels
@@ -521,21 +620,21 @@ function legendHeightFor(labels: readonly SciLabel[], width: number): number {
 export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" = "animal", frame: SciFrame = { width: 640 }): SciScene {
   // The same scale for every stage: the cell does not jump in size when the stage changes.
   const universe = unionBox(MITOSIS_STAGES.map((id) => stageBox(mitosisStage(id, variant))));
-  return composeStage(mitosisStage(stage, variant), universe, STAGE_TITLE[stage], frame);
+  return composeStage(mitosisStage(stage, variant), universe, STAGE_TITLE[stage] + (variant === "vegetal" ? " (célula vegetal)" : stage === "citocinesis" ? " (célula animal)" : ""), frame);
 }
 
 /** One build placed in a frame as large as the frame allows (`universe`: the box every state of this diagram fits in). */
-function composeStage(build: Build, universe: [number, number, number, number], title: string, frame: SciFrame): SciScene {
+function composeStage(build: Build, universe: [number, number, number, number], title: string, frame: SciFrame, inlineMin = 1.1, legendColumns = 1, inlineRatio = 1.7): SciScene {
   const box = stageBox(build);
   const maxHeight = frame.maxHeight ?? Infinity;
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
   const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, MAX_SCALE);
   const inline = { mode: "inline" as const, legend: 0, s: frame.width >= INLINE_MIN_WIDTH ? fit(GUTTER * 2, 0) : 0 };
-  const legend = legendHeightFor(build.labels, frame.width);
+  const legend = legendHeightFor(build.labels, frame.width, frame.width >= ART_LEGEND_TWO_COLUMNS_FROM ? legendColumns : 1);
   const numbered = { mode: "legend" as const, legend, s: fit(PAD * 2, legend) };
   // Labels beside the drawing only while the drawing stays large: below ~1.1x it is too small to read, so a numbered legend (a bigger drawing) wins.
-  const pick = inline.s >= 1.1 && inline.s * 1.7 >= numbered.s ? inline : numbered;
+  const pick = inline.s >= inlineMin && inline.s * inlineRatio >= numbered.s ? inline : numbered;
   const s = Math.max(0.3, Math.floor(pick.s * 100) / 100);
   const ox = f(frame.width / 2 - ((box[0] + box[2]) / 2) * s);
   const slotH = uh * s;
@@ -691,6 +790,505 @@ export function cellScene(variant: "animal" | "vegetal" = "animal", frame: SciFr
   return composeStage(cellStage(variant), unionBox([stageBox(cellStage(variant))]), variant === "vegetal" ? "Célula vegetal" : "Célula animal", frame);
 }
 
+
+// ── structure recipes: nucleus, mitochondrion, DNA, chromosome, neuron, membrane ──
+// Each one has its own composition (never the same cell recoloured): organic
+// outlines, folded membranes, a helix with depth, a neuron 600 units long.
+const ring = (cx: number, cy: number, rx: number, ry: number, count: number, phase = 0): Array<[number, number, number]> =>
+  Array.from({ length: count }, (_, k) => { const a = phase + (k / count) * Math.PI * 2; return [f(cx + rx * Math.cos(a)), f(cy + ry * Math.sin(a)), a] as [number, number, number]; });
+const finish = (shapes: SciShape[], labels: SciLabel[]): Build => ({ shapes, labels: labels.map((item) => ({ ...item, side: item.anchor[0] < 0 ? "left" as const : "right" as const })) });
+const labeller = (labels: SciLabel[]) => (part: string, text: string, long: string, anchor: [number, number], step: number) => { labels.push({ part, text, long, anchor, side: "right", step }); };
+
+/** The nucleus: double envelope with pores, nucleolus, chromatin, and the rough ER that continues from the outer membrane. */
+export function nucleusStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  // 1 — envelope (two membranes) and its pores
+  add(S.ellipse("nucleo-ext", "envoltura", "nucleus", 1, 0, 0, 124, 108, { width: 3.2 }), S.ellipse("nucleo-int", "envoltura", "envelope", 1, 0, 0, 112, 96, { width: 2 }));
+  add(S.ellipse("brillo-nucleo", "envoltura", "gloss", 1, -52, -78, 44, 8, { pose: { x: 0, y: 0, rot: -22 } }));
+  ring(0, 0, 118, 102, 18, 0.2).forEach(([x, y], k) => add(S.ellipse("poro-" + k, "poros", "ribosome", 1, x, y, 4.2, 4.2)));
+  // 2 — nucleolus (a dense body with granules)
+  add(S.ellipse("nucleolo", "nucleolo", "nucleolus", 2, 34, -22, 28, 25, { width: 2.2 }), S.ellipse("nucleolo-nucleo", "nucleolo", "envelope", 2, 40, -26, 11, 10, { width: 1.8 }));
+  // 3 — chromatin: threads of different length, loose (euchromatin) and dense knots (heterochromatin)
+  [[-58, 20, 90, 1], [-40, 58, 84, 2], [18, 52, 96, 1], [-62, -34, 70, 2], [-4, 14, 64, 1]].forEach(([x, y, w, seed], k) => add(S.path("cromatina-" + k, "cromatina", "dna", 3, tangle(w, seed), { pose: { x, y, rot: k * 17 - 30 }, width: 2.8 })));
+  [[-84, -6], [66, 44], [-10, -58]].forEach(([x, y], k) => add(S.ellipse("heterocromatina-" + k, "cromatina", "dna", 3, x, y, 9, 6, { width: 5 })));
+  // 4 — rough ER continuous with the outer membrane: sheets that hug the envelope, ribosomes on the outside
+  const arc = (rx: number, ry: number, from: number, to: number): string => Array.from({ length: 13 }, (_, k) => { const [x, y] = ellipsePoint(rx, ry, from + ((to - from) * k) / 12); return `${k === 0 ? "M" : "L"} ${x} ${y}`; }).join(" ");
+  add(S.path("reticulo", "reticulo", "er", 4, { d: arc(129, 113, 124, 236) + " " + arc(142, 125, 130, 230), box: [-150, -104, -80, 104] }, { width: 4.4 }));
+  const dots: Array<[number, number]> = [];
+  for (let k = 0; k < 13; k += 1) dots.push(ellipsePoint(152, 134, 132 + k * 8));
+  dots.forEach(([x, y], k) => add(S.ellipse("ribosoma-" + k, "ribosomas", "ribosome", 4, x, y, 3.4, 3.4)));
+  label("envoltura", "Envoltura nuclear", "Envoltura nuclear: dos membranas", ellipsePoint(124, 108, 250), 1);
+  label("poros", "Poros", "Poros nucleares: dejan pasar el ARN", ring(0, 0, 118, 102, 18, 0.2)[2].slice(0, 2) as [number, number], 1);
+  label("nucleolo", "Nucléolo", "Nucléolo: arma los ribosomas", [34, -22], 2);
+  label("cromatina", "Cromatina", "Cromatina: ADN con proteínas", [-58, 20], 3);
+  label("reticulo", "Retículo rugoso", "Retículo rugoso: continúa la envoltura", ellipsePoint(135, 119, 150), 4);
+  label("ribosomas", "Ribosomas", "Ribosomas: fabrican proteínas", ellipsePoint(152, 134, 188), 4);
+  return finish(shapes, labels);
+}
+
+/** The mitochondrion: smooth outer membrane, deeply folded inner membrane (cristae), matrix with its own DNA and ribosomes. */
+export function mitochondrionStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const outer = "M -150 0 C -150 -64 -88 -84 0 -84 C 88 -84 150 -64 150 0 C 150 64 88 84 0 84 C -88 84 -150 64 -150 0 Z";
+  const inner = "M -134 0 C -134 -50 -80 -66 0 -66 C 80 -66 134 -50 134 0 C 134 50 80 66 0 66 C -80 66 -134 50 -134 0 Z";
+  add(S.path("mito-externa", "membrana-externa", "mitochondria", 1, { d: outer, box: [-152, -86, 152, 86] }, { closed: true, width: 3.4 }));
+  add(S.path("mito-interna", "matriz", "cytoplasm", 2, { d: inner, box: [-136, -68, 136, 68] }, { closed: true, width: 0 }));
+  add(S.ellipse("brillo-mito", "membrana-externa", "gloss", 1, -70, -64, 46, 7, { pose: { x: 0, y: 0, rot: -8 } }));
+  // cristae: closed folds of the inner membrane that push into the matrix, alternating top and bottom
+  for (let k = 0; k < 6; k += 1) {
+    const x = -96 + k * 38;
+    const dir = k % 2 === 0 ? 1 : -1;
+    const y0 = -dir * 64;
+    add(S.path("cresta-" + k, "crestas", "mitochondria", 3, { d: `M ${x - 5} ${y0} C ${x - 6} ${y0 + dir * 10} ${x - 24} ${y0 + dir * 22} ${x - 20} ${y0 + dir * 42} C ${x - 16} ${y0 + dir * 62} ${x + 16} ${y0 + dir * 62} ${x + 20} ${y0 + dir * 42} C ${x + 24} ${y0 + dir * 22} ${x + 6} ${y0 + dir * 10} ${x + 5} ${y0} Z`, box: [x - 26, Math.min(y0, y0 + dir * 64) - 2, x + 26, Math.max(y0, y0 + dir * 64) + 2] }, { closed: true, width: 2.4 }));
+  }
+  add(S.path("adn-mito", "adn", "dna", 4, { d: "M -16 -8 C -16 -22 16 -22 16 -8 C 16 6 -16 6 -16 -8 Z", box: [-18, -22, 18, 8] }, { pose: { x: -20, y: 4 }, closed: false, width: 2.8 }));
+  Array.from({ length: 6 }, (_, k) => k).forEach((k) => add(S.ellipse("ribosoma-m" + k, "ribosomas", "ribosome", 5, 40 + (k % 3) * 14, -8 + Math.floor(k / 3) * 16, 3, 3)));
+  label("membrana-externa", "Membrana externa", "Membrana externa: lisa, deja pasar moléculas", [-140, -26], 1);
+  label("matriz", "Matriz", "Matriz: líquido interior con enzimas", [-46, 40], 2);
+  label("crestas", "Crestas", "Crestas: pliegues de la membrana interna, ahí se produce el ATP", [94, 36], 3);
+  label("adn", "ADN propio", "ADN mitocondrial propio", [-20, -4], 4);
+  label("ribosomas", "Ribosomas", "Ribosomas propios", [54, -8], 5);
+  return finish(shapes, labels);
+}
+
+/** The double helix: two sugar-phosphate backbones that cross with depth (the nearer half is thicker and drawn over the base pairs), joined by base pairs (A–T, G–C). */
+export function dnaStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const x0 = -180;
+  const x1 = 180;
+  const turns = 2.2;
+  const amp = 46;
+  const angle = (x: number, phase: number) => ((x - x0) / (x1 - x0)) * turns * Math.PI * 2 + phase;
+  const at = (x: number, phase: number): number => f(Math.sin(angle(x, phase)) * amp);
+  // A strand is cut where it passes from the near half to the far half; each piece is its own path with its own depth.
+  const pieces = (phase: number): Array<{ d: string; near: boolean; from: number; to: number }> => {
+    const out: Array<{ d: string; near: boolean; from: number; to: number }> = [];
+    let current: string[] = [];
+    let near = Math.cos(angle(x0, phase)) > 0;
+    let start = x0;
+    for (let x = x0; x <= x1; x += 4) {
+      const isNear = Math.cos(angle(x, phase)) > 0;
+      if (isNear !== near) { out.push({ d: current.join(" "), near, from: start, to: x }); current = [`M ${x - 4} ${at(x - 4, phase)}`]; near = isNear; start = x - 4; }
+      current.push(`${current.length ? "L" : "M"} ${x} ${at(x, phase)}`);
+    }
+    out.push({ d: current.join(" "), near, from: start, to: x1 });
+    return out;
+  };
+  const box: [number, number, number, number] = [x0 - 6, -amp - 8, x1 + 6, amp + 8];
+  const strands = [0, Math.PI].map((phase, strand) => pieces(phase).map((piece, k) => ({ ...piece, id: "hebra-" + (strand + 1) + "-" + k })));
+  // 1 — the far halves first (thin and light), then the base pairs, then the near halves over everything
+  strands.forEach((list) => list.filter((piece) => !piece.near).forEach((piece) => add(S.path(piece.id, "esqueleto", "dna", 1, { d: piece.d, box }, { width: 4.2 }))));
+  const pairs = 22;
+  for (let k = 0; k < pairs; k += 1) {
+    const x = x0 + 8 + (k * (x1 - x0 - 16)) / (pairs - 1);
+    const ya = at(x, 0);
+    const yb = at(x, Math.PI);
+    const mid = f((ya + yb) / 2);
+    add(S.line("par-a-" + k, "bases", "base", 2, x, ya, x, mid, { width: 4.4 }), S.line("par-b-" + k, "bases", "basepair", 2, x, mid, x, yb, { width: 4.4 }));
+  }
+  strands.forEach((list) => list.filter((piece) => piece.near).forEach((piece) => add(S.path(piece.id, "esqueleto", "dna", 3, { d: piece.d, box }, { width: 8.4 }))));
+  // 2 — one full turn, marked under the helix
+  const turnW = (x1 - x0) / turns;
+  add(S.path("giro", "giro", "plate", 4, { d: `M ${f(x0)} ${amp + 22} V ${amp + 30} H ${f(x0 + turnW)} V ${amp + 22}`, box: [x0 - 2, amp + 20, x0 + turnW + 2, amp + 32] }, { width: 2.4 }));
+  const px = x0 + 8 + (9 * (x1 - x0 - 16)) / (pairs - 1);
+  // 5 — one nucleotide pair, drawn over the helix so the student can zoom into it: phosphate + sugar on each backbone and the base
+  // pair between them (A with T: two hydrogen bonds). Same position as the labelled rung, so zooming lands on a real rung.
+  {
+    const ya = at(px, 0);
+    const yb = at(px, Math.PI);
+    const mid = f((ya + yb) / 2);
+    const sign = yb > ya ? 1 : -1;
+    add(
+      S.ellipse("nucleotido-fosfato-a", "nucleotido", "lysosome", 5, px, ya, 6.5, 6.5, { width: 2 }),
+      S.ellipse("nucleotido-fosfato-b", "nucleotido", "lysosome", 5, px, yb, 6.5, 6.5, { width: 2 }),
+      S.ellipse("nucleotido-azucar-a", "nucleotido", "myelin", 5, px, f(ya + sign * 13), 5.5, 5.5, { width: 2 }),
+      S.ellipse("nucleotido-azucar-b", "nucleotido", "myelin", 5, px, f(yb - sign * 13), 5.5, 5.5, { width: 2 }),
+      S.line("nucleotido-base-a", "nucleotido", "base", 5, px, f(ya + sign * 19), px, f(mid - sign * 3), { width: 9 }),
+      S.line("nucleotido-base-t", "nucleotido", "basepair", 5, px, f(mid + sign * 3), px, f(yb - sign * 19), { width: 9 }),
+      S.line("nucleotido-puente-1", "nucleotido", "plate", 5, px - 6, f(mid - 1), px + 6, f(mid - 1), { width: 1.6 }),
+      S.line("nucleotido-puente-2", "nucleotido", "plate", 5, px - 6, f(mid + 1), px + 6, f(mid + 1), { width: 1.6 }),
+    );
+    label("nucleotido", "Nucleótido", "Nucleótido: fosfato, azúcar y base; aquí A con T, unidas por dos puentes de hidrógeno", [px, ya], 5);
+  }
+  label("esqueleto", "Esqueleto", "Esqueleto de azúcar y fosfato", [x0 + 60, at(x0 + 60, 0)], 1);
+  label("bases", "Pares de bases", "Pares de bases: A con T, G con C", [px, (at(px, 0) + at(px, Math.PI)) / 2 + 6], 2);
+  label("esqueleto", "Hebra opuesta", "Hebra complementaria: corre en sentido contrario", [x1 - 60, at(x1 - 60, Math.PI)], 2);
+  label("giro", "Un giro", "Un giro completo: unos 10 pares de bases", [x0 + turnW / 2, amp + 30], 4);
+  return finish(shapes, labels);
+}
+
+/** From the thread to the chromosome: DNA around histones (nucleosomes), the coiled fibre, and the condensed chromosome with two chromatids. */
+export function chromosomeStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  // 1 — beads on a string: nucleosomes (histone core + DNA wrapped twice)
+  add(S.path("hilo", "adn", "dna", 1, { d: "M -250 40 C -226 40 -214 14 -190 14 S -158 56 -132 56 S -104 24 -78 30", box: [-252, 8, -76, 62] }, { width: 2.6 }));
+  [[-214, 24], [-168, 34], [-122, 44], [-92, 28]].forEach(([x, y], k) => {
+    add(S.ellipse("histona-" + k, "nucleosomas", "chromatid", 1, x, y, 15, 15, { width: 2.2 }), S.ellipse("histona-nucleo-" + k, "nucleosomas", "centriole", 1, x, y, 7, 7, { width: 1.6 }));
+    add(S.ellipse("adn-vuelta-" + k, "nucleosomas", "dna", 1, x, y, 18, 18, { width: 2 }));
+  });
+  // 2 — the coiled fibre: a spring
+  const coil: string[] = [];
+  for (let k = 0; k < 10; k += 1) coil.push(`${k === 0 ? "M" : "S"} ${f(-48 + k * 11)} ${k % 2 ? -26 : 26} ${f(-42 + k * 11)} 0`);
+  add(S.path("fibra", "fibra", "dna", 2, { d: "M -54 0 " + Array.from({ length: 10 }, (_, k) => `C ${f(-50 + k * 11)} ${-34} ${f(-40 + k * 11)} ${34} ${f(-44 + k * 11 + 11)} 0`).join(" "), box: [-58, -36, 66, 36] }, { pose: { x: -8, y: 0 }, width: 6 }));
+  add(S.path("fibra-brillo", "fibra", "gloss", 2, { d: "M -54 0 " + Array.from({ length: 10 }, (_, k) => `C ${f(-50 + k * 11)} ${-34} ${f(-40 + k * 11)} ${34} ${f(-44 + k * 11 + 11)} 0`).join(" "), box: [-58, -36, 66, 36] }, { pose: { x: -8, y: 0 }, width: 0 }));
+  // 3 — the condensed chromosome: two chromatids joined at the centromere, telomeres at the tips
+  add(S.path("cromatida-1", "cromatidas", "chromatid", 3, capsule(80, 27), { pose: { x: 174, y: 0, rot: 5 }, closed: true, width: 2.6 }), S.path("cromatida-2", "cromatidas", "chromatid", 3, capsule(80, 27), { pose: { x: 198, y: 0, rot: -5 }, closed: true, width: 2.6 }));
+  add(S.ellipse("centromero", "centromero", "kinetochore", 3, 186, 0, 7, 7));
+  [[174, -78], [198, -78], [174, 78], [198, 78]].forEach(([x, y], k) => add(S.ellipse("telomero-" + k, "telomeros", "plate", 3, x, y, 8, 6, { width: 3 })));
+  // arrows that say "gets wound up into": DNA → fibre → chromosome
+  add(S.path("flecha-1", "fibra", "plate", 2, { d: "M -66 -46 H -40 M -48 -52 L -40 -46 L -48 -40", box: [-68, -54, -38, -38] }, { width: 2.4 }), S.path("flecha-2", "cromatidas", "plate", 3, { d: "M 76 -46 H 102 M 94 -52 L 102 -46 L 94 -40", box: [74, -54, 104, -38] }, { width: 2.4 }));
+  add(S.ellipse("margen-c", "margen", "gloss", 3, 250, 0, 1, 1), S.ellipse("margen-d", "margen", "gloss", 1, -272, 0, 1, 1));
+  label("adn", "ADN", "ADN: la molécula con la información", [-190, 14], 1);
+  label("nucleosomas", "Nucleosoma", "Nucleosoma: ADN enrollado en histonas", [-122, 44], 1);
+  label("fibra", "Fibra", "Fibra de cromatina enrollada", [-52, -2], 2);
+  label("cromatidas", "Cromátida", "Cromátida: una de las dos copias idénticas", [174, -40], 3);
+  label("centromero", "Centrómero", "Centrómero: une las dos cromátidas", [186, 0], 3);
+  label("telomeros", "Telómero", "Telómero: protege los extremos", [198, -78], 3);
+  return finish(shapes, labels);
+}
+
+/** The neuron: dendrites that branch, soma with nucleus, a long axon wrapped in myelin with nodes of Ranvier, and terminal buttons. */
+export function neuronStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const branch = (x: number, y: number, dx: number, dy: number, depth: number): string => {
+    const x2 = x + dx;
+    const y2 = y + dy;
+    const own = `M ${f(x)} ${f(y)} Q ${f(x + dx * 0.45)} ${f(y + dy * 0.9)} ${f(x2)} ${f(y2)}`;
+    if (depth === 0) return own;
+    return own + " " + branch(x2, y2, dx * 0.72, dy * 0.62 - 12, depth - 1) + " " + branch(x2, y2, dx * 0.7, dy * 0.7 + 22, depth - 1);
+  };
+  // 1 — dendrites (left)
+  const dend = [branch(-130, -22, -56, -38, 2), branch(-134, 2, -84, 2, 2), branch(-130, 24, -52, 36, 2)].join(" ");
+  add(S.path("dendritas", "dendritas", "neuron", 1, { d: dend, box: [-300, -140, -120, 150] }, { width: 5.2 }));
+  // 2 — soma with nucleus
+  add(S.path("soma", "soma", "neuron", 2, { d: "M -134 -40 C -128 -72 -70 -82 -44 -56 C -16 -36 -18 30 -46 54 C -76 78 -130 66 -136 30 C -142 8 -140 -20 -134 -40 Z", box: [-144, -84, -12, 80] }, { closed: true, width: 3 }));
+  add(S.ellipse("nucleo-neurona", "nucleo", "nucleus", 2, -84, -2, 24, 22, { width: 2.4 }), S.ellipse("nucleolo-neurona", "nucleo", "nucleolus", 2, -78, -6, 8, 8, { width: 1.6 }));
+  add(S.ellipse("brillo-soma", "soma", "gloss", 2, -92, -56, 22, 6, { pose: { x: 0, y: 0, rot: -18 } }));
+  // 3 — axon hillock + axon (a long thin line to the right)
+  add(S.path("axon", "axon", "neuron", 3, { d: "M -28 0 C -12 -4 0 -2 14 0 H 326", box: [-30, -6, 328, 6] }, { width: 5 }));
+  // 4 — myelin sheaths (segments) with nodes of Ranvier between them
+  [[18, 76], [108, 76], [198, 76], [288, 40]].forEach(([x, w], k) => {
+    const x2 = x + w - 4;
+    add(S.path("mielina-" + k, "mielina", "myelin", 4, { d: `M ${x + 10} -15 H ${x2 - 10} Q ${x2 + 4} -15 ${x2 + 4} 0 Q ${x2 + 4} 15 ${x2 - 10} 15 H ${x + 10} Q ${x - 4} 15 ${x - 4} 0 Q ${x - 4} -15 ${x + 10} -15 Z`, box: [x - 6, -17, x2 + 6, 17] }, { closed: true, width: 2.2 }));
+  });
+  // 5 — terminal branches with synaptic buttons
+  add(S.path("terminales", "terminales", "neuron", 5, { d: "M 326 0 Q 350 -12 372 -34 M 326 0 Q 352 2 376 4 M 326 0 Q 350 14 372 40", box: [322, -48, 380, 50] }, { width: 3.6 }));
+  [[374, -36], [380, 4], [374, 42]].forEach(([x, y], k) => add(S.ellipse("boton-" + k, "terminales", "neuron", 5, x, y, 9, 9, { width: 2.2 })));
+  label("dendritas", "Dendritas", "Dendritas: reciben los mensajes", [-186, -30], 1);
+  label("soma", "Cuerpo celular", "Cuerpo celular (soma)", [-70, 44], 2);
+  label("nucleo", "Núcleo", "Núcleo de la neurona", [-84, -2], 2);
+  label("axon", "Axón", "Axón: lleva el impulso eléctrico", [-8, -1], 3);
+  label("mielina", "Mielina", "Vaina de mielina: aísla y acelera el impulso", [140, -15], 4);
+  label("terminales", "Terminales", "Terminales: entregan el mensaje a otra célula", [374, 42], 5);
+  return finish(shapes, labels);
+}
+
+/** The plasma membrane, fluid-mosaic style: phospholipid bilayer, channel protein, peripheral protein, cholesterol and a glycoprotein. */
+export function membraneStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const x0 = -200;
+  const step = 22;
+  const count = 18;
+  const gaps = new Set([7, 8, 9]);
+  const top = -34;
+  const bottom = 34;
+  // 1 — phospholipids: round hydrophilic head + two wavy hydrophobic tails, top layer facing out, bottom layer facing in
+  for (let k = 0; k < count; k += 1) {
+    if (gaps.has(k)) continue;
+    const x = x0 + k * step;
+    add(S.path("cola-s-" + k, "colas", "lipid", 1, { d: `M ${x - 4} ${top + 8} q -4 10 0 20 t 0 14 M ${x + 4} ${top + 8} q 4 10 0 20 t 0 14`, box: [x - 10, top + 6, x + 10, top + 46] }, { width: 2 }));
+    add(S.path("cola-i-" + k, "colas", "lipid", 1, { d: `M ${x - 4} ${bottom - 8} q -4 -10 0 -20 t 0 -14 M ${x + 4} ${bottom - 8} q 4 -10 0 -20 t 0 -14`, box: [x - 10, bottom - 46, x + 10, bottom - 6] }, { width: 2 }));
+  }
+  for (let k = 0; k < count; k += 1) {
+    if (gaps.has(k)) continue;
+    const x = x0 + k * step;
+    add(S.ellipse("cabeza-s-" + k, "cabezas", "membrane", 1, x, top, 9.5, 9.5, { width: 2.2 }), S.ellipse("cabeza-i-" + k, "cabezas", "membrane", 1, x, bottom, 9.5, 9.5, { width: 2.2 }));
+  }
+  // 2 — channel protein spanning both layers (two halves, a pore between them)
+  const cx = x0 + 8 * step;
+  add(S.path("canal-izq", "canal", "protein", 2, { d: `M ${cx - 36} ${top - 18} Q ${cx - 40} 0 ${cx - 36} ${bottom + 18} H ${cx - 10} Q ${cx - 16} 0 ${cx - 10} ${top - 18} Z`, box: [cx - 42, top - 20, cx - 8, bottom + 20] }, { closed: true, width: 2.4 }));
+  add(S.path("canal-der", "canal", "protein", 2, { d: `M ${cx + 36} ${top - 18} Q ${cx + 40} 0 ${cx + 36} ${bottom + 18} H ${cx + 10} Q ${cx + 16} 0 ${cx + 10} ${top - 18} Z`, box: [cx + 8, top - 20, cx + 42, bottom + 20] }, { closed: true, width: 2.4 }));
+  // 3 — cholesterol between the tails
+  [[x0 + 3 * step + 11, 0], [x0 + 13 * step + 11, 4], [x0 + 16 * step + 11, -3]].forEach(([x, y], k) => add(S.path("colesterol-" + k, "colesterol", "mitochondria", 3, { d: "M -8 -7 L 0 -11 L 8 -7 L 8 3 L 0 7 L -8 3 Z M 8 -2 L 17 -1", box: [-10, -13, 19, 9] }, { pose: { x, y, rot: k * 20 - 20 }, closed: false, width: 2 })));
+  // 4 — peripheral protein inside, glycoprotein outside (a protein with a branched carbohydrate chain)
+  add(S.ellipse("proteina-perif", "proteina-periferica", "protein", 4, x0 + 12 * step, bottom + 28, 22, 13, { width: 2.2 }));
+  const gx = x0 + 14.5 * step;
+  add(S.path("glicoproteina", "glicoproteina", "protein", 4, { d: `M ${gx - 8} ${top - 8} Q ${gx - 12} ${top - 30} ${gx - 6} ${top - 38} Q ${gx + 6} ${top - 38} ${gx + 8} ${top - 8} Z`, box: [gx - 14, top - 40, gx + 10, top - 6] }, { closed: true, width: 2.2 }));
+  add(S.path("glucidos", "glicoproteina", "lipid", 4, { d: `M ${gx} ${top - 38} V ${top - 52} M ${gx} ${top - 46} L ${gx - 10} ${top - 56} M ${gx} ${top - 46} L ${gx + 10} ${top - 56}`, box: [gx - 12, top - 58, gx + 12, top - 36] }, { width: 3 }));
+  add(S.ellipse("glucido-1", "glicoproteina", "lysosome", 4, gx - 11, top - 58, 4.5, 4.5, { width: 1.6 }), S.ellipse("glucido-2", "glicoproteina", "lysosome", 4, gx + 11, top - 58, 4.5, 4.5, { width: 1.6 }));
+  // 5 — the two sides of the membrane, named by arrows of text-less guides (dashed lines)
+  add(S.line("lado-ext", "exterior", "plate", 5, x0 - 6, top - 62, x0 + count * step - 6, top - 62, { dashed: true, width: 1.4 }), S.line("lado-int", "interior", "plate", 5, x0 - 6, bottom + 50, x0 + count * step - 6, bottom + 50, { dashed: true, width: 1.4 }));
+  // breathing room around the drawing, so numbered markers on a narrow column stay inside the canvas
+  add(S.ellipse("margen-a", "margen", "gloss", 5, x0 - 30, top - 80, 1, 1), S.ellipse("margen-b", "margen", "gloss", 5, x0 + count * step + 30, bottom + 76, 1, 1));
+  label("cabezas", "Cabezas", "Cabezas: aman el agua (hidrofílicas)", [x0 + 12 * step, top], 1);
+  label("colas", "Colas", "Colas: rehúyen el agua (hidrofóbicas)", [x0 + 4 * step, top + 28], 1);
+  label("canal", "Proteína canal", "Proteína de canal: deja pasar sustancias", [cx + 24, -14], 2);
+  label("colesterol", "Colesterol", "Colesterol: da firmeza a la membrana", [x0 + 13 * step + 11, 4], 3);
+  label("proteina-periferica", "Proteína periférica", "Proteína periférica (cara interna)", [x0 + 12 * step, bottom + 28], 4);
+  label("glicoproteina", "Proteína con glúcidos", "Glicoproteína: identifica a la célula", [gx, top - 24], 4);
+  label("exterior", "Exterior", "Exterior de la célula", [x0 + 1 * step, top - 62], 5);
+  label("interior", "Citoplasma", "Interior: citoplasma", [x0 + 4 * step, bottom + 50], 5);
+  return finish(shapes, labels);
+}
+
+type StructureKind = "nucleus" | "mitochondria" | "dna" | "chromosome" | "neuron" | "membrane" | "circuit" | "wave" | "atom" | "molecule" | "vector" | "pythagoras" | "timeline" | "argument";
+const STRUCTURES: Record<StructureKind, { build: (items: readonly string[]) => Build; title: string }> = {
+  nucleus: { build: nucleusStage, title: "El núcleo" },
+  mitochondria: { build: mitochondrionStage, title: "La mitocondria" },
+  dna: { build: dnaStage, title: "ADN: la doble hélice" },
+  chromosome: { build: chromosomeStage, title: "Del ADN al cromosoma" },
+  neuron: { build: neuronStage, title: "La neurona" },
+  membrane: { build: membraneStage, title: "Membrana celular" },
+  circuit: { build: circuitStage, title: "Circuito eléctrico en serie" },
+  wave: { build: waveStage, title: "Partes de una onda" },
+  atom: { build: atomStage, title: "El átomo" },
+  molecule: { build: moleculeStage, title: "La molécula de agua" },
+  vector: { build: vectorStage, title: "Suma de vectores" },
+  pythagoras: { build: pythagorasStage, title: "Teorema de Pitágoras" },
+  timeline: { build: timelineStage, title: "Línea de tiempo" },
+  argument: { build: argumentStage, title: "Mapa del argumento" },
+};
+const CIRCUIT_TITLES = ["Circuito cerrado: hay corriente", "Circuito abierto: no hay corriente"];
+export function structureScene(kind: StructureKind, frame: SciFrame, items: readonly string[] = []): SciScene {
+  const { build, title } = STRUCTURES[kind];
+  const named = kind === "circuit" ? CIRCUIT_TITLES[items.some((item) => /^abierto$/i.test(item)) ? 1 : 0] : title;
+  return composeStage(build(items), unionBox([stageBox(build(items))]), named, frame);
+}
+
+
+// ── other subjects: physics, chemistry, mathematics, social studies, critical reading ──
+// The same engine, the same palette and shading: only the geometry changes. A
+// request may carry `items` (short phrases from the tutor) for the recipes whose
+// content is the student's topic (a timeline of events, an argument's parts).
+const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
+
+/**
+ * A series circuit: battery, switch, resistor and bulb. Conventional current leaves the + terminal (top of the battery) and goes
+ * clockwise (+ → resistor → bulb → switch → −); electrons move the other way. `items: ["abierto"]` draws the switch open: no
+ * current, the bulb off. Closed, the current is a flow of dashes that the renderer animates (still frames show it static).
+ */
+export function circuitStage(items: readonly string[] = []): Build {
+  const open = items.some((item) => /^abierto$/i.test(item));
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...list: SciShape[]) => shapes.push(...list);
+  const label = labeller(labels);
+  // Wires: a closed loop, or the same loop broken at the switch (the gap is real: nothing connects the two ends).
+  add(S.path("cable", "cable", "wall", 1, { d: open ? "M -28 76 H -130 V -76 H 130 V 76 H 28" : "M -130 -76 H 130 V 76 H -130 Z", box: [-132, -78, 132, 78] }, { width: 4 }));
+  // Battery on the left: + terminal (with its cap) on top, − terminal at the bottom.
+  add(S.path("borne-mas", "pila", "myelin", 2, { d: "M -138 -34 H -122 V -28 H -138 Z", box: [-138, -34, -122, -28] }, { closed: true, width: 2.2 }), S.path("pila", "pila", "myelin", 2, { d: "M -148 -28 H -112 V 30 H -148 Z", box: [-149, -29, -111, 31] }, { closed: true, width: 2.6 }));
+  add(S.text("pila-mas", "pila", "kinetochore", 2, -130, -13, "+", 27), S.text("pila-menos", "pila", "kinetochore", 2, -130, 15, "−", 27));
+  add(S.path("resistencia", "resistencia", "dna", 3, { d: "M -42 -76 L -35 -89 L -21 -63 L -7 -89 L 7 -63 L 21 -89 L 35 -63 L 42 -76", box: [-43, -91, 43, -61] }, { width: 4.4 }));
+  // Bulb on the right wire: it only shines while current passes.
+  add(S.ellipse("bombillo", "bombillo", open ? "neuron" : "myelin", 4, 130, 0, 24, 24, { width: 2.8 }), S.path("filamento", "bombillo", "kinetochore", 4, { d: "M 130 -24 V -8 L 122 -3 L 138 3 L 130 8 V 24", box: [121, -24, 139, 24] }, { width: 2.2 }));
+  if (!open) add(S.path("rayos", "bombillo", "dna", 4, { d: "M 158 -16 L 170 -23 M 161 0 H 175 M 158 16 L 170 23", box: [157, -24, 176, 24] }, { width: 3 }));
+  // Switch at the bottom: the blade closes the gap, or is raised away from the right terminal.
+  add(S.path("interruptor", "interruptor", "plate", 5, { d: open ? "M -28 76 L 20 44" : "M -28 76 L 28 76", box: open ? [-30, 42, 22, 78] : [-30, 72, 30, 80] }, { width: 5.4 }), S.ellipse("borne-1", "interruptor", "ribosome", 5, -28, 76, 5.4, 5.4), S.ellipse("borne-2", "interruptor", "ribosome", 5, 28, 76, 5.4, 5.4));
+  if (!open) {
+    const head = (x: number, y: number, dx: number, dy: number, k = 10) => `M ${x - dx * k - dy * k * 0.7} ${y - dy * k - dx * k * 0.7} L ${x} ${y} L ${x - dx * k + dy * k * 0.7} ${y - dy * k + dx * k * 0.7}`;
+    // Conventional current: on the wire, leaves + and returns to − (top →, right ↓, bottom ←, left ↑). Never drawn over a component.
+    add(S.path("flujo", "corriente", "mitochondria", 6, { d: "M -130 -34 V -76 H -42 M 42 -76 H 130 V -24 M 130 24 V 76 H 28 M -28 76 H -130 V 30", box: [-132, -78, 132, 78] }, { width: 4, flow: "fwd" }));
+    add(S.path("corriente", "corriente", "mitochondria", 6, { d: [head(-74, -76, 1, 0), head(94, -76, 1, 0), head(130, -44, 0, 1), head(130, 56, 0, 1), head(70, 76, -1, 0), head(-86, 76, -1, 0), head(-130, 46, 0, -1)].join(" "), box: [-139, -85, 139, 85] }, { width: 4.4 }));
+    // Electrons: their own inner track, − → + through the wire. The path runs that way (left ↓, bottom →, right ↑, top ←) and so does the flow.
+    add(S.path("electrones", "electrones", "nucleus", 7, { d: "M -96 -48 V 48 H 92 V -48 Z", box: [-98, -50, 94, 50] }, { width: 6, flow: "electrons" }));
+    add(S.path("electrones-sentido", "electrones", "nucleus", 7, { d: [head(-96, 8, 0, 1), head(6, 48, 1, 0), head(92, -8, 0, -1), head(-6, -48, -1, 0)].join(" "), box: [-104, -56, 100, 56] }, { width: 4 }));
+  }
+  label("pila", "Pila", "Pila: borne + arriba y borne − abajo", [-148, 6], 2);
+  label("resistencia", "Resistencia", "Resistencia: limita la corriente", [7, -72], 3);
+  label("bombillo", open ? "Bombillo apagado" : "Bombillo encendido", open ? "Bombillo apagado: no pasa corriente" : "Bombillo: transforma energía eléctrica en luz y calor", [146, 0], 4);
+  label("interruptor", open ? "Interruptor abierto" : "Interruptor cerrado", open ? "Interruptor abierto: el circuito está roto" : "Interruptor cerrado: completa el camino", [open ? 20 : 28, open ? 44 : 76], 5);
+  if (!open) {
+    label("corriente", "Corriente +→−", "Corriente convencional, en rojo: por el cable va del borne + al −", [-86, -76], 6);
+    label("electrones", "Electrones −→+", "Electrones, en azul: por el cable van del borne − al +", [-96, 34], 7);
+  }
+  return finish(shapes, labels);
+}
+
+/** A transverse wave with its crest, trough, amplitude and wavelength drawn on it. */
+export function waveStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const x0 = -200;
+  const x1 = 200;
+  const A = 50;
+  const L = 160;
+  const y = (x: number) => f(-A * Math.sin(((x - x0) / L) * Math.PI * 2));
+  const pts: string[] = [];
+  for (let x = x0; x <= x1; x += 4) pts.push(`${x === x0 ? "M" : "L"} ${x} ${y(x)}`);
+  add(S.line("eje", "equilibrio", "plate", 1, x0 - 10, 0, x1 + 10, 0, { dashed: true, width: 1.8 }));
+  add(S.path("onda", "onda", "neuron", 2, { d: pts.join(" "), box: [x0 - 2, -A - 4, x1 + 2, A + 4] }, { width: 6 }));
+  const cx = x0 + L / 4;
+  add(S.ellipse("cresta", "cresta", "mitochondria", 3, cx, -A, 8, 8, { width: 2.4 }), S.ellipse("valle", "valle", "mitochondria", 3, x0 + (3 * L) / 4, A, 8, 8, { width: 2.4 }));
+  add(S.path("amplitud", "amplitud", "kinetochore", 4, { d: `M ${cx + 22} 0 V ${-A} M ${cx + 16} ${-A + 8} L ${cx + 22} ${-A} L ${cx + 28} ${-A + 8} M ${cx + 16} -8 L ${cx + 22} 0 L ${cx + 28} -8`, box: [cx + 12, -A - 2, cx + 32, 2] }, { width: 2.4 }));
+  add(S.path("longitud", "longitud", "base", 5, { d: `M ${cx} ${A + 34} H ${cx + L} M ${cx + 8} ${A + 28} L ${cx} ${A + 34} L ${cx + 8} ${A + 40} M ${cx + L - 8} ${A + 28} L ${cx + L} ${A + 34} L ${cx + L - 8} ${A + 40}`, box: [cx - 2, A + 26, cx + L + 2, A + 42] }, { width: 2.4 }));
+  add(S.ellipse("margen-w", "margen", "gloss", 5, 0, A + 98, 1, 1), S.ellipse("margen-w2", "margen", "gloss", 1, 0, -A - 24, 1, 1));
+  label("onda", "Onda", "Onda: una perturbación que viaja", [x0 + 20, y(x0 + 20)], 2);
+  label("cresta", "Cresta", "Cresta: el punto más alto", [cx, -A], 3);
+  label("valle", "Valle", "Valle: el punto más bajo", [x0 + (3 * L) / 4, A], 3);
+  label("amplitud", "Amplitud", "Amplitud: altura desde el equilibrio", [cx + 22, -A / 2], 4);
+  label("longitud", "Longitud de onda", "Longitud de onda: distancia entre dos crestas", [cx + L / 2, A + 34], 5);
+  return finish(shapes, labels);
+}
+
+/** A carbon-like atom (Bohr model): nucleus of protons and neutrons, two electron shells with electrons. */
+export function atomStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  add(S.ellipse("capa-2", "capas", "envelope", 1, 0, 0, 104, 104, { width: 2.2, dashed: true }), S.ellipse("capa-1", "capas", "envelope", 1, 0, 0, 62, 62, { width: 2.2, dashed: true }));
+  const nuc: Array<[number, number, "p" | "n"]> = [[-9, -8, "p"], [9, -8, "n"], [-14, 6, "n"], [2, 3, "p"], [16, 8, "p"], [-4, 16, "n"]];
+  nuc.forEach(([x, y, kind], k) => add(S.ellipse("nucleon-" + k, kind === "p" ? "protones" : "neutrones", kind === "p" ? "mitochondria" : "nucleus", 2, x, y, 11, 11, { width: 2 })));
+  ring(0, 0, 62, 62, 2, 0.5).forEach(([x, y], k) => add(S.ellipse("e1-" + k, "electrones", "centriole", 3, x, y, 6.5, 6.5, { width: 2 })));
+  ring(0, 0, 104, 104, 4, 0.2).forEach(([x, y], k) => add(S.ellipse("e2-" + k, "electrones", "centriole", 3, x, y, 6.5, 6.5, { width: 2 })));
+  const e0 = ring(0, 0, 104, 104, 4, 0.2)[0];
+  label("protones", "Protones", "Protones: carga positiva, dentro del núcleo", [-9, -8], 2);
+  label("neutrones", "Neutrones", "Neutrones: sin carga, dentro del núcleo", [9, -8], 2);
+  label("capas", "Capas", "Capas de energía: órbitas de los electrones", ellipsePoint(62, 62, 200), 1);
+  label("electrones", "Electrones", "Electrones: carga negativa, giran alrededor", [e0[0], e0[1]], 3);
+  return finish(shapes, labels);
+}
+
+/** The water molecule: one oxygen, two hydrogens with covalent bonds, and the partial charges that make it polar. */
+/** H–O–H angle of water in the gas phase, degrees. */
+export const WATER_ANGLE = 104.5;
+export function moleculeStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  // Oxygen at the origin; each hydrogen at half the angle from the downward axis, at the same bond length.
+  const half = ((WATER_ANGLE / 2) * Math.PI) / 180;
+  const BOND = 112;
+  const at = (radius: number, angle: number): [number, number] => [f(radius * Math.sin(angle)), f(radius * Math.cos(angle))];
+  const h1 = at(BOND, -half), h2 = at(BOND, half);
+  add(S.line("enlace-1", "enlaces", "base", 1, 0, 0, h1[0], h1[1], { width: 9 }), S.line("enlace-2", "enlaces", "base", 1, 0, 0, h2[0], h2[1], { width: 9 }));
+  add(S.ellipse("oxigeno", "oxigeno", "mitochondria", 2, 0, 0, 46, 46, { width: 3 }), S.ellipse("hidrogeno-1", "hidrogenos", "nucleus", 2, h1[0], h1[1], 31, 31, { width: 3 }), S.ellipse("hidrogeno-2", "hidrogenos", "nucleus", 2, h2[0], h2[1], 31, 31, { width: 3 }));
+  add(S.text("simbolo-o", "oxigeno", "kinetochore", 2, -8, 2, "O", 40), S.text("simbolo-h1", "hidrogenos", "kinetochore", 2, h1[0] - 8, h1[1] + 2, "H", 29), S.text("simbolo-h2", "hidrogenos", "kinetochore", 2, h2[0] - 8, h2[1] + 2, "H", 29));
+  // Two lone pairs on the side of oxygen away from the hydrogens: two dots each, touching the atom they belong to.
+  for (const side of [-1, 1] as const) {
+    const angle = Math.PI + side * ((52 * Math.PI) / 180);
+    const [cx, cy] = at(57, angle);
+    const tangent = [Math.cos(angle), -Math.sin(angle)];
+    for (const k of [-1, 1] as const) add(S.ellipse("par-" + (side < 0 ? "d" : "i") + (k < 0 ? "1" : "2"), "pares-libres", "kinetochore", 3, f(cx + tangent[0] * 8 * k), f(cy + tangent[1] * 8 * k), 4.6, 4.6));
+  }
+  // The partial charge is written ON the atom that has it.
+  add(S.text("delta-o", "cargas", "chromatid", 4, 21, -15, "δ−", 21), S.text("delta-h1", "cargas", "neuron", 4, h1[0] + 12, h1[1] - 11, "δ+", 16), S.text("delta-h2", "cargas", "neuron", 4, h2[0] + 12, h2[1] - 11, "δ+", 16));
+  const [ax, ay] = at(70, half);
+  add(S.path("angulo", "angulo", "plate", 5, { d: `M ${-ax} ${ay} A 70 70 0 0 0 ${ax} ${ay}`, box: [-ax, ay, ax, 70] }, { width: 2.4 }), S.text("angulo-valor", "angulo", "kinetochore", 5, 0, 86, "104,5°", 19));
+  label("oxigeno", "Oxígeno (δ−)", "Oxígeno: atrae más los electrones; carga parcial negativa δ−", [34, 24], 2);
+  label("hidrogenos", "Hidrógeno (δ+)", "Dos hidrógenos: carga parcial positiva δ+", [h2[0] + 20, h2[1] + 12], 2);
+  label("enlaces", "Enlace covalente", "Dos enlaces covalentes O–H: cada uno comparte un par de electrones", [f(h1[0] * 0.55), f(h1[1] * 0.55)], 1);
+  label("pares-libres", "Par de electrones libre", "Dos pares libres del oxígeno: empujan los enlaces y cierran el ángulo", [f(at(57, Math.PI + (52 * Math.PI) / 180)[0]), f(at(57, Math.PI + (52 * Math.PI) / 180)[1])], 3);
+  return finish(shapes, labels);
+}
+
+/** Two vectors and their resultant (parallelogram rule), with the components of the resultant. */
+export function vectorStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const arrow = (id: string, part: string, role: SciRole, step: number, x1: number, y1: number, x2: number, y2: number, width: number): SciShape[] => {
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    const head = (da: number): string => `${f(x2 - 14 * Math.cos(a + da))} ${f(y2 - 14 * Math.sin(a + da))}`;
+    return [S.path(id, part, role, step, { d: `M ${x1} ${y1} L ${x2} ${y2} M ${head(0.45)} L ${x2} ${y2} L ${head(-0.45)}`, box: [Math.min(x1, x2) - 10, Math.min(y1, y2) - 10, Math.max(x1, x2) + 10, Math.max(y1, y2) + 10] }, { width })];
+  };
+  add(S.line("eje-x", "ejes", "plate", 1, -40, 90, 220, 90, { width: 2 }), S.line("eje-y", "ejes", "plate", 1, -40, 90, -40, -100, { width: 2 }));
+  add(...arrow("vector-a", "vector-a", "mitochondria", 2, -40, 90, 100, 90 - 10, 5), ...arrow("vector-b", "vector-b", "neuron", 2, -40, 90, 40, -50, 5));
+  add(S.line("paralela-a", "paralelogramo", "base", 3, 40, -50, 180, -60, { dashed: true, width: 2 }), S.line("paralela-b", "paralelogramo", "base", 3, 100, 80, 180, -60, { dashed: true, width: 2 }));
+  add(...arrow("resultante", "resultante", "kinetochore", 4, -40, 90, 180, -60, 6));
+  add(S.line("componente-x", "componentes", "base", 5, -40, 100, 180, 100, { width: 3 }), S.line("componente-y", "componentes", "base", 5, 192, 90, 192, -60, { width: 3 }));
+  label("vector-a", "Vector A", "Vector A: tiene magnitud y dirección", [40, 85], 2);
+  label("vector-b", "Vector B", "Vector B", [0, 20], 2);
+  label("resultante", "Resultante", "Resultante: la suma A + B (regla del paralelogramo)", [90, 15], 4);
+  label("paralelogramo", "Lados paralelos", "Los lados paralelos completan la suma", [140, -55], 3);
+  label("componentes", "Componentes", "Componentes: lo que avanza en x y en y", [192, 15], 5);
+  return finish(shapes, labels);
+}
+
+/** A right triangle with the squares on its sides: a² + b² = c². */
+export function pythagorasStage(): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...items: SciShape[]) => shapes.push(...items);
+  const label = labeller(labels);
+  const a = 90; // horizontal leg
+  const b = 120; // vertical leg
+  const c = Math.hypot(a, b);
+  add(S.path("triangulo", "triangulo", "neuron", 1, { d: `M 0 0 H ${a} L 0 ${-b} Z`, box: [-2, -b - 2, a + 2, 2] }, { closed: true, width: 3 }));
+  add(S.path("angulo-recto", "triangulo", "plate", 1, { d: "M 14 0 V -14 H 0", box: [-2, -16, 16, 2] }, { width: 2 }));
+  add(S.path("cuadrado-a", "cuadrado-a", "mitochondria", 2, { d: `M 0 0 H ${a} V ${a} H 0 Z`, box: [-2, -2, a + 2, a + 2] }, { closed: true, width: 2.6 }));
+  add(S.path("cuadrado-b", "cuadrado-b", "protein", 3, { d: `M 0 0 V ${-b} H ${-b} V 0 Z`, box: [-b - 2, -b - 2, 2, 2] }, { closed: true, width: 2.6 }));
+  const ux = (-b) / c;
+  const uy = (-a) / c; // outward normal of the hypotenuse (up-right)
+  const nx = b / c;
+  const ny = -a / c;
+  add(S.path("cuadrado-c", "cuadrado-c", "myelin", 4, { d: `M ${a} 0 L 0 ${-b} L ${f(nx * c)} ${f(-b + ny * c)} L ${f(a + nx * c)} ${f(ny * c)} Z`, box: [-2, -b + ny * c - 2, a + nx * c + 2, 2] }, { closed: true, width: 2.6 }));
+  void ux; void uy;
+  label("triangulo", "Triángulo rectángulo", "Triángulo rectángulo: tiene un ángulo de 90°", [a / 2 - 8, -b / 3], 1);
+  label("cuadrado-a", "a²", "a²: el cuadrado del cateto horizontal", [a / 2, a / 2], 2);
+  label("cuadrado-b", "b²", "b²: el cuadrado del cateto vertical", [-b / 2, -b / 2], 3);
+  label("cuadrado-c", "c²", "c²: el cuadrado de la hipotenusa, igual a a² + b²", [a / 2 + (nx * c) / 2, -b / 2 + (ny * c) / 2], 4);
+  return finish(shapes, labels);
+}
+
+/** A timeline: an arrow, a dot per event, in the tutor's order. `items` are "año: hecho". */
+export function timelineStage(items: readonly string[]): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...list: SciShape[]) => shapes.push(...list);
+  const events = (items.length ? items : ["Antes", "Durante", "Después"]).slice(0, 6);
+  const span = 400;
+  add(S.path("linea", "linea", "plate", 1, { d: `M -220 0 H ${span - 180} M ${span - 192} -8 L ${span - 180} 0 L ${span - 192} 8`, box: [-222, -10, span - 178, 10] }, { width: 4 }));
+  events.forEach((text, k) => {
+    const x = events.length === 1 ? 0 : -190 + (k * (span - 40)) / (events.length - 1);
+    add(S.ellipse("hito-" + k, "hito-" + k, k % 2 ? "protein" : "neuron", 2 + k, x, 0, 13, 13, { width: 3 }));
+    add(S.line("tallo-" + k, "hito-" + k, "plate", 2 + k, x, k % 2 ? 14 : -14, x, k % 2 ? 40 : -40, { width: 2 }));
+    labels.push({ part: "hito-" + k, text: clip(text, 26), long: clip(text, 90), anchor: [x, 0], side: x < 0 ? "left" : "right", step: 2 + k });
+  });
+  return { shapes, labels };
+}
+
+/** An argument map: the thesis on top, its supports below joined by arrows. `items[0]` is the thesis. */
+export function argumentStage(items: readonly string[]): Build {
+  const shapes: SciShape[] = [];
+  const labels: SciLabel[] = [];
+  const add = (...list: SciShape[]) => shapes.push(...list);
+  const parts = (items.length ? items : ["Tesis", "Argumento 1", "Argumento 2"]).slice(0, 5);
+  const [thesis, ...supports] = parts;
+  add(S.path("tesis", "tesis", "myelin", 1, { d: "M -90 -92 H 90 Q 102 -92 102 -80 V -52 Q 102 -40 90 -40 H -90 Q -102 -40 -102 -52 V -80 Q -102 -92 -90 -92 Z", box: [-104, -94, 104, -38] }, { closed: true, width: 3 }));
+  labels.push({ part: "tesis", text: clip(thesis, 26), long: "Tesis: " + clip(thesis, 90), anchor: [0, -66], side: "right", step: 1 });
+  supports.forEach((text, k) => {
+    const x = supports.length === 1 ? 0 : -170 + (k * 340) / (supports.length - 1);
+    add(S.path("flecha-" + k, "apoyo-" + k, "plate", 2 + k, { d: `M ${x} 40 V 6 M ${x - 7} 14 L ${x} 6 L ${x + 7} 14`, box: [x - 9, 4, x + 9, 42] }, { width: 2.6 }));
+    add(S.path("apoyo-" + k, "apoyo-" + k, k % 2 ? "protein" : "neuron", 2 + k, { d: `M ${x - 70} 44 H ${x + 70} V 92 H ${x - 70} Z`, box: [x - 72, 42, x + 72, 94] }, { closed: true, width: 2.6 }));
+    labels.push({ part: "apoyo-" + k, text: clip(text, 26), long: "Argumento " + (k + 1) + ": " + clip(text, 90), anchor: [x, 68], side: x < 0 ? "left" : "right", step: 2 + k });
+  });
+  return finishItems(shapes, labels);
+}
+const finishItems = (shapes: SciShape[], labels: SciLabel[]): Build => ({ shapes, labels });
+
 // ── validation ──────────────────────────────────────────────────────────────
 export type SciProblem = {
   code: "duplicate-id" | "off-canvas" | "label-target" | "label-pointer" | "label-overlap" | "label-off-canvas" | "label-on-drawing" | "leader-crossing" | "marker-overlap"
@@ -713,7 +1311,7 @@ export function validateScene(scene: SciScene): SciProblem[] {
     if (l < -1 || t < -1 || r > scene.w + 1 || b > scene.h + 1) problems.push({ code: "off-canvas", detail: item.id });
   }
   // Distinct organelles never overlap each other (their boxes, with a 2 px tolerance).
-  const ORGANELLES = new Set<SciRole>(["mitochondria", "er", "golgi", "lysosome", "vacuole", "chloroplast", "nucleus"]);
+  const ORGANELLES = new Set<SciRole>(Object.values(STRUCTURES).some((entry) => entry.title === scene.title) || CIRCUIT_TITLES.includes(scene.title) ? [] : ["mitochondria", "er", "golgi", "lysosome", "vacuole", "chloroplast", "nucleus"]);
   const solids = new Map<string, [number, number, number, number]>();
   for (const item of scene.shapes) {
     if (!ORGANELLES.has(item.role) || (item.cell ?? 0) !== 0) continue;
@@ -726,14 +1324,16 @@ export function validateScene(scene: SciScene): SciProblem[] {
   for (let i = 0; i < entries.length; i += 1) for (let j = i + 1; j < entries.length; j += 1) if (overlap(entries[i][1], entries[j][1], 2)) problems.push({ code: "part-overlap", detail: entries[i][0] + " / " + entries[j][0] });
   if (LABEL_FONT < 14) problems.push({ code: "illegible", detail: "font " + LABEL_FONT });
   const parts = new Set(scene.shapes.map((item) => item.part));
-  for (const label of scene.labels) if (!parts.has(label.part)) problems.push({ code: "label-target", detail: label.part });
-  const drawing = unionBox(scene.shapes.map((item) => shapePxBox(scene, item)));
+  if (!scene.art) for (const label of scene.labels) if (!parts.has(label.part)) problems.push({ code: "label-target", detail: label.part });
+  const cell = scene.cells[0];
+  // An illustrated piece occupies the box its markup declares; its own parts are checked against the markup in the tests.
+  const drawing = scene.art ? ([cell.ox, cell.oy, cell.ox + ART_META[scene.art].w * cell.s, cell.oy + ART_META[scene.art].h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.map((item) => shapePxBox(scene, item)));
 
   // Each pointer must land ON the structure it names (box of that part, a few px of tolerance).
-  const cell = scene.cells[0];
   for (const label of scene.labels) {
-    const own = scene.shapes.filter((item) => item.part === label.part).map((item) => shapePxBox(scene, item));
     const px: [number, number] = [cell.ox + label.anchor[0] * cell.s, cell.oy + label.anchor[1] * cell.s];
+    if (scene.art) { if (px[0] < drawing[0] || px[0] > drawing[2] || px[1] < drawing[1] || px[1] > drawing[3]) problems.push({ code: "label-pointer", detail: label.text }); continue; }
+    const own = scene.shapes.filter((item) => item.part === label.part).map((item) => shapePxBox(scene, item));
     if (!own.some((box) => px[0] >= box[0] - 8 && px[0] <= box[2] + 8 && px[1] >= box[1] - 8 && px[1] <= box[3] + 8)) problems.push({ code: "label-pointer", detail: label.text });
   }
 
@@ -761,7 +1361,8 @@ export function validateScene(scene: SciScene): SciProblem[] {
 
   // The overview: cells apart from each other, captions inside the canvas and clear of the drawings.
   if (scene.cells.length > 1) {
-    const cellBoxes = scene.cells.map((_, index) => unionBox(scene.shapes.filter((item) => (item.cell ?? 0) === index).map((item) => shapePxBox(scene, item))));
+    const artOf = (index: number) => (index === 0 ? scene.art : scene.art2);
+    const cellBoxes = scene.cells.map((cell, index) => artOf(index) ? ([cell.ox, cell.oy, cell.ox + ART_META[artOf(index)!].w * cell.s, cell.oy + ART_META[artOf(index)!].h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.filter((item) => (item.cell ?? 0) === index).map((item) => shapePxBox(scene, item))));
     for (let i = 0; i < cellBoxes.length; i += 1) for (let j = i + 1; j < cellBoxes.length; j += 1) if (overlap(cellBoxes[i], cellBoxes[j], -12)) problems.push({ code: "cells-too-close", detail: i + 1 + " / " + (j + 1) });
     const captionBox = (c: { text: string; x: number; y: number }): [number, number, number, number] => [c.x - c.text.length * CHAR / 2, c.y - LABEL_FONT, c.x + c.text.length * CHAR / 2, c.y + 5];
     for (const c of scene.captions) {
@@ -783,14 +1384,88 @@ export function validateScene(scene: SciScene): SciProblem[] {
 }
 
 // ── registry ────────────────────────────────────────────────────────────────
-export type ScienceRequest = { kind: ScienceKind; stage?: MitosisStage; variant?: "animal" | "vegetal"; step?: number };
+export type ScienceRequest = { kind: ScienceKind; stage?: MitosisStage; variant?: "animal" | "vegetal" | "compare"; step?: number; /** Short phrases from the tutor for the recipes built on the topic's own content (timeline, argument). */ items?: string[]; /** Draw the illustrated piece when there is one for this request (the board sets it; plain requests keep the generated drawing). */ art?: boolean; /** With art: how the piece teaches (see ArtReveal); with variant "compare" on kind cell, both cells side by side. */ reveal?: ArtReveal };
 const RECIPES: Record<ScienceKind, (request: ScienceRequest, frame: SciFrame) => SciScene> = {
-  mitosis: (request, frame) => mitosisScene(request.stage ?? "interfase", request.variant, frame),
+  // The illustrated scene is the board's `art`; without it a history request falls back to the plain timeline.
+  history: (request, frame) => structureScene("timeline", frame, request.items),
+  mitosis: (request, frame) => mitosisScene(request.stage ?? "interfase", request.variant === "vegetal" ? "vegetal" : undefined, frame),
   "mitosis-overview": (_request, frame) => mitosisOverviewScene(frame),
-  cell: (request, frame) => cellScene(request.variant, frame),
+  cell: (request, frame) => cellScene(request.variant === "vegetal" ? "vegetal" : "animal", frame),
+  nucleus: (_request, frame) => structureScene("nucleus", frame),
+  mitochondria: (_request, frame) => structureScene("mitochondria", frame),
+  dna: (_request, frame) => structureScene("dna", frame),
+  chromosome: (_request, frame) => structureScene("chromosome", frame),
+  neuron: (_request, frame) => structureScene("neuron", frame),
+  membrane: (_request, frame) => structureScene("membrane", frame),
+  circuit: (request, frame) => structureScene("circuit", frame, request.items),
+  wave: (_request, frame) => structureScene("wave", frame),
+  atom: (_request, frame) => structureScene("atom", frame),
+  molecule: (_request, frame) => structureScene("molecule", frame),
+  vector: (_request, frame) => structureScene("vector", frame),
+  pythagoras: (_request, frame) => structureScene("pythagoras", frame),
+  timeline: (request, frame) => structureScene("timeline", frame, request.items ?? []),
+  argument: (request, frame) => structureScene("argument", frame, request.items ?? []),
 };
 /** The scene for a request and a frame, with only the parts up to `step` (progressive drawing). */
+/** The illustrated piece in a frame: the drawing as large as the frame allows, labels beside it (or a numbered legend on a narrow screen). */
+export function artScene(key: ArtKey, frame: SciFrame): SciScene {
+  const meta = ART_META[key];
+  // Labels go to the side their anchor is on; the busier side hands one over.
+  const centre = meta.w / 2;
+  const labels: SciLabel[] = meta.labels.map((item, index) => ({ part: item.part, text: item.text, long: item.long, anchor: item.anchor, side: item.side ?? (item.anchor[0] < centre ? "left" : "right"), step: index + 1 }));
+  const count = (side: "left" | "right") => labels.filter((label) => label.side === side).length;
+  while (!meta.labels.some((item) => item.side) && Math.abs(count("left") - count("right")) > 2) {
+    const from = count("left") > count("right") ? "left" : "right";
+    const edge = labels.filter((label) => label.side === from).sort((a, b) => (from === "left" ? b.anchor[0] - a.anchor[0] : a.anchor[0] - b.anchor[0]))[0];
+    edge.side = from === "left" ? "right" : "left";
+  }
+  const placeholder: SciShape = { kind: "path", id: "arte", part: "arte", role: "gloss", step: 1, d: "M 0 0", box: [0, 0, meta.w, meta.h] };
+  const room: SciFrame = meta.credit && frame.maxHeight ? { ...frame, maxHeight: frame.maxHeight - CREDIT_H } : frame;
+  const scene = composeStage({ shapes: [placeholder], labels }, [0, 0, meta.w, meta.h], meta.title, room, 340 / meta.w, 2, 1.2);
+  return { ...scene, shapes: [], art: key, credit: meta.credit ?? undefined, steps: labels.length };
+}
+
+/**
+ * Animal and plant cell, both at the same displayed height (each keeps its own proportions), sharing part ids so one
+ * "point" lights both. Side by side on a wide column; stacked (one above the other) when a half would be too narrow to read.
+ */
+export const ART_COMPARE_SIDE_FROM = 520;
+export function artCompareScene(frame: SciFrame): SciScene {
+  const keys = ["animal-cell", "plant-cell"] as const;
+  const metas = keys.map((key) => ART_META[key]);
+  const distinct = ["Sin pared · con lisosomas", "Pared · vacuola · cloroplastos"];
+  const side = frame.width >= ART_COMPARE_SIDE_FROM;
+  const GAP = side ? 20 : 12;
+  const CAPTION_H = 50;
+  const avail = (frame.maxHeight ?? 10_000) - TITLE_H - CREDIT_H - PAD * 2;
+  if (side) {
+    const cellW = (frame.width - GAP) / 2;
+    const H = Math.max(60, Math.min(avail - CAPTION_H, ...metas.map((meta) => (cellW * meta.h) / meta.w)));
+    const cells = metas.map((meta, index) => { const s = H / meta.h; return { ox: f(index * (cellW + GAP) + (cellW - meta.w * s) / 2), oy: TITLE_H + PAD, s: Math.round(s * 10_000) / 10_000 }; });
+    const captions = metas.flatMap((meta, index) => { const x = f(index * (cellW + GAP) + cellW / 2); return [{ text: meta.title, x, y: TITLE_H + PAD + H + 20 }, { text: distinct[index], x, y: TITLE_H + PAD + H + 44 }]; });
+    return { w: Math.round(frame.width), h: Math.ceil(TITLE_H + PAD + H + CAPTION_H + PAD), title: "Célula animal y célula vegetal", mode: "inline", cells, shapes: [], labels: [], captions, steps: 1, legendHeight: 0, art: keys[0], art2: keys[1], credit: metas[0].credit ?? undefined };
+  }
+  // Stacked: each cell gets half of the height; the caption sits under it.
+  const H = Math.max(50, Math.min((avail - CAPTION_H * 2 - GAP) / 2, ...metas.map((meta) => (frame.width * meta.h) / meta.w)));
+  const cells = metas.map((meta, index) => { const s = H / meta.h; return { ox: f((frame.width - meta.w * s) / 2), oy: TITLE_H + PAD + index * (H + CAPTION_H + GAP), s: Math.round(s * 10_000) / 10_000 }; });
+  const captions = metas.flatMap((meta, index) => { const top = TITLE_H + PAD + index * (H + CAPTION_H + GAP) + H; return [{ text: meta.title, x: f(frame.width / 2), y: top + 20 }, { text: distinct[index], x: f(frame.width / 2), y: top + 44 }]; });
+  return { w: Math.round(frame.width), h: Math.ceil(TITLE_H + PAD + 2 * H + 2 * CAPTION_H + GAP + PAD), title: "Célula animal y célula vegetal", mode: "inline", cells, shapes: [], labels: [], captions, steps: 1, legendHeight: 0, art: keys[0], art2: keys[1], credit: metas[0].credit ?? undefined };
+}
+
 export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { width: 640 }): SciScene {
+  if (request.art && request.kind === "cell" && request.variant === "compare") return artCompareScene(frame);
+  const artKey = request.art ? artKeyFor(request) : undefined;
+  if (artKey) {
+    const art = artScene(artKey, frame);
+    const layers = ART_LAYERS[artKey].length;
+    if (request.reveal) {
+      // Layered teaching: a label enters with the layer of its structure, and the picture keeps its place and size.
+      const layerStep = Math.max(1, Math.min(layers, request.step ?? layers));
+      return { ...art, reveal: request.reveal, layerStep, labels: art.labels.filter((label) => artLayerOf(artKey, label.part) < layerStep), steps: layers };
+    }
+    const upTo = request.step ?? art.steps;
+    return { ...art, labels: art.labels.filter((label) => label.step <= upTo) };
+  }
   const scene = RECIPES[request.kind](request, frame);
   const step = request.step ?? scene.steps;
   return { ...scene, shapes: scene.shapes.filter((item) => item.step <= step), labels: scene.labels.filter((label) => label.step <= step) };
@@ -799,7 +1474,16 @@ export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { w
  * The height to reserve on the board for a diagram: the tallest scene it may
  * show (a stage change never makes the slot grow after the student saw it).
  */
-export function scienceReservedHeight(kind: ScienceKind, frame: SciFrame): number {
+export function scienceReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: { stage?: string; variant?: string }): number {
+  // The cycle strip of a mitosis stage takes its own room above the cell.
+  if (kind === "mitosis") { const strip = cycleHeight(frame.width); return strip + sceneReservedHeight(kind, { ...frame, ...(frame.maxHeight ? { maxHeight: frame.maxHeight - strip } : {}) }, items, art, request); }
+  return sceneReservedHeight(kind, frame, items, art, request);
+}
+function sceneReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: { stage?: string; variant?: string }): number {
+  const artKey = art ? artKeyFor({ kind, ...request }) : undefined;
+  if (artKey && request?.variant === "compare") return Math.ceil(artCompareScene(frame).h + CREDIT_H);
+  if (artKey) { const scene = artScene(artKey, frame); return Math.ceil(scene.h + scene.legendHeight + (scene.credit ? CREDIT_H : 0)); }
+  if (kind in STRUCTURES) { const scene = structureScene(kind as StructureKind, frame, items); return Math.ceil(scene.h + scene.legendHeight); }
   const heights = kind === "mitosis-overview"
     ? [mitosisOverviewScene(frame)].map((scene) => scene.h)
     : kind === "cell"

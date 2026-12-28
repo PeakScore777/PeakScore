@@ -182,7 +182,7 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.doesNotMatch(engine, /const activePage = Math\.floor\(\(columnCount - 1\)/);
   assert.doesNotMatch(engine, /moving\.has\(element\.id\) \? \{ \.\.\.element, col: nextCol \}/);
   // Every note she writes brings the camera back to her, even after a manual scroll.
-  assert.match(engine, /if \(followed\) window\.requestAnimationFrame\(\(\) => followStack\(followed\)\);/);
+  assert.match(engine, /if \(followed && \(!lookingAtRef\.current \|\| lookingAtRef\.current === followed\.id\)\) window\.requestAnimationFrame\(\(\) => followStack\(followed\)\);/);
 });
 
 // ── Repetition ────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ test("the picture is shown only once its slot is presented (after the intro), wi
   assert.equal(typeof shown[0][1].sinceRequestMs, "number");
   assert.equal(shown[0][1].waitedOnBoardMs >= 0, true);
   // In the engine the slot appears after the voice started and the previous note finished.
-  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,700}startClassImage\(action\.id, action\);/);
+  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,1200}startClassImage\(action\.id, action\);/);
   assert.match(engine, /timing: \(event, data\) => timing\(event, data\)/);
 });
 
@@ -541,7 +541,7 @@ test("the Cloudflare fallback streams for real, stops when the client cancels an
   }
   const routeSource = await read("../app/api/orby/studdy-stream/route.ts");
   // The system prompt is the class one, or the answer-key one for a key request.
-  assert.match(routeSource, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;/);
+  assert.match(routeSource, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
   assert.match(routeSource, /streamCloudflareText\(systemPrompt, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
   assert.doesNotMatch(routeSource, /parser\.push\(await generateCloudflareText/);
 });
@@ -731,7 +731,7 @@ test("B: title → drawing → theory at 1920×1080 and 1366×768; the slot neve
     const theory = layout.placeBelow([title, drawing], drawing, 120, g) ?? layout.placeStack([title, drawing], { height: 120, currentPage: 0 }, g);
     if (theory.page === 0 && theory.zone === 0) assert.equal(theory.y, drawing.y + drawing.reserved + g.gap, "the theory under the picture");
     // Loading surface and picture share the slot height.
-    assert.equal(layout.drawingHeight(drawing, h), Math.min(Math.round(h * 0.72), Math.max(160, drawing.reserved - 36)));
+    assert.equal(layout.drawingHeight(drawing, h), Math.min(Math.round(h * 0.9), Math.max(160, drawing.reserved - 36)));
   }
   assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
   assert.match(engine, /style=\{\{ aspectRatio: image\.anchors\?\.length \? "2 \/ 1" : "4 \/ 3" \}\}/, "loading has the final aspect");
@@ -1062,7 +1062,7 @@ test("a drawing worth seeing big takes two zones under its theory, without chang
   const drawing = { id: "img", page: 0, zone: 0, span: 2, y: 216, height: 0, reserved: 420, closed: true };
   const after = layout.placeBelow([theory, drawing], drawing, 120, g);
   assert.deepEqual([after.zone, after.span, after.y], [0, 2, 216 + 420 + g.gap]);
-  assert.match(engine, /placeInReadingOrder\(stacksRef\.current, request\.below, request\.height, geometry, undefined,\n\s+request\.wideHeight \? \{ height: request\.wideHeight, preferred: Boolean\(request\.preferWide\) \} : undefined\)/);
+  assert.match(engine, /placeInReadingOrder\(stacksRef\.current, request\.below, request\.height, geometry, undefined,\n\s+request\.wideHeight \? \{ height: request\.wideHeight, preferred: Boolean\(request\.preferWide\), span: request\.wideSpan \} : undefined\)/);
   // A wide slot is rendered at the wide width and its reserved height.
   assert.equal(layout.drawingHeight(drawing, 900), Math.min(Math.round(900 * 0.72), 420 - 36));
 });

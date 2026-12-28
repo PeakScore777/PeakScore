@@ -240,3 +240,13 @@ No hay credenciales de Gemini Live en este entorno. Todas las pruebas de voz (`o
 - **Banco de pruebas**: `/dev/omegax-board` ejecuta el `OmegaXStuddyClass` real contra un tutor guionado (no prueba voz Gemini Live).
 
 **Fallos previos a esta ronda (demostrado en worktree de `1ae7dedf0`).** `npm run test:orby`: 1 fallo ("Orby resuelve su sesión en cliente…"); `omegax-studdy-parity`: "Caveat on the board" (la fuente se quitó en `50920063b`). Ambos fallan en la base.
+
+
+## 13. Ronda "ilustraciones bonitas y pizarrón que aprovecha la pantalla" (27/12/2026)
+
+- **Estilo propio.** Paleta pastel por estructura (`OMEGAX_ILLUSTRATION`), contornos del mismo tono, y una capa de volumen suave (degradado radial que solo suma blanco y tinta) sobre cuerpos cerrados. La prueba de paleta ahora comprueba que el sombreado solo usa blanco y tinta.
+- **Paquete de biología con composición propia**: núcleo (doble envoltura, poros, nucléolo, cromatina, retículo rugoso pegado), mitocondria (membrana externa, crestas plegadas, matriz, ADN y ribosomas propios), doble hélice con profundidad (las mitades cercanas se dibujan sobre los pares de bases), del ADN al cromosoma (nucleosomas → fibra → cromátidas, centrómero, telómeros), neurona (dendritas ramificadas, soma, axón, mielina, terminales), membrana (bicapa, canal, colesterol, glicoproteína). Las fases de la mitosis y la citocinesis (animal y vegetal con placa celular) ya tenían geometría distinta y ahora comparten el estilo.
+- **Otras materias** (mismo motor, mismo estilo): circuito en serie, partes de una onda, átomo, molécula de agua, suma de vectores, Pitágoras, línea de tiempo y mapa de argumento (estas dos con frases del tutor en `items`). El selector (`scienceKindFor`) y el protocolo las conocen.
+- **Pantalla.** Un dibujo científico ocupa dos zonas en toda pantalla de dos o más zonas, y en móvil va al inicio de la página siguiente en vez de quedar en una tira sobrante. La regla del presupuesto se aplica al dimensionar: si los dibujos de la página son menos del 40 %, el siguiente recibe un hueco más alto (hasta 90 % de la página).
+- **Historial y posición.** El navegador de páginas trae "Preguntas (n)" (todas las preguntas, con su página y estado, clic para ir) y "Volver a la página N" tras consultar una anterior.
+- **Pedagogía.** Cada bloque lleva la directiva de fase al tutor; en la ejecución con tutor guionado se observa `explicacion → ejemplo → guiada` en las peticiones reales. No se ha medido cómo responde el modelo real.

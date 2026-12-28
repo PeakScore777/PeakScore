@@ -86,8 +86,8 @@ test("board: a new subtopic opens the column to the right of the last one, at th
 
 test("wiring: the server forwards teaching and intent to the prompt", async () => {
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
-  assert.match(route, /teaching: clean\(body\?\.teaching/);
-  assert.match(route, /intent: clean\(body\?\.intent/);
+  assert.match(route, /teaching: cleanHead\(body\?\.teaching/);
+  assert.match(route, /intent: cleanHead\(body\?\.intent/);
 });
 
 test("the student's class commands become their own intents (zoom, example, compare, quiz, review)", async () => {

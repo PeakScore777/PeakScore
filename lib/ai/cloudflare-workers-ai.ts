@@ -1,3 +1,4 @@
+import { clampKleinSize, estimateImageNeurons } from "./omegax-art-direction";
 import "server-only";
 
 import { isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
@@ -224,7 +225,8 @@ export async function generateWithCloudflareImage(
   prompt: string,
   steps = 4,
   size: { width: number; height: number } = { width: 1024, height: 768 },
-): Promise<{ image: string; model: string }> {
+  options: { references?: Array<{ purpose: string; data: Uint8Array; mime: string }>; seed?: number } = {},
+): Promise<{ image: string; model: string; width: number; height: number; reservedNeurons: number }> {
   const normalized = prompt.trim().slice(0, 1800);
   if (!normalized) throw new CloudflareWorkersAIError("EMPTY_IMAGE_PROMPT");
 
@@ -237,17 +239,28 @@ export async function generateWithCloudflareImage(
   const { accountId, apiToken } = getConfig();
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
   let result: { image?: unknown };
+  let reserved = 0;
+  let outWidth = 1024;
+  let outHeight = 768;
   if (modelKey === "klein4b" || modelKey === "klein9b") {
     // Cloudflare requires multipart even for text-only Klein requests.
-    await reserveCloudflareNeurons(modelKey === "klein9b" ? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT);
-    const width = String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16)));
-    const height = String(Math.min(1024, Math.max(384, Math.round(size.height / 16) * 16)));
+    // Documented range 256–1920 px; the estimate rounds up and is checked against the daily cap before any request is sent.
+    const clamped = clampKleinSize(size.width, size.height);
+    const references = (options.references ?? []).slice(0, 4);
+    reserved = estimateImageNeurons(modelKey, clamped.width, clamped.height, references.length);
+    await reserveCloudflareNeurons(Math.max(reserved, modelKey === "klein9b" ? 1_400 : 180), PEAKSCORE_DAILY_NEURON_LIMIT);
+    const width = String(clamped.width);
+    const height = String(clamped.height);
+    outWidth = clamped.width;
+    outHeight = clamped.height;
     result = await requestCloudflare<{ image?: unknown }>("image", model, () => {
       // A FormData body is single-use: each attempt builds its own.
       const form = new FormData();
       form.set("prompt", normalized);
       form.set("width", width);
       form.set("height", height);
+      if (options.seed !== undefined) form.set("seed", String(options.seed));
+      references.forEach((reference, index) => form.set("input_image_" + index, new Blob([reference.data as BlobPart], { type: reference.mime }), "reference-" + index + "-" + reference.purpose));
       return fetch(url, { method: "POST", headers: { Authorization: `Bearer ${apiToken}` }, body: form, signal: AbortSignal.timeout(60_000), cache: "no-store" });
     });
   } else {
@@ -268,7 +281,7 @@ export async function generateWithCloudflareImage(
   if (!image || !/^[A-Za-z0-9+/]+={0,2}$/.test(image) || image.length > 12_000_000) {
     throw new CloudflareWorkersAIError("INVALID_IMAGE_RESPONSE", 200, undefined, { kind: "EMPTY_OUTPUT", stage: "image", model });
   }
-  return { image, model };
+  return { image, model, width: outWidth, height: outHeight, reservedNeurons: reserved };
 }
 
 /**

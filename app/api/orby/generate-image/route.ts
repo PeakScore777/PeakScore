@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import { ART_HERO_SIZE, detectArtTemplate, pngSize } from "@/lib/ai/omegax-art-direction";
+import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { CloudflareWorkersAIError, generateCloudflareIllustrationBrief, generateWithCloudflareImage, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import {
   ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT,
@@ -47,6 +51,17 @@ function jsonError(message: string, status: number, category: ImageFailureCatego
 
 function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.normalize("NFC").trim().slice(0, max) : "";
+}
+
+async function loadReferenceBytes(refs: ArtReference[]) {
+  const out: Array<{ purpose: string; data: Uint8Array; mime: string }> = [];
+  for (const ref of refs) {
+    try {
+      const data = new Uint8Array(await readFile(path.join(process.cwd(), "public", "omegax-art", "refs", ref.file)));
+      if (referenceBytesOk(ref, data)) out.push({ purpose: ref.purpose, data, mime: ref.file.endsWith(".png") ? "image/png" : "image/jpeg" });
+    } catch { /* a missing reference is skipped, never invented */ }
+  }
+  return out;
 }
 
 type GeneratedIllustration = Awaited<ReturnType<typeof generateWithCloudflareImage>>;
@@ -196,15 +211,28 @@ export async function POST(request: Request) {
     // by 512² output tiles (4 tiles here, about 105 neurons); the internal
     // budget already reserves 180 neurons per image at any size, so the
     // daily image count under the free cap does not change.
-    const cacheKey = (fast ? "class-1024x768|" : "default|") + prompt;
+    // Main PC scenes (history, ecosystems: 16:9 art templates) ask for the documented 1920×1440 (4:3) on Klein; everything else stays 1024×768.
+    // OMEGAX_HERO_IMAGES=0 turns it off. Never above what the API documents, never stretched.
+    const heroTemplate = fast && assistantName === "OmegaX" && process.env.OMEGAX_HERO_IMAGES !== "0"
+      && ["historical-scene", "ecosystem"].includes(detectArtTemplate(brief.scene));
+    const size = heroTemplate ? { width: ART_HERO_SIZE.width, height: ART_HERO_SIZE.height } : { width: 1024, height: 768 };
+    const cacheKey = (fast ? `class-${size.width}x${size.height}|` : "default|") + prompt;
     const briefMs = usedBrief ? Date.now() - briefStarted : 0;
     let cacheUse: "hit" | "shared" | "miss" = "miss";
+    // References: only the registry's reviewed, licensed files, each with a purpose (none are registered yet).
+    const loadedReferences = await loadReferenceBytes(referencesFor(brief.scene));
     const generateStarted = Date.now();
-    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, { width: 1024, height: 768 }), (use) => { cacheUse = use; });
+    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences }), (use) => { cacheUse = use; });
     const generateMs = Date.now() - generateStarted;
     // Stage timings (no prompt, no student data): brief, generation, cache.
     console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse });
     const imageData = generated.image;
+    // Technical gate: a PNG smaller than what was asked for (or not a PNG) is rejected, not shown.
+    const header = pngSize(Buffer.from(imageData.slice(0, 64), "base64"));
+    if (!header || header.width < generated.width * 0.9 || header.height < generated.height * 0.9) {
+      console.error("[Orby Image Generation] Rejected by the technical gate.", { model: generated.model, asked: [generated.width, generated.height], got: header });
+      return NextResponse.json({ error: `${assistantName} descartó la imagen porque no tenía la resolución pedida.`, code: "IMAGE_REJECTED_RESOLUTION", category: "decode", stage: "generate", transient: true }, { status: 502 });
+    }
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";
     if (!imageData || imageData.length > 12_000_000) {
@@ -218,6 +246,7 @@ export async function POST(request: Request) {
       caption: "Apoyo visual generado para " + subject + ": " + topic + ". Úsalo junto con la explicación escrita y verifica las etiquetas o datos importantes.",
       labels,
       model: generated.model,
+      dimensions: { width: header.width, height: header.height },
       timings: { briefMs, generateMs, cache: cacheUse },
     }, { headers: { "Cache-Control": "private, no-store", "Server-Timing": `brief;dur=${briefMs}, generate;dur=${generateMs}` } });
   } catch (error) {

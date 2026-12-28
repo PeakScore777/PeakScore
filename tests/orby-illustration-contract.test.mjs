@@ -212,7 +212,7 @@ test("the streamed class renders before the study-home early return", async () =
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /classModels\(\)\.flatMap/);
   assert.match(route, /streamCloudflareText\(systemPrompt/);
-  assert.match(route, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;/);
+  assert.match(route, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
 });
 
 test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
@@ -250,7 +250,7 @@ test("faster class: no thinking delay, one-step images in memory on the board co
   assert.match(title, /maxOutputTokens: 300/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
-  assert.match(image, /class-1024x768\|/);
+  assert.match(image, /`class-\$\{size\.width\}x\$\{size\.height\}\|`/);
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
@@ -466,7 +466,7 @@ test("class chrome: exit with confirmation top-right, options menu, chat panel, 
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const css = (await readFile(new URL("../app/globals.css", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /¿De verdad quieres terminar la lección\?/);
-  assert.match(engine, /Esto finalizará la lección\. No podrás continuarla después de esto\./);
+  assert.match(engine, /keepsClass \? "Tu clase queda guardada[\s\S]{0,140}No podrás continuarla después de esto\./);
   assert.match(engine, /className="omx-modal-end" onClick=\{exitClass\}>Fin de la lección</);
   // The clock lives in the top bar, not among the subtitles.
   const topbar = engine.slice(engine.indexOf('<div className="omx-topbar">'));

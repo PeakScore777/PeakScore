@@ -126,7 +126,7 @@ test("the teacher: genius-level clarity, Colombian humor that teaches, participa
 test("the camera follows every note and the board uses its width: no button, no lock, single-column drawings", () => {
   assert.doesNotMatch(engine, /Nuevo contenido|setNewContentBelow|12_000\) \{/);
   assert.doesNotMatch(css, /\.omx-new-content \{/);
-  // Drawings stay in one column; only a single mitosis stage on a 3+ zone screen takes two.
+  // A science drawing takes two zones on any screen with two or more (a 360 px cell is not a teaching drawing).
   assert.match(engine, /preferWide: scienceWide, closed: true/);
-  assert.ok(engine.includes('const scienceWide = element.kind === "science" && (element.science?.request.kind === "mitosis" || element.science?.request.kind === "cell") && geometry.zones >= 3;'));
+  assert.ok(engine.includes('const scienceWide = element.kind === "science";'));
 });

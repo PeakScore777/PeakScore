@@ -27,8 +27,11 @@ export const OMEGAX_EMPHASIS: readonly OmegaXEmphasis[] = ["concept", "explain",
  * from the typographic palette above: writing stays dark ink.
  */
 export const OMEGAX_ILLUSTRATION = {
-  cytoplasm: { stroke: "#7d786c", fill: "#fbf6ea" },
+  cytoplasm: { stroke: "#b08a6a", fill: "#fdf1e4" },
   nucleus: { stroke: "#6b8499", fill: "#dfe8f1" },
+  nucleolus: { stroke: "#6b8499", fill: "#b9cde0" },
+  neuron: { stroke: "#8f6aa8", fill: "#e9d9f3" },
+  myelin: { stroke: "#b08d2c", fill: "#f7ecc4" },
   mitochondria: { stroke: "#c0674b", fill: "#f6c9b8" },
   er: { stroke: "#5f9a7e", fill: "#cfe3d8" },
   golgi: { stroke: "#b08d2c", fill: "#f3e2a9" },

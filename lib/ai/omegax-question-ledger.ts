@@ -61,6 +61,14 @@ export function createOmegaXQuestionLedger(now: () => number = () => Date.now())
   };
 
   return {
+    /** The questions of a class that is picked up again. A question that was waiting retires: the tutor asks it again. */
+    restore(saved: readonly OmegaXQuestionRecord[], keepAlive = false): void {
+      records.length = 0;
+      advances.clear();
+      for (const record of saved) records.push({ ...record, elementIds: [...record.elementIds] });
+      if (!keepAlive) for (const record of records) if (record.status !== "archived") archiveRecord(record, "moved-on");
+      counter = records.reduce((max, record) => Math.max(max, record.seq), 0);
+    },
     /**
      * A new question of the tutor. Returns it and the records it retired, so
      * the caller can take their elements off the board and stop their clocks.

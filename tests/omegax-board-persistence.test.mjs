@@ -129,3 +129,40 @@ test("the camera moves by page, and only when the stack is not already visible",
   assert.match(engine, /already on screen: the camera does NOT move/);
   assert.match(engine, /pageStart = stack\.page \* camera\.zones \* pitch/);
 });
+
+test("STRESS: 3,000 consecutive operations (repeated, out of order, hostile) keep every drawing, title and question, and stay fast", () => {
+  let board = createBoard("class-stress");
+  const protectedIds = [];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const started = performance.now();
+  const types = ["title", "write", "science", "sketch", "image", "table", "question", "write", "write"];
+  for (let k = 0; k < 3000; k += 1) {
+    const id = "e" + Math.floor(rnd() * 400);
+    const type = types[Math.floor(rnd() * types.length)];
+    const choice = rnd();
+    const page = Math.floor(k / 600);
+    if (choice < 0.35) {
+      board = applyBoardOp(board, { opId: "s" + k, op: "ADD", element: doc(id, type, { page, zone: Math.floor(rnd() * 3), y: Math.floor(rnd() * 600) }) });
+      if (board.elements.get(id) && ["title", "science", "sketch", "image", "table", "question"].includes(board.elements.get(id).type)) protectedIds.push(id);
+    } else if (choice < 0.5) board = applyBoardOp(board, { opId: "s" + k, op: "REMOVE", id });            // hostile: erase anything
+    else if (choice < 0.62) board = applyBoardOp(board, { opId: "s" + k, op: "UPDATE", id, patch: { content: "v" + k } });
+    else if (choice < 0.72) board = applyBoardOp(board, { opId: "s" + k, op: "ANNOTATE", id, annotation: { id: "a" + k, text: "nota" } });
+    else if (choice < 0.8) board = applyBoardOp(board, { opId: "s" + k, op: "MOVE", id, page, zone: 1, y: 40 });
+    else if (choice < 0.86) board = applyBoardOp(board, { opId: "s" + k, op: "ARCHIVE", id });
+    else if (choice < 0.9) board = applyBoardOp(board, { opId: "s" + k, op: "NEW_PAGE" });
+    else board = applyBoardOp(board, { opId: "s" + Math.floor(rnd() * (k + 1)), op: "ADD", element: doc(id, type) });   // a replayed event
+  }
+  const elapsed = performance.now() - started;
+  // Replaying the whole history changes nothing.
+  const before = board.elements.size;
+  const pagesBefore = board.pages;
+  board = applyBoardOp(board, { opId: "s5", op: "NEW_PAGE" });
+  assert.equal(board.pages, pagesBefore);
+  assert.equal(board.elements.size, before);
+  // Nothing that teaches was ever deleted; only archived (archived is kept in the history).
+  for (const id of new Set(protectedIds)) assert.notEqual(board.elements.get(id).state, "removed", id);
+  assert.ok(board.elements.size > 100);
+  assert.ok(elapsed < 4000, "3,000 ops took " + Math.round(elapsed) + " ms");
+  console.log("# stress: 3000 ops in " + Math.round(elapsed) + " ms, " + board.elements.size + " elements, " + board.pages + " pages");
+});

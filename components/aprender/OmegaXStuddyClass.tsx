@@ -13,6 +13,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { OmegaXArchivePhoto } from "@/components/aprender/OmegaXArchivePhoto";
+import { isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
@@ -22,8 +24,20 @@ import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote, isTeacherEchoHeard } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXScienceDiagram } from "@/components/aprender/OmegaXScienceDiagram";
 import { buildScienceScene, scienceReservedHeight, validateScene } from "@/lib/ai/omegax-science-diagrams";
+import { ART_META, artKeyFor } from "@/lib/ai/omegax-art";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
-import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
+import { OmegaXIncline, OmegaXPlot, OmegaXPlotPanel } from "@/components/aprender/OmegaXPrecise";
+import { OmegaXChart, OmegaXMap, OmegaXTimeline } from "@/components/aprender/OmegaXDataVisuals";
+import { OmegaXSimulation, simulationHeight } from "@/components/aprender/OmegaXSimulation";
+import { cleanValues, describeSim, SIMULATIONS, type SimAction, type SimValues } from "@/lib/ai/omegax-simulations";
+import { assembleDirectives, createDirector, direct, directorDirective, latest, type DirectorMemory } from "@/lib/ai/omegax-director";
+import { resolveVisualCommand, visualCommandLine, type BoardVisual, type VisualCommand } from "@/lib/ai/omegax-visual-command";
+import { nameLine, resolveVoiceCommand, saysOldName } from "@/lib/ai/omegax-voice-command";
+import { checkClaims } from "@/lib/ai/omegax-verify";
+import { CHECKPOINT_VERSION, dropLocal, fitCheckpoint, lessonBase, loadLocal, MAX_BYTES, mergeMastery, newest, readCheckpoint, resumeCard, resumeMessage, sameGeometry, saveLocal, storableElement, worthResuming, type Checkpoint, type LastHeard } from "@/lib/ai/omegax-checkpoint";
+import { supabase } from "@/lib/supabase/client";
+import { classDirective, questionDefects } from "@/lib/ai/omegax-class-director";
+import { conceptKey, loadMastery, recordEvidence, saveMastery, seedPedagogy, type MasteryBook } from "@/lib/ai/omegax-mastery";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
@@ -35,13 +49,17 @@ import { createOmegaXQuestionLedger, type OmegaXQuestionRecord } from "@/lib/ai/
 import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
 import { checkOmegaXLabels, classVocabulary } from "@/lib/ai/omegax-label-check";
 import { answerOmegaXTeaching, compactOmegaXTeaching, createOmegaXTeachingMemory, isRedundantExplanation, isRepeatedQuestion, nextOmegaXStage, reduceOmegaXTeaching } from "@/lib/ai/omegax-teaching-memory";
+import { lessonIdFor } from "@/lib/ai/omegax-lesson";
+import { planResource, resourceDirective } from "@/lib/ai/omegax-resource-plan";
+import { actionsForStudentIntent, createPlanEnforcementState, enforceVisualPlan, scienceKindFor, interpretStudentVisualRequest, planVisualStrategy, visualCueForNarration, visualPlanDirective, type StrategyPlan } from "@/lib/ai/omegax-modality";
 import { progressSubtitle, pushSubtitle, visibleSubtitle, type SubtitleLine } from "@/lib/ai/omegax-subtitles";
 import { omegaXScienceError } from "@/lib/ai/omegax-science-check";
 import { classifyOmegaXStudentIntent, omegaXIntentLine } from "@/lib/ai/omegax-student-intent";
+import { classifyInterruption, pickAlternative, summarizeAlternatives, type AlternativesRegistry } from "@/lib/ai/omegax-class-session";
 import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQuestion, resolveFormalQuestionId, type AnswerKey, type FormalRoute } from "@/lib/ai/omegax-formal-question";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
-import { pageAtScroll, regionOf, regionBudget, placeInFreshColumn, boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { pageAtScroll, regionOf, regionBudget, drawingCapFraction, mainShareOfPage, placeInFreshColumn, boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 import { advance, compactPedagogy, createPedagogy, explanationQuality, startConcept, type Evidence } from "@/lib/ai/omegax-pedagogy";
 import { applyBoardOp, createBoard, type BoardOp, type BoardState } from "@/lib/ai/omegax-board-ops";
 
@@ -63,11 +81,11 @@ const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
   return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
 });
 
-const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table", "science"]);
+const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "map", "chart", "table", "science", "sim"]);
 type ImageRequest = Extract<OmegaXAction, { a: "image" }>;
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table" | "science";
+  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "map" | "chart" | "table" | "science" | "sim";
   /** The stack (positioned block of the board) this element lives in. */
   stack: string;
   style?: OmegaXWriteStyle;
@@ -91,16 +109,20 @@ type BoardElement = {
   group?: string;
   /** The question it belonged to was retired: kept in the data, never painted. */
   archived?: boolean;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; error?: string; retryable?: boolean };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
+  map?: Extract<OmegaXAction, { a: "map" }>;
+  chart?: Extract<OmegaXAction, { a: "chart" }>;
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   /** Exact-text engines: the browser writes them, no image model involved. */
   table?: Extract<OmegaXAction, { a: "table" }>;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   /** Scientific diagram built by code: the request is the state, the scene is derived from it. */
-  science?: { request: Omit<Extract<OmegaXAction, { a: "science" }>, "a" | "id">; pointed?: string; zoom?: string };
+  science?: { request: Omit<Extract<OmegaXAction, { a: "science" }>, "a" | "id"> & { art?: boolean }; pointed?: string; zoom?: string };
+  /** A simulation: what the tutor asked for, where it started, and whether the student moved it. */
+  sim?: { action: SimAction; from: SimValues; touched?: boolean };
   /** Short honest note under an element (e.g. why the painted version is missing). */
   notice?: string;
   bornAt: number;
@@ -202,13 +224,17 @@ export default function OmegaXStuddyClass({
   topic,
   title,
   subject,
+  lessonId: lessonIdProp,
   onExit,
 }: {
   topic: string;
   title: string;
   subject: string;
+  /** Stable identity of this class (see lib/ai/omegax-lesson). Defaults to one derived from subject/topic/title. */
+  lessonId?: string;
   onExit: () => void;
 }) {
+  const lessonId = lessonIdProp ?? lessonIdFor({ subject, topic, title });
   const [elements, setElements] = useState<BoardElement[]>(() => [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }]);
   const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
   /** The last line had no audio from any Gemini voice (shown, never hidden). */
@@ -263,6 +289,9 @@ export default function OmegaXStuddyClass({
   const lineIdRef = useRef(0);
   /** The concept on the board now (latest heading) and the ones already taught. */
   const conceptRef = useRef("");
+  const graphWideRef = useRef(false);
+  /** Approaches already used to re-explain each concept: a repeated "no entiendo" gets a different way in, not a paraphrase. */
+  const alternativesRef = useRef<AlternativesRegistry>({});
   /** What the class has learnt so far (compact; see omegax-session-state). */
   const sessionRef = useRef<OmegaXSessionState>(createOmegaXSessionState());
   /** Notes of each Saber 11 question, by its "q", in the order they arrived. */
@@ -316,17 +345,58 @@ export default function OmegaXStuddyClass({
   const sketchIdsRef = useRef(new Set<string>());
   // The board document: EVERY change to the board goes through dispatchBoard → applyBoardOp
   // (ids, idempotence, no implicit clear). React state only paints what the document says.
-  const boardOwnerRef = useRef("class-" + Math.random().toString(36).slice(2));
+  const boardOwnerRef = useRef("class-" + lessonId + "-" + Math.random().toString(36).slice(2));
   const boardDocRef = useRef<BoardState>(applyBoardOp(createBoard(boardOwnerRef.current), { op: "ADD", opId: "add:title", element: { id: "title", type: "title", content: title, page: 0, zone: 0, y: 0, width: 1, height: 0, region: "header", concept: "clase" } }));
   const opSeqRef = useRef(0);
+  /** The visual strategy is decided by the planner (lib/ai/omegax-modality) before each block; the student's own words feed it. */
+  const studentVisualAskRef = useRef("");
+  const planStateRef = useRef(createPlanEnforcementState());
+  const currentPlanRef = useRef<StrategyPlan | null>(null);
+  /** The painted drawing the class is working on (for narration cues and the student's board requests) and the freehand ids the planner replaced. */
+  const lastArtRef = useRef<{ id: string; kind: "cell" | "neuron" | "mitochondria" | "mitosis"; reveal?: "build" | "layers"; parts: string[] } | null>(null);
+  const planReplacedRef = useRef(new Set<string>());
   const dispatchBoard = useCallback((op: BoardOp extends infer T ? T extends { opId: string } ? Omit<T, "opId"> & { opId?: string } : never : never): BoardState => {
     const next = applyBoardOp(boardDocRef.current, { ...op, opId: op.opId ?? "op" + ++opSeqRef.current } as BoardOp);
     boardDocRef.current = next;
     return next;
   }, []);
   const [viewPage, setViewPage] = useState(0);
+  const viewPageRef = useRef(0);
+  useEffect(() => { viewPageRef.current = viewPage; }, [viewPage]);
   // The pedagogical state machine: phase, support level and mastery per concept (lib/ai/omegax-pedagogy).
+  const [returnPage, setReturnPage] = useState<number | null>(null);
   const pedagogyRef = useRef(createPedagogy());
+  /** The central director: depth, technique, tone and when to ask (lib/ai/omegax-director). */
+  const directorRef = useRef<DirectorMemory>(createDirector());
+  const techniqueRef = useRef("");
+  /** What really sounded last, from the player: the class is resumed from here. */
+  const heardRef = useRef<LastHeard>({ text: "", full: "", complete: true });
+  /** The class is waiting: for the answer to "¿continuamos?" or because the student said "espera". */
+  const holdRef = useRef<"" | "resume" | "wait">("");
+  /** What was ready when the student interrupted, kept so "continúa" goes on from the exact point. */
+  const parkedRef = useRef<OmegaXAction[] | null>(null);
+  /** Whole sentences that really sounded, per concept: only this lets the tutor say "ya vimos". */
+  const heardOfRef = useRef<Record<string, number>>({});
+  /** The subtopic each sentence was written for: the next heading is often on the board before the sentence ends. */
+  const lineTopicRef = useRef(new Map<string, string>());
+  const plannedTopicRef = useRef("");
+  const nameSlipsRef = useRef(0);
+  const changeRateRef = useRef<(value: number) => void>(() => undefined);
+  const returnToRef = useRef<string[]>([]);
+  /** Statements the class refused because the arithmetic was false: the tutor hears about them once. */
+  const refutedRef = useRef<string[]>([]);
+  const visualDoneRef = useRef<VisualCommand | null>(null);
+  const simReportRef = useRef("");
+  const ownerRef = useRef("");
+  /** Stacks that were taken out of the page for being far: when they return they are simply there, not drawn again. */
+  const leftViewRef = useRef(new Set<string>());
+  /** The screen the stacks were placed for (not the one of this instant: a window can be resized after). */
+  const placedForRef = useRef<{ zones: number; columnWidth: number; pageHeight: number } | null>(null);
+  const [saved, setSaved] = useState<Checkpoint<BoardElement, BoardStack> | null>(null);
+  const [keepsClass, setKeepsClass] = useState(false);
+  const saveSoonRef = useRef<() => void>(() => undefined);
+  // Mastery per concept, kept in this browser between classes (lib/ai/omegax-mastery.ts).
+  const masteryRef = useRef<MasteryBook | null>(null);
   const geometryRef = useRef({ zones: 1, pageHeight: 500, gap: 16, columnWidth: 360, columnGap: 52 });
   const imagesExhaustedRef = useRef(false);
   /** In-flight image generations; aborted when the class ends or restarts. */
@@ -348,6 +418,8 @@ export default function OmegaXStuddyClass({
   const boardNotesRef = useRef<Array<{ text: string; style: string }>>([]);
   /** Original SVG sketch behind each sketch that is being painted instead (its fallback). */
   const fallbackSketchesRef = useRef(new Map<string, Extract<OmegaXAction, { a: "sketch" }>>());
+  /** A requested picture that fails keeps its validated reconstruction (history scenes) instead of an empty slot. */
+  const fallbackScienceRef = useRef(new Map<string, Extract<OmegaXAction, { a: "science" }>>());
   /** Blocks taught since the last illustration (drives the visual guarantee). */
   const blocksWithoutImageRef = useRef(0);
   /** Illustrations the class added by itself (visual guarantee), capped per class. */
@@ -390,7 +462,7 @@ export default function OmegaXStuddyClass({
   const topPadding = viewport.width < 768 ? 64 : 72;
   const [pageHeight, setPageHeight] = useState(600);
   /** Usable height of a page: below the top bar, above the subtitles. */
-  const usableHeight = Math.max(240, pageHeight - topPadding - 96);
+  const usableHeight = Math.max(240, pageHeight - topPadding - (viewport.width < 768 ? 142 : 96));
   geometryRef.current = { zones: zoneCount, pageHeight: usableHeight, gap: 16, columnWidth, columnGap };
   const pageCount = lastBoardPage(stacks) + 1;
   // STUDDY'S INFINITE CANVAS: the "pages" of the organizer sit side by side,
@@ -443,7 +515,7 @@ export default function OmegaXStuddyClass({
     const camera = cameraRef.current;
     const pitch = camera.columnWidth + camera.columnGap;
     const left = camera.sidePadding + (stack.page * camera.zones + stack.zone) * pitch;
-    const right = left + (stack.span === 2 ? camera.columnWidth * 2 + camera.columnGap : camera.columnWidth);
+    const right = left + camera.columnWidth * stack.span + camera.columnGap * (stack.span - 1);
     // What the student sees, in board units.
     const viewWidth = (board.clientWidth - camera.chatInset) / camera.boardScale;
     const viewLeft = board.scrollLeft / camera.boardScale;
@@ -458,9 +530,11 @@ export default function OmegaXStuddyClass({
     while (edge > 0 && edge * pitch > left - camera.sidePadding + 1) edge -= 1;
     return Math.round(edge * pitch * camera.boardScale);
   };
+  /** The drawing the student asked to look at: notes written elsewhere do not take the camera away while it is explained. */
+  const lookingAtRef = useRef("");
   const followStack = useCallback((stack: BoardStack) => {
     const board = boardRef.current;
-    if (!board) return;
+    if (!board || (lookingAtRef.current && stack.id !== lookingAtRef.current)) return;
     const target = cameraTargetFor(board, stack);
     if (target === null || Math.abs(target - board.scrollLeft) < 2) return;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -495,8 +569,15 @@ export default function OmegaXStuddyClass({
   const teachingRef = useRef(createOmegaXTeachingMemory());
   const plannedTeachingRef = useRef(createOmegaXTeachingMemory());
   /** Places a new stack with the organizer and returns its id. */
-  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean; freshColumn?: boolean }) => {
+  const wideOnlyRef = useRef(false);
+  /** Zones the next wide piece takes (three for a historical map or a long timeline when the screen has them). */
+  const wideSpanRef = useRef<2 | 3>(2);
+  /** The next piece carries its own explanation and may use its slot to the last pixel. */
+  const wholeSlotRef = useRef(false);
+  const openStack = useCallback((asked: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean; freshColumn?: boolean }) => {
     const geometry = geometryRef.current;
+    // A computed graph asks for two zones like a science drawing does (set where the element is placed).
+    const request = { ...asked, preferWide: Boolean(asked.preferWide || graphWideRef.current), wideSpan: wideSpanRef.current };
     const currentPage = lastBoardPage(stacksRef.current);
     // Reading order first. The opening drawing never leaves its column
     // (smaller slot under the theory, or the next page); notes under a
@@ -504,10 +585,10 @@ export default function OmegaXStuddyClass({
     const place = (request.freshColumn ? placeInFreshColumn(stacksRef.current, request.height, geometry) : null)
       ?? (request.below && request.readingOrder
       ? placeInReadingOrder(stacksRef.current, request.below, request.height, geometry, undefined,
-        request.wideHeight ? { height: request.wideHeight, preferred: Boolean(request.preferWide) } : undefined)
+        request.wideHeight ? { height: request.wideHeight, preferred: Boolean(request.preferWide), span: request.wideSpan } : undefined)
       : null)
       ?? (request.below ? placeBelow(stacksRef.current, request.below, request.height, geometry) : null)
-      ?? placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
+      ?? placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, wideOnly: request.preferWide && wideOnlyRef.current, wideSpan: request.wideSpan, currentPage }, geometry);
     const stack: BoardStack = {
       id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
       page: place.page,
@@ -518,14 +599,19 @@ export default function OmegaXStuddyClass({
       reserved: place.height,
       ...(request.closed ? { closed: true } : {}),
       ...(request.question ? { question: request.question } : {}),
+      ...(wholeSlotRef.current ? { whole: true } : {}),
     };
     if (stack.page > currentPage) dispatchBoard({ op: "NEW_PAGE", opId: "page:" + stack.page });
     stacksRef.current = [...stacksRef.current, stack];
+    placedForRef.current ??= { zones: geometry.zones, columnWidth: geometry.columnWidth, pageHeight: geometry.pageHeight };
     setStacks(stacksRef.current);
     // The camera follows after React rendered the new page (the board is
     // tall enough to scroll there), see the effect below.
     // Every new stack is followed (a new column on the same screen too).
     pendingFollowRef.current = stack;
+    wideOnlyRef.current = false;
+    wideSpanRef.current = 2;
+    wholeSlotRef.current = false;
     return stack;
   }, [dispatchBoard]);
   useEffect(() => {
@@ -677,6 +763,8 @@ export default function OmegaXStuddyClass({
 
   // ── Conversation log for the chat panel: consecutive tutor lines join one bubble. ──
   const chatIdRef = useRef(0);
+  const chatLogRef = useRef<ChatEntry[]>([]);
+  useEffect(() => { chatLogRef.current = chatLog; }, [chatLog]);
   const appendChat = useCallback((who: ChatEntry["who"], text: string) => {
     setChatLog((current) => {
       const last = current[current.length - 1];
@@ -736,6 +824,20 @@ export default function OmegaXStuddyClass({
       if (settled) return;
       settled = true;
       lastSpeechEndedAtRef.current = Date.now();
+      if (reason === "interrupted") {
+        // The tutor must know what was HEARD, not what was written for the voice.
+        const spoken = subtitleId ? subtitlesRef.current.find((line) => line.id === subtitleId)?.spoken ?? 0 : 0;
+        const heard = spoken >= text.length ? text : text.slice(0, spoken).replace(/\S*$/, "").trim();
+        if (heard) heardRef.current = { text: heard, full: text, complete: heard === text };
+        const at = record ? transcriptRef.current.lastIndexOf("\nProfe: " + text) : -1;
+        if (at >= 0 && heard !== text) transcriptRef.current = transcriptRef.current.slice(0, at) + (heard ? "\nProfe: " + heard + "… [interrumpida aquí]" : "") + transcriptRef.current.slice(at + 8 + text.length);
+      } else {
+        heardRef.current = { text, full: text, complete: true };
+        const about = lineTopicRef.current.get(text) ?? conceptRef.current;
+        lineTopicRef.current.delete(text);
+        if (record && about) heardOfRef.current = latest(heardOfRef.current, about, (heardOfRef.current[about] ?? 0) + 1, 60);
+      }
+      saveSoonRef.current();
       // Released here too so an interrupted line never blocks the board's queue.
       markStarted();
       speechEndRef.current = null;
@@ -914,14 +1016,14 @@ export default function OmegaXStuddyClass({
    *   of zones really has room.
    * - `stack` forces a stack (the parts of one Saber 11 question).
    */
-  const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string }) => {
+  const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string; bornAt?: number }) => {
     // An event repeated with the same id AND content (a duplicate in the stream) changes nothing.
-    const contentKey = [element.kind, element.text ?? "", element.science ? JSON.stringify(element.science.request) : "", element.sketch ? element.sketch.parts.length : "", element.image?.caption ?? "", element.plot ? JSON.stringify(element.plot.functions ?? "") : "", element.table ? JSON.stringify(element.table.rows ?? "") : ""].join("|");
+    const contentKey = [element.kind, element.text ?? "", element.science ? JSON.stringify(element.science.request) : "", element.sketch ? element.sketch.parts.length : "", element.image?.caption ?? "", element.plot ? JSON.stringify(element.plot.functions ?? "") : "", element.table ? JSON.stringify(element.table.rows ?? "") : "", element.sim?.action.kind ?? ""].join("|");
     const addOpId = "add:" + element.id + ":" + contentKey.length + ":" + contentKey.slice(0, 160);
     if (boardDocRef.current.applied.has(addOpId)) return;
     const existing = elementsRef.current.find((item) => item.id === element.id);
     // A question of the tutor written on the board replaces the one that was alive.
-    if (element.kind === "write" && element.style === "question" && !element.group && !existing) {
+    if (element.kind === "write" && element.style === "question" && !element.group && !existing && !element.bornAt) {
       const questionText = element.text ?? "";
       const opened = questionLedgerRef.current.open({ kind: classifyOmegaXQuestion(questionText), text: questionText, elementIds: [element.id] });
       syncQuestionBoard(opened.archived);
@@ -957,29 +1059,65 @@ export default function OmegaXStuddyClass({
         currentStackRef.current = stackId;
       } else {
         // Drawings: a 4:3 picture (taller for a labelled painting), capped.
-        const cap = Math.round(geometry.pageHeight * 0.72);
+        // The visual budget is enforced here: a page whose drawings take less than
+        // 40 % of it gives the next drawing a taller slot (never a smaller one).
+        const drawingStacks = new Set(elementsRef.current.filter((item) => DRAWING_KINDS.has(item.kind)).map((item) => item.stack));
+        const cap = Math.round(geometry.pageHeight * drawingCapFraction(mainShareOfPage(stacksRef.current, drawingStacks, geometry, lastBoardPage(stacksRef.current))));
         const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : element.kind === "science" ? 0.52 : 0.72;
         // A table is sized by its rows, not by a picture aspect.
-        const fixedHeight = element.table ? 56 + (element.table.rows.length + 1) * 42 + (element.table.title ? 34 : 0) : 0;
+        const timelineHeight = element.science?.request.kind === "timeline" ? ((element.science.request.items?.length ?? 0) > 5 ? Math.min(760, Math.round(geometry.pageHeight * 0.97)) : 300) : 0;
+        const fixedHeight = timelineHeight || element.table ? timelineHeight || 56 + ((element.table?.rows.length ?? 0) + 1) * 42 + (element.table?.title ? 34 : 0) : 0;
         // A code-built science diagram reserves exactly the height its own
         // composition needs at this column width (never a guessed aspect).
-        const scienceHeight = (width: number) => element.kind === "science" && element.science ? Math.min(cap, scienceReservedHeight(element.science.request.kind, { width: width - 8, maxHeight: cap }) + 8) : 0;
-        const height = fixedHeight || scienceHeight(single) || Math.min(cap, Math.round(single * aspect) + 36);
-        const wideHeight = fixedHeight || scienceHeight(wide) || Math.min(cap, Math.round(wide * aspect) + 36);
+        const scienceHeight = (width: number) => element.kind === "science" && element.science ? Math.min(cap, scienceReservedHeight(element.science.request.kind, { width: width - 8, maxHeight: cap }, element.science.request.items, element.science.request.art, element.science.request) + 8) : 0;
+        let height = fixedHeight || scienceHeight(single) || Math.min(cap, Math.round(single * aspect) + 36);
+        // A painted science piece that opens under the title and the first note takes the room that is left on that page (never
+        // less than 40 % of it), so it sits full width right there instead of dropping to a half-width cell.
+        const openingAnchor = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind)) ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
+        const freeUnder = openingAnchor ? Math.floor(geometry.pageHeight - openingAnchor.y - Math.max(openingAnchor.height, openingAnchor.reserved) - geometry.gap - 2) : cap;
+        // The REAL room: promising more than there is made the wide slot fail and the opening drawing fell to half a column.
+        const wideVisual = geometry.zones >= 2 && (element.kind === "science" || element.kind === "map" || element.kind === "plot" || element.kind === "incline");
+        const opensNewPage = Boolean(openingAnchor) && wideVisual && freeUnder < (element.kind === "map" ? Math.min(620, geometry.pageHeight * 0.85) : Math.min(400, geometry.pageHeight * 0.65));
+        const roomUnder = opensNewPage ? Math.round(geometry.pageHeight * 0.99) : freeUnder;
+        const wideCap = element.kind === "science" ? Math.min(Math.round(geometry.pageHeight * 0.94), openingAnchor ? roomUnder : cap) : cap;
+        // A graph is as tall as it is wide (4:3): a wide slot of about half the page gives a 700 px graph with room for its formula beside it.
+        const graphHeight = element.kind === "map" ? Math.min(Math.round(geometry.pageHeight * 0.99), openingAnchor ? roomUnder : geometry.pageHeight) : element.kind === "chart" ? Math.min(480, Math.round(geometry.pageHeight * 0.7)) : (element.kind === "plot" || element.kind === "incline") && geometry.pageHeight * 0.7 >= 460 ? Math.min(Math.round(geometry.pageHeight * 0.7), openingAnchor ? roomUnder : geometry.pageHeight) : 0;
+        let wideHeight = graphHeight || fixedHeight || (element.kind === "science" && element.science ? Math.min(wideCap, scienceReservedHeight(element.science.request.kind, { width: wide - 8, maxHeight: wideCap }, element.science.request.items, element.science.request.art, element.science.request) + 8) : 0) || Math.min(cap, Math.round(wide * aspect) + 36);
+        // A long timeline or an archive photograph goes right under the heading that announces it (the heading never stays alone on a page).
+        const isLongTimeline = timelineHeight > 300, isPhoto = element.kind === "image" && Boolean(element.image?.credit);
+        const announced = isLongTimeline || isPhoto ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed && elementsRef.current.filter((item) => item.stack === stack.id).every((item) => item.style === "heading" || item.kind === "title")) : undefined;
+        const underHeading = announced ? Math.floor(geometry.pageHeight - announced.y - Math.max(announced.height, announced.reserved) - geometry.gap - 2) : 0;
+        const headed = announced && underHeading >= geometry.pageHeight * 0.75 ? announced : undefined;
+        const fullHeight = isLongTimeline || isPhoto ? (headed ? underHeading : Math.round(geometry.pageHeight * 0.99)) : 0;
         // The opening drawing follows the reading order of the chosen
         // sequence: under the title (title → drawing → theory) or under the
         // first explanation (title → theory → drawing) — never in whichever
         // zone is emptiest. The slot (and its loading state) is reserved here,
         // before the picture is generated, and never moves afterwards.
         const opening = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind));
-        const anchor = opening ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
+        let anchor = opening && !opensNewPage ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
         // One column, like Studdy: a two-column slot left half-empty columns
         // and pushed the next drawing to a new screen.
-        // A single stage of a science diagram on a screen with three or more
-        // zones takes two of them: its detail (kinetochores, microtubules,
+        // A science diagram on any screen with two or more zones takes two of
+        // them (laptops included: a 360 px cell is not a teaching drawing): its detail (kinetochores, microtubules,
         // membranes) needs the room, and the labels go beside it.
-        const scienceWide = element.kind === "science" && (element.science?.request.kind === "mitosis" || element.science?.request.kind === "cell") && geometry.zones >= 3;
+        // A computed graph or force diagram is read by its numbers (ticks, points, vectors): it also takes two zones when there are two.
+        const scienceWide = element.kind === "science";
+        const simKind = element.sim?.action.kind;
+        if (simKind) { height = Math.min(Math.round(geometry.pageHeight * 0.99), simulationHeight(simKind, single, geometry.pageHeight)); wideHeight = Math.min(Math.round(geometry.pageHeight * 0.99), simulationHeight(simKind, wide, geometry.pageHeight)); }
+        graphWideRef.current = isPhoto || element.kind === "sim" || element.kind === "plot" || element.kind === "incline" || element.kind === "map";
+        // A painted piece never settles for a half-width cell: it waits for a page with room for the wide slot.
+        wideOnlyRef.current = scienceWide || isPhoto || element.kind === "map" || element.kind === "sim";
+        // A historical map with its panel, or a long timeline, uses the whole width of a very wide board.
+        if (geometry.zones === 3 && ((element.kind === "map" && element.map?.period !== undefined) || (timelineHeight && (element.science?.request.items?.length ?? 0) > 5))) wideSpanRef.current = 3;
+        // One zone (phone): a map takes the room left on the page, or a whole new page when little is left.
+        const phoneMap = geometry.zones === 1 && element.kind === "map" ? (openingAnchor && freeUnder >= geometry.pageHeight * 0.7 ? freeUnder : Math.round(geometry.pageHeight * 0.99)) : 0;
+        wholeSlotRef.current = isPhoto || element.kind === "map" || element.kind === "sim" || element.science?.request.kind === "timeline" || element.science?.request.kind === "mitosis";
+        if (isLongTimeline && geometry.zones === 1) height = fullHeight; else if (phoneMap) height = phoneMap;
+        if (geometry.zones >= 2 && fullHeight) wideHeight = fullHeight;
+        if (headed) anchor = headed;
         const stack = openStack({ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true });
+        graphWideRef.current = false;
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
         currentStackRef.current = "";
@@ -989,18 +1127,19 @@ export default function OmegaXStuddyClass({
     const placedStack = stackId;
     const followed = stacksRef.current.find((stack) => stack.id === placedStack);
     {
-      const type = element.kind === "write" ? (element.group || element.style === "question" ? "question" : "write") : element.kind === "incline" ? "plot" : element.kind;
+      const type = element.kind === "write" ? (element.group || element.style === "question" ? "question" : "write") : element.kind === "incline" || element.kind === "map" || element.kind === "chart" || element.kind === "sim" ? "plot" : element.kind;
       const region = regionOf({ kind: element.kind, style: element.style, group: element.group }, followed?.page ?? 0, lastBoardPage(stacksRef.current));
       const before = boardDocRef.current.elements.get(element.id);
       dispatchBoard({ op: "ADD", opId: addOpId, element: { id: element.id, type: type as never, content: contentKey, page: followed?.page ?? 0, zone: followed?.zone ?? 0, y: followed?.y ?? 0, width: followed?.span === 2 ? 2 : 1, height: followed?.reserved ?? 0, region, concept: conceptRef.current || "clase" } });
       if (!before) dispatchBoard({ op: "MOVE", id: element.id, page: followed?.page ?? 0, zone: followed?.zone ?? 0, y: followed?.y ?? 0, opId: "move:" + element.id });
     }
-    if (followed) window.requestAnimationFrame(() => followStack(followed));
+    if (followed && (!lookingAtRef.current || lookingAtRef.current === followed.id)) window.requestAnimationFrame(() => followStack(followed));
     setElements((current) => {
       const found = current.find((item) => item.id === element.id);
       if (found) return current.map((item) => item.id === element.id ? { ...found, ...element, marks: found.marks, stack: found.stack } : item);
-      return [...current, { marks: [], ...element, stack: placedStack, bornAt: Date.now() }];
+      return [...current, { marks: [], ...element, stack: placedStack, bornAt: element.bornAt ?? Date.now() }];
     });
+    return placedStack;
   }, [measureNote, openStack, followStack, syncQuestionBoard, dispatchBoard]);
 
   /**
@@ -1046,6 +1185,8 @@ export default function OmegaXStuddyClass({
    * the student has read it. A key is never invented: no key, no clock.
    */
   const recoveredQuestionsRef = useRef(new Set<string>());
+  /** A second, independent key for each formal question: a wrong key must never mark a right student wrong. */
+  const secondKeysRef = useRef(new Map<string, AnswerKey>());
   const answerKeysRef = useRef(new Map<string, Promise<AnswerKey | null>>());
   const startAnswerKey = useCallback((q: string, question: { context: string; stem: string; options: readonly string[] | Record<string, string> }) => {
     const existing = answerKeysRef.current.get(q);
@@ -1062,7 +1203,7 @@ export default function OmegaXStuddyClass({
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
-          body: JSON.stringify({ topic, title, subject, event: "answer-key", question: { context: question.context, stem: question.stem, options } }),
+          body: JSON.stringify({ lessonId, topic, title, subject, event: "answer-key", question: { context: question.context, stem: question.stem, options } }),
         });
         if (!response.ok || !response.body) return null;
         const actions: OmegaXAction[] = [];
@@ -1087,10 +1228,12 @@ export default function OmegaXStuddyClass({
     })();
     answerKeysRef.current.set(q, job);
     return job;
-  }, [subject, title, topic]);
+  }, [lessonId, subject, title, topic]);
 
   /** Moment 1: the generation starts as soon as the action is parsed. */
   const prefetchClassImage = useCallback((request: ImageRequest) => {
+    // An archive photograph already exists: nothing to generate.
+    if (request.photo) return null;
     const jobs = imageJobsRef.current!;
     if (jobs.get(request.id)) return jobs.get(request.id)!;
     if (!classSubject || imagesExhaustedRef.current) return null;
@@ -1136,11 +1279,20 @@ export default function OmegaXStuddyClass({
     imageRequestsRef.current.set(elementId, request);
     const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
       setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
+    const toFallbackScience = () => {
+      const fallbackScience = fallbackScienceRef.current.get(elementId);
+      if (!fallbackScience) return false;
+      const art = artKeyFor(fallbackScience) ? true : undefined;
+      patchElement(elementId, (element) => ({ ...element, kind: "science", image: undefined, science: { request: { kind: fallbackScience.kind, step: fallbackScience.step, ...(art ? { art } : {}) } }, notice: "Ilustración no disponible: se muestra la reconstrucción esquemática." }));
+      return true;
+    };
+    if (!classSubject && toFallbackScience()) return;
     if (!classSubject) {
       patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "para esta ilustración necesito saber de qué área es la clase.", retryable: false } }));
       return;
     }
     if (!prefetchClassImage(request)) {
+      if (toFallbackScience()) return;
       patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "Se agotó la cuota gratuita de imágenes de hoy.", retryable: false } }));
       return;
     }
@@ -1156,7 +1308,13 @@ export default function OmegaXStuddyClass({
         const typed = failure instanceof OrbyIllustrationError ? failure : null;
         if (typed?.quota) imagesExhaustedRef.current = true;
         console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, category: typed?.category, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
-        const reason = (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
+        // A historical scene is never replaced by schematic geometry: it is reported unavailable and the written explanation continues.
+        const historical = scienceKindFor(request.prompt + " " + request.caption + " " + (request.scene ?? "")) === "history";
+        const reason = historical
+          ? "la escena histórica no está disponible ahora (" + (typed?.message ?? "el generador no respondió").slice(0, 90) + "); sigo con la explicación escrita."
+          : (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
+        if (toFallbackScience()) return;
+        if (historical) fallbackSketchesRef.current.delete(elementId);
         const fallback = fallbackSketchesRef.current.get(elementId);
         if (fallback) {
           // The teacher had drawn an SVG sketch here: keep it instead of losing the drawing.
@@ -1195,12 +1353,18 @@ export default function OmegaXStuddyClass({
       ? element.id + " (ILUSTRACIÓN NO DISPONIBLE «" + element.image.caption + "»: " + (element.image.error ?? "") + " — no la pidas otra vez; resume esa escena con un diagram: línea de tiempo, causas → hecho → consecuencias o secuencia)"
       : element.science
       ? element.id + " (diagrama científico " + element.science.request.kind + (element.science.request.stage ? ", etapa " + element.science.request.stage : "") + ", capa " + (element.science.request.step ?? "completa") + "; partes con id: membrana, nucleo, nucleolo, cromatina, cromosomas, centrosomas, huso, placa, surco)"
+      : element.sim
+      ? element.id + " (" + describeSim(element.sim.action, Boolean(element.sim.touched)) + ")"
       : element.sketch
       ? element.id + " (dibujo «" + element.sketch.title + "»; partes ya dibujadas: " + element.sketch.parts.map((part) => part.id + "=" + (part.label ?? part.shape)).join(", ") + ")"
       : element.image?.anchors?.length
         ? element.id + " (ilustración «" + element.image.caption + "»; etiquetas: " + element.image.anchors.map((label) => label.id + "=" + label.text).join(", ") + ")"
         : element.plot
           ? element.id + " (gráfica: " + element.plot.functions.map((fn) => fn.label).join(", ") + ")"
+          : element.map
+            ? element.id + " (mapa «" + element.map.title + "»: " + [...element.map.groups.map((group) => group.label), ...element.map.places].join(", ") + ")"
+          : element.chart
+            ? element.id + " (gráfica de datos «" + element.chart.title + "»)"
           : element.incline
             ? element.id + " (plano inclinado " + element.incline.angle + "°: " + element.incline.forces.join(", ") + ")"
             : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
@@ -1228,12 +1392,20 @@ export default function OmegaXStuddyClass({
     let formalResult: { id: string; chosen: string | null; answer: string; skill?: string } | null = null;
     // A drawing order, a doubt or a new question is NOT the answer: the formal
     // question stays open and keeps its clock instead of being graded "unknown".
-    const spokenIntent = event === "student" && message ? classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) }) : null;
+    // An order about the drawing was already carried out by the class: it is never graded as an answer.
+    const spokenIntent = event === "student" && message ? visualDoneRef.current ? "zoom" as const : simReportRef.current ? "question" as const : classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) }) : null;
     const answersTheQuestion = spokenIntent === null || spokenIntent === "answer";
+    // The planner decides the visual strategy BEFORE the block is requested; what the student asks for ("por partes", "completa") feeds it.
+    if (event === "student" && message && interpretStudentVisualRequest(message)) studentVisualAskRef.current = message;
+    currentPlanRef.current = planVisualStrategy({ topic: topic + " " + title, request: studentVisualAskRef.current });
     if (pendingFormal && ((event === "student" && answersTheQuestion) || event === "no-answer")) {
       const grade = event === "student" && message ? gradeOmegaXFormalAnswer(message, pendingFormal.answer) : { chosen: null, result: "unknown" as const };
-      formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, ...(pendingFormal.skill ? { skill: pendingFormal.skill } : {}) };
-      sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
+      const second = secondKeysRef.current.get(pendingFormal.id);
+      const disputed = second && second.answer !== pendingFormal.answer;
+      if (disputed) refutedRef.current = [...refutedRef.current, `la clave de la pregunta ${pendingFormal.id} está EN DUDA (tú dijiste ${pendingFormal.answer}; al resolverla aparte sale ${second.answer}). El estudiante respondió «${(message ?? "nada").slice(0, 60)}». Resuélvela paso a paso con él ANTES de calificar; no digas que acertó ni que falló hasta comprobarlo, y si tu clave estaba mal, reconócelo`];
+      if (disputed) timing("question:key-disputed", { q: pendingFormal.id });
+      else formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, ...(pendingFormal.skill ? { skill: pendingFormal.skill } : {}) };
+      if (!disputed) sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
       timing("question:graded", { q: pendingFormal.id, result: grade.result });
       formalQuestionRef.current = null;
     }
@@ -1248,6 +1420,18 @@ export default function OmegaXStuddyClass({
       syncQuestionBoard(questionLedgerRef.current.advance());
     }
     if (event === "student") sessionRef.current = answerOmegaXSession(sessionRef.current);
+    let directive = "";
+    let depth = 2;
+    let serious = false;
+    const visualDone = event === "student" ? visualDoneRef.current : null;
+    visualDoneRef.current = null;
+    const simReport = event === "student" ? simReportRef.current : "";
+    simReportRef.current = "";
+    // What was cut by an interruption travels with the reply, and once more with the block that follows it.
+    const cutLines = event === "student" ? (parkedRef.current ?? []).flatMap((item) => item.a === "say" ? [item.text] : []).slice(0, 3) : [];
+    if (event === "student") { parkedRef.current = null; returnToRef.current = spokenIntent && ["advance", "topic-change", "harder", "tired"].includes(spokenIntent) ? [] : cutLines; }
+    const returnTo = event === "continue" ? returnToRef.current.splice(0) : [];
+    const refuted = refutedRef.current.splice(0);
     // The method: the stage of THIS block is decided here, from what happened.
     {
       const answered = event === "student" || event === "no-answer" ? answerOmegaXTeaching(teachingRef.current, event === "student") : teachingRef.current;
@@ -1265,9 +1449,25 @@ export default function OmegaXStuddyClass({
         : event === "no-answer" || (formalResult && formalResult.chosen === null) ? { kind: "noAnswer" }
         : spokenIntent === "confusion" || spokenIntent === "why" ? { kind: "confusion" }
         : spokenIntent === "confirm" ? { kind: "confirm" }
-        : event === "student" && message ? { kind: "selfExplain", quality: explanationQuality(message) }
+        // "Ya lo sé" is what he says of himself: it speeds the class up, it never counts as proof.
+        : spokenIntent === "advance" ? { kind: "prior", level: 0.4 }
+        // An order, a joke or a new question explains nothing: it is not a self-explanation of poor quality.
+        : event === "student" && message && (spokenIntent === "answer" || (spokenIntent === "question" && !message.includes("?"))) ? { kind: "selfExplain", quality: explanationQuality(message) }
         : { kind: "none" };
-      pedagogyRef.current = advance(startConcept(pedagogyRef.current, conceptRef.current), evidence);
+      const area = classSubject ?? "";
+      const learned = conceptRef.current || topic;
+      // The phase the student answered IN decides what the answer proves (before the machine moves on).
+      const before = masteryRef.current ?? loadMastery(ownerRef.current);
+      masteryRef.current = recordEvidence(before, { subject: area, concept: learned, phase: formalResult ? "icfes" : pedagogyRef.current.phase, evidence, skill: formalResult?.skill, justified: Boolean(message) && explanationQuality(message ?? "") >= 0.4, now: Date.now() });
+      if (masteryRef.current !== before) saveMastery(masteryRef.current, ownerRef.current);
+      pedagogyRef.current = advance(startConcept(seedPedagogy(pedagogyRef.current, masteryRef.current, area, conceptRef.current), conceptRef.current), evidence);
+      const decision = direct({ memory: directorRef.current, pedagogy: pedagogyRef.current, ladder: masteryRef.current[conceptKey(area, learned)]?.level ?? 0, intent: spokenIntent, topic: topic + " " + title, concept: conceptRef.current, correct: graded });
+      directorRef.current = decision.memory;
+      techniqueRef.current = decision.technique;
+      serious = decision.register === "sobrio";
+      directive = directorDirective(decision, event === "start");
+      depth = decision.depth;
+      timing("block:director", { depth: decision.depth, technique: decision.technique, tone: decision.register, ask: decision.ask });
       timing("block:pedagogy", { phase: pedagogyRef.current.phase, support: pedagogyRef.current.support });
       timing("block:stage", { stage, subtopic: teachingRef.current.current });
     }
@@ -1278,6 +1478,7 @@ export default function OmegaXStuddyClass({
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
+          lessonId,
           topic,
           title,
           // The area the student chose travels with every block: without it
@@ -1288,9 +1489,28 @@ export default function OmegaXStuddyClass({
           concept: conceptRef.current,
           taught: taughtRef.current.slice(-12),
           session: compactOmegaXSession(sessionRef.current),
-          // The pedagogical directive goes FIRST: the server bounds this field and the phase must survive.
-          teaching: compactPedagogy(pedagogyRef.current) + "\n" + compactOmegaXTeaching(teachingRef.current),
-          ...(event === "student" && message ? { intent: omegaXIntentLine(classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) || Boolean(awaitingAnswerRef.current) }), Boolean(pendingFormal || awaitingAnswerRef.current)) } : {}),
+          depth,
+          // One place assembles the directives, by priority and inside the server's bound: when there is no room the last
+          // optional ones leave WHOLE, and the phase, the director and the visual plan always arrive.
+          teaching: assembleDirectives([
+            { text: directive, required: true },
+            { text: refuted.length ? "CORRECCIÓN DEL SISTEMA: esto no se dijo o no se dio por bueno (cuenta, fecha, unidad, ecuación o clave que no cuadra): " + refuted.join("; ") + ". Si hacía falta, dilo bien." : "", required: true },
+            { text: returnTo.length ? "RETOMA EL HILO: antes de que el estudiante interrumpiera ibas a decir: " + returnTo.map((line) => "«" + line.slice(0, 160) + "»").join(" ") + " Si no quedó cubierto con tu respuesta, sigue por ahí; no empieces otro asunto.": "", required: true },
+            { text: visualPlanDirective(currentPlanRef.current ?? planVisualStrategy({ topic: topic + " " + title })), required: true },
+            { text: compactPedagogy(pedagogyRef.current), required: true },
+            { text: classDirective({ topic: topic + " " + title, subject: classSubject, concept: conceptRef.current || topic, phase: pedagogyRef.current.phase, block: pedagogyRef.current.block, book: masteryRef.current ?? {}, now: Date.now() }) },
+            { text: compactOmegaXTeaching(teachingRef.current) },
+            { text: resourceDirective(planResource({ topic: topic + " " + title, subject: classSubject ?? undefined, request: studentVisualAskRef.current })) },
+          ], 5_000),
+          ...(event === "student" && message ? { intent: (saysOldName(message) ? nameLine(nameSlipsRef.current += 1, directorRef.current.last !== null && serious) : "") + (simReport ? simReport + " " : "") + (visualDone ? visualCommandLine(visualDone) + " " : "") + (cutLines.length ? "TE INTERRUMPIÓ: ibas a decir " + cutLines.map((line) => "«" + line.slice(0, 140) + "»").join(" ") + " Atiende PRIMERO lo que dijo; después podrás retomarlo. " : "") + (() => {
+            const base = visualDone || simReport ? "" : omegaXIntentLine(classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) || Boolean(awaitingAnswerRef.current) }), Boolean(pendingFormal || awaitingAnswerRef.current));
+            const heard = classifyInterruption(message, { options: Boolean(pendingFormal) });
+            if (heard !== "simpler" && heard !== "repeat") return (base + " " + summarizeAlternatives(alternativesRef.current)).trim();
+            const picked = pickAlternative(alternativesRef.current, conceptRef.current || "clase", heard === "simpler" ? "definicion-minima" : undefined);
+            if (!picked) return base + " Ya probaste los cinco enfoques con este concepto: pregúntale qué parte exacta no entiende en vez de explicar otra vez.";
+            alternativesRef.current = picked.registry;
+            return base + " " + summarizeAlternatives(picked.registry) + " ENFOQUE NUEVO PARA ESTA RESPUESTA: " + picked.approach.label + ".";
+          })() } : {}),
           ...(formalResult ? { formalResult } : {}),
           event,
           message,
@@ -1310,7 +1530,10 @@ export default function OmegaXStuddyClass({
               : item.a === "science" ? "Diagrama científico en preparación: " + item.kind + (item.stage ? " " + item.stage : "")
               : item.a === "table" ? "Tabla en preparación: " + item.title
               : item.a === "plot" ? "Gráfica en preparación: " + (item.title || item.functions.map((fn) => fn.label).join(", "))
+              : item.a === "map" ? "Mapa en preparación: " + item.title
+              : item.a === "chart" ? "Gráfica de datos en preparación: " + item.title
               : item.a === "incline" ? "Plano inclinado en preparación: " + item.title
+              : item.a === "sim" ? "Simulación en preparación: " + item.kind
               : "")
             .filter(Boolean)
             .join("\n")
@@ -1326,7 +1549,7 @@ export default function OmegaXStuddyClass({
         const payload = await response.json().catch(() => ({})) as { error?: unknown };
         throw new Error(typeof payload.error === "string" ? payload.error : "No pude continuar la clase.");
       }
-      if (event === "start" || event === "continue") blockIndexRef.current += 1;
+      if (event === "start" || event === "continue" || event === "resume") blockIndexRef.current += 1;
       let providerError = "";
       let firstAction = true;
       let firstSay = true;
@@ -1341,6 +1564,7 @@ export default function OmegaXStuddyClass({
       // wrote after it in the same block would be said over the student's
       // answer, so it is dropped (the next block reacts to the answer).
       let askedInBlock = false;
+      const pointedInBlock = new Set<string>();
       const blockActions: OmegaXAction[] = [];
       /**
        * A Saber 11 question the model SPOKE (a "say", or an "ask" with the
@@ -1403,6 +1627,13 @@ export default function OmegaXStuddyClass({
             console.warn("[OmegaX Science] Dropped a line that states a known falsehood:", action.text.slice(0, 90));
             return;
           }
+          // Its arithmetic is recomputed: a false equality is never said (unless it is shown as the mistake to find).
+          const wrong = techniqueRef.current === "error-a-corregir" || /error|incorrect|equivoc|fals[oa]|mal\b|no es igual|trampa|¿/i.test(action.text) ? [] : checkClaims(action.text);
+          if (action.a === "say" && wrong.length) {
+            refutedRef.current = [...refutedRef.current, ...wrong.map((item) => item.claim + " (da " + item.expected + ")")].slice(-3);
+            timing("line:arithmetic-dropped", { claim: wrong[0].claim });
+            return;
+          }
           if (action.a === "say" && isRedundantExplanation(plannedTeachingRef.current, action.text, correcting)) {
             timing("line:paraphrase-dropped", {});
             console.info("[OmegaX Memory] Paraphrase of an idea already explained, not said:", action.text.slice(0, 90));
@@ -1414,6 +1645,31 @@ export default function OmegaXStuddyClass({
           }
           plannedTeachingRef.current = reduceOmegaXTeaching(plannedTeachingRef.current, action);
           recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-40);
+        }
+        // THE PLANNER IS THE AUTHORITY: the model asks, the plan decides. A sketch or generated image of something that has a
+        // validated recipe becomes that recipe; reveal/variant/steps follow the strategy (lib/ai/omegax-modality enforceVisualPlan).
+        if ((action.a === "sketch" || action.a === "image") && planReplacedRef.current.has(action.id)) return;
+        {
+          const enforced = enforceVisualPlan(currentPlanRef.current ?? planVisualStrategy({ topic: topic + " " + title }), action, planStateRef.current);
+          if (enforced.fallback && enforced.fallback.a === "science" && action.a === "image") fallbackScienceRef.current.set(action.id, enforced.fallback);
+          if (enforced.adapted) {
+            timing("plan:adapted", { from: action.a, how: enforced.adapted });
+            if (action.a === "sketch" || action.a === "image") planReplacedRef.current.add(action.id);
+            action = enforced.action;
+          }
+        }
+        if (action.a === "science") {
+          const key = artKeyFor(action);
+          if (key) {
+            const keys = action.variant === "compare" ? ["animal-cell", "plant-cell"] as const : [key] as const;
+            lastArtRef.current = { id: action.id, kind: action.kind as "cell" | "neuron" | "mitochondria" | "mitosis", reveal: action.reveal, parts: [...new Set(keys.flatMap((k) => ART_META[k].labels.map((label) => label.part)))] };
+          }
+        }
+        if (action.a === "point") pointedInBlock.add(action.target + ":" + action.part);
+        // Narration ↔ drawing: the part a sentence names lights up in the same segment, unless the tutor already pointed at it.
+        if (action.a === "say" && lastArtRef.current) {
+          const cue = visualCueForNarration(action.text, lastArtRef.current.id, lastArtRef.current.parts);
+          if (cue && cue.a === "point" && !pointedInBlock.has(cue.target + ":" + cue.part)) { timing("plan:narration-cue", { part: cue.part }); handleLine(cue); }
         }
         // Figures pretending to be a real thing (a city, a pot, an organ made
         // of boxes and circles) never reach the board: the same moment gets a
@@ -1466,6 +1722,13 @@ export default function OmegaXStuddyClass({
             timing("line:science-dropped", { why: omegaXScienceError(action.text) ?? "" });
             return;
           }
+          const wrong = action.q || action.style === "warn" || techniqueRef.current === "error-a-corregir" || /error|incorrect|equivoc|fals[oa]|✗|≠|¿/i.test(action.text) ? [] : checkClaims(stripOmegaXInk(action.text));
+          if (wrong.length) {
+            refutedRef.current = [...refutedRef.current, ...wrong.map((item) => item.claim + " (da " + item.expected + ")")].slice(-3);
+            timing("line:arithmetic-dropped", { claim: wrong[0].claim });
+            droppedNoteIds.add(action.id);
+            return;
+          }
           const note = { text: stripOmegaXInk(action.text), style: action.style, concept: action.c, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
           if (isRepeatedNote(boardNotesRef.current, note)) {
             timing("note:duplicate-dropped", { style: action.style });
@@ -1477,7 +1740,9 @@ export default function OmegaXStuddyClass({
         if ((action.a === "circle" || action.a === "highlight" || action.a === "underline" || action.a === "strike" || action.a === "box") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
-        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "science") visualDelivered = true;
+        if (action.a === "map" || action.a === "sim" || action.a === "chart" || action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "science") visualDelivered = true;
+        if (action.a === "write" && action.style === "heading" && !action.q) plannedTopicRef.current = stripOmegaXInk(action.text);
+        if ((action.a === "say" || action.a === "ask") && plannedTopicRef.current) { if (lineTopicRef.current.size > 120) lineTopicRef.current.clear(); lineTopicRef.current.set(action.text, plannedTopicRef.current); }
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         if (action.a === "ask") askedInBlock = true;
@@ -1488,6 +1753,17 @@ export default function OmegaXStuddyClass({
         queueRef.current.push(action);
         wake();
       };
+      // What the student asks of the board (full drawing, by parts, next stage, zoom, overview, again) is applied at once and
+      // deterministically on the SAME drawing; the tutor explains on top of it.
+      if (event === "student" && message && lastArtRef.current && !visualDone) {
+        const intent = interpretStudentVisualRequest(message);
+        const art = lastArtRef.current;
+        if (intent) {
+          timing("student:visual-intent", { intent: intent.intent, part: intent.part ?? "" });
+          if (intent.intent === "build-by-parts") planStateRef.current.lastStep.set(art.id, 0);
+          for (const action of actionsForStudentIntent(intent, { id: art.id, kind: art.kind, reveal: art.reveal, step: planStateRef.current.lastStep.get(art.id) ?? 1 })) handleLine(action);
+        }
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       for (;;) {
@@ -1534,7 +1810,7 @@ export default function OmegaXStuddyClass({
       }
       // The student asked to SEE it and the reply drew nothing: the class
       // generates the illustration itself, right after the reply's first line.
-      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDone && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
         const request: OmegaXAction = {
           a: "image",
           id: "req" + Date.now().toString(36),
@@ -1595,7 +1871,7 @@ export default function OmegaXStuddyClass({
         const retryGeneration = generationRef.current;
         window.setTimeout(() => {
           if (stoppedRef.current || retryGeneration !== generationRef.current || streamOpenRef.current) return;
-          void requestBlock(event === "student" ? "student" : event === "start" && !transcriptRef.current ? "start" : "continue", message);
+          void requestBlock(event === "student" || event === "resume" ? event : event === "start" && !transcriptRef.current ? "start" : "continue", message);
         }, Math.min(15_000, 1_500 * 2 ** (attempt - 1)));
       } else if (attempt > 6) {
         setError("No pude conectar con el modelo. Revisa la terminal (npm run dev) para ver el motivo.");
@@ -1607,7 +1883,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, startAnswerKey, syncQuestionBoard, title, topic, wake]);
+  }, [boardSummary, classSubject, isDuplicateImage, lessonId, subject, prefetchClassImage, prefetchVoice, startAnswerKey, syncQuestionBoard, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -1641,9 +1917,64 @@ export default function OmegaXStuddyClass({
     if (unsaid.size) recentLinesRef.current = recentLinesRef.current.filter((line) => !unsaid.has(line));
     if (unwritten.size) boardNotesRef.current = boardNotesRef.current.filter((note) => !unwritten.has(note.text));
   }, []);
+  /** Keeps what was left when the voice stopped (the sentence that was cut goes first), once per interruption. */
+  const park = useCallback((left: OmegaXAction[], speaking: boolean) => {
+    if (parkedRef.current) return;
+    const cut: OmegaXAction[] = speaking && !heardRef.current.complete ? [{ a: "say", text: heardRef.current.full }] : [];
+    if (cut.length || left.length) parkedRef.current = [...cut, ...left];
+  }, []);
+  /** Lights up (or brings close) a part of a drawing that is already on the board; the camera goes to it. */
+  const pointAt = useCallback((action: { target: string; part: string; zoom?: boolean }) => {
+    // Pointing means "look here": if the drawing is on another page, the camera goes back to it before the part lights up.
+    {
+      const target = elementsRef.current.find((element) => element.id === action.target);
+      const home = target ? stacksRef.current.find((stack) => stack.id === target.stack) : undefined;
+      if (home) followStack(home);
+    }
+    updateElement(action.target, (element) => {
+      // A part of a scientific diagram: it pulses in the attention
+      // colour and the rest dims; on the overview, a stage name zooms in.
+      if (element.science) {
+        const overview = element.science.request.kind === "mitosis-overview";
+        // An illustrated piece: "vista-general" goes back to the whole picture; "zoom" brings the pointed structure close.
+        if (element.science.request.art) {
+          if (action.part === "vista-general") return { ...element, science: { ...element.science, pointed: undefined, zoom: undefined } };
+          return { ...element, science: { ...element.science, pointed: action.part, zoom: action.zoom ? action.part : undefined } };
+        }
+        if (action.part === "vista-general") return { ...element, science: { ...element.science, pointed: undefined, zoom: undefined } };
+        return { ...element, science: { ...element.science, pointed: action.part, zoom: (overview && /^(interfase|profase|metafase|anafase|telofase|citocinesis)$/.test(action.part)) || action.zoom ? action.part : undefined } };
+      }
+      if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
+      // Hybrid image: point at a labelled part of the painting.
+      if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
+      // A row of a table ("row2").
+      if (element.table && /^row\d+$/.test(action.part)) {
+        const row = Number(action.part.slice(3));
+        return row < element.table.rows.length ? { ...element, table: { ...element.table, highlight: row } } : element;
+      }
+      return element;
+    });
+  }, [followStack, updateElement]);
+  /** The drawings on the board and their parts, for what the student says about them. */
+  const boardVisuals = useCallback((): BoardVisual[] => elementsRef.current.filter((element) => !element.archived).flatMap((element): BoardVisual[] => {
+    if (element.science && element.science.request.kind !== "timeline") {
+      const request = element.science.request;
+      const key = artKeyFor(request);
+      const parts = request.art && key
+        ? (request.variant === "compare" ? ["animal-cell", "plant-cell"] as const : [key]).flatMap((k) => ART_META[k].labels.map((label) => ({ id: label.part, label: label.text })))
+        : buildScienceScene(request, { width: geometryRef.current.columnWidth }).labels.map((label) => ({ id: label.part, label: label.text }));
+      return [{ id: element.id, title: request.kind, zoomable: true, parts }];
+    }
+    if (element.sketch) return [{ id: element.id, title: element.sketch.title, zoomable: false, parts: element.sketch.parts.flatMap((part) => part.label ? [{ id: part.id, label: part.label }] : []) }];
+    if (element.image?.anchors?.length) return [{ id: element.id, title: element.image.caption, zoomable: false, parts: element.image.anchors.map((label) => ({ id: label.id, label: label.text })) }];
+    if (element.table) return [{ id: element.id, title: element.table.title, zoomable: false, parts: element.table.rows.map((row, index) => ({ id: "row" + index, label: row[0] })) }];
+    return [];
+  }), []);
+
   const interrupt = useCallback((message: string, quietMs = REPLY_AFTER_QUIET_MS) => {
     const clean = message.trim().slice(0, 600);
     if (!clean) return;
+    const left = queueRef.current, speaking = speechEndRef.current !== null;
     generationRef.current += 1;
     requestRef.current?.abort();
     forgetUnsaid();
@@ -1651,6 +1982,7 @@ export default function OmegaXStuddyClass({
     clearAnswerTimer();
     stopSpeech();
     cancelUnshownImages();
+    park(left, speaking);
     pendingMessageRef.current = (pendingMessageRef.current ? pendingMessageRef.current + " " : "") + clean;
     setStatus("Te escuché: «" + pendingMessageRef.current.slice(-80) + "»");
     if (pausedRef.current) { pausedRef.current = false; setPaused(false); }
@@ -1667,6 +1999,51 @@ export default function OmegaXStuddyClass({
       pendingMessageRef.current = "";
       appendChat("student", full);
       transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + full).slice(-6_000);
+      const intent = simReportRef.current ? null : classifyOmegaXStudentIntent(full, { options: Boolean(formalQuestionRef.current) });
+      const order = simReportRef.current ? null : resolveVoiceCommand(full);
+      if (order === "listen") {
+        holdRef.current = "wait";
+        setStatus("Dime, te escucho.");
+        return;
+      }
+      if (order) {
+        if (order !== "repeat") changeRateRef.current(voiceRateRef.current + (order === "slower" ? -0.2 : 0.2));
+        // The sentence that was cut (or the last one, or the open question) again, then everything that was ready. The actions
+        // are copied so their audio is made at the new pace.
+        const left = parkedRef.current ?? [];
+        const again = awaitingAnswerRef.current ?? heardRef.current.full;
+        const starts = left[0]?.a === "say" && left[0].text === again;
+        queueRef.current = [...(starts || !again ? [] : [{ a: "say" as const, text: again }]), ...left].map((item) => ({ ...item }));
+        parkedRef.current = null;
+        holdRef.current = "";
+        setStatus(order === "slower" ? "Voy más despacio." : order === "faster" ? "Voy más rápido." : "");
+        timing("student:voice-order", { order, rate: voiceRateRef.current });
+        wake();
+        return;
+      }
+      // "Espera": silence is the right answer, and it costs nothing. The class waits as long as he needs.
+      if (intent === "interrupt" && full.split(/\s+/).length <= 3) {
+        holdRef.current = "wait";
+        setStatus("Te espero. Cuando quieras, di o escribe «continúa».");
+        timing("student:wait", {});
+        return;
+      }
+      // "Continúa": the sentence that was cut and everything that was ready, without asking the model again.
+      if (intent === "confirm" && !awaitingAnswerRef.current && parkedRef.current?.length) {
+        queueRef.current = parkedRef.current;
+        parkedRef.current = null;
+        holdRef.current = "";
+        setStatus("");
+        timing("class:continues-exactly", { actions: queueRef.current.length });
+        wake();
+        return;
+      }
+      holdRef.current = "";
+      lookingAtRef.current = simReportRef.current ? elementsRef.current.find((element) => element.sim?.touched)?.stack ?? "" : "";
+      // Something he asks of a drawing that is already there happens now; the tutor explains it when his words arrive.
+      const pointed = [...elementsRef.current].reverse().find((element) => element.science?.pointed || element.sketch?.pointed || element.image?.pointed);
+      const command = simReportRef.current ? null : resolveVisualCommand(full, boardVisuals(), pointed ? { target: pointed.id, part: (pointed.science?.pointed ?? pointed.sketch?.pointed ?? pointed.image?.pointed)! } : undefined);
+      if (command) { visualDoneRef.current = command; lookingAtRef.current = elementsRef.current.find((element) => element.id === command.target)?.stack ?? ""; pointAt(command); timing("student:visual-command", { part: command.part, zoom: command.zoom }); }
       awaitingAnswerRef.current = null;
       void requestBlock("student", full);
       wake();
@@ -1674,7 +2051,7 @@ export default function OmegaXStuddyClass({
     if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
     replyTimerRef.current = window.setTimeout(reply, quietMs);
     wake();
-  }, [appendChat, cancelUnshownImages, clearAnswerTimer, forgetUnsaid, requestBlock, stopSpeech, wake]);
+  }, [appendChat, boardVisuals, cancelUnshownImages, clearAnswerTimer, forgetUnsaid, park, pointAt, requestBlock, stopSpeech, wake]);
 
   /**
    * The student started talking (live, before the recognizer finalizes the
@@ -1684,6 +2061,7 @@ export default function OmegaXStuddyClass({
    */
   const holdForStudent = useCallback(() => {
     if (studentHoldRef.current) return;
+    const left = queueRef.current, speaking = speechEndRef.current !== null;
     studentHoldRef.current = true;
     copyReadyAtRef.current = 0;
     generationRef.current += 1;
@@ -1692,11 +2070,262 @@ export default function OmegaXStuddyClass({
     queueRef.current = [];
     clearAnswerTimer();
     stopSpeech();
+    park(left, speaking);
     setStatus("Te escucho…");
     timing("student:speaking", {});
     cancelUnshownImages();
     wake();
-  }, [cancelUnshownImages, clearAnswerTimer, forgetUnsaid, stopSpeech, wake]);
+  }, [cancelUnshownImages, clearAnswerTimer, forgetUnsaid, park, stopSpeech, wake]);
+
+  // ── The class is kept: what was seen, what is known and the last sentence heard ──
+  const cloudRef = useRef({ off: false, at: 0 });
+  const buildCheckpoint = useCallback((): Checkpoint<BoardElement, BoardStack> => {
+    const geometry = placedForRef.current ?? geometryRef.current;
+    const formal = formalQuestionRef.current;
+    return {
+      v: CHECKPOINT_VERSION, lesson: lessonBase(lessonId), owner: ownerRef.current, savedAt: Date.now(), topic, title, subject,
+      geometry: { zones: geometry.zones, columnWidth: geometry.columnWidth, pageHeight: geometry.pageHeight },
+      elements: elementsRef.current.map((element) => {
+        // The name of the part he was looking at travels with the piece, so the next class can say it.
+        const part = element.science?.pointed ?? element.sketch?.pointed ?? element.image?.pointed;
+        const label = part ? boardVisuals().find((item) => item.id === element.id)?.parts.find((item) => item.id === part)?.label : undefined;
+        return { ...storableElement(element), pointedLabel: label };
+      }), stacks: stacksRef.current, currentStack: currentStackRef.current, belowDrawing: belowDrawingRef.current,
+      concept: conceptRef.current, taught: taughtRef.current, transcript: transcriptRef.current, blockIndex: blockIndexRef.current,
+      heard: heardRef.current,
+      unsaid: [...(parkedRef.current ?? []), ...queueRef.current].flatMap((item) => item.a === "say" ? [item.text] : []).slice(0, 6),
+      pendingQuestion: awaitingAnswerRef.current ? (formal ? [formal.context, formal.stem, ...Object.entries(formal.options).map(([letter, text]) => letter + ". " + text)].join(" ") : awaitingAnswerRef.current).slice(0, 900) : "",
+      brain: {
+        session: sessionRef.current, teaching: teachingRef.current, pedagogy: pedagogyRef.current, director: directorRef.current, alternatives: alternativesRef.current,
+        planSteps: [...planStateRef.current.lastStep], boardNotes: boardNotesRef.current, recentLines: recentLinesRef.current, questions: questionLedgerRef.current.history(),
+        circled: [...circledConceptsRef.current], art: lastArtRef.current, images: [...imageRequestsRef.current], blocksWithoutImage: blocksWithoutImageRef.current, heardOf: heardOfRef.current, nameSlips: nameSlipsRef.current, voiceRate: voiceRateRef.current, returnTo: returnToRef.current, page: viewPageRef.current,
+      },
+      chat: chatLogRef.current.slice(-60).map(({ who, text }) => ({ who, text })),
+    };
+  }, [boardVisuals, lessonId, subject, title, topic]);
+
+  const saveNow = useCallback((leaving = false) => {
+    // Nothing to keep yet, nobody to keep it for, or the student has not decided about the class he already had.
+    if (!ownerRef.current || holdRef.current === "resume") return;
+    const checkpoint = buildCheckpoint();
+    if (!worthResuming(checkpoint as unknown as Checkpoint)) return;
+    let kept = false;
+    try { kept = saveLocal(window.localStorage, checkpoint as unknown as Checkpoint); } catch { /* storage blocked */ }
+    if (kept) setKeepsClass(true);
+    if (cloudRef.current.off || ownerRef.current === "local" || (!leaving && Date.now() - cloudRef.current.at < 25_000)) return;
+    cloudRef.current.at = Date.now();
+    const send = (kind: "class" | "mastery", key: string, data: unknown) => {
+      const body = JSON.stringify({ kind, key, seq: checkpoint.savedAt, data });
+      if (body.length > MAX_BYTES) return;
+      // A page that is closing may only send 64 KB; the browser copy already has everything.
+      void fetch("/api/orby/class-state", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving && body.length < 60_000 })
+        .then((response) => { if (response.status === 503 || response.status === 401) cloudRef.current.off = true; else if (response.ok && kind === "class") setKeepsClass(true); }).catch(() => undefined);
+    };
+    const fits = fitCheckpoint(checkpoint as unknown as Checkpoint, MAX_BYTES - 400);
+    if (fits) send("class", checkpoint.lesson, fits);
+    if (masteryRef.current && Object.keys(masteryRef.current).length) send("mastery", "book", masteryRef.current);
+  }, [buildCheckpoint]);
+
+  useEffect(() => {
+    let timer = 0;
+    saveSoonRef.current = () => { if (!timer) timer = window.setTimeout(() => { timer = 0; saveNow(); }, 900); };
+    const leave = () => { if (document.visibilityState === "hidden") saveNow(true); };
+    const close = () => saveNow(true);
+    document.addEventListener("visibilitychange", leave);
+    window.addEventListener("pagehide", close);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", close); };
+  }, [saveNow]);
+  useEffect(() => { saveSoonRef.current(); }, [elements]);
+
+  /**
+   * Places every piece again, in the same order and with the same organizer, for the screen there is now: a phone that turns,
+   * a window that shrinks, or a class resumed on another device. One synchronous step, so no action of the class falls in between.
+   */
+  const placeAgain = useCallback((pieces: BoardElement[]) => {
+    lookingAtRef.current = "";
+    const head = pieces.find((element) => element.kind === "title") ?? elementsRef.current[0];
+    dispatchBoard({ op: "RESET", owner: boardOwnerRef.current, opId: "place:" + Date.now() });
+    dispatchBoard({ op: "ADD", opId: "add:title:" + Date.now(), element: { id: "title", type: "title", content: title, page: 0, zone: 0, y: 0, width: 1, height: 0, region: "header", concept: "clase" } });
+    const reserved = Math.ceil(boardRef.current?.querySelector<HTMLElement>('[data-omx-el="title"]')?.offsetHeight ?? TITLE_STACK.reserved ?? 64);
+    stacksRef.current = [{ ...TITLE_STACK, reserved }];
+    setStacks(stacksRef.current);
+    placedForRef.current = null;
+    currentStackRef.current = TITLE_STACK.id;
+    belowDrawingRef.current = "";
+    freshColumnRef.current = false;
+    const first = { ...head, stack: TITLE_STACK.id };
+    // What left the board stays in the data, never painted.
+    const gone = pieces.filter((element) => element.archived).map((element) => ({ ...element, stack: TITLE_STACK.id }));
+    elementsRef.current = [first, ...gone];
+    setElements(elementsRef.current);
+    const groups = new Map<string, string>();
+    const visible = pieces.filter((element) => element.kind !== "title" && !element.archived);
+    for (const element of visible) {
+      let stack: string | undefined;
+      if (element.group) {
+        stack = groups.get(element.group);
+        if (!stack) {
+          const geometry = geometryRef.current, parts = visible.filter((item) => item.group === element.group);
+          const sum = (width: number) => parts.reduce((total, part) => total + measureNote(part.text ?? "", part.style, width) + geometry.gap, 0);
+          const height = sum(geometry.columnWidth);
+          stack = openStack({ height, wideHeight: geometry.zones >= 2 ? sum(geometry.columnWidth * 2 + geometry.columnGap) : undefined, preferWide: height > geometry.pageHeight * 0.55, question: element.group }).id;
+          groups.set(element.group, stack);
+        }
+      }
+      const placed = addElement({ ...element, stack });
+      if (placed) elementsRef.current = [...elementsRef.current, { ...element, stack: placed }];
+    }
+    timing("board:placed-again", { pieces: visible.length, zones: geometryRef.current.zones });
+  }, [addElement, dispatchBoard, measureNote, openStack, title]);
+  // The number of columns changed under a class that already has pieces: they are placed for the new screen.
+  useEffect(() => {
+    const placed = placedForRef.current;
+    if (!placed || holdRef.current === "resume" || (placed.zones === zoneCount && Math.abs(placed.columnWidth - columnWidth) < 90)) return;
+    const timer = window.setTimeout(() => {
+      const records = questionLedgerRef.current.history(), question = questionStackRef.current;
+      const parts = elementsRef.current.filter((element) => element.stack === question).map((element) => element.id);
+      placeAgain(elementsRef.current);
+      questionLedgerRef.current.restore(records, true);
+      if (question) questionStackRef.current = elementsRef.current.find((element) => parts.includes(element.id))?.stack ?? "";
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [zoneCount, columnWidth, placeAgain]);
+
+  /** Puts the class back as it was. On another screen size the pieces are placed again, in the same order, by the same organizer. */
+  const restoreClass = useCallback((from: Checkpoint<BoardElement, BoardStack>) => {
+    const brain = from.brain as { session: OmegaXSessionState; teaching: ReturnType<typeof createOmegaXTeachingMemory>; pedagogy: ReturnType<typeof createPedagogy>; director?: DirectorMemory; alternatives: AlternativesRegistry; planSteps?: Array<[string, number]>; boardNotes?: typeof boardNotesRef.current; recentLines?: string[]; questions?: OmegaXQuestionRecord[]; circled?: string[]; art?: typeof lastArtRef.current; images?: Array<[string, ImageRequest]>; blocksWithoutImage?: number; heardOf?: Record<string, number>; nameSlips?: number; voiceRate?: number; returnTo?: string[]; page?: number };
+    sessionRef.current = brain.session;
+    teachingRef.current = brain.teaching;
+    plannedTeachingRef.current = brain.teaching;
+    pedagogyRef.current = brain.pedagogy;
+    directorRef.current = brain.director ?? createDirector();
+    alternativesRef.current = brain.alternatives;
+    planStateRef.current.lastStep = new Map(brain.planSteps ?? []);
+    boardNotesRef.current = brain.boardNotes ?? [];
+    recentLinesRef.current = brain.recentLines ?? [];
+    circledConceptsRef.current = new Set(brain.circled ?? []);
+    lastArtRef.current = brain.art ?? null;
+    imageRequestsRef.current = new Map(brain.images ?? []);
+    blocksWithoutImageRef.current = brain.blocksWithoutImage ?? 0;
+    returnToRef.current = [];
+    heardOfRef.current = brain.heardOf ?? {};
+    nameSlipsRef.current = brain.nameSlips ?? 0;
+    if (brain.voiceRate) changeRateRef.current(brain.voiceRate);
+    conceptRef.current = from.concept;
+    plannedTopicRef.current = from.concept;
+    taughtRef.current = from.taught;
+    transcriptRef.current = from.transcript;
+    blockIndexRef.current = from.blockIndex;
+    heardRef.current = from.heard;
+    for (const element of from.elements) if (element.sketch) { sketchIdsRef.current.add(element.id); parsedSketchIdsRef.current.add(element.id); }
+    for (const entry of from.chat) appendChat(entry.who, entry.text);
+    if (sameGeometry(from.geometry, geometryRef.current)) {
+      stacksRef.current = from.stacks;
+      placedForRef.current = from.geometry;
+      setStacks(from.stacks);
+      currentStackRef.current = from.currentStack;
+      belowDrawingRef.current = from.belowDrawing;
+      elementsRef.current = from.elements;
+      setElements(from.elements);
+      for (const element of from.elements) {
+        const stack = from.stacks.find((item) => item.id === element.stack);
+        if (element.kind !== "title") dispatchBoard({ op: "ADD", opId: "restore:" + element.id, element: { id: element.id, type: (element.kind === "write" ? (element.group || element.style === "question" ? "question" : "write") : ["incline", "map", "chart", "sim"].includes(element.kind) ? "plot" : element.kind) as never, content: element.text ?? element.id, page: stack?.page ?? 0, zone: stack?.zone ?? 0, y: stack?.y ?? 0, width: stack?.span === 2 ? 2 : 1, height: stack?.reserved ?? 0, region: regionOf({ kind: element.kind, style: element.style, group: element.group }, stack?.page ?? 0, lastBoardPage(from.stacks)), concept: from.concept || "clase" } });
+      }
+    } else {
+      placeAgain(from.elements);
+    }
+    questionLedgerRef.current.restore(brain.questions ?? []);
+    setActiveQuestionIds([]);
+    // He comes back to what he was looking at: the page that was on his screen (or, on another screen, the drawing that was
+    // pointed), not to the last thing written.
+    const same = sameGeometry(from.geometry, geometryRef.current);
+    const looked = [...elementsRef.current].reverse().find((element) => !element.archived && (element.science?.pointed || element.sketch?.pointed || element.image?.pointed));
+    const home = (same ? stacksRef.current.find((stack) => stack.page === brain.page) : undefined) ?? stacksRef.current.find((stack) => stack.id === looked?.stack) ?? stacksRef.current[stacksRef.current.length - 1];
+    window.setTimeout(() => { pendingFollowRef.current = null; followStack(home); }, 160);
+  }, [appendChat, dispatchBoard, followStack, placeAgain]);
+
+  /** Opens the class: the one he left, when there is one, and only if he wants it. */
+  const openClass = async (alive: () => boolean) => {
+    holdRef.current = "resume";
+    const within = <T,>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work.catch(() => otherwise), wait(ms).then(() => otherwise)]);
+    // Without knowing whose class it is nothing is read or kept: two students may share this computer.
+    const owner = await within(supabase.auth.getSession().then(({ data }) => data.session?.user.id ?? "local"), 1_500, "");
+    if (!alive()) return;
+    ownerRef.current = owner;
+    const lesson = lessonBase(lessonId), now = Date.now();
+    let found: Checkpoint | null = null;
+    if (owner) {
+      try { found = loadLocal(window.localStorage, owner, lesson, now); } catch { /* storage blocked */ }
+      masteryRef.current = loadMastery(owner);
+      if (owner === "local") cloudRef.current.off = true;
+      else {
+        const ask = async (kind: string, key: string): Promise<{ data?: unknown } | null> => {
+          const response = await fetch("/api/orby/class-state?kind=" + kind + "&key=" + encodeURIComponent(key), { credentials: "same-origin" });
+          if (!response.ok) { cloudRef.current.off = true; return null; }
+          return ((await response.json()) as { item?: { data?: unknown } | null }).item ?? null;
+        };
+        void ask("mastery", "book").then((item) => {
+          if (!item?.data || !alive() || typeof item.data !== "object") return;
+          masteryRef.current = mergeMastery(masteryRef.current ?? {}, item.data as MasteryBook);
+          saveMastery(masteryRef.current, owner);
+        }).catch(() => undefined);
+        const remote = await within(ask("class", lesson), 900, null);
+        if (!alive()) return;
+        const other = readCheckpoint(remote?.data, now);
+        if (other && other.owner === owner && other.lesson === lesson) found = newest(found, other);
+      }
+    }
+    if (found && worthResuming(found)) {
+      timing("class:resume-offered", { blocks: found.blockIndex });
+      setSaved(found as unknown as Checkpoint<BoardElement, BoardStack>);
+      return;
+    }
+    holdRef.current = "";
+    void requestBlock("start");
+  };
+  function continueClass() {
+    if (!saved) return;
+    unlockOmegaXAudio();
+    const from = saved;
+    setSaved(null);
+    try {
+      restoreClass(from);
+    } catch (problem) {
+      // A copy that cannot be put back never blocks the student: the class starts again.
+      console.warn("[OmegaX Class] The saved class could not be restored.", problem);
+      holdRef.current = "";
+      restartClass();
+      return;
+    }
+    holdRef.current = "";
+    timing("class:resumed", { elements: from.elements.length, sameScreen: sameGeometry(from.geometry, geometryRef.current) });
+    void requestBlock("resume", resumeMessage(from as unknown as Checkpoint, Date.now()));
+    wake();
+  }
+  function forgetClass() {
+    try { dropLocal(window.localStorage, ownerRef.current, lessonBase(lessonId)); } catch { /* nothing kept */ }
+    if (!cloudRef.current.off && ownerRef.current) void fetch("/api/orby/class-state?key=" + encodeURIComponent(lessonBase(lessonId)), { method: "DELETE", credentials: "same-origin" }).catch(() => undefined);
+  }
+  function startOver() {
+    unlockOmegaXAudio();
+    setSaved(null);
+    forgetClass();
+    holdRef.current = "";
+    void requestBlock("start");
+    wake();
+  }
+
+  /** The student moved a variable: the board keeps it and the tutor will see where he left it. */
+  const moveSimulation = useCallback((id: string, values: SimValues) => {
+    lastTypedAtRef.current = Date.now();
+    updateElement(id, (element) => element.sim ? { ...element, sim: { ...element.sim, touched: true, action: { ...element.sim.action, values: cleanValues(element.sim.action.kind, values) } } } : element);
+  }, [updateElement]);
+  const reportSimulation = useCallback((id: string) => {
+    const sim = elementsRef.current.find((element) => element.id === id)?.sim;
+    if (!sim) return;
+    simReportRef.current = "EL ESTUDIANTE EXPERIMENTÓ CON LA SIMULACIÓN: " + describeSim(sim.action, true) + ". Empezó en " + SIMULATIONS[sim.action.kind].params.map((p) => p.label + "=" + (p.options ? p.options[sim.from[p.key]] : sim.from[p.key])).join(", ") + ". Parte de ESOS valores: pídele que explique qué cambió y por qué (o completa su idea si ya la dijo); no le recites el resultado que ya está viendo.";
+    interrupt("Ya moví la simulación. Mira cómo la dejé.", 0);
+  }, [interrupt]);
 
   // ── Sequencer: executes actions in order, speech and drawing together ──
   useEffect(() => {
@@ -1708,7 +2337,7 @@ export default function OmegaXStuddyClass({
     // Dev StrictMode mounts effects twice: only the newest run loop may act.
     const runId = ++runIdRef.current;
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
-    void requestBlock("start");
+    void openClass(alive);
     lastSpeechRef.current = Promise.resolve();
     speechIdleRef.current = true;
     // Warm the first voice session while the title is being written.
@@ -1769,7 +2398,8 @@ export default function OmegaXStuddyClass({
           await lastSpeechRef.current;
           if (!alive()) break;
           if (queueRef.current.length) continue;
-          if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current === 0) {
+          if (!streamOpenRef.current && replyTimerRef.current === null) lookingAtRef.current = "";
+          if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current === 0 && !holdRef.current && replyTimerRef.current === null && !studentHoldRef.current) {
             setStatus("");
             void requestBlock("continue");
           }
@@ -1849,6 +2479,12 @@ export default function OmegaXStuddyClass({
                 setStatus("");
                 if (key) check = { ok: true, question: { ...partial, answer: key.answer, ...(key.skill ? { skill: key.skill } : {}), ...(key.why ? { why: key.why } : {}) } };
               }
+              const defects = check.ok ? questionDefects(check.question) : [];
+              // Two equal options have no single right answer: it is not timed or graded as a Saber 11 question.
+              if (check.ok && defects.includes("opciones repetidas")) check = { ok: false, missing: ["options"] };
+              if (defects.length) timing("question:design", { q, defects: defects.join(", ") });
+              // Solved again apart, while he reads: small, and only for the questions that are graded.
+              if (check.ok && action.answer) { const asked = check.question; void startAnswerKey(q, asked)?.then((key) => { if (key) secondKeysRef.current.set(q, key); }); }
               if (check.ok) {
                 if (action.q && action.answer && !recovered) timing("question:formal-route", { route: "complete", q });
               } else {
@@ -2047,6 +2683,9 @@ export default function OmegaXStuddyClass({
               conceptRef.current = ink.text;
               if (!taughtRef.current.includes(ink.text)) taughtRef.current = [...taughtRef.current, ink.text].slice(-20);
             }
+            // The first heading often repeats the title right above it: said twice, it only takes room from the drawing.
+            const boardTitle = elementsRef.current.find((element) => element.kind === "title")?.text ?? "";
+            if (action.style === "heading" && !action.q && normalizeForEcho(boardTitle) === normalizeForEcho(ink.text) && elementsRef.current.every((element) => element.kind === "title")) break;
             const inQuestionStack = questionGroupRef.current && (action.q === questionGroupRef.current || !action.q) ? questionStackRef.current : "";
             addElement({ id: action.id, kind: "write", style: action.style, text: ink.text, ...(ink.inks.length ? { inks: ink.inks } : {}), group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
             // The notes a formal question is validated against are the ones
@@ -2141,7 +2780,7 @@ export default function OmegaXStuddyClass({
           }
           case "image": {
             // Daily free image quota gone: keep teaching with notes and diagrams.
-            if (imagesExhaustedRef.current) { imageJobsRef.current?.forget(action.id); break; }
+            if (imagesExhaustedRef.current && !action.photo) { imageJobsRef.current?.forget(action.id); break; }
             // The drawing appears once the teacher has introduced it, not before she speaks.
             await speechStartedRef.current;
             await lastWriteRef.current;
@@ -2149,10 +2788,39 @@ export default function OmegaXStuddyClass({
             // Hybrid engine: the painted illustration gets a wide slot (two
             // columns) and its labels are SVG callouts anchored to the parts.
             const anchors = checkLabels(action.labels?.map((label) => ({ ...label })) ?? [], "class", action.caption);
+            const photo = isArchivePhoto(action.photo) ? PHOTO_ARCHIVE[action.photo] : null;
+            if (photo) { addElement({ id: action.id, kind: "image", image: { status: "ready", src: photo.src, caption: photo.caption, credit: photo.credit, anchors: [...photo.labels], mode: "scene" } }); await waitForBoard(400, generation); break; }
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode } });
             timing("image:slot", { id: action.id, generated: Boolean(imageJobsRef.current?.get(action.id)?.generatedAt) });
             startClassImage(action.id, action);
             await waitForBoard(400, generation);
+            break;
+          }
+          case "map":
+          case "chart": {
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            // The same map with another period changes in place: the class walks through time on one drawing.
+            if (action.a === "map" && elementsRef.current.some((element) => element.id === action.id && element.kind === "map")) { updateElement(action.id, (element) => ({ ...element, map: action })); lastWriteRef.current = waitForBoard(1_200, generation); break; }
+            addElement(action.a === "map" ? { id: action.id, kind: "map", map: action } : { id: action.id, kind: "chart", chart: action });
+            lastWriteRef.current = waitForBoard(1_800, generation);
+            break;
+          }
+          case "sim": {
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            // One simulation per relation: asked again, the same one moves to the new values instead of a second copy.
+            const same = elementsRef.current.find((element) => element.sim?.action.kind === action.kind);
+            if (same) {
+              updateElement(same.id, (element) => element.sim ? { ...element, sim: { ...element.sim, action: { ...action, id: same.id, goal: action.goal || element.sim.action.goal }, touched: false } } : element);
+              const home = stacksRef.current.find((stack) => stack.id === same.stack);
+              if (home) followStack(home);
+            } else {
+              addElement({ id: action.id, kind: "sim", sim: { action, from: action.values } });
+            }
+            lastWriteRef.current = waitForBoard(900, generation);
             break;
           }
           case "plot":
@@ -2181,7 +2849,10 @@ export default function OmegaXStuddyClass({
             await speechStartedRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            const request = { kind: action.kind, stage: action.stage, variant: action.variant, step: action.step };
+            // A new drawing uses the illustrated piece when there is one; a drawing that is already on the board keeps its style (a mitosis told stage by stage stays in one hand).
+            const alreadyDrawn = elementsRef.current.find((item) => item.id === action.id)?.science?.request;
+            const art = alreadyDrawn ? alreadyDrawn.art : artKeyFor(action) ? true : undefined;
+            const request = { kind: action.kind, stage: action.stage, variant: action.variant, step: action.step, ...(action.reveal ? { reveal: action.reveal } : {}), ...(action.items?.length ? { items: action.items } : {}), ...(art ? { art } : {}) };
             const problems = validateScene(buildScienceScene(request, { width: geometryRef.current.columnWidth - 8 }));
             if (problems.length) {
               timing("science:rejected", { id: action.id, problems: problems.length });
@@ -2279,23 +2950,7 @@ export default function OmegaXStuddyClass({
             // The teacher points at a part of a drawing while talking about it.
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            updateElement(action.target, (element) => {
-              // A part of a scientific diagram: it pulses in the attention
-              // colour and the rest dims; on the overview, a stage name zooms in.
-              if (element.science) {
-                const overview = element.science.request.kind === "mitosis-overview";
-                return { ...element, science: { ...element.science, pointed: action.part, zoom: overview && /^(interfase|profase|metafase|anafase|telofase|citocinesis)$/.test(action.part) ? action.part : undefined } };
-              }
-              if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
-              // Hybrid image: point at a labelled part of the painting.
-              if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
-              // A row of a table ("row2").
-              if (element.table && /^row\d+$/.test(action.part)) {
-                const row = Number(action.part.slice(3));
-                return row < element.table.rows.length ? { ...element, table: { ...element.table, highlight: row } } : element;
-              }
-              return element;
-            });
+            pointAt(action);
             break;
           }
           case "newcol":
@@ -2310,6 +2965,7 @@ export default function OmegaXStuddyClass({
     const imageJobs = imageJobsRef.current;
     void run();
     return () => {
+      saveNow(true);
       if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
       for (const pending of liveAll) void pending.then((voice) => voice?.close());
       liveAll.clear();
@@ -2340,6 +2996,8 @@ export default function OmegaXStuddyClass({
       resumeOmegaXAudio();
       void currentAudioRef.current?.play().catch(() => undefined);
       if ("speechSynthesis" in window) window.speechSynthesis.resume();
+      // Pressing play also ends a wait asked with "espera": the class goes on from the sentence that was cut.
+      if (holdRef.current === "wait") { holdRef.current = ""; setStatus(""); queueRef.current = [...(parkedRef.current ?? []), ...queueRef.current]; parkedRef.current = null; }
       wake();
     }
   }
@@ -2384,7 +3042,14 @@ export default function OmegaXStuddyClass({
       latestHeard = "";
       const clean = text.trim();
       if (clean) interrupt(clean, quietMs);
-      else studentHoldRef.current = false;
+      else {
+        // It was noise, not words: the class goes on from the sentence it had cut.
+        studentHoldRef.current = false;
+        queueRef.current = [...(parkedRef.current ?? []), ...queueRef.current];
+        parkedRef.current = null;
+        setStatus("");
+        wake();
+      }
     };
     recognition.onresult = (event) => {
       let interim = "";
@@ -2467,6 +3132,8 @@ export default function OmegaXStuddyClass({
     }
   }
 
+  useEffect(() => { changeRateRef.current = changeVoiceRate; });
+
   /** Starts the same lesson again from the title: clean board, memory and chat. */
   function restartClass() {
     setMenuOpen(false);
@@ -2480,6 +3147,21 @@ export default function OmegaXStuddyClass({
     clearAnswerTimer();
     stopSpeech();
     awaitingAnswerRef.current = null;
+    forgetClass();
+    holdRef.current = "";
+    parkedRef.current = null;
+    returnToRef.current = [];
+    refutedRef.current = [];
+    visualDoneRef.current = null;
+    simReportRef.current = "";
+    lastArtRef.current = null;
+    directorRef.current = createDirector();
+    alternativesRef.current = {};
+    planStateRef.current = createPlanEnforcementState();
+    heardRef.current = { text: "", full: "", complete: true };
+    heardOfRef.current = {};
+    lineTopicRef.current.clear();
+    plannedTopicRef.current = "";
     pendingMessageRef.current = "";
     if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
     replyTimerRef.current = null;
@@ -2493,6 +3175,7 @@ export default function OmegaXStuddyClass({
     parsedSketchIdsRef.current.clear();
     convertedSketchIdsRef.current.clear();
     fallbackSketchesRef.current.clear();
+    fallbackScienceRef.current.clear();
     boardNotesRef.current = [];
     conceptRef.current = "";
     taughtRef.current = [];
@@ -2511,6 +3194,7 @@ export default function OmegaXStuddyClass({
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
     stacksRef.current = [TITLE_STACK];
+    placedForRef.current = null;
     setStacks(stacksRef.current);
     currentStackRef.current = TITLE_STACK.id;
     belowDrawingRef.current = "";
@@ -2551,6 +3235,8 @@ export default function OmegaXStuddyClass({
   }
 
   function exitClass() {
+    saveNow(true);
+    ownerRef.current = "";
     stoppedRef.current = true;
     micWantedRef.current = false;
     recognitionRef.current?.abort();
@@ -2582,16 +3268,24 @@ export default function OmegaXStuddyClass({
   // so no parent stacking context can put the board under the header.
   if (!portalReady) return null;
   return createPortal(
-    <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
+    <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" data-lesson-id={lessonId} role="dialog" aria-label={"Clase: " + title}>
       <BoardPager
         pages={pageCount}
         current={Math.min(viewPage, pageCount - 1)}
         zones={zoneCount}
         stacks={stacks}
         regionOfStack={(stack) => stackRegions.get(stack.id) ?? "explain"}
+        back={returnPage}
+        history={questionLedgerRef.current.history().map((record) => {
+          const owner = elements.find((item) => record.elementIds.includes(item.id));
+          const stack = owner ? stacks.find((item) => item.id === owner.stack) : undefined;
+          return { id: record.id, seq: record.seq, text: record.text, status: record.status, page: stack?.page ?? 0 };
+        })}
         onGo={(page) => {
           const node = boardRef.current;
           if (!node) return;
+          // Leaving the page being taught to consult an earlier one: remember where, so one tap returns.
+          setReturnPage(page === returnPage ? null : Math.min(viewPage, pageCount - 1));
           userScrolledAtRef.current = Date.now();
           node.scrollTo({ left: Math.round(page * zoneCount * columnPitch * boardScale), behavior: "smooth" });
         }}
@@ -2612,7 +3306,10 @@ export default function OmegaXStuddyClass({
           {stacks.map((stack) => {
             const items = stackElements.get(stack.id);
             if (!items?.length) return null;
-            const width = stack.span === 2 ? columnWidth * 2 + columnGap : columnWidth;
+            // Only the pages near the view are drawn (plus the newest, being written): hours of class must not weigh on the
+            // browser. The place and the measured height stay, so nothing moves when they come back.
+            if (stack.height > 0 && Math.abs(stack.page - viewPage) > 2 && stack.page < pageCount - 2) { leftViewRef.current.add(stack.id); return null; }
+            const width = columnWidth * stack.span + columnGap * (stack.span - 1);
             return (
               <div
                 key={stack.id}
@@ -2620,12 +3317,12 @@ export default function OmegaXStuddyClass({
                 data-omx-question={stack.question}
                 data-omx-region={stackRegions.get(stack.id) ?? "explain"}
                 data-omx-page={stack.page}
-                className="omx-column absolute flex flex-col gap-4"
+                className={"omx-column absolute flex flex-col gap-4" + (leftViewRef.current.has(stack.id) ? " omx-revisit" : "")}
                 style={{ width, left: stackLeft(stack), top: stackTop(stack) }}
               >
                 {items.map((element) => (
-                  <BoardItem key={element.id} element={element} activeQuestion={activeQuestionIds.includes(element.id)} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
-                    maxDrawingHeight={drawingHeight(stack, usableHeight)} frozen={paused || micOn || typing} />
+                  <BoardItem key={element.id} element={element} activeQuestion={activeQuestionIds.includes(element.id)} onRetryImage={retryClassImage} onMoveSim={moveSimulation} onReportSim={reportSimulation} columnWidth={columnWidth} pageRoom={usableHeight} wideWidth={stack.span >= 2 && element.kind !== "write" ? width : undefined}
+                    maxDrawingHeight={drawingHeight(stack, usableHeight)} frozen={paused || micOn || (typing && draft.trim().length > 0)} />
                 ))}
               </div>
             );
@@ -2738,12 +3435,31 @@ export default function OmegaXStuddyClass({
         </div>
       </div>
 
+      {saved ? (() => {
+        const card = resumeCard(saved as unknown as Checkpoint, Date.now());
+        return (
+          <div className="omx-modal-backdrop" role="presentation">
+            <div className="omx-modal omx-resume" role="dialog" aria-modal="true" aria-labelledby="omx-resume-title">
+              <button type="button" onClick={exitClass} aria-label="Salir de la clase" className="omx-modal-close"><X size={20} /></button>
+              <h2 id="omx-resume-title">¿Continuamos desde ahí?</h2>
+              <p>{card.when} estábamos estudiando <strong>{card.studying}</strong>.</p>
+              {card.story.length ? <p className="omx-resume-story">{card.story.join(" ")}</p> : null}
+              {card.last ? <p className="omx-resume-last">{card.last}</p> : null}
+              <div className="omx-modal-actions">
+                <button type="button" className="omx-modal-again" onClick={startOver}>Empezar de nuevo</button>
+                <button type="button" className="omx-modal-continue" autoFocus onClick={continueClass}>Continuar</button>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
+
       {confirmExit ? (
         <div className="omx-modal-backdrop" role="presentation" onClick={() => setConfirmExit(false)}>
           <div className="omx-modal" role="alertdialog" aria-modal="true" aria-labelledby="omx-exit-title" aria-describedby="omx-exit-text" onClick={(event) => event.stopPropagation()}>
             <button type="button" onClick={() => setConfirmExit(false)} aria-label="Cerrar" className="omx-modal-close"><X size={20} /></button>
             <h2 id="omx-exit-title">¿De verdad quieres terminar la lección?</h2>
-            <p id="omx-exit-text">Esto finalizará la lección. No podrás continuarla después de esto.</p>
+            <p id="omx-exit-text">{keepsClass ? "Tu clase queda guardada en este punto: al volver a este tema podrás continuarla desde la última frase." : "Esto finalizará la lección. No podrás continuarla después de esto."}</p>
             <div className="omx-modal-actions">
               <button type="button" className="omx-modal-end" onClick={exitClass}>Fin de la lección</button>
               <button type="button" className="omx-modal-continue" autoFocus onClick={() => setConfirmExit(false)}>Continuar</button>
@@ -2933,7 +3649,7 @@ function renderMarked(text: string, perChar: number, startDelay: number, bornAt 
 /** Styles whose lines may open with a bold label ("Dato clave: …"). */
 const LABEL_STYLES = new Set<OmegaXWriteStyle>(["text", "blue", "green", "list", "question", "warn", "trick"]);
 
-function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, frozen, onRetryImage }: { element: BoardElement; activeQuestion?: boolean; wideWidth?: number; maxDrawingHeight?: number; frozen?: boolean; onRetryImage?: (id: string) => void }) {
+function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, frozen, onRetryImage, onMoveSim, onReportSim, columnWidth, pageRoom }: { columnWidth?: number; pageRoom?: number; element: BoardElement; activeQuestion?: boolean; wideWidth?: number; maxDrawingHeight?: number; frozen?: boolean; onRetryImage?: (id: string) => void; onMoveSim?: (id: string, values: SimValues) => void; onReportSim?: (id: string) => void }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -2980,7 +3696,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
       // Never taller than the drawing cap: the width follows the picture's
       // aspect (4:3 scene, 2:1 with label gutters), centred in its stack.
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")}
-        style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round(maxDrawingHeight * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
+        style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round((maxDrawingHeight - (image.credit ? 62 : 0)) * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
         {image.status === "loading" ? (
           // The reserved slot while the drawing is generated: the colored
           // dots of PeakScore, centred, and NOT a word — the caption and the
@@ -2992,6 +3708,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
           </div>
         ) : (
           // Hybrid: painting + SVG callouts in one container (they move together).
+          image.credit ? <OmegaXArchivePhoto id={element.id} src={image.src ?? ""} caption={image.caption} credit={image.credit} labels={image.anchors ?? []} pointed={image.pointed} /> :
           <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} pointed={image.pointed} mode={image.mode}
             labels={image.anchors?.length ? image.anchors : (image.labels ?? []).map((label, index) => ({ id: "l" + (index + 1), text: label.text, region: label.region, part: "" }))} />
         )}
@@ -3003,7 +3720,8 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
   if (element.kind === "science" && element.science) {
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-science-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXScienceDiagram id={element.id} request={element.science.request} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} paused={frozen} />
+        {element.science.request.kind === "timeline" ? <OmegaXTimeline items={element.science.request.items ?? []} step={element.science.request.step} pointed={element.science.pointed} maxHeight={maxDrawingHeight} /> :
+        <OmegaXScienceDiagram id={element.id} request={element.science.request} pointed={element.science.pointed} zoom={element.science.zoom} maxHeight={maxDrawingHeight} paused={frozen} />}
       </div>
     );
   }
@@ -3021,7 +3739,27 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
     const plot = element.plot;
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-precise-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXPlot id={element.id} title={plot.title} functions={plot.functions} x={plot.x} y={plot.y} points={plot.points} maxHeight={maxDrawingHeight} />
+        <div className={"omx-plot-layout" + (wideWidth ? " is-wide" : "")}>
+          <div className="omx-plot-graph"><OmegaXPlot id={element.id} title={plot.title} functions={plot.functions} x={plot.x} y={plot.y} points={plot.points} maxHeight={maxDrawingHeight} /></div>
+          <OmegaXPlotPanel functions={plot.functions} x={plot.x} y={plot.y} points={plot.points} />
+        </div>
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "sim" && element.sim) {
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        <OmegaXSimulation sim={element.sim.action} from={element.sim.from} touched={element.sim.touched} wide={Boolean(wideWidth)} width={wideWidth ?? columnWidth ?? 360} page={pageRoom ?? 600} onChange={(values) => onMoveSim?.(element.id, values)} onReport={() => onReportSim?.(element.id)} />
+      </div>
+    );
+  }
+
+  if ((element.kind === "map" && element.map) || (element.kind === "chart" && element.chart)) {
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-precise-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        {element.map ? <OmegaXMap map={element.map} maxHeight={maxDrawingHeight} /> : element.chart ? <OmegaXChart chart={element.chart} maxHeight={maxDrawingHeight} /> : null}
         {circle}
       </div>
     );
@@ -3118,7 +3856,8 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
       else line = (line ? line + " " : "") + word;
     }
     if (line) lines.push(line);
-    return lines.slice(0, 2);
+    // Two lines at most, and never a lost word: what is left over stays on the second one (the box grows with it).
+    return lines.length > 2 ? [lines[0], lines.slice(1).join(" ")] : lines;
   };
   const boxes = new Map(diagram.nodes.map((node) => {
     const lines = wrap(node.label);
@@ -3185,11 +3924,19 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
  * is the columns that fit on screen); this is how the student goes back to
  * what was built earlier. It only appears once there is more than one page.
  */
-function BoardPager({ pages, current, zones, stacks, regionOfStack, onGo }: {
+type QuestionHistoryEntry = { id: string; seq: number; text: string; status: string; page: number };
+function BoardPager({ pages, current, zones, stacks, regionOfStack, onGo, back, history }: {
   pages: number; current: number; zones: number; stacks: BoardStack[];
   regionOfStack: (stack: BoardStack) => string; onGo: (page: number) => void;
+  /** The page the student left to consult an earlier one: one tap returns there. */
+  back: number | null;
+  /** Every question of the class, in order, with the page it lives on: consulted, never lost. */
+  history: QuestionHistoryEntry[];
 }) {
-  if (pages < 2) return null;
+  const [open, setOpen] = useState(false);
+  // A long class has dozens of pages: the map shows the ones around, the arrows and the history reach the rest.
+  const shown = Math.min(pages, 7), first = Math.max(0, Math.min(current - 3, pages - shown));
+  if (pages < 2 && !history.length) return null;
   const cell = 18;
   const rowH = 30;
   const colors: Record<string, string> = { header: "#b7791f", kept: "#7d786c", main: "#2a8f8f", explain: "#2b2a33", notes: "#d9534a", question: "#b7791f" };
@@ -3198,9 +3945,30 @@ function BoardPager({ pages, current, zones, stacks, regionOfStack, onGo }: {
       <button type="button" className="omx-pager-btn" aria-label="Página anterior" disabled={current <= 0} onClick={() => onGo(current - 1)}>‹</button>
       <span className="omx-pager-label" aria-live="polite">Página {current + 1} de {pages}</span>
       <button type="button" className="omx-pager-btn" aria-label="Página siguiente" disabled={current >= pages - 1} onClick={() => onGo(current + 1)}>›</button>
-      <svg className="omx-minimap" width={pages * (zones * cell + 8)} height={rowH} role="group" aria-label="Vista general">
-        {Array.from({ length: pages }, (_, page) => (
-          <g key={page} transform={`translate(${page * (zones * cell + 8)} 0)`} onClick={() => onGo(page)} style={{ cursor: "pointer" }} data-omx-minimap-page={page}>
+      {back !== null && back !== current ? (
+        <button type="button" className="omx-pager-btn omx-history-btn" onClick={() => onGo(back)} data-omx-back>Volver a la página {back + 1}</button>
+      ) : null}
+      {history.length ? (
+        <span className="omx-history-wrap">
+          <button type="button" className="omx-pager-btn omx-history-btn" aria-expanded={open} aria-controls="omx-history" onClick={() => setOpen((value) => !value)} data-omx-history-button>Preguntas ({history.length})</button>
+          {open ? (
+            <ol id="omx-history" className="omx-history" data-omx-history>
+              {history.map((entry) => (
+                <li key={entry.id}>
+                  <button type="button" onClick={() => { onGo(entry.page); setOpen(false); }} data-omx-history-item={entry.id}>
+                    <b>{entry.seq}</b>
+                    <span>{entry.text.length > 90 ? entry.text.slice(0, 88) + "…" : entry.text}</span>
+                    <em>{entry.status === "pending" ? "pendiente" : entry.status === "answered" ? "respondida" : "anterior"} · pág. {entry.page + 1}</em>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </span>
+      ) : null}
+      <svg className="omx-minimap" width={shown * (zones * cell + 8)} height={rowH} role="group" aria-label="Vista general">
+        {Array.from({ length: shown }, (_, index) => first + index).map((page) => (
+          <g key={page} transform={`translate(${(page - first) * (zones * cell + 8)} 0)`} onClick={() => onGo(page)} style={{ cursor: "pointer" }} data-omx-minimap-page={page}>
             <rect x={0} y={0} width={zones * cell + 4} height={rowH} rx={3} fill="#fffdf8" stroke={page === current ? "#b7791f" : "#cfc9b8"} strokeWidth={page === current ? 2 : 1} />
             {stacks.filter((stack) => stack.page === page).map((stack) => (
               <rect key={stack.id} x={2 + stack.zone * cell} y={2 + Math.min(rowH - 8, stack.y / 40)} width={stack.span * cell - 3} height={Math.max(4, Math.min(rowH - 6, Math.max(stack.height, stack.reserved) / 40))} rx={2} fill={colors[regionOfStack(stack)] ?? "#2b2a33"} fillOpacity={0.55} />

@@ -24,7 +24,7 @@ export type BoardStack = {
   id: string;
   page: number;
   zone: number;
-  span: 1 | 2;
+  span: 1 | 2 | 3;
   /** Top inside the page, px. */
   y: number;
   /** Measured height (px); 0 until the browser measured it. */
@@ -33,6 +33,8 @@ export type BoardStack = {
   reserved: number;
   /** Closed stacks (drawings, finished questions) take no more notes. */
   closed?: boolean;
+  /** The piece carries its own explanation (map with panel, timeline, mitosis stage): it uses the slot to the last pixel. */
+  whole?: boolean;
   /** A Saber 11 question: its context, stem and options stay together here. */
   question?: string;
 };
@@ -52,6 +54,10 @@ export type PlacementRequest = {
   wideHeight?: number;
   /** Prefer two zones when a pair has room (large drawings, long questions). */
   preferWide?: boolean;
+  /** With preferWide: never fall back to a one-zone cell (painted art waits for a page with room for the wide slot). */
+  wideOnly?: boolean;
+  /** Zones a wide piece takes (2 by default; 3 for a historical map or a long timeline on a very wide screen). */
+  wideSpan?: 2 | 3;
   /** Page the student is looking at: placement stays there when it can. */
   currentPage: number;
 };
@@ -87,25 +93,28 @@ export function canAppend(stacks: readonly BoardStack[], stack: BoardStack, heig
     && other.y >= stack.y && other.y < bottom + geometry.gap);
 }
 
-export function placeStack(stacks: readonly BoardStack[], request: PlacementRequest, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+export function placeStack(stacks: readonly BoardStack[], request: PlacementRequest, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2 | 3; y: number; height: number } {
   const { zones, pageHeight, gap } = geometry;
   const tryPage = (page: number) => {
-    let best: { zone: number; span: 1 | 2; y: number; height: number } | null = null;
-    const consider = (zone: number, span: 1 | 2, height: number) => {
+    let best: { zone: number; span: 1 | 2 | 3; y: number; height: number } | null = null;
+    const consider = (zone: number, span: 1 | 2 | 3, height: number) => {
       let y = 0;
       for (let offset = 0; offset < span; offset += 1) y = Math.max(y, zoneSkyline(stacks, page, zone + offset, gap));
       if (y + height > pageHeight && !(y === 0 && height > pageHeight)) return;
       if (!best || y < best.y || (y === best.y && zone < best.zone)) best = { zone, span, y, height };
     };
     if (request.preferWide && zones >= 2 && request.wideHeight) {
-      for (let zone = 0; zone + 1 < zones; zone += 1) consider(zone, 2, request.wideHeight);
+      const wideSpan = Math.min(zones, request.wideSpan ?? 2) as 2 | 3;
+      for (let zone = 0; zone + wideSpan <= zones; zone += 1) consider(zone, wideSpan, request.wideHeight);
       if (best) return best;
+      // A painted piece never settles for a half-width cell: it waits for a page where it fits full width.
+      if (request.wideOnly) return null;
     }
     for (let zone = 0; zone < zones; zone += 1) consider(zone, 1, request.height);
     return best;
   };
   for (let page = Math.max(0, request.currentPage); ; page += 1) {
-    const found = tryPage(page) as { zone: number; span: 1 | 2; y: number; height: number } | null;
+    const found = tryPage(page) as { zone: number; span: 1 | 2 | 3; y: number; height: number } | null;
     if (found) return { page, ...found };
     // An empty page always takes the piece (a very tall piece starts at its top).
     if (page > request.currentPage + 50) return { page, zone: 0, span: 1, y: 0, height: request.height };
@@ -119,9 +128,9 @@ export function placeStack(stacks: readonly BoardStack[], request: PlacementRequ
  * organizer often put the next subtopic UNDER the previous one, piling every
  * idea into one column. The camera then slides one column to it.
  */
-export function placeInFreshColumn(stacks: readonly BoardStack[], height: number, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+export function placeInFreshColumn(stacks: readonly BoardStack[], height: number, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2 | 3; y: number; height: number } {
   let last = -1;
-  for (const stack of stacks) last = Math.max(last, stack.page * geometry.zones + stack.zone + (stack.span === 2 ? 1 : 0));
+  for (const stack of stacks) last = Math.max(last, stack.page * geometry.zones + stack.zone + (stack.span - 1));
   const index = last + 1;
   return { page: Math.floor(index / geometry.zones), zone: index % geometry.zones, span: 1, y: 0, height: Math.min(height, geometry.pageHeight) };
 }
@@ -134,7 +143,7 @@ export function placeInFreshColumn(stacks: readonly BoardStack[], height: number
  * never sent to whichever zone happens to be emptiest. Returns null when it
  * does not fit there (then the general organizer decides).
  */
-export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, span: 1 | 2 = anchor.span): { page: number; zone: number; span: 1 | 2; y: number; height: number } | null {
+export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, span: 1 | 2 | 3 = anchor.span): { page: number; zone: number; span: 1 | 2 | 3; y: number; height: number } | null {
   const used = Math.max(anchor.height, anchor.reserved);
   const y = anchor.y + used + (used ? geometry.gap : 0);
   if (y + height > geometry.pageHeight) return null;
@@ -159,12 +168,13 @@ export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, he
  *  3. the top of the next page, in the anchor's zone — continuing downward,
  *     never sideways.
  */
-export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, minHeight = 220, wide?: { height: number; preferred: boolean }): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, minHeight = 220, wide?: { height: number; preferred: boolean; span?: 2 | 3 }): { page: number; zone: number; span: 1 | 2 | 3; y: number; height: number } {
+  const wideSpan = Math.min(geometry.zones, wide?.span ?? 2) as 2 | 3;
   // A drawing worth seeing big takes two zones FIRST, growing rightwards from
   // the theory it belongs to: placeBelow used to copy the anchor's span, so a
   // cell or an organ stayed as wide as one text column on a huge screen.
   if (wide?.preferred && geometry.zones >= 2 && anchor.span === 1) {
-    const widened = placeBelow(stacks, anchor, wide.height, geometry, 2);
+    const widened = placeBelow(stacks, anchor, wide.height, geometry, wideSpan);
     if (widened) return widened;
   }
   const full = placeBelow(stacks, anchor, height, geometry);
@@ -172,20 +182,30 @@ export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: Board
   const used = Math.max(anchor.height, anchor.reserved);
   const top = anchor.y + used + (used ? geometry.gap : 0);
   const room = geometry.pageHeight - top;
-  if (room >= Math.max(minHeight, Math.round(height * 0.55))) {
+  // A drawing that deserves two zones is never squeezed into a small single
+  // slot: it takes the room left (if that is nearly its full size) or the top
+  // of the next page, where it can be drawn big.
+  if (wide?.preferred && geometry.zones >= 2 && anchor.span === 1 && room >= Math.round(wide.height * 0.85)) {
+    const fittedWide = placeBelow(stacks, anchor, room, geometry, wideSpan);
+    if (fittedWide) return fittedWide;
+  }
+  // On a phone (one zone) the same rule holds: a drawing that must be big goes to the top of the next page instead of a leftover strip.
+  if (!wide?.preferred && room >= Math.max(minHeight, Math.round(height * 0.55))) {
     const fitted = placeBelow(stacks, anchor, room, geometry);
     if (fitted) return fitted;
   }
   for (let page = anchor.page + 1; ; page += 1) {
     const y = zoneSkyline(stacks, page, anchor.zone, geometry.gap);
-    if (wide?.preferred && geometry.zones >= 2 && anchor.zone + 2 <= geometry.zones) {
-      const wideY = Math.max(y, zoneSkyline(stacks, page, anchor.zone + 1, geometry.gap));
+    // Three zones start at the first one; two keep the anchor's zone.
+    const zone = Math.max(0, Math.min(anchor.zone, geometry.zones - wideSpan));
+    if (wide?.preferred && geometry.zones >= 2 && zone + wideSpan <= geometry.zones) {
+      const wideY = Math.max(...Array.from({ length: wideSpan }, (_, i) => zoneSkyline(stacks, page, zone + i, geometry.gap)));
       if (wideY + wide.height <= geometry.pageHeight || wideY === 0) {
-        return { page, zone: anchor.zone, span: 2, y: wideY, height: Math.min(wide.height, geometry.pageHeight) };
+        return { page, zone, span: wideSpan, y: wideY, height: Math.min(wide.height, geometry.pageHeight) };
       }
     }
     const fits = y + height <= geometry.pageHeight || y === 0;
-    if (fits) return { page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height: Math.min(height, geometry.pageHeight) };
+    if (fits) return { page, zone: anchor.zone, span: anchor.span, y, height: Math.min(height, geometry.pageHeight) };
     if (page > anchor.page + 50) return { page, zone: anchor.zone, span: 1, y: 0, height };
   }
 }
@@ -244,8 +264,11 @@ export function questionReadingMs(text: string): number {
  * never more than 72 % of the page.
  */
 export function drawingHeight(stack: BoardStack, usableHeight: number): number {
+  // A piece that carries its own explanation (map with panel, timeline, stage of mitosis) uses its slot to the last pixel.
+  if (stack.whole && stack.reserved > 0) return Math.min(usableHeight, stack.reserved);
   const cap = Math.round(usableHeight * 0.72);
-  return stack.closed && !stack.question && stack.reserved > 0 ? Math.min(cap, Math.max(160, stack.reserved - 36)) : cap;
+  // A slot the budget rule made taller (up to 90 % of the page) is honoured by the drawing.
+  return stack.closed && !stack.question && stack.reserved > 0 ? Math.min(Math.round(usableHeight * 0.9), Math.max(160, stack.reserved - 36)) : cap;
 }
 
 export type BoardRegionName = "header" | "kept" | "main" | "explain" | "notes" | "question";
@@ -261,7 +284,7 @@ export function regionOf(item: { kind: string; style?: string; group?: string },
   if (item.kind === "title") return "header";
   if (item.group || item.style === "question") return "question";
   if (stackPage < currentPage) return "kept";
-  if (["science", "sketch", "image", "plot", "incline", "diagram", "table"].includes(item.kind)) return "main";
+  if (["science", "sketch", "image", "plot", "incline", "map", "chart", "diagram", "table"].includes(item.kind)) return "main";
   if (item.style === "warn" || item.style === "trick" || item.style === "quote") return "notes";
   return "explain";
 }
@@ -272,11 +295,35 @@ export function regionBudget(stacks: readonly BoardStack[], regionOfStack: (stac
   const share: Record<BoardRegionName, number> = { header: 0, kept: 0, main: 0, explain: 0, notes: 0, question: 0 };
   for (const stack of stacks) {
     if (stack.page !== page) continue;
-    const width = stack.span === 2 ? geometry.columnWidth * 2 + geometry.columnGap : geometry.columnWidth;
+    const width = geometry.columnWidth * stack.span + geometry.columnGap * (stack.span - 1);
     share[regionOfStack(stack)] += (width * Math.max(stack.height, stack.reserved)) / total;
   }
   const used = Object.values(share).reduce((a, b) => a + b, 0);
   return { ...share, free: Math.max(0, 1 - used) };
+}
+
+/**
+ * The budget rule, applied by the engine when it sizes a new drawing: a visual
+ * concept's illustration should take about 40–55 % of the page. If the page's
+ * main region is below 40 %, the drawing gets a taller slot (up to 90 % of the
+ * page) instead of the default 72 %; secondary content never shrinks it. The
+ * share is the main region's area on `page` as a fraction of the usable page.
+ */
+export function drawingCapFraction(mainShare: number): number {
+  if (mainShare >= 0.4) return 0.72;
+  return Math.min(0.9, 0.72 + (0.4 - mainShare) * 0.5);
+}
+
+/** Share of a page that drawings take (stacks holding a drawing), from the stacks and the ids of those that hold one. */
+export function mainShareOfPage(stacks: readonly BoardStack[], drawingStackIds: ReadonlySet<string>, geometry: { zones: number; pageHeight: number; columnWidth: number; columnGap: number }, page: number): number {
+  const total = geometry.zones * geometry.columnWidth * geometry.pageHeight;
+  let area = 0;
+  for (const stack of stacks) {
+    if (stack.page !== page || !drawingStackIds.has(stack.id)) continue;
+    const width = geometry.columnWidth * stack.span + geometry.columnGap * (stack.span - 1);
+    area += width * Math.max(stack.height, stack.reserved);
+  }
+  return area / total;
 }
 
 /** First column of a page (pages are `zones` columns wide). */

@@ -1,5 +1,10 @@
 
 @import "tailwindcss";
+/* Tests, notes, scripts and the tutor's rules are not interface: Tailwind read their ink tags ("[rojo:[key:x]]") as classes and wrote CSS that breaks the production build. */
+@source not "../tests";
+@source not "../docs";
+@source not "../scripts";
+@source not "../lib/ai";
 
 /* Make Tailwind dark: utilities follow PeakScore user theme, never OS preference. */
 @custom-variant dark (&:where(:root[data-theme="dark"], :root[data-theme="dark"] *));
@@ -15760,6 +15765,8 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-mark { background-image: linear-gradient(var(--omx-gold-fill), var(--omx-gold-fill)); }
 .omx-sci-wrap { width: 100%; }
 .omx-sci-legend { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-family: var(--font-omx-hand, "Caveat", system-ui, sans-serif); font-size: 18px; line-height: 1.25; color: var(--omx-ink, #2b2a33); }
+.omx-sci-legend[data-cols="2"] { display: block; column-count: 2; column-gap: 28px; }
+.omx-sci-legend[data-cols="2"] li { break-inside: avoid; margin-bottom: 3px; }
 .omx-sci-legend li.is-pointed { color: var(--omx-coral, #c9433a); font-weight: 700; }
 .omx-sci-legend b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--omx-ink, #2b2a33); color: #fff; font: 700 13px/1 system-ui, sans-serif; }
 .omx-sci-legend li.is-pointed b { background: var(--omx-coral-line, #d9534a); }
@@ -15812,3 +15819,184 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-pager-btn:disabled { opacity: 0.35; }
 .omx-pager-label { min-width: 104px; text-align: center; }
 .omx-minimap { display: block; }
+
+.omx-history-wrap { position: relative; display: inline-flex; }
+.omx-history-btn { width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.omx-history { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; margin: 0; padding: 6px; list-style: none; width: min(420px, 86vw); max-height: 50vh; overflow: auto; background: #fffdf8; border: 1px solid #cfc9b8; border-radius: 12px; box-shadow: 0 8px 24px rgba(43, 42, 51, 0.16); }
+.omx-history button { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; width: 100%; text-align: left; padding: 8px; border-radius: 8px; background: transparent; color: #1d1d1b; font-size: 15px; line-height: 1.35; }
+.omx-history button:hover { background: #f4f1ea; }
+.omx-history button b { grid-row: span 2; color: #b7791f; }
+.omx-history button em { font-style: normal; font-size: 13px; color: #6b665a; }
+
+/* Credit line under an adapted illustration (licence: CC BY). Black, small, never hidden. */
+.omx-sci-credit { margin: 4px 2px 0; font-size: 11.5px; line-height: 1.3; color: #1d1b16; opacity: 0.75; }
+.omx-art [data-part] { transition: opacity 300ms ease; }
+
+.omx-sci-zoomcap { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #1a1a1a; text-align: center; }
+
+/* Electric current: dashes travel along the wire (forward = conventional current, rev = electrons). The paused/still states freeze them. */
+@keyframes omx-sci-flow-fwd { to { stroke-dashoffset: -26; } }
+@keyframes omx-sci-flow-rev { to { stroke-dashoffset: 16; } }
+.omx-sci-flow-fwd { animation: omx-sci-flow-fwd 1.1s linear infinite; }
+.omx-sci-flow-rev { animation: omx-sci-flow-rev 1.4s linear infinite; }
+/* Electrons: dots that advance along their own path, drawn from the − terminal to the +. */
+@keyframes omx-sci-flow-electrons { to { stroke-dashoffset: -16.1; } }
+.omx-sci-flow-electrons { animation: omx-sci-flow-electrons 1.4s linear infinite; }
+.omx-sci-wrap[data-paused="true"] .omx-sci-flow-electrons { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .omx-sci-flow-electrons { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .omx-sci-flow-fwd, .omx-sci-flow-rev { animation: none; } }
+.omx-sci-wrap[data-paused="true"] .omx-sci-flow-fwd, .omx-sci-wrap[data-paused="true"] .omx-sci-flow-rev { animation-play-state: paused; }
+
+/* Plot composition: graph as the protagonist, formulas / key points / values / notes in a reading-size panel beside it (below on narrow slots). */
+.omx-plot-layout { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.omx-plot-layout.is-wide { flex-direction: row; align-items: flex-start; gap: 28px; }
+.omx-plot-layout .omx-plot-graph { flex: 1 1 62%; min-width: 0; }
+.omx-plot-layout.is-wide .omx-plot-graph { flex: 0 0 60%; }
+.omx-plot-panel { flex: 1 1 38%; min-width: 0; font-family: var(--font-omx-read, system-ui, sans-serif); font-size: clamp(16px, 1.25vw, 21px); line-height: 1.35; color: #2b2b2b; display: grid; gap: 12px; }
+.omx-plot-formulas { list-style: none; margin: 0; padding: 0; font-family: var(--font-handwriting), "Kalam", cursive; font-size: 1.25em; font-weight: 700; }
+.omx-plot-table { border-collapse: collapse; width: 100%; font-size: .92em; }
+.omx-plot-table caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
+.omx-plot-table th, .omx-plot-table td { border-bottom: 1px solid #e4e6ea; padding: 2px 8px; text-align: left; }
+.omx-plot-n { font-weight: 700; color: #d4425a; width: 1.6em; }
+.omx-plot-notes { margin: 0; padding-left: 1.4em; }
+.omx-plot-values th, .omx-plot-values td { padding: 2px 5px; text-align: center; white-space: nowrap; font-size: .88em; }
+.omx-plot-values th { text-align: left; }
+.omx-plot-panel { font-size: clamp(15px, 1.05vw, 18px); gap: 8px; }
+
+/* OmegaX: mapas (Natural Earth), gráficas de datos y línea de tiempo */
+.omx-map, .omx-chart, .omx-timeline { margin: 0; width: 100%; color: #2b2b2b; font-family: var(--font-omx-read, system-ui, sans-serif); }
+.omx-map { display: flex; gap: 24px; align-items: flex-start; }
+.omx-map-view { flex: 0 0 auto; max-width: 100%; }
+.omx-map-view > svg { display: block; max-width: 100%; height: auto; border-radius: 6px; margin-inline: auto; }
+.omx-map-key { flex: 1 1 340px; max-width: 560px; min-width: 190px; display: grid; gap: 10px; font-size: 16px; line-height: 1.4; }
+.omx-map-key strong { font-size: 19px; }
+.omx-map-key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.omx-map-key li { display: flex; align-items: center; gap: 9px; }
+.omx-map-key li i { width: 20px; height: 14px; border: 1px solid #8b8779; flex: none; }
+.omx-map-key li i.is-river { height: 0; border: 0; border-top: 3px solid #3f8fc4; }
+.omx-map-key li b { width: 20px; text-align: center; }
+.omx-map-key .is-red { color: #a32020; }
+.omx-map-key p { margin: 0; font-size: 15px; }
+.omx-map-key small, .omx-timeline small { font-size: 13px; color: #5d5a52; }
+.omx-chart strong { font-size: 19px; }
+.omx-chart svg { display: block; width: 100%; height: auto; }
+.omx-chart-stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 6px 0 0; font-size: 16px; font-weight: 600; }
+.omx-timeline ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.omx-timeline ol li { display: grid; border: 1px solid #a32020; border-left-width: 5px; border-radius: 6px; background: #fffef8; padding: 3px 9px 4px; font-size: 15.5px; line-height: 20px; }
+.omx-timeline ol li b { display: flex; justify-content: space-between; font-size: 14.5px; }
+.omx-timeline ol li em { font-style: normal; font-weight: 500; color: #5d5a52; }
+.omx-timeline .is-later { opacity: 0; }
+.omx-timeline .is-pointed { background: #fdeeb0; }
+.omx-timeline-stage { position: relative; }
+.omx-timeline-stage > svg { position: absolute; inset: 0; }
+.omx-timeline-card { position: absolute; box-sizing: border-box; border: 1.5px solid #a32020; border-left-width: 4px; border-radius: 4px; background: #fffef8; padding: 2px 4px 2px 6px; font-size: 14px; line-height: 17px; transition: opacity .4s; }
+.omx-timeline-card b { display: block; font-size: 13.5px; line-height: 16px; }
+.omx-timeline .omx-timeline-key { list-style: none; display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 8px 0 4px; padding: 0; font-size: 14px; }
+.omx-timeline .omx-timeline-key li { display: flex; align-items: center; gap: 6px; border: 0; padding: 0; font-size: 14px; }
+.omx-timeline-key i { width: 11px; height: 11px; border-radius: 50%; }
+.omx-map-periods { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.omx-map-periods button { border: 1px solid #8b8779; background: #fffef8; color: #2b2b2b; border-radius: 6px; padding: 7px 11px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.omx-map-periods button[aria-pressed="true"] { background: #2b2b2b; color: #fffef8; border-color: #2b2b2b; }
+.omx-map-periods button:focus-visible { outline: 3px solid #2f7fb8; outline-offset: 2px; }
+.omx-map-wrap { width: 100%; font-family: var(--font-omx-read, system-ui, sans-serif); }
+.omx-map-periods button { font-family: inherit; }
+.omx-map-key li i.is-front { height: 0; border: 0; border-top: 3px dashed #a32020; }
+.omx-map-key .has-details { gap: 7px; font-size: 14.5px; line-height: 1.32; }
+.omx-map-key .has-details li { align-items: flex-start; }
+.omx-map-key .has-details li i { margin-top: 3px; }
+.omx-map-key li b.is-name { width: auto; }
+@media (max-width: 700px) {
+  .omx-map-periods { flex-wrap: nowrap; overflow-x: auto; }
+  .omx-map-periods button { white-space: nowrap; min-height: 40px; }
+}
+/* No room at the right: the key goes under the map in two columns; on a phone it is the second tab. */
+.omx-map-wrap:not(.is-side) .omx-map { flex-direction: column; gap: 10px; align-items: stretch; }
+.omx-map-wrap:not(.is-side) .omx-map-key { max-width: none; flex: none; font-size: 15px; gap: 7px; }
+.omx-map-wrap:not(.is-side):not(.is-narrow) .omx-map-key ul { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.omx-map-wrap:not(.is-side):not(.is-narrow) .omx-map-key .has-details { display: grid; grid-template-columns: 1fr 1fr; }
+.is-side .omx-map-key.is-open .has-details { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; font-size: 15px; }
+.omx-map-select { width: 100%; min-height: 42px; margin-bottom: 6px; border: 1px solid #8b8779; border-radius: 6px; background: #fffef8; color: #2b2b2b; font: 600 14.5px var(--font-omx-read, system-ui, sans-serif); padding: 0 8px; }
+.omx-map-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.omx-map-tabs button { flex: 1; min-height: 40px; border: 1px solid #8b8779; border-radius: 6px; background: #fffef8; color: #2b2b2b; font: 600 14.5px var(--font-omx-read, system-ui, sans-serif); }
+.omx-map-tabs button[aria-pressed="true"] { background: #2b2b2b; color: #fffef8; }
+.omx-map-when { display: block; margin: 6px 0 4px; font-size: 15px; }
+.omx-map-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 13.5px; }
+.omx-map-chips li { display: flex; align-items: center; gap: 6px; }
+.omx-map-chips i { width: 16px; height: 12px; border: 1px solid #8b8779; }
+.is-side .omx-map-periods { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+.is-side .omx-map-periods button { padding: 4px 7px; font-size: 13.5px; letter-spacing: -0.1px; text-align: left; }
+.is-side .omx-map-key { font-size: 15px; gap: 8px; }
+.is-side .omx-map-key > ul:not(.omx-map-facts):not(.has-details) { display: flex; flex-wrap: wrap; gap: 3px 16px; }
+.is-side .omx-map-key .omx-map-note { font-size: 14.5px; line-height: 1.32; }
+.omx-map-key .omx-map-facts { border-left: 3px solid #a32020; padding-left: 10px; gap: 2px; font-size: 14.5px; }
+.omx-map-key .omx-map-marks { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 14px; }
+
+/* Enlargement of a structure: the whole piece on the left, the enlarged region on the right. */
+.omx-sci-duo { display: flex; align-items: center; gap: 22px; }
+.omx-sci-duo > .omx-sci { flex: 0 1 46%; width: 46%; min-width: 0; }
+.omx-sci-inset { flex: 1 1 54%; min-width: 0; width: 54%; height: auto; border: 3px solid #d9534a; border-radius: 6px; background: #fffef8; }
+@media (max-width: 700px) { .omx-sci-duo { flex-direction: column; gap: 10px; } .omx-sci-duo > .omx-sci { width: 62%; flex: none; } .omx-sci-inset { width: 100%; flex: none; } }
+
+.omx-annotated-credit { display: block; font: 13px/1.35 var(--font-omx-read, system-ui, sans-serif); color: #5d5a52; }
+/* Where the stage is in the cell cycle, what stays and what changes: the theory moves with the drawing. */
+.omx-cycle { box-sizing: border-box; overflow: hidden; font-family: var(--font-omx-read, system-ui, sans-serif); color: #2b2b2b; display: grid; gap: 6px; align-content: start; }
+.omx-cycle ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 3px; font-size: 14px; }
+.omx-cycle li { flex: 1 1 auto; padding: 3px 8px; text-align: center; border: 1px solid #b9b3a4; background: #fffef8; color: #5d5a52; }
+.omx-cycle li[data-group="mitosis"] { background: #eef3fb; border-color: #9db4d6; }
+.omx-cycle li[aria-current] { background: #2b2b2b; border-color: #2b2b2b; color: #fffef8; font-weight: 700; }
+.omx-cycle p { margin: 0; font-size: 15.5px; line-height: 20px; }
+@media (max-width: 700px) { .omx-cycle ol { gap: 2px; font-size: 12.5px; } .omx-cycle li { padding: 3px 2px; } .omx-cycle p { font-size: 14px; line-height: 18px; } }
+.omx-annotated-key { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font: 14.5px/1.3 var(--font-omx-read, system-ui, sans-serif); }
+.omx-annotated-key b { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 6px; border-radius: 50%; background: #2b2b2b; color: #fff; font-size: 12.5px; }
+.omx-annotated-key .is-pointed { color: #d4425a; font-weight: 700; }
+
+/* Phone: the pager sits in the free corner at the top and the spoken line above the buttons, so nothing covers anything. */
+@media (max-width: 767px) {
+  .omx-subtitle { bottom: 80px; }
+  .omx-pager { top: 12px; bottom: auto; max-width: calc(100vw - 132px); }
+  /* The overview does not fit beside the exit button: arrows and page number are enough here. */
+  .omx-pager .omx-minimap { display: none; }
+}
+
+/* ── OmegaX: simulations of the board and the "continue where you left it" card ── */
+.omx-sim { width: 100%; font-family: var(--font-omx-read, system-ui, sans-serif); color: #2b2b2b; border: 1.5px solid #dfe3e8; border-radius: 14px; background: #fff; padding: 14px 16px 12px; }
+.omx-sim-title { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 800; }
+.omx-sim-challenge { margin: 3px 0 10px; font-size: 16px; line-height: 1.35; color: #4b5058; }
+.omx-sim-body { display: grid; gap: 10px; }
+.omx-sim.is-wide .omx-sim-body { grid-template-columns: 56fr 44fr; gap: 22px; align-items: center; }
+.omx-sim svg { display: block; width: 100%; }
+.omx-sim-side { display: grid; gap: 8px; min-width: 0; }
+.omx-sim-param { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; font-size: 15px; font-weight: 600; }
+.omx-sim-param output { font-variant-numeric: tabular-nums; color: #1f6da8; font-weight: 800; }
+.omx-sim-param input { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; accent-color: #2f86c9; cursor: pointer; }
+.omx-sim-options { display: flex; gap: 6px; }
+.omx-sim-options button { min-width: 48px; min-height: 40px; border: 1.5px solid #cfd4da; border-radius: 9px; font-weight: 700; background: #fff; }
+.omx-sim-options button[aria-checked="true"] { border-color: #2f86c9; background: #e4f1fb; color: #175a8d; }
+.omx-sim-readouts { margin: 2px 0 0; display: grid; gap: 3px; font-size: 15px; }
+.omx-sim-readouts div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #edeff2; padding-top: 3px; }
+.omx-sim-readouts dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.omx-sim-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 10px; }
+.omx-sim-foot small { flex: 1 1 180px; font-size: 13px; line-height: 1.3; color: #62676f; }
+.omx-sim-foot button { min-height: 40px; padding: 0 16px; border-radius: 999px; background: #1f6da8; color: #fff; font-size: 15px; font-weight: 700; }
+.omx-sim-foot button:disabled { background: #e8ebef; color: #6b7078; }
+.omx-revisit, .omx-revisit * { animation-duration: 0s !important; animation-delay: 0s !important; }
+.omx-resume-story { margin-top: 8px !important; }
+.omx-resume-last { margin-top: 12px !important; padding-left: 14px; border-left: 3px solid #06b0f0; font-style: italic; }
+.omx-modal-actions .omx-modal-again { background: #eef0f3; color: #2b2f36; box-shadow: none; }
+.omx-sim:not(.is-wide) .omx-sim-param { font-size: 14.5px; line-height: 1.2; }
+.omx-sim:not(.is-wide) .omx-sim-side { gap: 4px; }
+.omx-sim:not(.is-wide) .omx-sim-readouts { grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.omx-sim:not(.is-wide) .omx-sim-readouts div { flex-direction: column; gap: 0; font-size: 13.5px; line-height: 1.25; }
+.omx-sim:not(.is-wide) .omx-sim-readouts dd { text-align: left; font-size: 15px; }
+.omx-sim:not(.is-wide) .omx-sim-title { font-size: 17px; }
+.omx-sim:not(.is-wide) .omx-sim-challenge { font-size: 14.5px; margin-bottom: 6px; }
+.omx-sim:not(.is-wide) .omx-sim-foot { flex-wrap: nowrap; }
+.omx-sim:not(.is-wide) .omx-sim-foot small { flex: 1 1 0; font-size: 12px; }
+.omx-sim:not(.is-wide) .omx-sim-foot button { flex: none; font-size: 14px; padding: 0 13px; }
+@media (max-width: 560px) {
+  /* The graph, its formulas and its key points fit one phone page; the table of values only repeats them. */
+  .omx-plot-layout:not(.is-wide) .omx-plot-values { display: none; }
+  .omx-modal.omx-resume { padding: 28px 22px 24px; }
+  .omx-resume h2 { font-size: 23px; }
+  .omx-resume .omx-modal-actions { flex-direction: column-reverse; gap: 10px; }
+}

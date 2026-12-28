@@ -7,7 +7,9 @@
  * (placement, pages, persistence, camera) can be checked in a browser without
  * Gemini. This is not a voice test. Development only; not linked anywhere.
  */
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { lessonIdFor } from "@/lib/ai/omegax-lesson";
+import { SIM_KINDS, SIMULATIONS } from "@/lib/ai/omegax-simulations";
 import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
 
 const line = (value: object) => JSON.stringify(value) + "\n";
@@ -16,7 +18,7 @@ const SCRIPT: string[] = [
     { a: "say", text: "Hoy vamos a ver la mitosis, paso a paso." },
     { a: "write", id: "t1", style: "heading", text: "Mitosis: el proceso de división celular" },
     { a: "write", id: "d1", style: "text", text: "Una célula madre reparte su ADN en dos núcleos idénticos." },
-    { a: "science", id: "m1", kind: "mitosis", stage: "metafase", step: 6 },
+    { a: "science", id: "m1", kind: "mitosis", stage: "metafase", step: 9 },
     { a: "write", id: "n1", style: "key", text: "Cromátidas hermanas, unidas por el centrómero." },
     { a: "say", text: "Aquí los cromosomas se alinean en el ecuador de la célula." },
   ],
@@ -24,12 +26,28 @@ const SCRIPT: string[] = [
     { a: "write", id: "t2", style: "heading", text: "El ciclo de la célula" },
     { a: "write", id: "d2", style: "text", text: "Interfase, mitosis y citocinesis forman un ciclo continuo." },
     { a: "science", id: "m2", kind: "mitosis-overview", step: 6 },
+    { a: "write", id: "q1", style: "question", text: "¿En qué fase se alinean los cromosomas en el ecuador?" },
     { a: "say", text: "Este es el ciclo completo en tres grupos." },
   ],
   [
     { a: "write", id: "t3", style: "heading", text: "Célula animal y vegetal" },
-    { a: "science", id: "c1", kind: "cell", variant: "animal", step: 6 },
+    { a: "science", id: "c1", kind: "cell", variant: "animal", step: 10 },
     { a: "say", text: "Así es una célula animal por dentro." },
+  ],
+  [
+    { a: "write", id: "t5", style: "heading", text: "Célula vegetal" },
+    { a: "science", id: "c2", kind: "cell", variant: "vegetal", step: 10 },
+    { a: "say", text: "La vegetal tiene pared, vacuola central y cloroplastos." },
+  ],
+  [
+    { a: "write", id: "t6", style: "heading", text: "La mitocondria" },
+    { a: "science", id: "x1", kind: "mitochondria", step: 7 },
+    { a: "say", text: "Las crestas son pliegues de la membrana interna." },
+  ],
+  [
+    { a: "write", id: "t7", style: "heading", text: "La neurona" },
+    { a: "science", id: "ne1", kind: "neuron", step: 10 },
+    { a: "say", text: "El impulso viaja del soma a los terminales." },
   ],
   [
     { a: "write", id: "t4", style: "heading", text: "Citocinesis" },
@@ -38,22 +56,296 @@ const SCRIPT: string[] = [
     { a: "say", text: "Y así termina la división." },
   ],
 ].map((block) => block.map(line).join(""));
+// "?point=1": every block ends by pointing at one structure of its drawing (the attention glow and dimming of the rest).
+const POINTS: Record<string, [string, string]> = { m1: ["m1", "cinetocoros"], c1: ["c1", "nucleo"], c2: ["c2", "vacuola"], x1: ["x1", "crestas"], ne1: ["ne1", "nodo-ranvier"] };
+// "?scenario=A|B|C|D|F|G": one way of teaching each (A complete + guided, B progressive build, C layers, D comparison,
+// F circuit, G Bogotazo); "&blocks=N" stops the class after N blocks so the state can be captured.
+const sci = (value: object) => value;
+const CELL = { id: "a1", kind: "cell", variant: "animal" };
+const SCENARIOS: Record<string, string[]> = Object.fromEntries(Object.entries({
+  A: [
+    [{ a: "write", id: "ta", style: "heading", text: "La célula animal" }, { ...sci(CELL), a: "science", step: 1 }, { a: "point", target: "a1", part: "membrana" }, { a: "say", text: "Aquí está la célula completa. Empezamos por su membrana." }],
+    [{ ...sci(CELL), a: "science", step: 4 }, { a: "point", target: "a1", part: "nucleo", zoom: true }, { a: "say", text: "Acercamos el núcleo y su nucléolo." }],
+    [{ a: "point", target: "a1", part: "vista-general" }, { ...sci(CELL), a: "science", step: 7 }, { a: "point", target: "a1", part: "mitocondria" }, { a: "say", text: "Volvemos a la vista general y miramos las mitocondrias." }],
+    [{ ...sci(CELL), a: "science", step: 10 }, { a: "point", target: "a1", part: "golgi", zoom: true }, { a: "say", text: "El aparato de Golgi empaqueta las proteínas." }],
+  ],
+  B: [1, 2, 3, 4, 5, 6, 7].map((step) => [
+    ...(step === 1 ? [{ a: "write", id: "tb", style: "heading", text: "Construimos una célula" }] : []),
+    { ...sci(CELL), a: "science", reveal: "build", step },
+    { a: "say", text: "Capa " + step + " de la construcción." },
+  ]),
+  C: [1, 3, 5, 7].map((step) => [
+    ...(step === 1 ? [{ a: "write", id: "tc", style: "heading", text: "La célula por capas" }] : []),
+    { ...sci(CELL), a: "science", reveal: "layers", step },
+    { a: "say", text: "Se revela la capa " + step + "." },
+  ]),
+  D: [
+    [{ a: "write", id: "td", style: "heading", text: "Célula animal frente a vegetal" }, { a: "science", id: "cmp", kind: "cell", variant: "compare" }, { a: "say", text: "Las dos células, a la misma altura." }],
+    [{ a: "point", target: "cmp", part: "nucleo" }, { a: "say", text: "Las dos tienen núcleo." }],
+    [{ a: "point", target: "cmp", part: "pared" }, { a: "say", text: "Solo la vegetal tiene pared celular." }],
+  ],
+  F: [
+    [{ a: "write", id: "tf", style: "heading", text: "Un circuito eléctrico" }, { a: "science", id: "ci", kind: "circuit", step: 6 }, { a: "say", text: "El interruptor está cerrado: la corriente convencional sale del positivo de la pila y recorre el circuito." }],
+    [{ a: "science", id: "ci", kind: "circuit", step: 7 }, { a: "say", text: "Los electrones se mueven en sentido contrario a la corriente convencional." }],
+    [{ a: "write", id: "tf2", style: "heading", text: "Con el interruptor abierto" }, { a: "science", id: "ci2", kind: "circuit", step: 5, items: ["abierto"] }, { a: "say", text: "Abierto el interruptor, el circuito se rompe y el bombillo se apaga." }],
+  ],
+  G: [
+    [{ a: "write", id: "tg", style: "heading", text: "El Bogotazo" }, { a: "science", id: "hb", kind: "history", step: 12 }, { a: "say", text: "Esta es una reconstrucción ilustrativa de Bogotá en 1948. Observa el Capitolio Nacional, en la Plaza de Bolívar." }],
+    [{ a: "say", text: "El 9 de abril la multitud llenó las calles y varios tranvías fueron incendiados." }],
+    [{ a: "say", text: "Dos décadas de tensión terminaron en La Violencia, y en 1958 llegó el Frente Nacional." }],
+    [{ a: "say", text: "Ahora regresemos a la escena completa." }],
+  ],
+}).map(([name, blocks]) => [name, (blocks as object[][]).map((block) => block.map(line).join(""))]));
+// One entry per class the lab can teach. Title, subject and topic belong to the lesson, never to the page, and each
+// lesson keeps its own block counter (keyed by the lessonId the engine sends with every request).
+type Lesson = { key: string; subject: string; topic: string; title: string; blocks: string[] };
+const CELULA = { subject: "Ciencias Naturales", topic: "La célula" };
+const QUIMICA: string[] = [
+  [
+    { a: "write", id: "tq", style: "heading", text: "Estructura atómica" },
+    { a: "write", id: "tq1", style: "text", text: "El número de protones decide qué elemento es." },
+    { a: "science", id: "at", kind: "atom", step: 4 },
+    { a: "say", text: "El núcleo tiene protones y neutrones. Las capas son un modelo útil: en el átomo real los electrones no siguen órbitas fijas." },
+  ],
+  [
+    { a: "write", id: "tq2", style: "heading", text: "Enlace covalente: el agua" },
+    { a: "science", id: "mol", kind: "molecule", step: 6 },
+    { a: "say", text: "Oxígeno e hidrógeno comparten electrones. El oxígeno los atrae más: la molécula queda polar." },
+  ],
+  [
+    { a: "write", id: "tq3", style: "heading", text: "Tipos de enlace" },
+    { a: "table", id: "tqt", title: "Qué pasa con los electrones", headers: ["Enlace", "Electrones", "Ejemplo", "Propiedad"], rows: [["Iónico", "Se transfieren", "NaCl", "Conduce disuelto o fundido"], ["Covalente", "Se comparten", "H₂O", "Muchos no conducen"], ["Metálico", "Se mueven entre los átomos", "Cu", "Conduce sólido"]] },
+    { a: "say", text: "Compara qué hacen los electrones en cada caso y de ahí deduce la propiedad." },
+  ],
+].map((block) => block.map(line).join(""));
+const MOVIMIENTO: string[] = [
+  [
+    { a: "write", id: "tv", style: "heading", text: "Una moto que acelera" },
+    { a: "write", id: "tv1", style: "text", text: "Parte del reposo con aceleración constante de 2 m/s²." },
+    { a: "plot", id: "pv", title: "Posición (m) y velocidad (m/s) en el tiempo (s)", x: [0, 6], y: [0, 36], functions: [{ expr: "x^2", label: "posición = t²", color: "blue" }, { expr: "2*x", label: "velocidad = 2t", color: "red" }], points: [{ x: 3, y: 9, label: "a los 3 s: 9 m" }] },
+    { a: "say", text: "La velocidad sube en línea recta; la posición se curva porque cada segundo recorre más." },
+  ],
+].map((block) => block.map(line).join(""));
+const ESTADISTICA: string[] = [
+  [
+    { a: "write", id: "te", style: "heading", text: "Leer datos sin caer en la trampa" },
+    { a: "chart", id: "ce", title: "Libros leídos por seis estudiantes (datos inventados)", type: "bar", labels: ["Ana", "Beto", "Caro", "Dani", "Eva", "Fede"], values: [2, 3, 3, 4, 5, 25], unit: "libros en el año", stats: true },
+    { a: "say", text: "Un solo valor muy alto arrastra la media; la mediana casi no se mueve." },
+  ],
+  [
+    { a: "write", id: "te2", style: "heading", text: "Fracciones en la recta" },
+    { a: "chart", id: "nl", title: "Ordena de menor a mayor", type: "numberline", labels: ["1/4", "0,5", "3/4", "125 %"], values: [0.25, 0.5, 0.75, 1.25], unit: "" },
+    { a: "say", text: "Fracción, decimal y porcentaje son tres escrituras de un mismo punto." },
+  ],
+].map((block) => block.map(line).join(""));
+const GEOGRAFIA: string[] = [
+  [
+    { a: "write", id: "tge", style: "heading", text: "Regiones naturales de Colombia" },
+    { a: "map", id: "mc", preset: "regiones-colombia" },
+    { a: "say", text: "Observa dónde se concentran las ciudades: casi todas en la región Andina y la Caribe." },
+  ],
+].map((block) => block.map(line).join(""));
+const INGLES: string[] = [
+  [
+    { a: "write", id: "ti", style: "heading", text: "Reading a notice" },
+    { a: "write", id: "ti1", style: "quote", text: "NO RUNNING NEAR THE WATER. Children under 10 must be with an adult. Showers before you swim, please." },
+    { a: "highlight", target: "ti1", words: "before you swim", color: "yellow" },
+    { a: "underline", target: "ti1", words: "must be with an adult" },
+    { a: "say", text: "Three clues, water, showers and swim, tell you where this notice is." },
+  ],
+  [
+    { a: "write", id: "ti2", style: "heading", text: "Words you need" },
+    { a: "table", id: "tit", title: "Rules in a notice", headers: ["In the notice", "Meaning", "Another example"], rows: [["No running", "You can't run here", "No parking"], ["must be with", "It is an obligation", "You must wear a helmet"], ["please", "A polite request", "Quiet, please"]] },
+    { a: "say", text: "Must means obligation. No plus a verb in i-n-g means it is not allowed." },
+  ],
+].map((block) => block.map(line).join(""));
+const ADN: string[] = [
+  [{ a: "write", id: "td", style: "heading", text: "El ADN" }, { a: "science", id: "dn", kind: "dna", step: 6 }, { a: "say", text: "Esta es la doble hélice completa del ADN." }],
+  [{ a: "point", target: "dn", part: "nucleotido", zoom: true }, { a: "say", text: "Acerquemos un nucleótido: fosfato, azúcar y base, con su pareja unida por puentes de hidrógeno." }],
+  [{ a: "point", target: "dn", part: "vista-general" }, { a: "say", text: "Ahora regresemos a la hélice completa." }],
+].map((block) => block.map(line).join(""));
+const MATE: string[] = [
+  [
+    { a: "write", id: "tm", style: "heading", text: "Función lineal y cuadrática" },
+    { a: "plot", id: "pl", title: "y = x² − 4 y y = 2x + 1", x: [-5, 6], y: [-6, 10], functions: [{ expr: "x^2-4", label: "y = x² − 4", color: "blue" }, { expr: "2*x+1", label: "y = 2x + 1", color: "red" }], points: [{ x: 3.449, y: 7.899, label: "(3,45; 7,90)" }, { x: -1.449, y: -1.899, label: "(−1,45; −1,90)" }] },
+    { a: "say", text: "Las curvas se calculan desde la expresión; sus cortes salen de resolver x al cuadrado menos 2x menos 5." },
+  ],
+].map((block) => block.map(line).join(""));
+const LECTURA: string[] = [
+  [
+    { a: "write", id: "tl", style: "heading", text: "Tesis y conectores" },
+    { a: "write", id: "tx", style: "quote", text: "Los videojuegos no empobrecen la lectura: la amplían, porque exigen interpretar historias complejas. Sin embargo, solo lo logran cuando se juegan con criterio." },
+    { a: "highlight", target: "tx", words: "la amplían", color: "yellow" },
+    { a: "underline", target: "tx", words: "Sin embargo" },
+    { a: "say", text: "La tesis es que los videojuegos amplían la lectura; el conector «sin embargo» introduce una condición." },
+  ],
+  [
+    { a: "write", id: "tl2", style: "heading", text: "¿Alcanzan las razones?" },
+    { a: "table", id: "tlt", title: "Mapa del argumento", headers: ["Parte", "En el texto", "Pregunta para evaluarla"], rows: [["Tesis", "Los videojuegos amplían la lectura", "¿Qué defiende el autor?"], ["Razón", "Exigen interpretar historias complejas", "¿Ocurre con todos los videojuegos?"], ["Condición", "Solo cuando se juegan con criterio", "¿Limita o contradice la tesis?"]] },
+    { a: "say", text: "El autor da una razón, pero ninguna evidencia: eso es lo que un lector crítico debe notar." },
+  ],
+].map((block) => block.map(line).join(""));
+const STAGES = ["interfase", "profase", "prometafase", "metafase", "anafase", "telofase", "citocinesis"] as const;
+const STAGE_SAY: Record<(typeof STAGES)[number], string> = {
+  interfase: "Interfase: antes de la mitosis la célula crece y copia su ADN. No es una fase de la mitosis.",
+  profase: "Profase: los cromosomas se condensan y se organiza el huso mitótico.",
+  prometafase: "Prometafase: la envoltura nuclear se desintegra y los microtúbulos se unen a los cinetocoros.",
+  metafase: "Metafase: los cromosomas duplicados se alinean en la placa metafásica.",
+  anafase: "Anafase: las cromátidas hermanas se separan hacia polos opuestos.",
+  telofase: "Telofase: se reorganizan los núcleos hijos y los cromosomas se descondensan.",
+  citocinesis: "Citocinesis: en la célula animal un surco de segmentación divide el citoplasma; en la vegetal se forma una placa celular.",
+};
+const MITOSIS: string[] = STAGES.map((stage, index) => [
+  ...(index === 0 ? [{ a: "write", id: "tmi", style: "heading", text: "La mitosis, etapa por etapa" }, { a: "write", id: "tmi2", style: "text", text: "La interfase es parte del ciclo celular, no una fase de la mitosis." }] : []),
+  { a: "science", id: "mi", kind: "mitosis", stage, step: 9 },
+  { a: "say", text: STAGE_SAY[stage] },
+]).map((block) => block.map(line).join(""));
+const GUERRA_FECHAS = [
+  "28 jun 1914 [detonante]: Asesinato en Sarajevo", "28 jul 1914 [guerra]: Austria-Hungría contra Serbia", "3 ago 1914 [neutral]: Italia se declara neutral", "4 ago 1914 [guerra]: Entra el Reino Unido", "26 ago 1914 [frente]: Tannenberg, frente oriental",
+  "5 nov 1914 [guerra]: Aliados contra el Imperio otomano", "25 abr 1915 [frente]: Desembarco en Galípoli", "23 may 1915 [guerra]: Italia contra Austria-Hungría", "21 feb 1916 [frente]: Empieza Verdún", "1 jul 1916 [frente]: Empieza el Somme", "28 ago 1916 [guerra]: Italia contra Alemania",
+  "8 mar 1917 [revolucion]: Revolución de Febrero (23 feb juliano)", "6 abr 1917 [guerra]: Entra Estados Unidos", "7 nov 1917 [revolucion]: Revolución de Octubre (25 oct juliano)",
+  "3 mar 1918 [salida]: Brest-Litovsk: Rusia sale", "11 nov 1918 [armisticio]: Armisticio de Alemania",
+];
+const TRATADOS = [
+  "11 nov 1918 [armisticio]: Armisticio de Alemania", "28 jun 1919 [tratado]: Versalles: Alemania", "10 sep 1919 [tratado]: Saint-Germain: Austria", "27 nov 1919 [tratado]: Neuilly: Bulgaria", "4 jun 1920 [tratado]: Trianon: Hungría",
+  "10 ago 1920 [tratado]: Sèvres: Imperio otomano. No entró en vigor", "24 jul 1923 [tratado]: Lausana: Turquía. Sustituye a Sèvres",
+];
+const GUERRA_VOZ = [
+  "Antes de 1914 hay dos sistemas de alianzas: la Triple Alianza y la Triple Entente. Todavía no son bandos en guerra.",
+  "En agosto de 1914 estalla la guerra. Italia, aunque era de la Triple Alianza, se declara neutral.",
+  "En 1915 Italia entra con los Aliados. El Imperio otomano y Bulgaria ya están con las Potencias Centrales, y hay ocho frentes.",
+  "1917: entra Estados Unidos, y Rusia vive dos revoluciones, la de Febrero y la de Octubre.",
+  "En marzo de 1918 Rusia sale de la guerra con el tratado de Brest-Litovsk. En noviembre llega el armisticio.",
+  "Los tratados cambian el mapa: desaparecen imperios y aparecen Estados nuevos.",
+];
+const GUERRA: string[] = [
+  ...GUERRA_VOZ.map((text, period) => [
+    ...(period === 0 ? [{ a: "write", id: "tgm", style: "heading", text: "La Primera Guerra Mundial" }] : []),
+    { a: "map", id: "gmm", preset: "primera-guerra", period },
+    { a: "say", text },
+  ]),
+  [
+    { a: "write", id: "gm3", style: "heading", text: "Cronología" },
+    { a: "science", id: "gmh", kind: "timeline", items: GUERRA_FECHAS },
+    { a: "say", text: "Cada punto está en su fecha real. Italia aparece tres veces: neutral en 1914, contra Austria-Hungría en 1915 y contra Alemania en 1916." },
+  ],
+  [
+    { a: "write", id: "gm4", style: "heading", text: "Los tratados de paz" },
+    { a: "science", id: "gmt", kind: "timeline", items: TRATADOS },
+    { a: "say", text: "Cinco tratados, uno por cada vencido. El de Sèvres nunca se aplicó: lo sustituyó el de Lausana en 1923." },
+  ],
+  [
+    { a: "write", id: "gm5", style: "heading", text: "Vivir en la trinchera" },
+    { a: "image", id: "gmf", photo: "trinchera-somme-1916" },
+    { a: "say", text: "Esta es una fotografía real, de julio de 1916. Un soldado vigila mientras sus compañeros descansan." },
+  ],
+].map((block) => block.map(line).join(""));
+const VEGETAL: string[] = (["anafase", "telofase", "citocinesis"] as const).map((stage, i) => [...(i ? [] : [{ a: "write", id: "tve", style: "heading", text: "La división en una célula vegetal" }]), { a: "science", id: "mv", kind: "mitosis", stage, variant: "vegetal", step: 9 }, { a: "say", text: ["En la célula vegetal hay huso, pero no centrosomas.", "Las vesículas de Golgi llegan al centro.", "La pared impide el surco: las vesículas forman una placa celular que crece hacia los bordes."][i] }]).map((block) => block.map(line).join(""));
+const LESSONS: Record<string, Lesson> = {
+  bio: { key: "bio", subject: "Ciencias Naturales", topic: "Mitosis", title: "Mitosis", blocks: SCRIPT },
+  A: { key: "A", ...CELULA, title: "La célula animal", blocks: SCENARIOS.A },
+  B: { key: "B", ...CELULA, title: "Construimos una célula", blocks: SCENARIOS.B },
+  C: { key: "C", ...CELULA, title: "La célula por capas", blocks: SCENARIOS.C },
+  D: { key: "D", ...CELULA, title: "Célula animal frente a vegetal", blocks: SCENARIOS.D },
+  fis: { key: "fis", subject: "Ciencias Naturales", topic: "Circuitos eléctricos", title: "Un circuito eléctrico", blocks: SCENARIOS.F },
+  soc: { key: "soc", subject: "Ciencias Sociales", topic: "El Bogotazo", title: "El Bogotazo", blocks: SCENARIOS.G },
+  adn: { key: "adn", subject: "Ciencias Naturales", topic: "El ADN", title: "El ADN", blocks: ADN },
+  mat: { key: "mat", subject: "Matemáticas", topic: "Funciones", title: "Función lineal y cuadrática", blocks: MATE },
+  mit: { key: "mit", subject: "Ciencias Naturales", topic: "La mitosis", title: "La mitosis", blocks: MITOSIS },
+  veg: { key: "veg", subject: "Ciencias Naturales", topic: "La citocinesis vegetal", title: "Citocinesis vegetal", blocks: VEGETAL },
+  gm: { key: "gm", subject: "Ciencias Sociales", topic: "La Primera Guerra Mundial", title: "La Primera Guerra Mundial", blocks: GUERRA },
+  lec: { key: "lec", subject: "Lectura Crítica", topic: "Tesis y conectores", title: "Tesis y conectores", blocks: LECTURA },
+  mov: { key: "mov", subject: "Ciencias Naturales", topic: "Movimiento uniformemente acelerado", title: "Movimiento acelerado", blocks: MOVIMIENTO },
+  est: { key: "est", subject: "Matemáticas", topic: "Media y mediana", title: "Media, mediana y fracciones", blocks: ESTADISTICA },
+  geo: { key: "geo", subject: "Ciencias Sociales", topic: "Regiones naturales de Colombia", title: "Regiones naturales", blocks: GEOGRAFIA },
+  ing: { key: "ing", subject: "Inglés", topic: "Reading a notice", title: "Reading a notice", blocks: INGLES },
+  qui: { key: "qui", subject: "Ciencias Naturales", topic: "Estructura atómica", title: "Estructura atómica", blocks: QUIMICA },
+};
+// "?scenario=sim-ohm": one class per simulation, with its heading, its note and the control panel.
+for (const kind of SIM_KINDS) {
+  const def = SIMULATIONS[kind];
+  const subject = def.subjects[0] === "mat" ? "Matemáticas" : def.subjects[0] === "soc" ? "Ciencias Sociales" : "Ciencias Naturales";
+  LESSONS["sim-" + kind] = { key: "sim-" + kind, subject, topic: def.title, title: def.title, blocks: [[
+    { a: "say", text: "Antes de mover nada, dime qué crees que va a pasar." },
+    { a: "write", id: "h1", style: "text", text: "Primero predice; después mueve una sola variable y compara." },
+    { a: "sim", id: "sm1", kind },
+    { a: "say", text: "Mueve un control y fíjate en qué cambia y en qué se queda igual." },
+  ].map(line).join("")] };
+}
+// "?scenario=larga": a class of many blocks, to measure what hours of board cost (memory, saved copy, drawing time).
+LESSONS.larga = { key: "larga", subject: "Ciencias Naturales", topic: "La célula por dentro", title: "La célula por dentro", blocks: Array.from({ length: 60 }, (_, i) => [
+  ...(i === 0 ? [{ a: "plan", approach: "conceptual", visual: "science", question: "none", outline: ["Subtema 1", "Subtema 2", "Subtema 3", "Aparato de Golgi", "Lisosomas"] }] : []),
+  { a: "say", text: `Vamos con el punto ${i + 1}.` },
+  { a: "write", id: "lh" + i, style: "heading", text: `Subtema ${i + 1}` },
+  { a: "write", id: "ln" + i, style: "text", text: `Nota breve número ${i + 1} de esta clase.` },
+  ...(i % 3 === 0 ? [{ a: "science", id: "ls" + i, kind: ["cell", "neuron", "mitochondria", "dna"][(i / 3) % 4], variant: "animal", step: 10 }] : []),
+  ...(i === 4 ? [{ a: "sim", id: "lsim", kind: "ohm" }] : []),
+  { a: "say", text: `Cierro la idea ${i + 1} aquí.` },
+].map(line).join("")) };
+// "?scenario=regreso": three subtopics heard, one drawing brought close, two still to come: what the card says on return.
+LESSONS.regreso = { key: "regreso", subject: "Ciencias Naturales", topic: "La célula animal", title: "La célula animal", blocks: [
+  [{ a: "plan", approach: "conceptual", visual: "science", question: "none", outline: ["La membrana", "El núcleo", "El aparato de Golgi", "Las mitocondrias", "Los lisosomas"] }, { a: "write", id: "r1", style: "heading", text: "La membrana" }, { a: "say", text: "La membrana decide qué entra y qué sale." }, { a: "science", id: "rc", kind: "cell", variant: "animal", step: 10 }, { a: "point", target: "rc", part: "membrana" }, { a: "say", text: "Por eso no es solo una envoltura." }],
+  [{ a: "write", id: "r2", style: "heading", text: "El núcleo" }, { a: "say", text: "El núcleo guarda el ADN." }, { a: "point", target: "rc", part: "nucleo" }, { a: "say", text: "Y controla qué genes se leen." }],
+  [{ a: "write", id: "r3", style: "heading", text: "El aparato de Golgi" }, { a: "say", text: "El Golgi recibe proteínas del retículo." }, { a: "point", target: "rc", part: "golgi", zoom: true }, { a: "say", text: "Las modifica, las empaca y las envía a su destino." }],
+].map((block) => block.map(line).join("")) };
+LESSONS.F = LESSONS.fis;
+LESSONS.G = LESSONS.soc;
+function lessonFromUrl(): Lesson {
+  const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+  return LESSONS[params?.get("scenario") ?? params?.get("lesson") ?? ""] ?? LESSONS.bio;
+}
+function scriptFor(lesson: Lesson, call: number): string {
+  const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+  if (lesson.key !== "bio") {
+    const limit = Number(params?.get("blocks") ?? lesson.blocks.length);
+    return call >= limit || call >= lesson.blocks.length ? line({ a: "say", text: "Listo." }) : lesson.blocks[call];
+  }
+  const text = SCRIPT[Math.min(call, SCRIPT.length - 1)];
+  if (typeof window === "undefined" || !window.location.search.includes("point")) return text;
+  const extra = Object.values(POINTS).filter(([id]) => text.includes(`"id":"${id}"`)).map(([target, part]) => line({ a: "point", target, part })).join("");
+  return text + extra;
+}
+
+function studentReply(message: string): string {
+  const actions = /ampl[ií]a|acerca/i.test(message) ? [{ a: "say", text: "Acerquemos los cinetocoros." }, { a: "point", target: "mi", part: "cinetocoros", zoom: true }]
+    : /interfase/i.test(message) ? [{ a: "say", text: "Casi. La interfase es parte del ciclo celular, pero ocurre antes de la mitosis." }, { a: "write", id: "rs" + message.length, style: "warn", text: "La interfase va antes de la mitosis: no es una de sus fases." }, { a: "ask", text: "¿Cuál es entonces la primera fase de la mitosis?" }]
+    : [{ a: "say", text: "Buena pregunta. La colchicina impide que se formen los microtúbulos del huso." }, { a: "write", id: "rs" + message.length, style: "text", text: "Sin huso, los cromosomas no se reparten." }];
+  return actions.map(line).join("");
+}
 
 function installScriptedTutor(): boolean {
   if (typeof window === "undefined" || process.env.NODE_ENV === "production") return false;
-  const w = window as unknown as { __omxInstalled?: boolean; __omxCalls?: number };
+  const w = window as unknown as { __omxInstalled?: boolean; __omxCalls?: Record<string, number>; __omxTeaching?: string[]; __omxLessons?: Record<string, Lesson>; __omxRequests?: unknown[] };
   if (w.__omxInstalled) return true;
   w.__omxInstalled = true;
+  w.__omxRequests = [];
+  w.__omxTeaching = [];
+  w.__omxLessons = LESSONS;
   const real = window.fetch.bind(window);
-  let call = 0;
+  // Block counter PER LESSON: a class that opens later starts from its own first block.
+  const calls: Record<string, number> = {};
+  w.__omxCalls = calls;
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.includes("/api/orby/studdy-stream")) {
       if (String(init?.body ?? "").includes("answer-key")) return Promise.resolve(new Response("", { status: 500 }));
-      const text = SCRIPT[Math.min(call, SCRIPT.length - 1)];
-      call += 1;
-      w.__omxCalls = call;
-      return Promise.resolve(new Response(text, { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
+      let body: { teaching?: string; lessonId?: string } = {};
+      try { body = JSON.parse(String(init?.body ?? "{}")) as typeof body; } catch { /* not JSON */ }
+      // What the engine really sends the tutor with every block (pedagogy first): proof that the machine is wired.
+      w.__omxTeaching?.push(String(body.teaching ?? "").slice(0, 5_000));
+      const id = body.lessonId ?? "";
+      const lesson = Object.values(LESSONS).find((l) => id.split("#")[0] === lessonIdFor(l)) ?? lessonFromUrl();
+      const sent = body as { event?: string; message?: string };
+      (w.__omxRequests ??= []).push(body);
+      // A message of the student gets a SCRIPTED reply (it proves what the class does with it, not that a model understood it).
+      if (sent.event === "student") return Promise.resolve(new Response(studentReply(sent.message ?? ""), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
+      // A class that is picked up goes on from its own block, not from the first one.
+      const n = sent.event === "resume" ? Number((body as { blockIndex?: number }).blockIndex ?? 1) : calls[id] ?? 0;
+      calls[id] = n + 1;
+      if (sent.event === "resume") return Promise.resolve(new Response(line({ a: "say", text: "Qué bueno que volviste. Seguimos justo en esa idea." }) + scriptFor(lesson, n), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
+      // The script is over: the stream stays open, like a teacher who is thinking, instead of inventing failures.
+      if (n > Math.min(lesson.blocks.length, Number(new URLSearchParams(window.location.search).get("blocks") ?? 99)) && lesson.key !== "bio") return Promise.resolve(new Response(new ReadableStream(), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
+      return Promise.resolve(new Response(scriptFor(lesson, n), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
     }
     if (url.includes("/api/orby/")) return Promise.resolve(new Response("{}", { status: 503 }));
     return real(input, init);
@@ -62,7 +354,20 @@ function installScriptedTutor(): boolean {
 }
 
 export default function OmegaXBoardLab() {
-  const [ready] = useState(installScriptedTutor);
+  // The scripted tutor lives only in the browser; the server renders nothing, so there is no hydration mismatch.
+  const ready = useSyncExternalStore(() => () => undefined, installScriptedTutor, () => false);
+  // "?playlist=bio,fis,soc,qui" opens those classes one after another in the SAME page (window.__omxNextLesson()),
+  // which is exactly how contamination between classes would show up.
+  const [playlist] = useState(() => (typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("playlist") ?? "").split(",").filter((k) => LESSONS[k])));
+  const [position, setPosition] = useState(0);
+  const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    const w = window as unknown as { __omxNextLesson?: () => void };
+    w.__omxNextLesson = () => { setPosition((p) => Math.min(p + 1, Math.max(0, playlist.length - 1))); setOpened((n) => n + 1); };
+    return () => { delete w.__omxNextLesson; };
+  }, [playlist]);
   if (process.env.NODE_ENV === "production" || !ready) return null;
-  return <OmegaXStuddyClass topic="Mitosis" title="Mitosis" subject="Ciencias Naturales" onExit={() => undefined} />;
+  const lesson = playlist.length ? LESSONS[playlist[position]] : lessonFromUrl();
+  const lessonId = lessonIdFor({ subject: lesson.subject, topic: lesson.topic, title: lesson.title, nonce: opened });
+  return <><p style={{ position: "fixed", zIndex: 2147483000, top: 0, left: "50%", transform: "translateX(-50%)", margin: 0, padding: "2px 12px", background: "#a86a00", color: "#fff", font: "600 12.5px system-ui", borderRadius: "0 0 6px 6px", whiteSpace: "nowrap" }}>Guion simulado · sin modelo · sin voz</p><OmegaXStuddyClass key={lessonId} lessonId={lessonId} topic={lesson.topic} title={lesson.title} subject={lesson.subject} onExit={() => undefined} /></>;
 }

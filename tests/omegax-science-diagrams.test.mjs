@@ -16,13 +16,20 @@ const text = async (path) => (await readFile(new URL(path, import.meta.url), "ut
 const run = (code, deps = {}) => { const m = { exports: {} }; new Function("module", "exports", "require", code)(m, m.exports, (name) => deps[name] ?? require(name)); return m.exports; };
 
 const palette = run(compile(await text("../lib/ai/omegax-palette.ts")));
-const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "./omegax-palette": palette });
-const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette });
+const artMeta = run(compile(await text("../lib/ai/omegax-art.ts")));
+const artMarkup = run(compile(await text("../lib/ai/omegax-art-markup.ts")));
+const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "./omegax-palette": palette, "./omegax-art": artMeta });
+const rasterArt = run(compile(await text("../lib/ai/omegax-raster-art.ts")));
+const assetsLib = run(compile(await text("../lib/ai/omegax-assets.ts")), { "@/lib/ai/omegax-art": artMeta });
+const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/omegax-raster-art": rasterArt, "@/lib/ai/omegax-assets": assetsLib, "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette, "@/lib/ai/omegax-art-markup": artMarkup, "@/lib/ai/omegax-art": artMeta });
 const protoSource = (await text("../lib/ai/omegax-stream-protocol.ts")).replace(/^import \{ type [^\n]*\n/gm, "");
 const guard = run(compile(await text("../lib/ai/omegax-text-guard.ts")));
 const density = run(compile(await text("../lib/ai/omegax-board-density.ts")));
 const modality = run(compile(await text("../lib/ai/omegax-modality.ts")));
-const proto = run(compile(protoSource), { "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
+const dataVisuals = run(compile(await text("../lib/ai/omegax-data-visuals.ts")));
+const photoArchive = run(compile(await text("../lib/ai/omegax-photo-archive.ts")));
+const simulations = run(compile(await text("../lib/ai/omegax-simulations.ts")));
+const proto = run(compile(protoSource), { "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
 
 const FRAMES = [
   { name: "1918x1030", width: 570, maxHeight: 742 },
@@ -200,7 +207,8 @@ test("animation has a purpose: only structures that really move declare where th
   const anaphase = sceneAt({ kind: "mitosis", stage: "anafase" }).shapes;
   const a = anaphase.find((s) => s.id === "cromatida-a1");
   const b = anaphase.find((s) => s.id === "cromatida-b1");
-  assert.ok(a.from.x === 0 && b.from.x === 0 && a.pose.x < 0 && b.pose.x > 0);
+  // (from its own place on the plate, where metaphase left the chromosome)
+  assert.ok(a.from.x === b.from.x && Math.abs(a.from.x) <= 11 && a.pose.x < 0 && b.pose.x > 0);
   assert.ok(anaphase.find((s) => s.id === "membrana").morph);
   // telophase and cytokinesis: the membrane keeps pinching; plant cytokinesis grows the plate from the centre
   assert.ok(sceneAt({ kind: "mitosis", stage: "telofase" }).shapes.find((s) => s.id === "membrana").morph);
@@ -235,14 +243,14 @@ test("legibility: label text is 15 px or more and every label has a leader line 
   assert.match(inline, new RegExp('font-size="' + sci.LABEL_FONT + '"'));
   const narrow = markup({ kind: "mitosis", stage: "metafase" }, { width: 343, maxHeight: 608 });
   assert.equal((narrow.match(/data-number="/g) ?? []).length, scene.labels.length);
-  assert.equal((narrow.match(/<li /g) ?? []).length, scene.labels.length);
+  assert.equal((narrow.match(/<li [^>]*data-part=/g) ?? []).length, scene.labels.length);
 });
 
-test("palette: only ink, neutrals and the three emphasis colours; no gradients; pointing adds ONE attention colour", () => {
-  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#e8cbe0", "#fff", "#ffffff", "none"].map((c) => c.toLowerCase()));
+test("palette: only ink, neutrals and the emphasis colours; soft shading adds only white and ink; pointing adds ONE attention colour", () => {
+  const allowed = new Set(["#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#e8cbe0", "#fdf1e4", "#b08a6a", "#dfe8f1", "#6b8499", "#b9cde0", "#fff", "#ffffff", "none"].map((c) => c.toLowerCase()));
   for (const request of REQUESTS) {
     const svg = markup(request, { pointed: "membrana" });
-    assert.equal(/gradient/i.test(svg), false);
+    assert.equal((svg.match(/<stop[^>]*stop-color="([^"]+)"/g) ?? []).every((stop) => /#ffffff|#2b2a33/i.test(stop)), true, "shading only adds white and ink");
     for (const color of svg.match(/(?:stroke|fill)="(#[0-9a-fA-F]{3,6}|none)"/g) ?? []) assert.ok(allowed.has(color.split('"')[1].toLowerCase()), color);
   }
   const plain = markup({ kind: "mitosis", stage: "metafase" });
@@ -261,7 +269,7 @@ test("colour is a function of the structure: chromatids always gold tubes, the s
 
 test("focus and zoom: pointing dims the rest; on the overview a stage name zooms to that cell", () => {
   const dimmed = markup({ kind: "mitosis", stage: "metafase" }, { pointed: "placa" });
-  assert.ok(/opacity:0\.28/.test(dimmed));
+  assert.ok(/opacity:0\.5/.test(dimmed));
   const whole = view.sceneViewBox(sceneAt({ kind: "mitosis-overview" }));
   const zoomed = view.sceneViewBox(sceneAt({ kind: "mitosis-overview" }), "metafase");
   assert.notEqual(whole, zoomed);
@@ -338,7 +346,7 @@ test("cell: illustration colours come only from the separate illustration palett
   const allowed = new Set([...(illustration.match(/#[0-9a-fA-F]{6}/g) ?? []), "#2b2a33", "#b7791f", "#fbe9b7", "#2a8f8f", "#d6efee", "#d9534a", "#fadbd6", "#7d786c", "#f4f1ea", "#faf8f3", "#e4dfd2", "#fff", "#ffffff", "#2b2a33"].map((c) => c.toLowerCase()));
   for (const request of CELLS) {
     const svg = markup(request, {});
-    assert.equal(/gradient/i.test(svg), false);
+    assert.equal((svg.match(/<stop[^>]*stop-color="([^"]+)"/g) ?? []).every((stop) => /#ffffff|#2b2a33/i.test(stop)), true, "shading only adds white and ink");
     for (const color of svg.match(/(?:stroke|fill)="(#[0-9a-fA-F]{3,6})"/g) ?? []) assert.ok(allowed.has(color.split('"')[1].toLowerCase()), color);
     const organelleInk = (illustration.match(/#[0-9a-fA-F]{6}/g) ?? []).map((c) => c.toLowerCase());
     for (const tag of svg.match(/<text[^>]*>/g) ?? []) assert.equal(organelleInk.some((c) => tag.toLowerCase().includes('fill="' + c)), false, "text never uses an illustration colour: " + tag);
@@ -352,5 +360,458 @@ test("animations freeze while the student talks or types: prop, CSS and the SMIL
   assert.match(renderer, /paused\?: boolean/);
   assert.match(renderer, /pauseAnimations/);
   assert.match(css, /\.omx-sci-wrap\[data-paused="true"\] svg \* \{ animation-play-state: paused/);
-  assert.ok(engine.includes("frozen={paused || micOn || typing}") && engine.includes("paused={frozen}"));
+  assert.ok(engine.includes("frozen={paused || micOn || (typing && draft.trim().length > 0)}") && engine.includes("paused={frozen}"));
+});
+
+const STRUCTURE_KINDS = ["nucleus", "mitochondria", "dna", "chromosome", "neuron", "membrane", "circuit", "wave", "atom", "molecule", "vector", "pythagoras"];
+test("structure pack: each recipe has its own composition and validates at every frame, 2-column included", () => {
+  const signatures = new Set();
+  for (const kind of STRUCTURE_KINDS) {
+    assert.ok(sci.SCIENCE_KINDS.includes(kind), kind);
+    // The narrowest real board column is a 343 px phone; 300 px is a stress frame only for the mitosis recipes.
+    for (const frame of [...FRAMES.filter((item) => item.width >= 343), WIDE]) {
+      const scene = sceneAt({ kind }, frame);
+      assert.deepEqual(sci.validateScene(scene), [], kind + " " + frame.name);
+      assert.ok(scene.labels.length >= 4, kind);
+    }
+    const scene = sceneAt({ kind }, WIDE);
+    signatures.add(scene.shapes.map((shape) => shape.part).join(","));
+    // Step-by-step: step 1 draws less than the whole picture, and every step keeps what came before.
+    assert.ok(sci.buildScienceScene({ kind, step: 1 }, WIDE).shapes.length < scene.shapes.length, kind);
+  }
+  assert.equal(signatures.size, STRUCTURE_KINDS.length);
+});
+
+test("structure pack: soft shading only adds white and ink, and the DNA helix has depth (near halves over the base pairs)", () => {
+  const svg = markup({ kind: "dna" }, { width: 1196, maxHeight: 600 });
+  assert.match(svg, /fill="url\(#omx-vol\)"/.test(markup({ kind: "mitochondria" }, { width: 1196, maxHeight: 600 })) ? /./ : /never/);
+  const order = (sceneAt({ kind: "dna" }, WIDE).shapes).map((shape) => shape.id);
+  const firstPair = order.findIndex((id) => id.startsWith("par-"));
+  const lastFar = Math.max(...order.map((id, i) => (id.startsWith("hebra-") ? i : -1)).filter((i) => i < firstPair));
+  const nearAfter = order.findIndex((id, i) => id.startsWith("hebra-") && i > firstPair);
+  assert.ok(lastFar >= 0 && nearAfter > firstPair, "far backbone, then pairs, then near backbone");
+});
+
+test("structure pack: the modality selector picks the right recipe and the protocol accepts it", async () => {
+  const modality = await import("../lib/ai/omegax-modality.ts");
+  assert.equal(modality.scienceKindFor("la neurona"), "neuron");
+  assert.equal(modality.scienceKindFor("la mitocondria y la energía"), "mitochondria");
+  assert.equal(modality.scienceKindFor("el ADN y la doble hélice"), "dna");
+  assert.equal(modality.scienceKindFor("los cromosomas"), "chromosome");
+  assert.equal(modality.scienceKindFor("la membrana celular"), "membrane");
+  assert.equal(modality.scienceKindFor("el núcleo"), "nucleus");
+  assert.equal(modality.scienceKindFor("la célula animal"), "cell");
+  for (const kind of STRUCTURE_KINDS) assert.ok(protoSource.includes('"' + kind + '"'), kind);
+});
+
+test("other subjects: timeline and argument are built from the tutor's own phrases and validate", () => {
+  const events = ["1810: Grito de Independencia", "1819: Batalla de Boyacá", "1830: Disolución de la Gran Colombia", "1886: Constitución"];
+  const timeline = sci.buildScienceScene({ kind: "timeline", items: events }, WIDE);
+  assert.deepEqual(sci.validateScene(timeline), []);
+  assert.equal(timeline.labels.length, events.length);
+  assert.ok(timeline.labels[0].text.startsWith("1810"));
+  const argument = sci.buildScienceScene({ kind: "argument", items: ["La lectura mejora el vocabulario", "Quien lee más conoce más palabras", "Los lectores escriben mejor"] }, WIDE);
+  assert.deepEqual(sci.validateScene(argument), []);
+  assert.equal(argument.labels.length, 3);
+  // the same recipe on a phone: numbered legend that carries the whole phrase
+  const phone = sci.buildScienceScene({ kind: "timeline", items: events }, { width: 343, maxHeight: 608 });
+  assert.deepEqual(sci.validateScene(phone), []);
+  assert.ok(phone.mode === "legend" && phone.legendHeight > 0);
+  // the protocol keeps items only for the two recipes that use them
+  const parsed = protoSource.includes('kind === "timeline" || kind === "argument"');
+  assert.ok(parsed);
+});
+
+test("other subjects: the selector sends each topic to a recipe or to the tool made for it", async () => {
+  const modality = await import("../lib/ai/omegax-modality.ts");
+  const cases = { "el circuito eléctrico en serie": "circuit", "las partes de una onda": "wave", "el modelo atómico de Bohr": "atom", "la molécula de agua y su polaridad": "molecule", "suma de vectores": "vector", "el teorema de Pitágoras": "pythagoras", "línea de tiempo de la Independencia": "timeline", "la tesis y los argumentos del texto": "argument" };
+  for (const [topic, kind] of Object.entries(cases)) assert.equal(modality.scienceKindFor(topic), kind, topic);
+  assert.equal(modality.scienceKindFor("la historia de Colombia en el siglo XIX"), null);
+});
+
+// ── The five reference illustrations (adapted / original art with a part id on every structure) ──
+const ART = [
+  { key: "animal-cell", request: { kind: "cell", variant: "animal", art: true }, needs: ["membrana", "nucleo", "nucleolo", "reticulo-rugoso", "reticulo-liso", "golgi", "mitocondria", "ribosomas", "lisosoma"] },
+  { key: "plant-cell", request: { kind: "cell", variant: "vegetal", art: true }, needs: ["pared", "membrana", "vacuola", "cloroplasto", "nucleo", "mitocondria", "reticulo-rugoso", "golgi"] },
+  { key: "mitochondria", request: { kind: "mitochondria", art: true }, needs: ["membrana-externa", "espacio-intermembranoso", "membrana-interna", "crestas", "matriz", "adn-mitocondrial", "ribosomas"] },
+  { key: "neuron", request: { kind: "neuron", art: true }, needs: ["dendritas", "soma", "nucleo", "cono-axonico", "axon", "mielina", "nodo-ranvier", "terminales", "impulso"] },
+  { key: "metaphase", request: { kind: "mitosis", stage: "metafase", art: true }, needs: ["membrana", "cromosomas", "cromatidas", "centromero", "cinetocoros", "centrosomas", "centriolos", "huso", "placa"] },
+];
+const ART_FRAMES = [...FRAMES.slice(0, 4), WIDE, { name: "1366x768 laptop board", width: 1196, maxHeight: 520 }];
+
+test("art: the selector uses the illustrated piece only when asked and only for the five references", () => {
+  for (const item of ART) assert.equal(sceneAt(item.request, WIDE).art, item.key, item.key);
+  assert.equal(sceneAt({ kind: "cell", variant: "animal" }, WIDE).art, undefined, "a plain request keeps the generated drawing");
+  assert.equal(sceneAt({ kind: "mitosis", stage: "anafase", art: true }, WIDE).art, undefined, "stages without art keep the generated drawing");
+  assert.equal(artMeta.artKeyFor({ kind: "cell", variant: "vegetal" }), "plant-cell");
+});
+
+test("art: every piece passes the validator at every frame and keeps its labels apart", () => {
+  for (const item of ART) for (const frame of ART_FRAMES) {
+    const scene = sceneAt(item.request, frame);
+    assert.deepEqual(sci.validateScene(scene), [], item.key + " " + frame.name);
+    assert.ok(scene.h <= (frame.maxHeight ?? Infinity) + 1, item.key + " fits the frame " + frame.name);
+  }
+});
+
+test("art: every label names a structure that exists in the markup, and every required structure is labelled", () => {
+  for (const item of ART) {
+    const html = artMarkup.ART_MARKUP[item.key];
+    const present = new Set([...html.matchAll(/data-part="([^"]+)"/g)].flatMap((match) => match[1].split(/\s+/)));
+    const labelled = new Set(artMeta.ART_META[item.key].labels.map((label) => label.part));
+    for (const label of labelled) assert.ok(present.has(label), item.key + ": label without structure " + label);
+    for (const need of item.needs) assert.ok(labelled.has(need) && present.has(need), item.key + ": missing " + need);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(ids).size, ids.length, item.key + ": duplicate ids inside the piece");
+    assert.ok(!/<(image|foreignObject|script)\b/i.test(html), item.key + " has no raster, script or foreignObject");
+  }
+});
+
+test("art: ids never collide between pieces that share a page", () => {
+  const all = ART.flatMap((item) => [...artMarkup.ART_MARKUP[item.key].matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
+  assert.equal(new Set(all).size, all.length);
+});
+
+test("art: the markup is rendered once, pointing dims by data-part and the credit is shown", () => {
+  for (const item of ART) {
+    const html = markup(item.request, { width: 1196, maxHeight: 600 });
+    assert.match(html, new RegExp('data-art="' + item.key + '"'));
+    assert.equal(html.includes("omx-sci-credit"), Boolean(artMeta.ART_META[item.key].credit), item.key + " credit");
+  }
+  // adapted art is credited with its licence; the original one needs none
+  assert.match(markup(ART[0].request, { width: 1196, maxHeight: 600 }), /SwissBioPics[^<]*CC BY 4\.0/);
+  assert.match(markup(ART[2].request, { width: 1196, maxHeight: 600 }), /Servier[^<]*CC BY 3\.0/);
+});
+
+test("art: labels appear step by step and the drawing itself is stable", () => {
+  const all = sceneAt(ART[4].request, WIDE);
+  const first = sceneAt({ ...ART[4].request, step: 2 }, WIDE);
+  assert.equal(first.labels.length, 2);
+  assert.deepEqual(first.cells, all.cells);
+  assert.equal(first.art, all.art);
+});
+
+test("art: the legend variant numbers every label on a phone and keeps markers on the canvas", () => {
+  for (const item of ART) {
+    const scene = sceneAt(item.request, FRAMES[3]);
+    if (scene.mode === "legend") assert.equal(sci.validateScene(scene).length, 0, item.key);
+  }
+});
+
+test("art: the reserved height matches the drawn scene plus its credit line", () => {
+  for (const item of ART) {
+    const frame = { width: 570, maxHeight: 742 };
+    // A mitosis stage also keeps the cycle strip above the cell.
+    const strip = item.request.kind === "mitosis" ? sci.cycleHeight(frame.width) : 0;
+    const scene = sceneAt(item.request, { ...frame, maxHeight: frame.maxHeight - strip });
+    const reserved = sci.scienceReservedHeight(item.request.kind, frame, [], true, item.request);
+    assert.equal(reserved, Math.ceil(scene.h + scene.legendHeight + (scene.credit ? sci.CREDIT_H : 0)) + strip, item.key);
+  }
+});
+
+test("art: the metaphase animation moves independent element ids and a still render shows the final state", () => {
+  const request = { kind: "mitosis", stage: "metafase", art: true };
+  const moving = markup(request, { still: false });
+  const still = markup(request, { still: true });
+  // Each chromosome and each kinetochore microtubule is animated on its own id (no full redraw).
+  for (let n = 1; n <= 6; n += 1) {
+    assert.match(moving, new RegExp(`id="mp-chromosome-${n}"[^>]*>\\s*<animateTransform`), `chromosome ${n} animates by transform`);
+  }
+  assert.match(moving, /id="mp-kmt-L1"[^>]*>\s*<animate attributeName="d"/);
+  assert.match(moving, /id="mp-kmt-R1"[^>]*>\s*<animate attributeName="d"/);
+  // Without motion (reduced motion, tests, captures) the pieces stand in their final aligned position.
+  assert.doesNotMatch(still, /<animate(Transform)?\b/);
+  assert.match(still, /id="mp-chromosome-1"/);
+  // The other pieces have no animation to strip.
+  for (const kind of ["neuron", "mitochondria"]) assert.doesNotMatch(markup({ kind, art: true }, { still: false }), /<animate/);
+});
+
+// ── Adaptive visual teaching: layers, comparison, zoom, containment ──────────────────────────────────────────────
+
+const LAYERED = ART.filter((item) => item.key !== "metaphase");
+const geometryOf = (scene) => JSON.stringify({ w: scene.w, h: scene.h, cells: scene.cells, art: scene.art, legendHeight: scene.legendHeight });
+
+test("layers: every label belongs to a layer, and each structure of the markup has a layer or enters with the last one", () => {
+  for (const item of ART) {
+    const layers = artMeta.ART_LAYERS[item.key];
+    assert.ok(layers.length >= 5, item.key + " has an ordered build");
+    const named = new Set(layers.flatMap((layer) => layer.parts));
+    for (const label of artMeta.ART_META[item.key].labels) assert.ok(named.has(label.part), item.key + ": label " + label.part + " is on a layer");
+    for (const layer of layers) for (const part of layer.parts) assert.ok(artMeta.ART_META[item.key].labels.some((label) => label.part === part) || artMarkup.ART_MARKUP[item.key].includes(part), item.key + ": layer part " + part + " exists in the piece");
+  }
+});
+
+test("layers: the picture never moves while the layers enter (same box, same cell, same scale at every step)", () => {
+  for (const item of LAYERED) for (const reveal of ["build", "layers"]) for (const frame of ART_FRAMES) {
+    const total = artMeta.ART_LAYERS[item.key].length;
+    const base = geometryOf(sceneAt({ ...item.request, reveal, step: total }, frame));
+    for (let step = 1; step <= total; step += 1) {
+      const scene = sceneAt({ ...item.request, reveal, step }, frame);
+      assert.equal(geometryOf(scene), base, item.key + " " + reveal + " step " + step + " " + frame.name);
+      assert.deepEqual(sci.validateScene(scene), [], item.key + " step " + step + " " + frame.name);
+      assert.equal(scene.layerStep, step);
+    }
+  }
+});
+
+test("layers: labels enter with their layer, never ahead of it, and all of them are there at the end", () => {
+  for (const item of LAYERED) {
+    const total = artMeta.ART_LAYERS[item.key].length;
+    let seen = 0;
+    for (let step = 1; step <= total; step += 1) {
+      const scene = sceneAt({ ...item.request, reveal: "build", step });
+      for (const label of scene.labels) assert.ok(artMeta.artLayerOf(item.key, label.part) < step, item.key + ": " + label.part + " is not shown before its layer (step " + step + ")");
+      assert.ok(scene.labels.length >= seen, "labels only accumulate");
+      seen = scene.labels.length;
+    }
+    assert.equal(seen, artMeta.ART_META[item.key].labels.length, item.key + ": the last layer shows every label");
+  }
+});
+
+test("layers: the first state of the animal cell is only the contour and the last one is the whole illustration", () => {
+  const first = sceneAt({ kind: "cell", variant: "animal", art: true, reveal: "build", step: 1 });
+  assert.deepEqual(first.labels.map((label) => label.part), ["membrana"]);
+  const whole = sceneAt({ kind: "cell", variant: "animal", art: true, reveal: "build", step: 7 });
+  assert.equal(whole.labels.length, artMeta.ART_META["animal-cell"].labels.length);
+  assert.deepEqual(artMeta.ART_LAYERS["animal-cell"].map((layer) => layer.title).slice(0, 3), ["Contorno celular", "Citoplasma", "Núcleo y nucléolo"]);
+});
+
+test("compare: animal and plant cells share one scene at the same height and both fit their half", () => {
+  for (const frame of ART_FRAMES) {
+    const scene = sceneAt({ kind: "cell", variant: "compare", art: true }, frame);
+    assert.equal(scene.art, "animal-cell");
+    assert.equal(scene.art2, "plant-cell");
+    assert.equal(scene.cells.length, 2);
+    const heights = scene.cells.map((cell, index) => cell.s * artMeta.ART_META[index ? "plant-cell" : "animal-cell"].h);
+    assert.ok(Math.abs(heights[0] - heights[1]) < 1, frame.name + ": same displayed height");
+    scene.cells.forEach((cell, index) => {
+      const meta = artMeta.ART_META[index ? "plant-cell" : "animal-cell"];
+      assert.ok(cell.ox >= -0.5 && cell.ox + meta.w * cell.s <= frame.width + 0.5, frame.name + ": cell " + index + " is inside the width");
+    });
+    if (frame.width >= sci.ART_COMPARE_SIDE_FROM) assert.ok(scene.cells[0].ox + artMeta.ART_META["animal-cell"].w * scene.cells[0].s <= scene.cells[1].ox, frame.name + ": side by side without touching");
+    else assert.ok(scene.cells[0].oy + artMeta.ART_META["animal-cell"].h * scene.cells[0].s <= scene.cells[1].oy, frame.name + ": stacked without touching");
+    assert.ok(scene.h <= (frame.maxHeight ?? 99999) + 1, frame.name + ": height respects the frame");
+    assert.deepEqual(sci.validateScene(scene), [], frame.name);
+  }
+  const html = markup({ kind: "cell", variant: "compare", art: true }, { width: 1100 });
+  assert.match(html, /data-art="animal-cell"/);
+  assert.match(html, /data-art="plant-cell"/);
+  assert.match(html, /Célula animal/);
+  assert.match(html, /Célula vegetal/);
+  assert.equal(sci.scienceReservedHeight("cell", { width: 1100, maxHeight: 600 }, [], true, { variant: "compare" }) >= sceneAt({ kind: "cell", variant: "compare", art: true }, { width: 1100, maxHeight: 600 }).h, true);
+});
+
+test("containment: every organelle lies inside its cell and the nucleolus inside the nucleus (browser-measured boxes)", () => {
+  const inside = (box, outer, slack = 4) => box[0] >= outer[0] - slack && box[1] >= outer[1] - slack && box[2] <= outer[2] + slack && box[3] <= outer[3] + slack;
+  const R = artMeta.ART_REGIONS;
+  const containers = { "animal-cell": "membrana", "plant-cell": "membrana", metaphase: "membrana", mitochondria: "membrana-externa" };
+  const free = new Set(["membrana", "membrana-externa", "citoplasma", "citoesqueleto", "huso", "pared"]);
+  for (const [key, container] of Object.entries(containers)) {
+    for (const [part, box] of Object.entries(R[key])) if (!free.has(part)) assert.ok(inside(box, R[key][container]), key + ": " + part + " is inside " + container);
+  }
+  for (const key of ["animal-cell", "plant-cell"]) assert.ok(inside(R[key].nucleolo, R[key].nucleo, 2), key + ": the nucleolus is inside the nucleus");
+  assert.ok(inside(R["animal-cell"].nucleo, R["animal-cell"].citoplasma), "the nucleus is inside the cytoplasm");
+  // The mitochondrial DNA and ribosomes are inside the matrix; the cristae inside the outer membrane.
+  assert.ok(inside(R.mitochondria["adn-mitocondrial"], R.mitochondria.matriz, 6));
+  assert.ok(inside(R.mitochondria.matriz, R.mitochondria["membrana-externa"]));
+  // Metaphase: the chromosomes sit inside the cell and on the plate line.
+  assert.ok(inside(R.metaphase.cromosomas, R.metaphase.membrana));
+  const plateX = (R.metaphase.placa[0] + R.metaphase.placa[2]) / 2;
+  assert.ok(R.metaphase.cromosomas[0] < plateX && R.metaphase.cromosomas[2] > plateX, "chromosomes straddle the metaphase plate");
+  // Everything stays inside the piece's own view (the drawing cannot spill out of its box).
+  for (const key of Object.keys(R)) for (const [part, box] of Object.entries(R[key])) assert.ok(box[0] >= -0.5 && box[1] >= -0.5 && box[2] <= artMeta.ART_META[key].w + 0.5 && box[3] <= artMeta.ART_META[key].h + 0.5, key + ": " + part + " inside the view");
+});
+
+test("containment: each label anchor lands on the structure it names", () => {
+  const R = artMeta.ART_REGIONS;
+  // The Schwann cell's body is its own group (the tagged strip is only its sheath), and the axon, nodes, terminals and cone are marked by halos.
+  const exempt = new Set(["neuron:glia", "neuron:terminales", "neuron:axon", "neuron:nodo-ranvier", "neuron:cono-axonico"]);
+  for (const key of Object.keys(R)) for (const label of artMeta.ART_META[key].labels) {
+    if (exempt.has(key + ":" + label.part)) continue;
+    const box = R[key][label.part];
+    assert.ok(box, key + ": " + label.part + " has a measured box");
+    const [x, y] = label.anchor;
+    assert.ok(x >= box[0] - 6 && x <= box[2] + 6 && y >= box[1] - 6 && y <= box[3] + 6, key + ": anchor of " + label.part + " " + label.anchor + " is outside " + box);
+  }
+});
+
+test("protocol: reveal, compare and zoom travel from the tutor to the engine", () => {
+  const actions = [];
+  const parser = proto.createOmegaXLineParser((action) => actions.push(action));
+  parser.push('{"a":"science","id":"c","kind":"cell","reveal":"build","step":2}\n{"a":"science","id":"d","kind":"cell","variant":"compare"}\n{"a":"point","target":"c","part":"nucleo","zoom":true}\n{"a":"point","target":"c","part":"vista-general"}\n{"a":"science","id":"e","kind":"cell","reveal":"zzz"}\n');
+  parser.end?.();
+  assert.equal(actions[0].reveal, "build");
+  assert.equal(actions[0].step, 2);
+  assert.equal(actions[1].variant, "compare");
+  assert.equal(actions[2].zoom, true);
+  assert.equal(actions[3].zoom, undefined);
+  assert.equal(actions[3].part, "vista-general");
+  assert.equal(actions[4].reveal, undefined, "an unknown reveal is dropped");
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /"reveal":"build"/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /vista-general/);
+});
+
+// ── Round 28/12: circuit states, historical scene, comparison legibility ──
+const partsOf = (scene) => new Set(scene.shapes.map((shape) => shape.part));
+
+test("circuit: closed has current (animated flow clockwise) and light; open has neither and a real gap in the wire", () => {
+  const closed = sci.buildScienceScene({ kind: "circuit" }, { width: 640 });
+  const open = sci.buildScienceScene({ kind: "circuit", items: ["abierto"] }, { width: 640 });
+  assert.ok(partsOf(closed).has("corriente") && partsOf(closed).has("electrones") && partsOf(closed).has("bombillo"));
+  // The real sense of rotation, from the geometry (screen y grows downwards: a positive area is clockwise). Both dashes advance ALONG their path.
+  const turn = (id, close) => { const p = []; let x = 0, y = 0; for (const [, c, a, b] of closed.shapes.find((s) => s.id === id).d.matchAll(/([MLHV]) (-?[\d.]+)(?: (-?[\d.]+))?/g)) { if (c === "H") x = +a; else if (c === "V") y = +a; else { x = +a; y = +b; } p.push([x, y]); } if (close) p.push(p[0]); return p.reduce((n, [ax, ay], i) => { const [bx, by] = p[(i + 1) % p.length]; return n + ax * by - bx * ay; }, 0); };
+  assert.ok(turn("flujo") > 0, "conventional current turns clockwise: + → resistor → bulb → switch → −");
+  assert.ok(turn("electrones", true) < 0, "electrons turn the other way");
+  assert.equal(closed.shapes.find((s) => s.id === "flujo").flow, "fwd");
+  assert.equal(closed.shapes.find((s) => s.id === "electrones").flow, "electrons");
+  const sign = (id) => closed.shapes.find((s) => s.id === id);
+  assert.ok(sign("pila-mas").cy < sign("pila-menos").cy && sign("pila-mas").text === "+", "the + terminal is on top, where the current leaves");
+  assert.ok(!partsOf(open).has("corriente") && !partsOf(open).has("electrones"), "an open circuit carries no current");
+  assert.ok(!open.shapes.some((shape) => shape.id === "rayos"), "the bulb is off");
+  assert.ok(closed.shapes.some((shape) => shape.id === "rayos"));
+  const wire = (scene) => scene.shapes.find((shape) => shape.id === "cable").d;
+  assert.ok(!/Z$/.test(wire(open)), "the open wire is not a closed loop");
+  assert.ok(/Z$/.test(wire(closed)));
+  // conventional current: from the + terminal (top of the battery) clockwise: up the left side, → on top, ↓ on the right, ← on the bottom
+  const arrows = closed.shapes.find((shape) => shape.id === "corriente").d;
+  assert.match(arrows, /L -130 46 /, "below the battery the arrow points UP, into the − terminal");
+  assert.ok(arrows.includes("L 94 -76") && arrows.includes("L 130 56"));
+  assert.deepEqual(sci.validateScene(closed), []);
+  assert.deepEqual(sci.validateScene(open), []);
+  for (const label of closed.labels) assert.ok(partsOf(closed).has(label.part), "label " + label.part + " is tied to a shape");
+});
+
+test("circuit: the current flow is animated, static in still frames, and its protocol accepts the open state", () => {
+  const animated = renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "c", request: { kind: "circuit" }, width: 570 }));
+  assert.match(animated, /omx-sci-flow-fwd/);
+  assert.match(animated, /omx-sci-flow-electrons/);
+  const still = markup({ kind: "circuit" });
+  assert.ok(!/omx-sci-flow-/.test(still), "reduced motion: no animation");
+  const parsed = [];
+  proto.createOmegaXLineParser((action) => parsed.push(action)).push('{"a":"science","id":"ci2","kind":"circuit","step":5,"items":["abierto"]}\n');
+  assert.deepEqual(parsed[0].items, ["abierto"]);
+});
+
+test("history: the Bogotazo is an illustrated scene (art), with layers, labelled anchors on their structures and a complementary timeline", () => {
+  const request = { kind: "history", art: true };
+  const scene = sci.buildScienceScene(request, { width: 570, maxHeight: 742 });
+  assert.equal(scene.art, "bogota-1948");
+  assert.match(scene.credit, /Reconstrucción ilustrativa/i, "marked as an illustrative reconstruction");
+  assert.deepEqual(sci.validateScene(scene), []);
+  const R = artMeta.ART_REGIONS["bogota-1948"];
+  const inside = (p, b, slack = 3) => p[0] >= b[0] - slack && p[0] <= b[2] + slack && p[1] >= b[1] - slack && p[1] <= b[3] + slack;
+  for (const label of artMeta.ART_META["bogota-1948"].labels) assert.ok(inside(label.anchor, R[label.part]), "anchor of " + label.part + " lies on its structure");
+  const layers = artMeta.ART_LAYERS["bogota-1948"];
+  // The grey "retrato" placeholder was removed: no documented, licensed reference of Gaitán exists, and an empty frame is not a finished portrait.
+  assert.equal(layers.length, 6);
+  assert.deepEqual(layers.at(-1).parts.slice(0, 1), ["linea"], "the timeline is the LAST layer: the scene comes first");
+  // the scene (not the timeline) is the main visual: it takes most of the picture
+  const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+  assert.ok(area(R.plaza) + area(R.cielo) > 6 * area(R.linea));
+  // build mode: step 1 shows only the first layer's labels
+  const first = sci.buildScienceScene({ ...request, reveal: "build", step: 1 }, { width: 570, maxHeight: 742 });
+  assert.equal(first.labels.length, 0, "layer 1 (sky, hills, city) has no label");
+  const all = sci.buildScienceScene({ ...request, reveal: "build", step: 6 }, { width: 570, maxHeight: 742 });
+  assert.equal(all.labels.length, 11);
+  // markup: stable ids per part and the whole picture inside its viewBox
+  const m = artMarkup.ART_MARKUP["bogota-1948"];
+  for (const part of ["capitolio", "catedral", "tranvia", "multitud", "humo", "incendio", "linea"]) assert.match(m, new RegExp('data-part="' + part + '"'));
+  for (const [part, box] of Object.entries(R)) assert.ok(box[0] >= -0.5 && box[1] >= -0.5 && box[2] <= 1000.5 && box[3] <= 620.5, part + " inside the view");
+});
+
+test("history: without art it is still a valid request (falls back to the plain timeline), and the protocol knows the kind", () => {
+  assert.deepEqual(sci.validateScene(sci.buildScienceScene({ kind: "history", items: ["1948: asesinato de Gaitán", "1958: Frente Nacional"] }, { width: 570 })), []);
+  const parsed = [];
+  proto.createOmegaXLineParser((action) => parsed.push(action)).push('{"a":"science","id":"hb","kind":"history","reveal":"build","step":2}\n');
+  assert.equal(parsed[0].kind, "history");
+});
+
+test("comparison: pointing at a structure only one cell has never fades the other cell, and a comparison only softens (never hides) the rest", async () => {
+  const viewer = await text("../components/aprender/OmegaXScienceDiagram.tsx");
+  assert.match(viewer, /const dimTo = matched\.length === 0 \? "" : compare \? "0\.6" : artKey === "bogota-1948" \? "0\.5" : "0\.6";/);
+  assert.match(viewer, /<ArtLayer artKey=\{scene\.art2\} pointed=\{pointed\} still=\{noMotion\} compare \/>/);
+  const html = markup({ kind: "cell", variant: "compare", art: true }, { pointed: "pared" });
+  assert.match(html, /data-art="animal-cell"/);
+  assert.match(html, /data-art="plant-cell"/);
+});
+
+// ── Round 27/12 (b): what was wrong on screen ──────────────────────────────
+test("water: angle, equal bonds, charges on their own atoms, two lone pairs away from the hydrogens", () => {
+  const { shapes } = sci.buildScienceScene({ kind: "molecule" }, { width: 900 });
+  const by = (id) => shapes.find((s) => s.id === id);
+  const O = by("oxigeno"), H1 = by("hidrogeno-1"), H2 = by("hidrogeno-2");
+  const v = (h) => [h.cx - O.cx, h.cy - O.cy], len = (a) => Math.hypot(...a);
+  const angle = (Math.acos((v(H1)[0] * v(H2)[0] + v(H1)[1] * v(H2)[1]) / (len(v(H1)) * len(v(H2)))) * 180) / Math.PI;
+  assert.ok(Math.abs(angle - 104.5) < 0.1, String(angle));
+  assert.ok(Math.abs(len(v(H1)) - len(v(H2))) < 0.2);
+  const inside = (t, atom) => Math.hypot(t.cx - atom.cx, t.cy - atom.cy) < atom.rx;
+  assert.ok(by("delta-o").text === "δ−" && inside(by("delta-o"), O));
+  assert.ok(by("delta-h1").text === "δ+" && inside(by("delta-h1"), H1) && by("delta-h2").text === "δ+" && inside(by("delta-h2"), H2));
+  const dots = shapes.filter((s) => s.part === "pares-libres");
+  assert.equal(dots.length, 4); assert.ok(dots.every((d) => d.cy < O.cy));
+  assert.equal(shapes.filter((s) => s.part === "enlaces").length, 2);
+  assert.ok(!shapes.some((s) => s.id === "nube"));
+});
+test("cytokinesis: the animal membrane really sinks at the equator; the plant one builds a plate and has no furrow", () => {
+  const width = (d) => { const ys = [...d.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]); const near = (x) => Math.max(...ys.filter((p) => Math.abs(p[0] - x) < 12).map((p) => p[1])); return [near(0), near(90)]; };
+  const at = (stage, variant) => sci.buildScienceScene({ kind: "mitosis", stage, ...(variant ? { variant } : {}) }, { width: 900 }).shapes;
+  const [waist, belly] = width(at("citocinesis").find((s) => s.id === "membrana").d);
+  assert.ok(waist < belly * 0.2, waist + " / " + belly);
+  assert.ok(at("citocinesis").some((s) => s.part === "anillo"));
+  // Every nucleus is inside its daughter cell, with room before the membrane.
+  const line = [...at("citocinesis").find((s) => s.id === "membrana").d.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+  for (const n of at("citocinesis").filter((s) => /^nucleo-.-ext$/.test(s.id))) for (const [x, y] of line) assert.ok(((x - n.cx) / (n.rx + 4)) ** 2 + ((y - n.cy) / (n.ry + 4)) ** 2 > 1, n.id + " touches the membrane");
+  const plant = at("citocinesis", "vegetal").map((s) => s.part);
+  assert.ok(plant.includes("placa-celular") && !plant.includes("surco") && !plant.includes("anillo"));
+  for (const stage of ["profase", "prometafase", "metafase", "anafase", "telofase"]) { const parts = at(stage, "vegetal").map((s) => s.part); assert.ok(parts.includes("pared") && !parts.includes("centrosomas") && !parts.includes("surco"), stage); }
+});
+test("every stage and both circuits are valid compositions at the four working widths", () => {
+  for (const [width, maxHeight] of [[1196, 700], [1254, 500], [772, 800], [350, 560]]) for (const request of [...sci.MITOSIS_STAGES.flatMap((stage) => [{ kind: "mitosis", stage }, { kind: "mitosis", stage, variant: "vegetal" }]), { kind: "circuit" }, { kind: "circuit", items: ["abierto"] }, { kind: "molecule" }]) {
+    assert.deepEqual(sci.validateScene(sci.buildScienceScene(request, { width, maxHeight })), [], JSON.stringify(request) + " " + width);
+  }
+});
+test("a change of stage restarts the outline animation instead of reusing a finished one", async () => {
+  const viewer = await text("../components/aprender/OmegaXScienceDiagram.tsx");
+  assert.match(viewer, /<Morph key=\{item\.d\}/); assert.match(viewer, /beginElement/);
+});
+
+// ── Correction round of 27 December (evening): what the drawing says, not that it renders ──
+const lastPoint = (d) => { const v = d.match(/-?\d+(?:\.\d+)?/g).map(Number); return v.slice(-2); };
+const stageOf = (stage, variant) => sci.mitosisStage(stage, variant).shapes;
+const near = (p, q, tol) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+test("mitosis: six chromosomes of two joined chromatids until metaphase; twelve single ones, six per pole, in anaphase", () => {
+  for (const stage of ["profase", "prometafase"]) assert.equal(stageOf(stage).filter((s) => /^cromosoma-\d+$/.test(s.id)).length, 6, stage);
+  const meta = stageOf("metafase");
+  for (let i = 1; i <= 6; i += 1) { const a = meta.find((s) => s.id === "cromosoma-" + i), b = meta.find((s) => s.id === `cromosoma-${i}-hermana`); assert.deepEqual([a.pose.x, a.pose.y], [b.pose.x, b.pose.y], "sisters share the centromere"); assert.ok(Math.abs(a.pose.x) <= 11, "on the plate"); }
+  const ana = stageOf("anafase");
+  assert.equal(ana.filter((s) => s.id.startsWith("cromatida-a")).length, 6); assert.equal(ana.filter((s) => s.id.startsWith("cromatida-b")).length, 6);
+  for (const s of ana.filter((q) => q.id.startsWith("cromatida-"))) { const i = Number(s.id.at(-1)); const was = meta.find((q) => q.id === "cromosoma-" + i).pose; assert.deepEqual([s.from.x, s.from.y], [was.x, was.y], "starts where metaphase left it"); assert.ok(s.id[10] === "a" ? s.pose.x < 0 : s.pose.x > 0); }
+});
+test("mitosis: every spindle fibre ends on a kinetochore, on the side of its own pole; in metaphase each chromosome is held by both", () => {
+  for (const stage of ["prometafase", "metafase", "anafase"]) {
+    const shapes = stageOf(stage), dots = shapes.filter((s) => s.part === "cinetocoros");
+    assert.equal(dots.length, 12);
+    const fibres = shapes.filter((s) => s.id.startsWith("huso-"));
+    for (const f of fibres) { const side = f.id.match(/^huso-.-(a|b)/)[1]; assert.ok(dots.some((k) => k.id.includes("-" + side) && near(lastPoint(f.d), [k.pose.x, k.pose.y], 3)), stage + " " + f.id); }
+    if (stage !== "prometafase") for (const k of dots) assert.ok(fibres.some((f) => near(lastPoint(f.d), [k.pose.x, k.pose.y], 3)), "kinetochore without a fibre: " + k.id);
+  }
+});
+test("cell cycle: interphase and cytokinesis are outside mitosis; daughter nuclei form in telophase", () => {
+  assert.ok(!stageOf("anafase").some((s) => s.id.startsWith("nucleo"))); assert.ok(["nucleo-i", "nucleo-d"].every((k) => stageOf("telofase").some((s) => s.id.startsWith(k))));
+  const html = renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id: "m", request: { kind: "mitosis", stage: "interfase" }, width: 900 }));
+  assert.equal((html.match(/data-group="mitosis"/g) ?? []).length, 5); assert.equal((html.match(/data-group="fuera"/g) ?? []).length, 2); assert.match(html, /Antes de la mitosis/);
+});
+test("plant cell: same size in every stage, no centrosomes or furrow, and a plate that grows from the centre to the membrane", () => {
+  const wall = (s) => stageOf(s, "vegetal").find((q) => q.part === "pared").d;
+  assert.equal(new Set(sci.MITOSIS_STAGES.map(wall)).size, 1);
+  for (const s of sci.MITOSIS_STAGES) assert.ok(!stageOf(s, "vegetal").some((q) => q.part === "centrosomas" || q.part === "surco"), s);
+  const reach = (s) => Math.max(...stageOf(s, "vegetal").filter((q) => q.part === "placa-celular").map((q) => q.kind === "line" ? Math.abs(q.y2) : Math.abs(q.cy) + q.ry));
+  assert.ok(reach("telofase") < 40 && reach("citocinesis") > 100 && reach("citocinesis") <= 110);
+  for (const l of stageOf("citocinesis", "vegetal").filter((q) => q.id.startsWith("placa-celular-"))) assert.equal(l.y1, 0, "it starts at the centre");
+});
+test("circuit and water: the physics, once more, as numbers", () => {
+  const flows = (items) => sci.buildScienceScene({ kind: "circuit", ...(items ? { items } : {}) }, { width: 900 }).shapes.filter((s) => s.flow);
+  assert.ok(flows().some((s) => s.flow === "electrons") && flows().some((s) => s.flow !== "electrons"));
+  assert.equal(sci.buildScienceScene({ kind: "circuit", items: ["abierto"] }, { width: 900 }).labels.some((l) => /encendido/i.test(l.text)), false, "the bulb goes out");
+  assert.equal(flows(["abierto"]).length, 0, "an open switch stops every movement");
 });

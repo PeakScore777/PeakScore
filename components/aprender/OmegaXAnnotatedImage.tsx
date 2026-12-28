@@ -61,7 +61,7 @@ export function placeImageLabels(labels: Array<Pick<OmegaXImageLabel, "id" | "te
   return placed;
 }
 
-export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode }: { id: string; src: string; caption: string; labels: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen" }) {
+export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode, credit }: { id: string; src: string; caption: string; labels: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; /** Author, archive and licence of an archive photograph. */ credit?: string }) {
   // A scene with nothing to label is the protagonist: it fills the whole
   // two-column slot as a framed 4:3 picture, no label gutters.
   if (!labels.length) {
@@ -71,7 +71,7 @@ export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode }
           <defs><clipPath id={"omx-frame-" + id}><rect x="0" y="0" width="100" height="75" rx="1.6" /></clipPath></defs>
           <image href={src} x="0" y="0" width="100" height="75" preserveAspectRatio="xMidYMid slice" clipPath={`url(#omx-frame-${id})`} className="omx-annotated-picture" />
         </svg>
-        {caption ? <figcaption className="omx-annotated-caption">{caption}</figcaption> : null}
+        {caption ? <figcaption className="omx-annotated-caption">{caption}{credit ? <small className="omx-annotated-credit">{credit}</small> : null}</figcaption> : null}
       </figure>
     );
   }
@@ -87,6 +87,7 @@ export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode }
           const elbowX = label.side === "left" ? label.labelX + 2 : label.labelX - 2;
           return (
             <g key={label.id} className={"omx-annotated-label" + (isPointed ? " is-pointed" : "")} style={{ animationDelay: `${900 + index * 420}ms` }} data-omx-part={id + ":" + label.id}>
+              {credit ? <><path d={`M ${elbowX} ${label.labelY} L ${label.anchorX} ${label.anchorY}`} fill="none" stroke="#fffef8" strokeWidth={0.62} strokeLinecap="round" /><circle cx={label.anchorX} cy={label.anchorY} r={1.05} fill="#fffef8" /></> : null}
               <path d={`M ${label.labelX} ${label.labelY} L ${elbowX} ${label.labelY} L ${label.anchorX} ${label.anchorY}`} pathLength={1} fill="none" stroke={isPointed ? "#d4425a" : "#3a3a3a"} strokeWidth={isPointed ? 0.32 : 0.22} strokeLinecap="round" />
               <circle cx={label.anchorX} cy={label.anchorY} r={isPointed ? 0.9 : 0.6} fill={isPointed ? "#d4425a" : "#3a3a3a"} />
               {isPointed ? <circle cx={label.anchorX} cy={label.anchorY} r="2.6" fill="none" stroke="#d4425a" strokeWidth="0.3" className="omx-annotated-pulse" /> : null}
@@ -95,7 +96,7 @@ export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode }
           );
         })}
       </svg>
-      {caption ? <figcaption className="omx-annotated-caption">{caption}</figcaption> : null}
+      {caption ? <figcaption className="omx-annotated-caption">{caption}{credit ? <small className="omx-annotated-credit">{credit}</small> : null}</figcaption> : null}
     </figure>
   );
 }

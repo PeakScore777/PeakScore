@@ -199,12 +199,22 @@ const routeIndex = (route: readonly string[], heading: string): number => {
   return bestScore >= 0.5 ? best : -1;
 };
 
+/** What was said about the last 40 ideas; the one being told moves to the end. */
+const withIdea = (ideas: Record<string, string[]>, concept: string, words: string[]): Record<string, string[]> => {
+  const known = [...new Set([...(ideas[concept] ?? []), ...words])].slice(-40);
+  return Object.fromEntries([...Object.entries(ideas).filter(([name]) => name !== concept).slice(-39), [concept, known]]);
+};
+/** The route is over, or the class went to another topic: the outline of the plan becomes the new route. */
+const needsRoute = (memory: OmegaXTeachingMemory, outline: string[]) => !memory.route.length
+  || memory.route.every((_, index) => index === memory.current || memory.done.includes(index)) && outline.some((item) => routeIndex(memory.route, item) < 0)
+  || outline.length >= 3 && outline.every((item) => routeIndex(memory.route, item) < 0);
+
 /** One executed action. Returns a new memory (never mutates). */
 export function reduceOmegaXTeaching(memory: OmegaXTeachingMemory, action: OmegaXAction, block = memory.blocks): OmegaXTeachingMemory {
   switch (action.a) {
     case "plan": {
       const outline = (action.outline ?? []).filter(Boolean).slice(0, 8);
-      return { ...memory, blocks: memory.blocks + 1, ...(outline.length && !memory.route.length ? { route: outline } : {}) };
+      return { ...memory, blocks: memory.blocks + 1, ...(outline.length && needsRoute(memory, outline) ? { route: outline, current: -1, done: [] } : {}) };
     }
     case "write": {
       if (action.q) return memory;
@@ -216,14 +226,14 @@ export function reduceOmegaXTeaching(memory: OmegaXTeachingMemory, action: Omega
       }
       const concept = subjectOf(action.text, memory.focus);
       if (!concept) return memory;
-      return { ...memory, ideas: { ...memory.ideas, [concept]: [...new Set([...(memory.ideas[concept] ?? []), ...informativeWords(action.text, concept)])].slice(-40) } };
+      return { ...memory, ideas: withIdea(memory.ideas, concept, informativeWords(action.text, concept)) };
     }
     case "say":
     case "ask": {
       const concept = subjectOf(action.text, memory.focus);
       const analogy = action.a === "say" ? analogyOf(action.text) : null;
       let next = { ...memory, focus: concept || memory.focus };
-      if (concept) next = { ...next, ideas: { ...next.ideas, [concept]: [...new Set([...(next.ideas[concept] ?? []), ...informativeWords(action.text, concept)])].slice(-40) } };
+      if (concept) next = { ...next, ideas: withIdea(next.ideas, concept, informativeWords(action.text, concept)) };
       if (analogy && concept && !next.analogies.some((item) => item.concept === concept && item.role === analogy.role)) {
         next = { ...next, analogies: [...next.analogies, { concept, role: analogy.role, vehicle: analogy.vehicle, block }].slice(-24) };
       }
@@ -234,6 +244,8 @@ export function reduceOmegaXTeaching(memory: OmegaXTeachingMemory, action: Omega
       return { ...memory, drawings: [...memory.drawings.filter((item) => item.id !== action.id), { id: action.id, caption: action.caption || action.prompt, explained: [] }].slice(-10) };
     case "sketch":
     case "diagram":
+    case "map":
+    case "chart":
     case "table":
       return { ...memory, drawings: [...memory.drawings.filter((item) => item.id !== action.id), { id: action.id, caption: action.title, explained: [] }].slice(-10) };
     case "science":
@@ -287,6 +299,7 @@ export function compactOmegaXTeaching(memory: OmegaXTeachingMemory): string {
     lines.push("RUTA DE LA CLASE: " + memory.route.map((item, index) => (memory.done.includes(index) ? "✓ " : index === memory.current ? "▶ " : "· ") + (index + 1) + ". " + item).join("  "));
     const next = memory.route.findIndex((_, index) => index !== memory.current && !memory.done.includes(index));
     if (memory.current >= 0 && next >= 0) lines.push("Cuando este subtema quede claro, el siguiente es: " + memory.route[next] + " (en una columna nueva).");
+    if (memory.current >= 0 && next < 0) lines.push("LA RUTA ESTÁ COMPLETA: cuando cierres este subtema, manda en \"plan\" un \"outline\" NUEVO de 3 a 6 subtemas que profundice, aplique o conecte con lo que aún no domina; no repitas los anteriores.");
   }
   const analogies = memory.analogies.slice(-8).map((item) => item.concept.replace(/-/g, " ") + " = " + item.vehicle);
   if (analogies.length) lines.push("ANALOGÍAS YA USADAS (una por concepto; no las repitas ni las parafrasees con otro objeto del mismo papel): " + analogies.join(" · "));

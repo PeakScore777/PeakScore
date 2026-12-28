@@ -193,6 +193,8 @@ const nextConfig: NextConfig = {
         source: "/api/creator/drive/:path*",
         headers: creatorDriveSecurityHeaders,
       },
+      // The class lab is embedded by /dev/omegax-visual-showcase. Development only: production keeps the strict policy.
+      ...(isDevelopment ? [{ source: "/dev/omegax-board", headers: creatorDriveSecurityHeaders }] : []),
     ];
   },
 };

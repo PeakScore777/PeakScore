@@ -2,6 +2,8 @@
 
 import type { OmegaXInclineForce, OmegaXPlotFunction, OmegaXPlotPoint } from "@/lib/ai/omegax-stream-protocol";
 import { compileOmegaXFunction } from "@/lib/ai/omegax-math";
+import { analyzePlot } from "@/lib/ai/omegax-plot-analysis";
+import { placeLabels } from "@/lib/ai/omegax-label-place";
 
 /**
  * Precision engine (SVG): figures whose geometry is COMPUTED, not sketched.
@@ -43,9 +45,11 @@ export function samplePath(f: (x: number) => number, xr: [number, number], yr: [
   return d.trim();
 }
 
-const format = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(Math.abs(value) < 1 ? 2 : 1).replace(/\.?0+$/, "");
+/** Decimal comma and a real minus sign, as Colombian textbooks write them. */
+const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "")).replace(".", ",").replace("-", "−");
 
-export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points, maxHeight }: { id: string; title: string; functions: OmegaXPlotFunction[]; x: [number, number]; y: [number, number]; points: OmegaXPlotPoint[]; maxHeight?: number }) {
+export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points: givenPoints, maxHeight }: { id: string; title: string; functions: OmegaXPlotFunction[]; x: [number, number]; y: [number, number]; points: OmegaXPlotPoint[]; maxHeight?: number }) {
+  let points = givenPoints;
   const W = 160;
   const H = 120;
   const pad = { l: 12, r: 6, t: title ? 12 : 5, b: 10 };
@@ -62,6 +66,17 @@ export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points, maxHeig
   const axisX = toX(Math.min(xr[1], Math.max(xr[0], 0)));
   const markerId = "omx-plot-arrow-" + id;
   const compiled = functions.map((fn) => ({ ...fn, f: compileOmegaXFunction(fn.expr) }));
+  // Vertex, roots and intersections come from the formulas; the ones the tutor already marked are not drawn twice.
+  const given = points;
+  const computed = analyzePlot(compiled, xr, yr).filter((k) => !given.some((p) => Math.abs(p.x - k.x) < (xr[1] - xr[0]) * 0.04 && Math.abs(p.y - k.y) < (yr[1] - yr[0]) * 0.04));
+  points = [...given, ...computed.map((k, i) => ({ x: k.x, y: k.y, label: String(i + 1) }))].filter((p) => p.x >= xr[0] && p.x <= xr[1] && p.y >= yr[0] && p.y <= yr[1]);
+  const labelOf = (p: OmegaXPlotPoint) => p.label || `(${format(p.x)}, ${format(p.y)})`;
+  // Point labels avoid the curves, the axis numbers and each other; without a free spot the panel still lists the point.
+  const occupied: Array<[number, number, number, number]> = [
+    ...compiled.flatMap((fn) => { const f = fn.f; return f ? Array.from({ length: 160 }, (_, i) => { const x = xr[0] + ((xr[1] - xr[0]) * i) / 159; return [toX(x), toY(f(x))]; }).filter(([, y]) => Number.isFinite(y) && y > pad.t && y < H - pad.b).map(([x, y]): [number, number, number, number] => [x - 0.5, y - 0.5, x + 0.5, y + 0.5]) : []; }),
+    [pad.l, axisY, W - pad.r, axisY + 4], [axisX - 5, pad.t, axisX, H - pad.b],
+  ];
+  const spots = placeLabels(points.map((p) => ({ x: toX(p.x), y: toY(p.y), w: labelOf(p).length * 1.6 + 0.6, h: 3.6, r: 1.3 })), { w: W, h: H }, occupied);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="omx-precise w-full" style={maxHeight ? { maxHeight } : undefined} role="img" aria-label={title || functions.map((fn) => fn.label).join(", ")}>
       <defs>
@@ -95,16 +110,15 @@ export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points, maxHeig
       {compiled.map((fn, index) => fn.f ? (
         <g key={"f" + index}>
           <path clipPath={`url(#${markerId}-clip)`} d={samplePath(fn.f, xr, yr, toX, toY)} fill="none" stroke={COLORS[fn.color]} strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="omx-draw omx-precise-curve" style={{ animationDelay: `${500 + index * 500}ms` }} />
-          <text x={W - pad.r - 1} y={pad.t + 5 + index * 5} textAnchor="end" fontSize="4" fill={COLORS[fn.color]} className="omx-precise-formula">{fn.label}</text>
         </g>
       ) : null)}
       {/* Key points: dashed guides to both axes, dot and coordinate label */}
-      {points.filter((p) => p.x >= xr[0] && p.x <= xr[1] && p.y >= yr[0] && p.y <= yr[1]).map((p, index) => (
+      {points.map((p, index) => (
         <g key={"p" + index} className="omx-precise-point" style={{ animationDelay: `${1400 + index * 350}ms` }}>
           {Math.abs(p.y) > 1e-9 ? <line x1={toX(p.x)} x2={toX(p.x)} y1={toY(p.y)} y2={axisY} stroke="#d4425a" strokeWidth="0.3" strokeDasharray="1 1" /> : null}
           {Math.abs(p.x) > 1e-9 ? <line y1={toY(p.y)} y2={toY(p.y)} x1={toX(p.x)} x2={axisX} stroke="#d4425a" strokeWidth="0.3" strokeDasharray="1 1" /> : null}
           <circle cx={toX(p.x)} cy={toY(p.y)} r="1.3" fill="#d4425a" />
-          <text x={toX(p.x) + 2} y={toY(p.y) - 1.6} fontSize="3.2" className="omx-precise-label">{p.label || `(${format(p.x)}, ${format(p.y)})`}</text>
+          {spots[index] ? <text x={spots[index].x} y={spots[index].y} textAnchor={spots[index].anchor} fontSize="3.2" className="omx-precise-label">{labelOf(p)}</text> : null}
         </g>
       ))}
     </svg>
@@ -203,5 +217,46 @@ export function OmegaXIncline({ id, title, angle, forces, motion, maxHeight }: {
         );
       })}
     </svg>
+  );
+}
+
+const KIND_NAME = { vertex: "Vértice", root: "Raíz (corte con x)", "y-intercept": "Corte con y", intersection: "Intersección" } as const;
+
+/**
+ * Companion panel of a plot, built from the same formulas: the formulas, the
+ * numbered key points (the numbers drawn on the graph), a table of values and
+ * one sentence per finding. Text at reading size; nothing is placed over the graph.
+ */
+export function OmegaXPlotPanel({ functions, x: xr, y: yr, points }: { functions: OmegaXPlotFunction[]; x: [number, number]; y: [number, number]; points: OmegaXPlotPoint[] }) {
+  const compiled = functions.map((fn) => ({ ...fn, f: compileOmegaXFunction(fn.expr) }));
+  const given = points;
+  const key = analyzePlot(compiled, xr, yr).filter((k) => !given.some((p) => Math.abs(p.x - k.x) < (xr[1] - xr[0]) * 0.04 && Math.abs(p.y - k.y) < (yr[1] - yr[0]) * 0.04));
+  const lo = Math.max(Math.ceil(xr[0]), -3), hi = Math.min(Math.floor(xr[1]), lo + 6);
+  const xs: number[] = [];
+  for (let v = lo; v <= hi; v += 1) xs.push(v);
+  const cell = (f: ((x: number) => number) | null, x: number) => { const y = f ? f(x) : NaN; return Number.isFinite(y) ? format(Math.round(y * 100) / 100) : "—"; };
+  const sentence = (k: (typeof key)[number]) => k.kind === "vertex" ? `El vértice es el punto donde la curva cambia de dirección: (${format(k.x)}; ${format(k.y)}).`
+    : k.kind === "intersection" ? `Las dos funciones valen lo mismo en (${format(k.x)}; ${format(k.y)}).`
+    : k.kind === "root" ? `Corta el eje x en x = ${format(k.x)}: ahí y = 0.` : `Corta el eje y en y = ${format(k.y)} (cuando x = 0).`;
+  return (
+    <div className="omx-plot-panel">
+      <ul className="omx-plot-formulas">
+        {compiled.map((fn, i) => <li key={i} style={{ color: COLORS[fn.color] }}>{fn.label}</li>)}
+      </ul>
+      {key.length ? (
+        <table className="omx-plot-table"><caption>Puntos clave</caption><tbody>
+          {key.map((k, i) => <tr key={i}><td className="omx-plot-n">{given.length + i === given.length + i ? i + 1 : i + 1}</td><td>{KIND_NAME[k.kind]}</td><td>({format(k.x)}; {format(k.y)})</td></tr>)}
+        </tbody></table>
+      ) : null}
+      {xs.length >= 2 ? (
+        <table className="omx-plot-table omx-plot-values"><caption>Tabla de valores</caption>
+          <tbody>
+            <tr><th>x</th>{xs.map((x) => <td key={x}>{x}</td>)}</tr>
+            {compiled.map((fn, i) => <tr key={i}><th style={{ color: COLORS[fn.color] }}>{fn.label.replace(/^y\s*=\s*/, "").replace(/\s/g, "")}</th>{xs.map((x) => <td key={x}>{cell(fn.f, x)}</td>)}</tr>)}
+          </tbody>
+        </table>
+      ) : null}
+      {key.length ? <ol className="omx-plot-notes">{key.slice(0, 3).map((k, i) => <li key={i} value={i + 1}>{sentence(k)}</li>)}</ol> : null}
+    </div>
   );
 }

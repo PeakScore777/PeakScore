@@ -62,13 +62,18 @@ export function createPedagogy(): PedagogyState {
   return { phase: "diagnostico", concept: "", support: 3, mastery: {}, returnTo: "ejemplo", reviewing: "", streak: 0, retrievalUsed: [], block: 0, trail: [] };
 }
 
+/** One class remembers its last 80 concepts (the student's book keeps the rest): hours of class must not grow without end. */
+const remembered = (all: Record<string, Mastery>, key: string, value: Mastery): Record<string, Mastery> => {
+  const rest = Object.entries(all).filter(([name]) => name !== key);
+  return Object.fromEntries([...rest.slice(-79), [key, value]]);
+};
 const masteryOf = (state: PedagogyState, concept: string): Mastery => state.mastery[concept] ?? { score: 0, attempts: 0, lastSeen: -1 };
 
 /** Starts a concept: the machine goes back to the diagnosis with full support. */
 export function startConcept(state: PedagogyState, concept: string): PedagogyState {
   if (!concept || concept === state.concept) return state;
   const known = state.mastery[concept];
-  const mastery = { ...state.mastery, [concept]: { score: known?.score ?? 0, attempts: known?.attempts ?? 0, lastSeen: state.block } };
+  const mastery = remembered(state.mastery, concept, { score: known?.score ?? 0, attempts: known?.attempts ?? 0, lastSeen: state.block });
   // A concept the student already shows mastery of does not repeat the whole path.
   const score = known?.score ?? 0;
   return { ...state, concept, mastery, phase: score >= 0.7 ? "recuperacion" : "diagnostico", support: score >= 0.7 ? 0 : score >= 0.35 ? 2 : 3, streak: 0, retrievalUsed: [], returnTo: "ejemplo" };
@@ -104,7 +109,7 @@ export function observe(state: PedagogyState, evidence: Evidence): PedagogyState
     case "noAnswer": streak = 0; support = Math.min(3, support + 1) as PedagogyState["support"]; break;
     default: break;
   }
-  const mastery = key ? { ...state.mastery, [key]: { score: clamp(score), attempts: current.attempts + (evidence.kind === "answer" || evidence.kind === "selfExplain" ? 1 : 0), lastSeen: state.block } } : state.mastery;
+  const mastery = key ? remembered(state.mastery, key, { score: clamp(score), attempts: current.attempts + (evidence.kind === "answer" || evidence.kind === "selfExplain" ? 1 : 0), lastSeen: state.block }) : state.mastery;
   return { ...state, mastery, support, streak };
 }
 

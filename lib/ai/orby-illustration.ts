@@ -1,3 +1,4 @@
+import { ART_TEMPLATES, detectArtTemplate } from "./omegax-art-direction";
 /**
  * OmegaX / Orby teaching illustrations.
  *
@@ -136,6 +137,14 @@ export function isMapScene(scene: string): boolean {
   return /\b(map|atlas|cartograph|territor(y|ies) of|borders of)\b/i.test(scene);
 }
 
+/** One sentence of subject-specific direction, or "" when the scene has no clear subject template. */
+function artDirectionClause(scene: string): string {
+  const id = detectArtTemplate(scene);
+  const seed = ART_TEMPLATES[id];
+  if (!seed.match.test(scene)) return "";
+  return "Direction: " + [seed.perspective, seed.framing, seed.lighting, seed.depth, seed.palette].join("; ") + ".";
+}
+
 export type OrbyIllustrationVariant = "orby" | "omegax-class";
 
 const MAX_SCENE = 420;
@@ -248,6 +257,9 @@ function buildOmegaXClassPrompt(brief: OrbyIllustrationBrief): string {
       .filter((item) => item.trim().length > 3)
       .join("; ") + ".");
   }
+  // Art direction: the subject's own camera, light, depth and palette (a history scene is not framed like a cell plate).
+  const direction = artDirectionClause(scene);
+  if (direction) parts.push(direction);
   const suffix = " " + styleText + ". " + OMEGAX_CLASS_NO_TEXT + ".";
   let prompt = parts.join(" ");
   const room = MAX_PROMPT_RICH - suffix.length;

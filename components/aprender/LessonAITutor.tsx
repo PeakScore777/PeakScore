@@ -10,6 +10,7 @@ import OmegaXEnglishStudio from "@/components/aprender/OmegaXEnglishStudio";
 import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
 import { unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
+import { lessonIdFor } from "@/lib/ai/omegax-lesson";
 import { sanitizeOrbyBoard, type OrbyBoard as OrbyBoardData } from "@/lib/ai/orby-board";
 import { applyOrbyBoardAction, createOrbyBoardActionSequenceState, evaluateOrbyBoardActionSequence, sanitizeOrbyBoardAction } from "@/lib/ai/orby-board-actions";
 
@@ -7410,6 +7411,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     return (
       <OmegaXStuddyClass
         key={studdyClass.key}
+        lessonId={lessonIdFor({ subject: studdyClass.subject, topic: studdyClass.topic, title: studdyClass.title, nonce: studdyClass.key })}
         topic={studdyClass.topic}
         title={studdyClass.title}
         subject={studdyClass.subject}

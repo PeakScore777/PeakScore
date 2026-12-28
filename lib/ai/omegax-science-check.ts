@@ -20,6 +20,12 @@ export const OMEGAX_SCIENCE_FACTS = [
 ] as const;
 
 const RULES: Array<{ test: RegExp; fix: string }> = [
+  { test: /constitucion de 1886[^.]{0,40}(?:creo|establecio|consagro|incluyo)[^.]{0,20}tutela/, fix: "La tutela la creó la Constitución de 1991" },
+  { test: /(?:arterias?|toda arteria)[^.]{0,20}siempre[^.]{0,20}(?:oxigenada|oxigeno)/, fix: "La arteria pulmonar lleva sangre pobre en oxígeno" },
+  { test: /\bel nucleo (?:fabrica|sintetiza) (?:las )?proteinas/, fix: "Las proteínas se fabrican en los ribosomas" },
+  { test: /(?:oxidarse|oxidacion) (?:es|consiste en) ganar electrones|(?:reducirse|reduccion) (?:es|consiste en) perder electrones/, fix: "Oxidarse es perder electrones; reducirse, ganarlos" },
+  { test: /accion y (?:la )?reaccion se (?:anulan|cancelan)/, fix: "Actúan en cuerpos distintos: no se anulan" },
+  { test: /la energia se (?:recicla|reutiliza) en (?:el|los) ecosistema/, fix: "La materia se recicla; la energía fluye y se disipa" },
   { test: /interfase[^.]{0,40}\b(?:primera|segunda|tercera|cuarta|una de las)\b[^.]{0,30}fases? de la mitosis|(?:cuatro|4) fases de la mitosis[^.]{0,40}interfase|mitosis (?:tiene|consta de|se divide en) (?:cinco|5) fases/, fix: "La interfase no es fase de la mitosis" },
   { test: /(?:en la )?anafase[^.]{0,60}se separan (?:los )?cromosomas homologos|(?:en la )?anafase[^.]{0,60}se separan (?:las )?cromatidas hermanas? en la meiosis i\b/, fix: "En la anafase mitótica se separan cromátidas hermanas" },
   { test: /(?:en la )?metafase[^.]{0,60}(?:se separan|se duplican)\b/, fix: "En la metafase los cromosomas se alinean" },

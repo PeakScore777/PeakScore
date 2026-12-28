@@ -50,7 +50,7 @@ export type DensityStats = { notes: number; words: number; wordsPerNote: number;
 export function densityStats(actions: ReadonlyArray<{ a: string; text?: string; style?: string }>, coloredStyles: readonly string[] = ["heading", "key", "blue", "green", "trick", "warn"]): DensityStats {
   const writes = actions.filter((action) => action.a === "write");
   const words = writes.reduce((total, action) => total + countWords(action.text ?? ""), 0);
-  const visuals = actions.filter((action) => ["image", "sketch", "diagram", "plot", "incline", "science", "table"].includes(action.a)).length;
+  const visuals = actions.filter((action) => ["image", "sketch", "diagram", "plot", "incline", "map", "chart", "science", "table"].includes(action.a)).length;
   return {
     notes: writes.length, words, wordsPerNote: writes.length ? Math.round((words / writes.length) * 10) / 10 : 0, visuals,
     textToVisual: visuals ? Math.round((words / visuals) * 10) / 10 : words, coloredNotes: writes.filter((action) => coloredStyles.includes(action.style ?? "text")).length,

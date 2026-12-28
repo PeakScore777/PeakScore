@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { CloudflareWorkersAIError, isCloudflareWorkersAIConfigured, streamCloudflareText } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
+import { composeOmegaXSystemPrompt } from "@/lib/ai/omegax-prompt-composer";
+import { knowledgeDirective, type Depth } from "@/lib/ai/omegax-knowledge";
 import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
 import {
   OMEGAX_ANSWER_KEY_SYSTEM_PROMPT,
@@ -23,7 +25,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const noStore = { "Cache-Control": "private, no-store" };
-const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no-answer"];
+const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no-answer", "resume"];
 
 /** Models tried in order; an unavailable model falls through to the next, then to Cloudflare. */
 function classModels(): string[] {
@@ -35,6 +37,11 @@ function classModels(): string[] {
 
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.normalize("NFC").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(-max) : "";
+}
+
+/** Keeps the BEGINNING when it is too long: the plan, the phase and the method of the block come first in `teaching`. */
+function cleanHead(value: unknown, max: number): string {
+  return clean(value, Number.MAX_SAFE_INTEGER).slice(0, max);
 }
 
 type Provider = "gemini" | "cloudflare" | null;
@@ -119,7 +126,7 @@ export async function POST(request: Request) {
   if (keyRequest && (!keyQuestion || !keyOptions || clean(keyQuestion.stem, 400).split(/\s+/).length < 4)) {
     return NextResponse.json({ error: "La pregunta no es válida." }, { status: 400, headers: noStore });
   }
-  const message = clean(body?.message, 600);
+  const message = clean(body?.message, body?.event === "resume" ? 2_000 : 600);
   if (event === "student" && !message) return NextResponse.json({ error: "Falta el mensaje del estudiante." }, { status: 400, headers: noStore });
 
   const provider = await resolveProvider(user.email);
@@ -149,7 +156,10 @@ export async function POST(request: Request) {
   const title = clean(body?.title, 80) || topic;
   const subject = resolveIcfesClassSubject(clean(body?.subject, 80), topic + " " + title);
 
-  const systemPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;
+  // Only the modules this class needs travel (the core always does): see lib/ai/omegax-prompt-composer.ts.
+  const systemPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt(OMEGAX_STREAM_SYSTEM_PROMPT, { subject, topic: topic + " " + title, message }).prompt;
+  const concept = clean(body?.concept, 120);
+  const depth = (typeof body?.depth === "number" && body.depth >= 1 && body.depth <= 5 ? Math.round(body.depth) : 2) as Depth;
   const userPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
     subject,
     context: clean(keyQuestion.context, 900),
@@ -160,14 +170,15 @@ export async function POST(request: Request) {
     title,
     subject,
     objective: clean(body?.objective, 160),
-    concept: clean(body?.concept, 120),
+    concept,
+    knowledge: knowledgeDirective({ topic: topic + " " + title, concept, message: event === "student" ? message : "", subject, depth }),
     taught: (Array.isArray(body?.taught) ? body.taught : []).slice(-12).map((item) => clean(item, 90)).filter(Boolean),
     // The compact learning state of the class (bounded by the client and here).
     session: clean(body?.session, 1_400),
     // Pedagogical memory + stage of the method, and the intent of what the
     // student said, both decided by the client's code (bounded here).
-    teaching: clean(body?.teaching, 2_200),
-    intent: clean(body?.intent, 400),
+    teaching: cleanHead(body?.teaching, 5_000),
+    intent: cleanHead(body?.intent, 2_400),
     // The deterministic grade of a formal Saber 11 answer, validated: only a
     // letter A–D and an id survive.
     formalResult: parseFormalResult(body?.formalResult),

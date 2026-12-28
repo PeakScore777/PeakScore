@@ -1802,7 +1802,7 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
 testCase("navbar and OmegaX no longer block the root layout on authentication", () => {
   assert.doesNotMatch(rootLayout, /createClient|auth\.getUser|auth\.getSession|from\(["']profiles["']\)/);
   assert.match(rootLayout, /<GlobalNavbar\s*\/>/);
-  assert.match(rootLayout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  assert.doesNotMatch(rootLayout, /<GlobalOrbyClassroomLauncher\s*\/>/);
   assert.match(globalNavbar, /aria-label="Preparando perfil"/);
   assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
   assert.match(globalNavbar, /\.from\(["']profiles["']\)/);

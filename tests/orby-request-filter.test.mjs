@@ -7602,8 +7602,8 @@ test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exc
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
-  assert.match(layout, /import GlobalOrbyClassroomLauncher from/);
-  assert.match(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  // El lanzador global ya no se monta en el layout raíz; el componente conserva su contrato.
+  assert.doesNotMatch(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
   assert.doesNotMatch(layout, /createClient|auth\.getUser|auth\.getSession|isAuthenticated=\{Boolean\(user\)\}/);
   assert.match(launcher, /supabase\.auth\.getSession\(\)/);
   assert.match(launcher, /supabase\.auth\.onAuthStateChange/);

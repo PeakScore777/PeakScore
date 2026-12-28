@@ -576,7 +576,7 @@ testCase("light member-sheet Members button stays white with a dark people icon"
   assert.match(memberButton, /community-member-sheet-toggle > svg[\\s\\S]*?stroke:#263246!important/);
   assert.match(memberButton, /community-member-sheet-toggle::before[\\s\\S]*?display:none!important/);
   assert.match(page, /community-member-sheet-toggle/);
-  assert.match(page, /<Users size=\\{19\\} strokeWidth=\\{2\\.2\\}\\/>/);
+  assert.match(page, /<Users size=\{19\} strokeWidth=\{2\.2\}\/>/);
 });
 
 testCase("foldable light member sheet matches the white-band, black-own-card reference", () => {

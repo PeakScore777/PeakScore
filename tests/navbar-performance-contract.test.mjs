@@ -37,7 +37,8 @@ const [
 test("root layout has no remote auth or profile lookup in the first-render path", () => {
   assert.doesNotMatch(layout, /createClient|auth\.getUser|auth\.getSession|from\(["']profiles["']\)/);
   assert.match(layout, /<GlobalNavbar\s*\/>/);
-  assert.match(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  // El lanzador flotante global de OmegaX se retiró del layout raíz (3a072feec).
+  assert.doesNotMatch(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
 });
 
 test("navbar defers the profile summary until after the first render", () => {

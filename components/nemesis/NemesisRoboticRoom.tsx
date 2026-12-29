@@ -6,6 +6,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import styles from "./NemesisRoboticRoom.module.css";
+import NemesisHologram from "./NemesisHologram";
 
 function createFloorTexture() {
   if (typeof document === "undefined") return null;
@@ -572,6 +573,7 @@ function RoomScene({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       <WallBoard />
       <RearWallModules />
       <ProjectionTable />
+      <NemesisHologram position={[-3.8, 0, -2.9]} rotationY={0.76} emotion="neutral" />
 
       <ServerRack position={[-8.15, 0, -5.4]} rotation={Math.PI / 2} variant={0} />
       <ServerRack position={[-8.15, 0, -1.45]} rotation={Math.PI / 2} variant={1} />

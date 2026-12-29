@@ -49,3 +49,18 @@ La ruta requiere una sesión autenticada. No se añade al catálogo ni a la nave
 ## Validación pendiente
 
 La rama incluye pruebas de contrato de estructura, tablero vacío y mesa rectangular. El renderizado visual debe revisarse en Chrome de escritorio y en móvil, además de ejecutar lint/build en el entorno local del proyecto.
+
+
+## Primer holograma de Nemesis
+
+Se incorpora un primer personaje humanoide procedural dentro de la sala:
+- Silueta de cuerpo completo construida con volúmenes suaves, torso/pelvis lathe y extremidades articuladas.
+- Rostro original con ojos ámbar, mandíbula, nariz, orejas y línea de boca.
+- Shader holográfico cian con Fresnel, scanlines y pulso temporal.
+- Animación idle de respiración, mirada y balanceo de brazos.
+- Prop \`emotion\` preparada para neutral, angry, sad y remorseful; el modo angry cambia el color de señal a rojo.
+- Emisor de suelo discreto para anclar visualmente la proyección.
+
+Es una primera versión procedural dentro de Three.js; todavía no es un modelo humanoide esculpido/riggeado profesional ni cuenta con clips de caminar o lip-sync de voz. La boca sólo tiene un movimiento básico cuando se activa \`speaking\`.
+
+La figura se coloca a la izquierda de la mesa, mirando hacia el punto de observación. No se añaden lobby, diálogos, APIs, voz ni persistencia.

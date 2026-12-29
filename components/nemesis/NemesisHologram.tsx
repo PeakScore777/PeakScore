@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -24,15 +24,16 @@ type NemesisHologramProps = {
 const NEMESIS_MODEL_URL =
   "https://cdn.mint.gg/moving-free/v1/b0ozcj0es94hisfh/mint-animated-realistic-female-character.glb";
 
-type HologramShader = {
-  uniforms: {
-    uNemesisTime?: { value: number };
-    uNemesisColor?: { value: THREE.Color };
-    uNemesisEnergy?: { value: number };
-  };
+type SharedHologramUniforms = {
+  uNemesisTime: { value: number };
+  uNemesisColor: { value: THREE.Color };
+  uNemesisEnergy: { value: number };
 };
 
-function createHologramMaterial(source: THREE.MeshStandardMaterial) {
+function createHologramMaterial(
+  source: THREE.MeshStandardMaterial,
+  uniformsRef: MutableRefObject<SharedHologramUniforms | null>,
+) {
   const material = source.clone();
   // A single coherent hard-light palette replaces skin/clothing textures visually.
   material.color.set("#72d9ef");
@@ -48,9 +49,12 @@ function createHologramMaterial(source: THREE.MeshStandardMaterial) {
   material.toneMapped = true;
 
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uNemesisTime = { value: 0 };
-    shader.uniforms.uNemesisColor = { value: new THREE.Color("#4ccfea") };
-    shader.uniforms.uNemesisEnergy = { value: 0.9 };
+    const sharedUniforms = uniformsRef.current;
+    if (sharedUniforms) {
+      shader.uniforms.uNemesisTime = sharedUniforms.uNemesisTime;
+      shader.uniforms.uNemesisColor = sharedUniforms.uNemesisColor;
+      shader.uniforms.uNemesisEnergy = sharedUniforms.uNemesisEnergy;
+    }
 
     shader.vertexShader = shader.vertexShader.replace(
       "#include <common>",
@@ -90,7 +94,6 @@ function createHologramMaterial(source: THREE.MeshStandardMaterial) {
       ].join("\n"),
     );
 
-    material.userData.nemesisShader = shader as HologramShader;
   };
 
   material.customProgramCacheKey = () => "peakscore-nemesis-hologram-v3";
@@ -180,15 +183,22 @@ function RealHumanoid({
 }) {
   const gltf = useGLTF(NEMESIS_MODEL_URL);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const modelRef = useRef<THREE.Group>(null);
+  const hologramUniformsRef = useRef<SharedHologramUniforms | null>(null);
+  if (hologramUniformsRef.current === null) {
+    hologramUniformsRef.current = {
+      uNemesisTime: { value: 0 },
+      uNemesisColor: { value: new THREE.Color("#4ccfea") },
+      uNemesisEnergy: { value: 0.9 },
+    };
+  }
   const targetColor = useMemo(() => {
     if (emotion === "angry") return new THREE.Color("#ff453c");
     if (emotion === "sad") return new THREE.Color("#649fbd");
     if (emotion === "remorseful") return new THREE.Color("#92b7c5");
-    return new THREE.Color("#67d8f0");
+    return new THREE.Color("#4ccfea");
   }, [emotion]);
-  const currentColor = useRef(new THREE.Color("#67d8f0"));
+  const currentColor = useRef(new THREE.Color("#4ccfea"));
 
   const model = useMemo(() => {
     const scene = SkeletonUtils.clone(gltf.scene) as THREE.Group;
@@ -213,7 +223,7 @@ function RealHumanoid({
       const sourceMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       const hologramMaterials = sourceMaterials.map((sourceMaterial) => {
         if (sourceMaterial instanceof THREE.MeshStandardMaterial) {
-          const hologramMaterial = createHologramMaterial(sourceMaterial);
+          const hologramMaterial = createHologramMaterial(sourceMaterial, hologramUniformsRef);
           materials.push(hologramMaterial);
           return hologramMaterial;
         }
@@ -225,12 +235,8 @@ function RealHumanoid({
     return { scene, materials };
   }, [gltf.scene]);
 
-  useEffect(() => {
-    materialsRef.current = model.materials;
-    return () => {
-      model.materials.forEach((material) => material.dispose());
-      materialsRef.current = [];
-    };
+  useEffect(() => () => {
+    model.materials.forEach((material) => material.dispose());
   }, [model]);
 
   useEffect(() => {
@@ -261,15 +267,13 @@ function RealHumanoid({
     mixerRef.current?.update(delta);
     currentColor.current.lerp(targetColor, 1 - Math.exp(-delta * 2.2));
 
-    for (const material of materialsRef.current) {
-      const shader = material.userData.nemesisShader as HologramShader | undefined;
-      if (!shader?.uniforms) continue;
-      if (shader.uniforms.uNemesisTime) shader.uniforms.uNemesisTime.value = time;
-      if (shader.uniforms.uNemesisColor) shader.uniforms.uNemesisColor.value.copy(currentColor.current);
-      if (shader.uniforms.uNemesisEnergy) {
-        const emotionalEnergy = emotion === "angry" ? 1.35 : emotion === "sad" ? 0.68 : 0.9;
-        shader.uniforms.uNemesisEnergy.value = emotionalEnergy + (speaking ? Math.sin(time * 4.4) * 0.045 : 0);
-      }
+    const sharedUniforms = hologramUniformsRef.current;
+    if (sharedUniforms) {
+      sharedUniforms.uNemesisTime.value = time;
+      sharedUniforms.uNemesisColor.value.copy(currentColor.current);
+      const emotionalEnergy = emotion === "angry" ? 1.35 : emotion === "sad" ? 0.68 : 0.9;
+      sharedUniforms.uNemesisEnergy.value =
+        emotionalEnergy + (speaking ? Math.sin(time * 4.4) * 0.045 : 0);
     }
 
     if (modelRef.current) {

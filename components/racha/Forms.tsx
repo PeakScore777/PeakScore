@@ -2,7 +2,8 @@
 
 import { FORMS, findForm, formOwned, type FormId } from "@/lib/creature/forms";
 import type { PetVariant } from "@/lib/creature/lineage";
-import { TAILS, lineageFor, tailsFor, variantOwned } from "@/lib/creature/variants";
+import { stageAbout, stageName } from "@/lib/creature/stages";
+import { lineageFor, variantOwned } from "@/lib/creature/variants";
 import { TEMPERAMENTS, dnaFor, type Trait } from "@/lib/creature/dna";
 import { TIERS } from "@/lib/streak/tiers";
 import { LockIcon } from "./icons";
@@ -23,7 +24,7 @@ interface FormsProps {
 
 /** Mascotas míticas: elegir especie y, debajo, las variantes de su linaje. */
 export function Forms({ best, seed, tier, form, variantOf, busy, disabled, onForm, onVariant }: FormsProps) {
-  const seen = findForm(form), tails = tailsFor(best), nextTails = TAILS.find((step) => step.from > best);
+  const seen = findForm(form);
   return (
     <div className={styles.wardrobe}>
       {disabled && <p className={styles.hint}>Despierta a tu mascota para cambiar de forma.</p>}
@@ -36,7 +37,7 @@ export function Forms({ best, seed, tier, form, variantOf, busy, disabled, onFor
               return (
                 <li key={step.variant.id}>
                   <button type="button" className={styles.outfit} data-status={owned ? undefined : "locked"} aria-pressed={current} disabled={busy || disabled} title={step.variant.about} onClick={() => onVariant(step.variant, owned)}>
-                    <Thumbnail subject={{ pet: step.variant, tails: seen.id === "kitsune" ? tails : 9 }} size={96} />
+                    <Thumbnail subject={{ pet: step.variant, stage: tier }} size={96} />
                     <b>{step.variant.name}</b>
                     {owned ? current && <small className={styles.worn}>Elegida</small> : <small className={styles.lock}><LockIcon /> Día {step.from}</small>}
                   </button>
@@ -45,7 +46,7 @@ export function Forms({ best, seed, tier, form, variantOf, busy, disabled, onFor
             })}
           </ul>
           <p className={styles.empty}>{variantOf(seen.id).about} {seen.habit}</p>
-          {seen.id === "kitsune" && <p className={styles.empty}>{tails} {tails === 1 ? "cola" : "colas"}{nextTails ? `. Con ${nextTails.from} días tendrá ${nextTails.count}.` : ": la forma legendaria."}</p>}
+          <p className={styles.empty}><b>Etapa: {stageName(seen.id, tier)}.</b> {stageAbout(seen.id, tier)} El linaje cambia colores y piezas; la etapa la marcan tus días.</p>
         </section>
       )}
       <h3 className={styles.section}>Mis mascotas</h3>
@@ -62,7 +63,7 @@ export function Forms({ best, seed, tier, form, variantOf, busy, disabled, onFor
           return (
             <li key={entry.id}>
               <button type="button" className={styles.form} data-status={owned ? undefined : "locked"} aria-pressed={form === entry.id} disabled={busy || disabled} onClick={() => onForm(entry.id)}>
-                <Thumbnail subject={{ pet: variantOf(entry.id), tails: entry.id === "kitsune" ? tails : 9 }} size={150} />
+                <Thumbnail subject={{ pet: variantOf(entry.id), stage: tier }} size={150} />
                 <b>{entry.name}</b>
                 <small>{entry.about}</small>
                 {!owned && <small className={styles.lock}><LockIcon /> Día {entry.from} · toca para verla</small>}
@@ -71,7 +72,7 @@ export function Forms({ best, seed, tier, form, variantOf, busy, disabled, onFor
           );
         })}
       </ul>
-      <p className={styles.empty}>Tu ropa se guarda mientras usas otra mascota. Las coronas, laureles y vinchas sí las puede llevar.</p>
+      <p className={styles.empty}>Tu ropa se guarda mientras usas otra mascota.</p>
     </div>
   );
 }

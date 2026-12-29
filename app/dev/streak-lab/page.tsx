@@ -15,7 +15,7 @@ import type { StreakMascotHandle } from "@/components/racha/StreakMascot";
 import { parseLineup } from "@/lib/creature/variants";
 import { CHESTS } from "@/lib/streak/catalog";
 import { bogotaDate, celebrateTier, openChest, parseForm, parseName, parseSets, parseTemperament, wearLook, type StreakState } from "@/lib/streak/state";
-import { TIERS, tierIndexFor, type StreakPhase } from "@/lib/streak/tiers";
+import { TIERS, evolutionOf, type StreakPhase } from "@/lib/streak/tiers";
 
 const SEEDS = [2026, 7, 451, 9001] as const;
 const TEST_VALUES = [1, 7, 14, 30, 38, 99, 100, 365] as const;
@@ -73,6 +73,7 @@ export default function StreakLabPage() {
         <div className={styles.actions}>
           <button type="button" disabled={phase !== "frozen"} onClick={() => mascot.current?.wake()}>Activar racha</button>
           <button type="button" disabled={phase === "frozen"} onClick={freeze}>Congelar</button>
+          <button type="button" onClick={() => { mascot.current?.freeze(); setDraft("1"); setState((s) => ({ ...s, litToday: false, streak: 0, todayStreak: 1 })); }}>Perder la racha</button>
           <button type="button" onClick={() => mascot.current?.celebrate()}>Repetir celebración</button>
           <button type="button" disabled={phase === "active"} onClick={() => mascot.current?.goActive()}>Saltar a llama viva</button>
           <button type="button" onClick={() => { freeze(); mascot.current?.wake(); }}>Reiniciar todo</button>
@@ -116,7 +117,7 @@ export default function StreakLabPage() {
         <div><dt>Estado</dt><dd>{phase}</dd></div>
         <div><dt>currentStreak</dt><dd>{currentStreak}</dd></div>
         <div><dt>Mejor racha</dt><dd>{state.best}</dd></div>
-        <div><dt>Evolución</dt><dd>{TIERS[tierIndexFor(days)].name}</dd></div>
+        <div><dt>Evolución</dt><dd>{TIERS[evolutionOf(state).reached].name}</dd></div>
       </dl>
     </div>
   );

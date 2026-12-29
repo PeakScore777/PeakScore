@@ -12,6 +12,8 @@ import { Thumbnail } from "./Thumbnail";
 import styles from "./racha.module.css";
 
 interface WardrobeProps {
+  /** Con una mascota mítica elegida se puede mirar todo, pero no probar ni equipar. */
+  locked?: boolean;
   /** Racha de hoy: para contar lo que falta. */
   streak: number;
   progress: Progress;
@@ -28,14 +30,15 @@ interface CardProps {
   progress: Progress;
   worn: boolean;
   trying: boolean;
+  locked?: boolean;
   onPick: () => void;
 }
 
-function ItemCard({ item, slot, streak, progress, worn, trying, onPick }: CardProps) {
+function ItemCard({ item, slot, streak, progress, worn, trying, locked, onPick }: CardProps) {
   const status = item ? chestStatus(item.days, progress) : "opened";
   const left = item ? Math.max(1, item.days - streak) : 0;
   return (
-    <button type="button" className={styles.item} data-rarity={item?.rarity} data-status={status} aria-pressed={trying} onClick={onPick}>
+    <button type="button" className={styles.item} data-rarity={item?.rarity} data-status={status} aria-pressed={trying} aria-disabled={locked || undefined} onClick={locked ? undefined : onPick}>
       {item ? <Thumbnail subject={{ item }} size={96} /> : <span className={styles.none}><Icon name="close" /></span>}
       <b>{item?.name ?? (slot === "color" ? "Natural" : "Sin nada")}</b>
       {status === "locked" ? (
@@ -51,7 +54,7 @@ function ItemCard({ item, slot, streak, progress, worn, trying, onPick }: CardPr
   );
 }
 
-export function Wardrobe({ streak, progress, look, equipped, onLook, onChest }: WardrobeProps) {
+export function Wardrobe({ locked, streak, progress, look, equipped, onLook, onChest }: WardrobeProps) {
   const [slot, setSlot] = useState<SlotId>("hat");
   const [collection, setCollection] = useState<CollectionId | "todas">("todas");
   const [rarity, setRarity] = useState<Rarity | "todas">("todas");
@@ -145,9 +148,10 @@ export function Wardrobe({ streak, progress, look, equipped, onLook, onChest }: 
         </div>
 
         <div className={styles.items}>
-          <ItemCard slot={slot} streak={streak} progress={progress} worn={!equipped[slot]} trying={!look[slot]} onPick={() => pick(undefined)} />
+          <ItemCard locked={locked} slot={slot} streak={streak} progress={progress} worn={!equipped[slot]} trying={!look[slot]} onPick={() => pick(undefined)} />
           {items.map((entry) => (
             <ItemCard
+              locked={locked}
               key={entry.id} slot={slot} item={entry} streak={streak} progress={progress}
               worn={equipped[slot] === entry.id} trying={look[slot] === entry.id}
               onPick={() => pick(look[slot] === entry.id ? undefined : entry.id)}
@@ -157,8 +161,8 @@ export function Wardrobe({ streak, progress, look, equipped, onLook, onChest }: 
         {items.length === 0 && <p className={styles.empty}>No hay prendas de esta zona con esos filtros.</p>}
 
         <div className={styles.wardrobeActions}>
-          <button type="button" onClick={surprise}>Sorpréndeme</button>
-          <button type="button" onClick={() => { setClash(null); onLook({}); }}>Quitar todo</button>
+          <button type="button" disabled={locked} onClick={surprise}>Sorpréndeme</button>
+          <button type="button" disabled={locked} onClick={() => { setClash(null); onLook({}); }}>Quitar todo</button>
         </div>
       </div>
     </div>

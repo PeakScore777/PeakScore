@@ -2,7 +2,7 @@ import { findTemperament, type Trait } from "@/lib/creature/dna";
 import { settle } from "@/lib/creature/equipment";
 import { findForm, formOwned, type FormId } from "@/lib/creature/forms";
 import { parseLineup, type Lineup } from "@/lib/creature/variants";
-import { CHESTS, OUTFITS, SLOTS, allowedLook, findChest, findItem, wearsAll, type Look, type Progress } from "./catalog";
+import { CHESTS, OUTFITS, SLOTS, allowedLook, findChest, sameLook, findItem, wearsAll, type Look, type Progress } from "./catalog";
 
 export interface SavedSet {
   name: string;
@@ -64,6 +64,14 @@ export function parseLook(value: unknown, progress: Progress): Look {
 export const parseName = (value: unknown) =>
   typeof value === "string" ? value.normalize("NFC").replace(/[^\p{L}\p{N} '-]/gu, "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME) : "";
 export const parseTemperament = (value: unknown): Trait | null => findTemperament(value)?.id ?? null;
+/** El armario es de la llama: con una mascota mítica elegida se puede mirar, pero no equipar. */
+export const CLOSET_LOCKED = "El armario pertenece a tu llama de racha. Vuelve a tu mascota original para personalizarla.";
+export const closetLocked = (form: unknown): boolean => form !== null && form !== undefined;
+
+/** ¿Este guardado cambiaría la ropa o los conjuntos con una mítica elegida? Cambiar de especie nunca los toca. */
+export const closetViolation = (form: unknown, before: { look: Look; sets: unknown }, after: { look: Look; sets: unknown }): boolean =>
+  closetLocked(form) && (!sameLook(after.look, before.look) || JSON.stringify(after.sets) !== JSON.stringify(before.sets));
+
 /** Una forma que la mejor racha no alcanza nunca se guarda. */
 export function parseForm(value: unknown, best: number): FormId | null {
   const form = findForm(value);

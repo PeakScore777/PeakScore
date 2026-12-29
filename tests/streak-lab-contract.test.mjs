@@ -10,7 +10,7 @@ const { CHESTS, COLLECTIONS, OUTFITS, RARITY_ORDER, SLOTS, WARDROBE, allowedLook
 const { MAX_SETS, bogotaDate, celebrateTier, openChest, outfitCode, packStored, parseForm, parseLook, parseName, parseSets, projectStreak, unpackStored, wearLook } = await jiti.import("../lib/streak/state.ts");
 const { TIERS, tierIndexFor } = await jiti.import("../lib/streak/tiers.ts");
 const { FORMS } = await jiti.import("../lib/creature/forms.ts");
-const { SEEDS, TAILS, VARIANTS, chosenVariant, lineageFor, parseLineup, seedFrom, tailsFor, variantOwned } = await jiti.import("../lib/creature/variants.ts");
+const { SEEDS, VARIANTS, chosenVariant, lineageFor, parseLineup, seedFrom, variantOwned } = await jiti.import("../lib/creature/variants.ts");
 const { energyFor } = await jiti.import("../lib/creature/energy.ts");
 const { CAREER_AREAS, areaOf } = await jiti.import("../lib/streak/careers.ts");
 const { POWERS, powerOwned } = await jiti.import("../lib/creature/powers.ts");
@@ -200,11 +200,6 @@ test("a variant that was not earned is never stored, and an earned one is kept w
   assert.deepEqual([kept.form, kept.lineup], ["dragon", { dragon: second.variant.id }]);
   assert.match(api, /parseLineup\(body\.lineup, state\.seed, state\.best\)/);
   assert.match(server, /seedFrom\(user\.id\)/);
-});
-
-test("the kitsune grows its tails in pairs until nine", () => {
-  assert.deepEqual(TAILS.map((step) => step.count), [1, 3, 5, 7, 9]);
-  assert.deepEqual([0, 30, 55, 199, 200, 365].map(tailsFor), [1, 1, 3, 5, 7, 9]);
 });
 
 test("the energy state comes from the real streak", () => {

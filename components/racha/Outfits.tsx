@@ -13,6 +13,7 @@ import { Thumbnail } from "./Thumbnail";
 import styles from "./racha.module.css";
 
 interface OutfitsProps {
+  locked?: boolean;
   tier: number;
   streak: number;
   progress: Progress;
@@ -24,7 +25,7 @@ interface OutfitsProps {
 
 const pieces = (outfit: Outfit) => SLOTS.flatMap(({ id }) => findItem(id, outfit.look[id]) ?? []);
 
-export function Outfits({ tier, streak, progress, look, sets, onLook, onSets }: OutfitsProps) {
+export function Outfits({ locked, tier, streak, progress, look, sets, onLook, onSets }: OutfitsProps) {
   const [name, setName] = useState("");
   const [collection, setCollection] = useState<CollectionId>("futbol");
   const [area, setArea] = useState("todas");
@@ -48,11 +49,11 @@ export function Outfits({ tier, streak, progress, look, sets, onLook, onSets }: 
         <ul className={styles.outfits}>
           {sets.map((set, index) => (
             <li key={`${set.name}-${index}`}>
-              <button type="button" className={styles.outfit} aria-pressed={sameLook(look, set.look)} onClick={() => onLook(set.look)}>
+              <button type="button" className={styles.outfit} aria-pressed={sameLook(look, set.look)} aria-disabled={locked || undefined} onClick={() => !locked && onLook(set.look)}>
                 <Thumbnail subject={{ tier, look: set.look }} size={118} />
                 <b>{set.name}</b>
               </button>
-              <button type="button" className={styles.remove} aria-label={`Borrar ${set.name}`} onClick={() => onSets(sets.filter((_, i) => i !== index))}><Icon name="close" /></button>
+              <button type="button" className={styles.remove} aria-label={`Borrar ${set.name}`} disabled={locked} onClick={() => onSets(sets.filter((_, i) => i !== index))}><Icon name="close" /></button>
             </li>
           ))}
         </ul>
@@ -61,8 +62,8 @@ export function Outfits({ tier, streak, progress, look, sets, onLook, onSets }: 
         <label htmlFor="racha-set">
           {full ? `Puedes guardar hasta ${MAX_SETS}. Borra uno para añadir otro.` : "Guarda lo que lleva puesto ahora"}
         </label>
-        <input id="racha-set" value={name} maxLength={MAX_SET_NAME} disabled={full} placeholder="Nombre del conjunto" onChange={(event) => setName(event.target.value)} />
-        <button type="submit" disabled={empty || full}>Guardar</button>
+        <input id="racha-set" value={name} maxLength={MAX_SET_NAME} disabled={full || locked} placeholder="Nombre del conjunto" onChange={(event) => setName(event.target.value)} />
+        <button type="submit" disabled={empty || full || locked}>Guardar</button>
       </form>
 
       <h3 className={styles.section}>Colecciones</h3>
@@ -89,7 +90,7 @@ export function Outfits({ tier, streak, progress, look, sets, onLook, onSets }: 
           const days = outfitDays(outfit) - streak;
           return (
             <li key={outfit.id}>
-              <button type="button" className={styles.outfit} aria-pressed={sameLook(look, outfit.look)} onClick={() => onLook(outfit.look)}>
+              <button type="button" className={styles.outfit} aria-pressed={sameLook(look, outfit.look)} aria-disabled={locked || undefined} onClick={() => !locked && onLook(outfit.look)}>
                 <Thumbnail subject={{ tier, look: outfit.look }} size={118} />
                 <b>{outfit.name}</b>
                 <small>{outfit.text}</small>

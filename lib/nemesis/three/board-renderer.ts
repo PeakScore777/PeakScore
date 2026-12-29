@@ -99,6 +99,8 @@ export class BoardRenderer {
   readonly material: THREE.ShaderMaterial;
   /** Megabytes sent to the GPU since the board exists, for the profiler. */
   uploaded = 0;
+  /** Milliseconds of the last update that painted or uploaded something. */
+  prepMs = 0;
   private readonly ink: THREE.DataTexture;
   private readonly none = blackPixel();
   private readonly ctx: CanvasRenderingContext2D;
@@ -219,6 +221,8 @@ export class BoardRenderer {
     const shown = this.plate?.op ? opProgress(this.plate.op, speech) : this.plate ? 1 : 0;
     u.uPlate.value = shown;
     u.uDim.value = this.plate?.op ? 1 : DIM;
+    const began = performance.now();
+    const sent = this.uploaded;
     const moved = speech !== this.lastSpeech;
     if (moved && (speech >= 1 || time - this.lastPaint >= 1 / INK_HZ || time < this.lastPaint)) {
       this.lastSpeech = speech;
@@ -229,6 +233,7 @@ export class BoardRenderer {
     const pen = u.uPen.value as THREE.Vector4;
     pen.set(this.pen.x, this.pen.y, this.pen.active ? 1 : pen.z * 0.8, 0);
     if (gl) this.flush(gl);
+    if (this.uploaded !== sent) this.prepMs = performance.now() - began;
   }
 
   private paint(speech: number) {

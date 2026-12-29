@@ -245,14 +245,14 @@ test("las líneas de introducción existen y presentan a Nemesis sobre la mesa",
   assert.match(INTRO_TABLE_BEATS.at(-1).text, /Nemesis/);
 });
 
-test("cada ilustración del tablero existe como PNG y no pesa de más; ningún texto se sale del muro", () => {
+test("cada ilustración del tablero existe como WebP y no pesa de más; ningún texto se sale del muro", () => {
   let plates = 0;
   for (const scene of Object.values(BOARD_SCENES)) for (const op of scene.ops) {
     if (op.t === "image") {
       plates += 1;
       const file = readFileSync("public" + op.src);
-      assert.equal(file.subarray(1, 4).toString(), "PNG", op.src);
-      assert.ok(file.length < 400_000, `${op.src} pesa ${file.length}`);
+      assert.equal(file.subarray(8, 12).toString(), "WEBP", op.src);
+      assert.ok(file.length < 300_000, `${op.src} pesa ${file.length}`);
     }
     if (op.t === "label") {
       const w = op.text.length * (op.size ?? 26) * 1.28 * 0.42; // width of the condensed face

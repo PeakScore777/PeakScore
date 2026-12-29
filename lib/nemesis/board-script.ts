@@ -62,7 +62,7 @@ const label = (text: string, x: number, y: number, at: number, opts: Partial<Ext
   ({ t: "label", text, x, y, at, dur: opts.dur ?? 0.08, color: opts.color ?? "white", size: opts.size ?? 26, anchor: opts.anchor ?? "start", ...(opts.point ? { point: true } : {}), ...(opts.weight ? { weight: opts.weight } : {}), ...(opts.id ? { id: opts.id } : {}) });
 
 /** A full plate: printed by the illustration studio (app/dev/nemesis/illustrate), original art of this project. */
-const plate = (name: string, dur = 0.34): BoardOp => ({ t: "image", src: `${SCENES_BASE}${name}.png`, x: 0, y: 0, w: BOARD_W, h: BOARD_H, at: 0, dur, opacity: 1 });
+const plate = (name: string, dur = 0.34): BoardOp => ({ t: "image", src: `${SCENES_BASE}${name}.webp`, x: 0, y: 0, w: BOARD_W, h: BOARD_H, at: 0, dur, opacity: 1 });
 const arrow = (from: Pt, to: Pt, at: number, color: BoardColor = "white"): BoardOp => ({ t: "arrow", from, to, at, dur: 0.05, color });
 const cross = (x: number, y: number, r: number, at: number): BoardOp[] => [line([x - r, y - r], [x + r, y + r], at, 0.03, "red", { width: 5 }), line([x + r, y - r], [x - r, y + r], at + 0.02, 0.03, "red", { width: 5 })];
 
@@ -220,8 +220,14 @@ const represa: BoardScene = {
 
 const sensores: BoardScene = {
   id: "sensores",
-  clear: false,
   ops: [
+    plate("mapa", 0.2),
+    label("VALLE DE ORSA, CURVAS CADA 5 m", 60, 74, 0.02, { size: 22, color: "white" }),
+    label("MURO", 560, 132, 0.08, { size: 28, color: "red" }),
+    arrow([645, 122], [712, 112], 0.14, "red"),
+    label("ORSA", 250, 330, 0.3, { size: 30, color: "amber" }),
+    { t: "path", pts: [[330, 560], [250, 500], [190, 410], [110, 340], [40, 310]], at: 0.36, dur: 0.12, color: "amber", width: 5, dash: true },
+    label("CARRETERA", 60, 280, 0.46, { size: 22, color: "amber" }),
     rect(1060, 170, 490, 400, 0, 0.05, "dim", { fill: true }),
     label("PRESIÓN EN EL MURO", 1085, 214, 0.04, { size: 22, color: "cyan" }),
     { t: "bars", x: 1085, y: 236, w: 430, h: 130, values: [0.3, 0.42, 0.51, 0.67, 0.82, 0.97], at: 0.06, dur: 0.22, color: "red", point: true },

@@ -14,6 +14,8 @@
  *  - exact mathematics is never delegated to an image.
  */
 
+import { subjectPaletteFor } from "./omegax-subject-palettes";
+
 export type ArtTemplateId =
   | "historical-scene"
   | "anatomy-biology"
@@ -216,8 +218,11 @@ export function compileArtBrief(input: ArtBriefInput): ArtBrief {
   const preset = SCENE_PRESETS.find((item) => item.match.test(text));
   const { match: _match, ...rest } = seed;
   void _match;
+  // A documented colour key (arteries red, veins blue, Entente vs Central Powers...) replaces the template's generic palette.
+  const colorKey = subjectPaletteFor(text);
   return {
     ...rest,
+    ...(colorKey ? { palette: colorKey.clause.replace(/^Color key:\s*/, "") } : {}),
     template,
     theme: preset?.theme ?? input.topic.trim(),
     educationalGoal: input.goal?.trim() || `help a Saber 11 student recognise and explain: ${input.topic.trim()}`,

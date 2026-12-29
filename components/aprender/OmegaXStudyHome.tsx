@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { OmegaXTutorPicker } from "@/components/aprender/omegax-tutor-choice";
 import { ArrowRight, Atom, BookOpen, Calculator, Globe2, Landmark, PenLine } from "lucide-react";
 
 const subjects = [
@@ -49,7 +50,9 @@ export default function OmegaXStudyHome() {
             Dime qué tema estás estudiando. Prepararé una clase paso a paso y construiremos los apuntes juntos en la pizarra.
           </p>
 
-          <form onSubmit={startLesson} className="mt-9 rounded-2xl border border-[#eae5de] bg-white p-3 text-left shadow-[0_12px_45px_rgba(44,35,24,0.055)] sm:p-4">
+          <OmegaXTutorPicker />
+
+          <form onSubmit={startLesson} className="mt-8 rounded-2xl border border-[#eae5de] bg-white p-3 text-left shadow-[0_12px_45px_rgba(44,35,24,0.055)] sm:p-4">
             <label htmlFor="omega-topic" className="mb-2 block px-1 text-xs font-medium text-[#77736c]">¿Qué tema quieres entender?</label>
             <input
               id="omega-topic"

@@ -41,6 +41,7 @@ import { conceptKey, loadMastery, recordEvidence, saveMastery, seedPedagogy, typ
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
+import { OmegaXTutorAvatar } from "@/components/aprender/omegax-tutor-choice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalCheck, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
@@ -3419,6 +3420,7 @@ export default function OmegaXStuddyClass({
 
       <div className="omx-controls">
         <div className="flex items-center gap-2">
+          <OmegaXTutorAvatar size={40} />
           <button type="button" onClick={() => setChatOpen((current) => !current)} aria-label="Ver la conversación" aria-pressed={chatOpen} className={"omx-btn" + (chatOpen ? " is-active" : "")}><MessageSquareText size={18} /></button>
           <button type="button" onClick={togglePause} aria-label={paused ? "Continuar la clase" : "Pausar la clase"} className="omx-btn">{paused ? <Play size={18} /> : <Pause size={18} />}</button>
           <button type="button" onClick={toggleMute} aria-label={muted ? "Activar voz" : "Silenciar voz"} className="omx-btn">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>

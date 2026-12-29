@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 52 360 428" role="img" aria-labelledby="t" fill="none" stroke="#1d1d22" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <title id="t">Tomás, tutor enérgico y divertido</title>
+  <!-- hoodie back (hood) -->
+  <path d="M128 392 C120 352 150 336 200 336 C250 336 280 352 272 392 Z" fill="#f08a4b"/>
+  <!-- neck -->
+  <path d="M172 296 L172 360 Q200 384 228 360 L228 296" fill="#fff"/>
+  <path d="M172 330 Q200 352 228 330" stroke-width="2.4"/>
+  <!-- body: hoodie -->
+  <path d="M34 480 C34 406 88 374 148 360 Q200 402 252 360 C312 374 366 406 366 480 Z" fill="#f6a86f"/>
+  <!-- hoodie neckline + strings -->
+  <path d="M148 360 Q200 402 252 360" stroke-width="3.6"/>
+  <path d="M184 394 L181 428 M216 394 L219 428" stroke-width="2.6"/>
+  <circle cx="181" cy="433" r="4.5" fill="#fff"/><circle cx="219" cy="433" r="4.5" fill="#fff"/>
+  <!-- lightning bolt patch -->
+  <path d="M118 408 L98 438 L112 438 L104 466 L134 430 L120 430 L128 408 Z" fill="#ffd166" stroke-width="2.6"/>
+  <!-- ears -->
+  <path d="M124 196 C106 190 104 226 126 230" fill="#fff"/><path d="M276 196 C294 190 296 226 274 230" fill="#fff"/>
+  <path d="M118 206 C114 210 116 218 122 220 M282 206 C286 210 284 218 278 220" stroke-width="2.2"/>
+  <!-- head -->
+  <path d="M124 196 C124 130 162 104 200 104 C238 104 276 130 276 196 C276 258 242 308 200 308 C158 308 124 258 124 196 Z" fill="#fff"/>
+  <!-- hair -->
+  <path d="M120 200 C98 172 102 128 134 116 C128 86 170 66 200 82 C230 66 272 86 266 116 C298 128 302 172 280 200 C272 172 258 154 242 144 C226 154 174 154 158 144 C142 154 128 172 120 200 Z" fill="#26262b"/>
+  <path d="M150 104 C160 96 170 94 180 96 M222 92 C232 92 242 96 250 104 M126 140 C128 130 134 124 142 122 M258 122 C266 124 272 130 274 140" stroke="#fff" stroke-width="2.6"/>
+  <!-- brows -->
+  <path d="M152 192 Q168 178 186 188 M214 188 Q232 178 248 192" stroke-width="3.6"/>
+  <!-- eyes -->
+  <ellipse cx="170" cy="214" rx="7.5" ry="10" fill="#1d1d22" stroke="none"/>
+  <ellipse cx="230" cy="214" rx="7.5" ry="10" fill="#1d1d22" stroke="none"/>
+  <circle cx="173" cy="210" r="2.6" fill="#fff" stroke="none"/><circle cx="233" cy="210" r="2.6" fill="#fff" stroke="none"/>
+  <!-- cheeks -->
+  <ellipse cx="148" cy="248" rx="12" ry="7" fill="#ffd0c0" stroke="none"/><ellipse cx="252" cy="248" rx="12" ry="7" fill="#ffd0c0" stroke="none"/>
+  <!-- nose -->
+  <path d="M200 226 Q190 250 203 254"/>
+  <!-- big smile -->
+  <path d="M164 266 Q200 306 236 266 Q200 278 164 266 Z" fill="#fff"/>
+  <path d="M178 278 Q200 290 222 278" stroke-width="2.2"/>
+  <!-- pencil behind the ear -->
+  <g transform="rotate(24 292 176)"><rect x="284" y="132" width="11" height="58" rx="2" fill="#ffd166"/><rect x="284" y="132" width="11" height="10" rx="2" fill="#f4a0b0"/><path d="M284 190 L289.5 202 L295 190 Z" fill="#fff"/></g>
+</svg>

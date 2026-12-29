@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 52 360 428" role="img" aria-labelledby="t" fill="none" stroke="#1d1d22" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <title id="t">Valeria, tutora cálida y paciente</title>
+  <!-- long hair behind -->
+  <path d="M128 196 C116 126 160 88 200 88 C240 88 284 126 272 196 C282 252 292 304 286 346 C270 358 252 346 250 322 L150 322 C148 346 130 358 114 346 C108 304 118 252 128 196 Z" fill="#26262b"/>
+  <!-- neck -->
+  <path d="M178 296 L178 366 Q200 390 222 366 L222 296" fill="#fff"/>
+  <!-- cardigan -->
+  <path d="M52 480 C52 412 98 382 158 366 Q200 404 242 366 C302 382 348 412 348 480 Z" fill="#8fd0c8"/>
+  <!-- shirt V -->
+  <path d="M158 366 Q200 404 242 366 L210 480 L190 480 Z" fill="#fff"/>
+  <path d="M158 366 L188 480 M242 366 L212 480" stroke-width="3"/>
+  <circle cx="200" cy="420" r="3.4" fill="#1d1d22" stroke="none"/><circle cx="200" cy="448" r="3.4" fill="#1d1d22" stroke="none"/>
+  <!-- ears -->
+  <path d="M134 204 C118 198 116 232 136 236" fill="#fff"/><path d="M266 204 C282 198 284 232 264 236" fill="#fff"/>
+  <!-- head -->
+  <path d="M134 196 C134 136 168 110 200 110 C232 110 266 136 266 196 C266 256 236 306 200 306 C164 306 134 256 134 196 Z" fill="#fff"/>
+  <!-- earrings -->
+  <circle cx="128" cy="244" r="5.5" fill="#8fd0c8" stroke-width="2.4"/><circle cx="272" cy="244" r="5.5" fill="#8fd0c8" stroke-width="2.4"/>
+  <!-- side-swept fringe -->
+  <path d="M132 198 C132 136 168 104 204 104 C240 104 270 134 268 198 C260 172 246 154 224 148 C200 168 160 170 132 198 Z" fill="#26262b"/>
+  <path d="M158 126 C168 116 182 112 196 112 M236 118 C246 124 254 132 258 142" stroke="#fff" stroke-width="2.6"/>
+  <!-- brows -->
+  <path d="M152 192 Q170 184 188 192 M212 192 Q230 184 248 192" stroke-width="3.4"/>
+  <!-- glasses -->
+  <circle cx="171" cy="216" r="21" fill="#fff" fill-opacity="0.35"/><circle cx="229" cy="216" r="21" fill="#fff" fill-opacity="0.35"/>
+  <path d="M192 214 Q200 208 208 214 M150 212 L138 206 M250 212 L262 206" stroke-width="3"/>
+  <!-- eyes -->
+  <ellipse cx="171" cy="217" rx="6" ry="8" fill="#1d1d22" stroke="none"/><ellipse cx="229" cy="217" rx="6" ry="8" fill="#1d1d22" stroke="none"/>
+  <circle cx="173.5" cy="214" r="2.2" fill="#fff" stroke="none"/><circle cx="231.5" cy="214" r="2.2" fill="#fff" stroke="none"/>
+  <!-- cheeks -->
+  <ellipse cx="156" cy="256" rx="11" ry="6.5" fill="#ffd0c0" stroke="none"/><ellipse cx="244" cy="256" rx="11" ry="6.5" fill="#ffd0c0" stroke="none"/>
+  <!-- nose + gentle smile -->
+  <path d="M200 232 Q192 252 203 256"/>
+  <path d="M178 268 Q200 288 222 268" stroke-width="3.4"/>
+</svg>

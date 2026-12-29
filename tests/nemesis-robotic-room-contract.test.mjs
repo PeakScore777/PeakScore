@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const component = readFileSync("components/nemesis/NemesisRoboticRoom.tsx", "utf8");
+const route = readFileSync("app/aprender/sala-ia/page.tsx", "utf8");
+const css = readFileSync("components/nemesis/NemesisRoboticRoom.module.css", "utf8");
+
+test("la sala usa el motor 3D que ya existe en PeakScore", () => {
+  assert.match(component, /@react-three\/fiber/);
+  assert.match(component, /@react-three\/drei/);
+  assert.match(component, /three/);
+});
+
+test("la sala contiene la distribución técnica solicitada", () => {
+  assert.match(component, /function ServerRack/);
+  assert.match(component, /function ProjectionTable/);
+  assert.match(component, /function WallBoard/);
+  assert.match(component, /function CoolantVessel/);
+  assert.match(component, /function CeilingAssembly/);
+  assert.match(component, /castShadow/);
+  assert.match(component, /receiveShadow/);
+});
+
+test("la ruta de trabajo conserva autenticación y no añade un lobby", () => {
+  assert.match(route, /createClient/);
+  assert.match(route, /auth\.getUser/);
+  assert.match(route, /redirect\("\/login"\)/);
+  assert.doesNotMatch(route, /LearningCatalog|CampaignLobby/);
+});
+
+test("la vista es inmersiva y contempla safe areas y mobile", () => {
+  assert.match(css, /position:\s*fixed/);
+  assert.match(css, /env\(safe-area-inset/);
+  assert.match(css, /max-width:\s*700px/);
+});

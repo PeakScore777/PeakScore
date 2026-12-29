@@ -609,7 +609,7 @@ export default function RegisterPage() {
       case "targetScore":
         return "Elige una meta que te motive. Podrás cambiarla después.";
       case "targetPreview":
-        return "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
+        return "";
       case "timeTip":
         return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
       case "concern":
@@ -1128,13 +1128,11 @@ export default function RegisterPage() {
           <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] text-zinc-400">Tu objetivo elegido</p>
                 <p className="mt-1 text-[34px] font-extrabold leading-none text-white">
                   {answers.targetScore}
                   <span className="text-[15px] font-semibold text-zinc-500"> / 500</span>
                 </p>
               </div>
-              <Target size={31} style={{ color: accent }} />
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-white/10">
               <div
@@ -1145,16 +1143,13 @@ export default function RegisterPage() {
             <div className="flex justify-between text-[10px] text-zinc-500">
               <span>0</span><span>250</span><span>500</span>
             </div>
-            <p className="text-[12px] leading-5 text-zinc-300">
-              PeakScore organizará tu práctica por áreas y te ayudará a medir tu avance con ejercicios y simulacros tipo Saber 11.
-            </p>
             <button
               type="button"
               onClick={advance}
               className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white"
               style={{ backgroundColor: accent }}
             >
-              Continuar <ArrowRight size={17} />
+              Continuar
             </button>
           </div>
         );

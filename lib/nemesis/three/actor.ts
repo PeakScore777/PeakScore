@@ -1,0 +1,562 @@
+import * as THREE from "three";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { EMOTION_PROFILES, createEmotionState, stepEmotion, type EmotionState, type RGB } from "../emotion";
+import type { GestureId, NemesisEmotion } from "../types";
+import { NEMESIS_HEIGHT } from "../room-layout";
+import { FACE, MICRO, type FacePose } from "./expressions";
+import { createHologramMaterial, createHologramUniforms, type HologramPart, type HologramUniforms } from "./hologram-material";
+import type { Viseme } from "../lipsync";
+
+const BASE = "/nemesis/character/";
+/** Measured on the retargeted clip by scripts/nemesis/pack-character.mjs: at this speed the planted foot does not slide. */
+const WALK_CLIP = "walk-formal";
+const WALK_SPEED = 0.79;
+
+export type NemesisAssets = { gltf: GLTF; textures: Record<"skin" | "eye" | "hair" | "teeth", THREE.Texture> };
+let cache: Promise<NemesisAssets> | null = null;
+
+/** One flat grey pixel: if a texture fails the character still renders, the room never goes black. */
+function flat(alpha = 255): THREE.Texture {
+  const t = new THREE.DataTexture(new Uint8Array([150, 128, 118, alpha]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
+export function loadNemesis(): Promise<NemesisAssets> {
+  cache ??= (async () => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const tex = async (name: string) => {
+      try {
+        const t = await new THREE.TextureLoader().loadAsync(`${BASE}${name}.webp`);
+        t.flipY = false;
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 4;
+        return t;
+      } catch {
+        console.warn(`[nemesis] textura ${name} no disponible; se usa un tono plano`);
+        return flat();
+      }
+    };
+    const [gltf, skin, eye, hair, teeth] = await Promise.all([loader.loadAsync(`${BASE}nemesis.glb`), tex("skin"), tex("eye"), tex("hair"), tex("teeth")]);
+    return { gltf, textures: { skin, eye, hair, teeth } };
+  })().catch((error) => {
+    cache = null;
+    throw error;
+  });
+  return cache;
+}
+
+const FINGERS = ["Index", "Middle", "Ring", "Pinky"] as const;
+
+const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
+const toColor = (target: THREE.Color, c: RGB) => target.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+
+type Overlay = { clip: string; weight: number; speed: number; loop: boolean };
+/** Upper-body motion capture per gesture; the rest is solved on the skeleton (pointing, hand on the chest, fists). */
+const GESTURE_CLIP: Partial<Record<GestureId, Overlay>> = {
+  explain: { clip: "idle-talking", weight: 0.85, speed: 0.8, loop: true },
+  "arms-crossed": { clip: "idle-foldarms", weight: 1, speed: 0.8, loop: true },
+  challenge: { clip: "insult", weight: 0.75, speed: 0.85, loop: false },
+  "turn-away": { clip: "reject", weight: 0.7, speed: 0.75, loop: false },
+};
+
+const UPPER = /^(Spine|Neck|Head|Left(Shoulder|Arm|ForeArm|Hand)|Right(Shoulder|Arm|ForeArm|Hand))/;
+
+export class NemesisActor {
+  /** Placed by the stage: position on the floor and yaw. */
+  readonly root = new THREE.Group();
+  readonly uniforms: HologramUniforms = createHologramUniforms();
+  readonly emotionState: EmotionState = createEmotionState("neutral");
+  emotion: NemesisEmotion = "neutral";
+  gesture: GestureId = "none";
+  /** World point the eyes and the head follow. null = straight ahead. */
+  lookAt: THREE.Vector3 | null = null;
+  /** World point the right arm points at. null = arm free. */
+  pointAt: THREE.Vector3 | null = null;
+  /** Mouth weights this frame, written by the speech engine. */
+  readonly visemes: Partial<Record<Viseme, number>> = {};
+  speaking = false;
+  /** Extra face weights (a scripted expression). */
+  facePatch: FacePose = {};
+
+  private readonly model: THREE.Group;
+  private readonly mixer: THREE.AnimationMixer;
+  private readonly bones: Record<string, THREE.Bone> = {};
+  private readonly rest: Record<string, THREE.Quaternion> = {};
+  private readonly clean: Record<string, THREE.Quaternion> = {};
+  private readonly curlAxis: Record<string, THREE.Vector3> = {};
+  private readonly faces: THREE.SkinnedMesh[] = [];
+  private readonly face: Record<string, number> = {};
+  private readonly materials: THREE.ShaderMaterial[] = [];
+  private readonly actions: Record<string, THREE.AnimationAction> = {};
+  private readonly overlays: Record<string, THREE.AnimationAction> = {};
+  private overlay: string | null = null;
+  private time = 0;
+  private nextBlink = 1.6;
+  private blink = 0;
+  private saccade = new THREE.Vector2();
+  private nextSaccade = 1;
+  private head = new THREE.Vector2();
+  private eye = new THREE.Vector2();
+  private fury: "angry" | "vengeance" = "angry";
+  private readonly hot = new THREE.Color("#ff3a30");
+  private readonly tmp = new THREE.Color();
+  private point = 0;
+  private chest = 0;
+  private fist = 0;
+  private pose = 0;
+  private walkBlend = 0;
+  private path: Array<{ x: number; z: number }> = [];
+  private finalYaw: number | null = null;
+  private onArrive: (() => void) | null = null;
+  private tail: THREE.Vector2[] = [];
+  private lastPos = new THREE.Vector3();
+  private lastYaw = 0;
+  private readonly pointTarget = new THREE.Vector3();
+
+  constructor(assets: NemesisAssets) {
+    this.model = SkeletonUtils.clone(assets.gltf.scene) as THREE.Group;
+    this.root.add(this.model);
+    this.root.name = "nemesis";
+    this.model.updateMatrixWorld(true);
+    const map: Partial<Record<HologramPart, THREE.Texture>> = { skin: assets.textures.skin, eyes: assets.textures.eye, hair: assets.textures.hair, teeth: assets.textures.teeth };
+    this.model.traverse((o) => {
+      if ((o as THREE.Bone).isBone) {
+        this.bones[o.name] = o as THREE.Bone;
+        this.rest[o.name] = o.quaternion.clone();
+        this.clean[o.name] = o.quaternion.clone();
+      }
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isMesh) return;
+      // GLTFLoader renames a mesh that shares its name with a bone ("Head" -> "Head_1"): the material name is the safe key
+      const source = (mesh.material as THREE.Material).name.replace("nemesis_", "") as HologramPart;
+      const part: HologramPart = source === ("head" as string) ? "skin" : source;
+      const material = createHologramMaterial(part, this.uniforms, map[part] ?? null, part === "suit");
+      if (mesh.isSkinnedMesh) {
+        // the packed positions are quantized: this matrix brings them back to metres in the rest pose
+        const m = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.bones[0].matrixWorld, mesh.skeleton.boneInverses[0]).multiply(mesh.bindMatrix);
+        (material.uniforms.uRest.value as THREE.Matrix4).copy(m);
+      }
+      mesh.material = material;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = part === "hair" || part === "lashes" || part === "brows" ? 3 : 2;
+      this.materials.push(material);
+      if (mesh.morphTargetDictionary) this.faces.push(mesh);
+    });
+    // real height 1.69 m, feet on the floor
+    const headTop = 1.775;
+    this.model.scale.setScalar(NEMESIS_HEIGHT / headTop);
+    this.computeCurlAxes();
+
+    this.mixer = new THREE.AnimationMixer(this.model);
+    for (const clip of assets.gltf.animations) {
+      this.actions[clip.name] = this.mixer.clipAction(clip);
+      const upper = new THREE.AnimationClip(`${clip.name}#upper`, clip.duration, clip.tracks.filter((t) => UPPER.test(t.name.split(".")[0])));
+      this.overlays[clip.name] = this.mixer.clipAction(upper);
+    }
+    for (const name of ["idle-subtle", WALK_CLIP, "tired-hunched"]) {
+      const a = this.actions[name];
+      if (!a) continue;
+      a.play();
+      a.setEffectiveWeight(name === "idle-subtle" ? 1 : 0);
+    }
+    if (this.actions["idle-subtle"]) this.actions["idle-subtle"].timeScale = 0.62;
+    this.tail = [new THREE.Vector2(), new THREE.Vector2()];
+  }
+
+  get height(): number {
+    return NEMESIS_HEIGHT;
+  }
+  /** World position of the eyes (the camera and the board use it). */
+  eyePosition(out: THREE.Vector3): THREE.Vector3 {
+    const h = this.bones.Head;
+    return h ? out.set(0, 0.075, 0.1).applyMatrix4(h.matrixWorld) : out.copy(this.root.position).setY(this.root.position.y + 1.6);
+  }
+  get walking(): boolean {
+    return this.path.length > 0;
+  }
+
+  private computeCurlAxes() {
+    const wp = (n: string) => this.bones[n].getWorldPosition(new THREE.Vector3());
+    for (const S of ["Left", "Right"]) {
+      if (!this.bones[`${S}HandIndex1`]) continue;
+      const across = wp(`${S}HandPinky1`).sub(wp(`${S}HandIndex1`)).normalize();
+      for (const f of FINGERS) for (const i of [1, 2, 3]) {
+        const b = this.bones[`${S}Hand${f}${i}`];
+        this.curlAxis[b.name] = across.clone().multiplyScalar(S === "Left" ? 1 : -1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+      }
+    }
+  }
+
+  setEmotion(emotion: NemesisEmotion, instant = false) {
+    this.emotion = emotion;
+    if (instant) for (let i = 0; i < 60; i += 1) stepEmotion(this.emotionState, emotion, 0.5);
+  }
+
+  setLookTarget(point: THREE.Vector3 | null) {
+    this.lookAt = point;
+  }
+  setPointTarget(point: THREE.Vector3 | null) {
+    this.pointAt = point;
+  }
+  setKeyLight(x: number, y: number, z: number) {
+    this.uniforms.uKey.value.set(x, y, z).normalize();
+  }
+  /** 0 = nothing there, 1 = whole. */
+  setReveal(v: number) {
+    this.uniforms.uReveal.value = v;
+  }
+  setDissolve(v: number) {
+    this.uniforms.uDissolve.value = v;
+  }
+  setVoiceLevel(v: number) {
+    this.uniforms.uVoice.value = v;
+  }
+  setYaw(yaw: number) {
+    this.root.rotation.y = yaw;
+  }
+  setVisible(on: boolean) {
+    this.root.visible = on;
+  }
+  setSpeaking(on: boolean) {
+    this.speaking = on;
+  }
+
+  setGesture(gesture: GestureId) {
+    if (gesture === this.gesture) return;
+    this.gesture = gesture;
+    const next = GESTURE_CLIP[gesture];
+    if (this.overlay && this.overlay !== next?.clip) this.overlays[this.overlay]?.fadeOut(0.7);
+    this.overlay = next?.clip ?? null;
+    if (next) {
+      const a = this.overlays[next.clip];
+      if (!a) return;
+      a.reset();
+      a.setLoop(next.loop ? THREE.LoopRepeat : THREE.LoopOnce, next.loop ? Infinity : 1);
+      a.clampWhenFinished = false;
+      a.timeScale = next.speed;
+      a.setEffectiveWeight(next.weight * 6); // relative weight against the idle under it
+      a.fadeIn(0.6).play();
+    }
+  }
+
+  /** Walks a planned path. Real locomotion: turn first, then walk at the measured speed of the clip. */
+  walk(path: Array<{ x: number; z: number }>, finalYaw: number | null, done?: () => void) {
+    this.path = path.map((p) => ({ ...p }));
+    this.finalYaw = finalYaw;
+    this.onArrive = done ?? null;
+    if (!this.path.length && finalYaw === null) this.finish();
+  }
+  private finish() {
+    const cb = this.onArrive;
+    this.onArrive = null;
+    this.finalYaw = null;
+    cb?.();
+  }
+  stop() {
+    this.path = [];
+    this.onArrive = null;
+    this.finalYaw = null;
+  }
+  place(x: number, y: number, z: number, yaw: number) {
+    this.stop();
+    this.root.position.set(x, y, z);
+    this.root.rotation.y = yaw;
+    this.lastPos.copy(this.root.position);
+    this.lastYaw = yaw;
+    this.walkBlend = 0;
+  }
+
+  update(dt: number) {
+    dt = Math.min(dt, 0.1);
+    this.time += dt;
+    this.stepLocomotion(dt);
+    stepEmotion(this.emotionState, this.emotion, dt);
+    this.stepUniforms();
+    const tired = this.emotion === "sad" || this.emotion === "remorse" ? 0.1 : 0;
+    this.pose = damp(this.pose, tired, 1.6, dt);
+    this.actions["idle-subtle"]?.setEffectiveWeight(Math.max(0.001, 1 - this.walkBlend) * (1 - this.pose));
+    this.actions["tired-hunched"]?.setEffectiveWeight((1 - this.walkBlend) * this.pose);
+    this.actions[WALK_CLIP]?.setEffectiveWeight(this.walkBlend);
+    // three only rewrites a bone when its clip value changes: give it back the clean pose, or the corrections pile up
+    for (const n in this.bones) this.bones[n].quaternion.copy(this.clean[n]);
+    this.mixer.update(dt);
+    for (const n in this.bones) this.clean[n].copy(this.bones[n].quaternion);
+    this.root.updateMatrixWorld(true);
+    this.solveBody(dt);
+    this.solveLook(dt);
+    this.solveArms(dt);
+    this.solveHair(dt);
+    this.stepFace(dt);
+  }
+
+  private stepLocomotion(dt: number) {
+    const r = this.root;
+    let speed = 0;
+    const turnTo = (yaw: number, rate: number) => {
+      const d = Math.atan2(Math.sin(yaw - r.rotation.y), Math.cos(yaw - r.rotation.y));
+      const step = Math.sign(d) * Math.min(Math.abs(d), rate * dt * Math.min(1, 0.25 + Math.abs(d)));
+      r.rotation.y += step;
+      return Math.abs(d - step);
+    };
+    if (this.path.length) {
+      const p = this.path[0];
+      const dx = p.x - r.position.x;
+      const dz = p.z - r.position.z;
+      const dist = Math.hypot(dx, dz);
+      const left = turnTo(Math.atan2(dx, dz), 2.6);
+      const last = this.path.length === 1;
+      if (dist < (last ? 0.02 : 0.16)) {
+        this.path.shift();
+      } else if (left < 0.9) {
+        speed = WALK_SPEED * this.walkBlend * (last ? Math.min(1, 0.35 + dist * 1.6) : 1);
+        const step = Math.min(dist, speed * dt);
+        r.position.x += (dx / dist) * step;
+        r.position.z += (dz / dist) * step;
+      }
+      this.walkBlend = damp(this.walkBlend, last && dist < 0.22 ? 0.45 : 1, 5, dt);
+    } else {
+      this.walkBlend = damp(this.walkBlend, 0, 5.5, dt);
+      if (this.finalYaw !== null) {
+        if (turnTo(this.finalYaw, 2.2) < 0.02) this.finish();
+      } else if (this.onArrive) this.finish();
+    }
+    const walk = this.actions[WALK_CLIP];
+    if (walk) walk.timeScale = Math.max(0.55, speed / (WALK_SPEED * Math.max(this.walkBlend, 0.3))) * (NEMESIS_HEIGHT / 1.775) ** -1;
+  }
+
+  private stepUniforms() {
+    const e = this.emotionState;
+    const u = this.uniforms;
+    u.uTime.value = this.time;
+    toColor(u.uRim.value, e.rim);
+    toColor(u.uEye.value, e.eye);
+    toColor(u.uCalm.value, EMOTION_PROFILES.neutral.body);
+    toColor(u.uCalmRim.value, EMOTION_PROFILES.neutral.rim);
+    // while the red front travels, the front carries the pure target colour
+    if (this.emotion === "angry" || this.emotion === "vengeance") this.fury = this.emotion;
+    if (e.redSpread > 0.02) {
+      const hot = EMOTION_PROFILES[this.fury];
+      this.hot.lerp(toColor(this.tmp, hot.body), 0.06);
+      u.uBody.value.copy(this.hot);
+      toColor(u.uRim.value, hot.rim);
+      const calm = this.emotion === this.fury ? EMOTION_PROFILES.neutral : EMOTION_PROFILES[this.emotion];
+      toColor(u.uCalm.value, calm.body);
+      toColor(u.uCalmRim.value, calm.rim);
+    } else {
+      toColor(u.uBody.value, e.body);
+      toColor(this.hot, EMOTION_PROFILES[this.fury].body);
+    }
+    u.uSpread.value = e.redSpread;
+    u.uEnergy.value = e.energy;
+    u.uEyeIntensity.value = e.eyeIntensity;
+    u.uDesat.value = e.desaturation;
+    u.uPulse.value = Math.pow(0.5 + 0.5 * Math.sin(this.time * Math.PI * 2 * e.pulseHz), 3) * e.pulseDepth * 2;
+    u.uGlitch.value = e.glitch * Math.pow(Math.max(0, Math.sin(this.time * 0.9) * Math.sin(this.time * 2.3 + 1)), 6);
+  }
+
+  /** Adds a rotation expressed in the actor's frame (x right, y up, z forward) to a bone. */
+  private readonly q1 = new THREE.Quaternion();
+  private readonly q2 = new THREE.Quaternion();
+  private readonly q3 = new THREE.Quaternion();
+  private readonly eul = new THREE.Euler();
+  private twist(name: string, pitch: number, yaw: number, roll: number) {
+    const b = this.bones[name];
+    if (!b?.parent) return;
+    this.eul.set(pitch, yaw, roll, "YXZ");
+    this.root.getWorldQuaternion(this.q2);
+    this.q1.setFromEuler(this.eul).premultiply(this.q2).multiply(this.q2.invert()); // world rotation
+    b.parent.getWorldQuaternion(this.q3);
+    b.quaternion.premultiply(this.q3).premultiply(this.q1).premultiply(this.q3.invert());
+    b.updateMatrixWorld(true);
+  }
+
+  private solveBody(dt: number) {
+    const e = this.emotionState;
+    const breath = Math.sin(this.time * (1.15 + e.tension * 0.9));
+    const amp = 0.012 + e.tension * 0.01;
+    this.twist("Spine1", -breath * amp + e.headDrop * 0.28, Math.sin(this.time * 0.31) * 0.02, Math.sin(this.time * 0.23) * 0.012);
+    this.twist("Spine2", -breath * amp * 0.8 - e.tension * 0.035 + e.headDrop * 0.25, 0, 0);
+    const lift = breath * 0.012 + e.tension * 0.07;
+    this.twist("LeftShoulder", 0, 0, lift);
+    this.twist("RightShoulder", 0, 0, -lift);
+    this.fist = damp(this.fist, this.gesture === "clench" ? 1 : Math.max(0, e.tension - 0.55) * 1.4, 4, dt);
+    for (const S of ["Left", "Right"]) for (const f of FINGERS) for (const i of [1, 2, 3]) {
+      const b = this.bones[`${S}Hand${f}${i}`];
+      if (!b || this.fist < 0.01) continue;
+      this.q1.setFromAxisAngle(this.curlAxis[b.name], this.fist * (i === 1 ? 0.75 : 1.0) * (S === "Left" ? 1 : -1));
+      this.q2.copy(this.rest[b.name]).multiply(this.q1);
+      b.quaternion.slerp(this.q2, this.fist);
+    }
+  }
+
+  private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
+  private readonly v3 = new THREE.Vector3();
+  private solveLook(dt: number) {
+    const e = this.emotionState;
+    let yaw = 0;
+    let pitch = 0;
+    const eye = this.eyePosition(this.v1);
+    if (this.lookAt) {
+      const d = this.v2.copy(this.lookAt).sub(eye);
+      yaw = Math.atan2(d.x, d.z) - this.root.rotation.y;
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      pitch = -Math.atan2(d.y, Math.hypot(d.x, d.z));
+      if (Math.abs(yaw) > 2.2) yaw = 0; // behind: does not break the neck
+    }
+    // where the animated head already points
+    const q = this.bones.Head.getWorldQuaternion(this.q1);
+    const f = this.v3.set(0, 0, 1).applyQuaternion(q);
+    let haveYaw = Math.atan2(f.x, f.z) - this.root.rotation.y;
+    haveYaw = Math.atan2(Math.sin(haveYaw), Math.cos(haveYaw));
+    const havePitch = -Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
+    const hy = THREE.MathUtils.clamp(yaw * 0.86, -1.05, 1.05) - haveYaw;
+    const hp = THREE.MathUtils.clamp(pitch * 0.8, -0.5, 0.5) - havePitch + e.headDrop;
+    const rate = 3.4 + e.tension * 2.5;
+    this.head.x = damp(this.head.x, hy + Math.sin(this.time * 0.47) * 0.025, rate, dt);
+    this.head.y = damp(this.head.y, hp + Math.sin(this.time * 0.61 + 1) * 0.014 + (this.speaking ? Math.sin(this.time * 3.1) * 0.018 + Math.sin(this.time * 1.7) * 0.02 : 0), rate, dt);
+    const roll = Math.sin(this.time * 0.29) * 0.02 + (this.emotion === "remorse" ? 0.06 : this.emotion === "vengeance" ? -0.07 : 0);
+    this.twist("Spine2", 0, this.head.x * 0.14, 0);
+    this.twist("Neck", this.head.y * 0.35, this.head.x * 0.32, roll * 0.4);
+    this.twist("Head", this.head.y * 0.65, this.head.x * 0.54, roll);
+
+    // the eyes finish the job (and get there first)
+    this.nextSaccade -= dt;
+    if (this.nextSaccade <= 0) {
+      const wide = this.lookAt ? 0.045 : 0.12;
+      this.saccade.set((Math.random() - 0.5) * wide, (Math.random() - 0.5) * wide * 0.6);
+      this.nextSaccade = 0.5 + Math.random() * 1.9;
+    }
+    const f2 = this.v3.set(0, 0, 1).applyQuaternion(this.bones.Head.getWorldQuaternion(this.q1));
+    let ry = this.root.rotation.y + yaw - Math.atan2(f2.x, f2.z);
+    ry = Math.atan2(Math.sin(ry), Math.cos(ry));
+    const rp = pitch + Math.asin(THREE.MathUtils.clamp(f2.y, -1, 1));
+    const avoid = this.emotion === "remorse" ? 0.16 : 0;
+    this.eye.x = damp(this.eye.x, THREE.MathUtils.clamp(ry, -0.55, 0.55) + this.saccade.x, 16, dt);
+    this.eye.y = damp(this.eye.y, THREE.MathUtils.clamp(rp + avoid, -0.35, 0.4) + this.saccade.y, 16, dt);
+  }
+
+  private aim(name: string, childName: string, dir: THREE.Vector3, w: number) {
+    const b = this.bones[name];
+    const c = this.bones[childName];
+    if (!b?.parent || !c) return;
+    const cur = c.getWorldPosition(new THREE.Vector3()).sub(b.getWorldPosition(new THREE.Vector3())).normalize();
+    this.q1.setFromUnitVectors(cur, dir);
+    b.parent.getWorldQuaternion(this.q3);
+    this.q2.copy(this.q3).invert().multiply(this.q1).multiply(this.q3).multiply(b.quaternion);
+    b.quaternion.slerp(this.q2, w);
+    b.updateMatrixWorld(true);
+  }
+
+  private solveArms(dt: number) {
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    if (this.pointAt) {
+      if (this.point < 0.02) this.pointTarget.copy(this.pointAt);
+      else this.pointTarget.lerp(this.pointAt, 1 - Math.exp(-4 * dt));
+    }
+    const canPoint = this.pointAt && !this.walking;
+    this.point = THREE.MathUtils.clamp(this.point + (canPoint ? dt / 0.8 : -dt / 0.7), 0, 1);
+    this.chest = THREE.MathUtils.clamp(this.chest + (this.gesture === "hand-on-chest" && !canPoint ? dt / 1.1 : -dt / 0.8), 0, 1);
+    const right = this.v1.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
+    if (this.point > 0) {
+      const w = ease(this.point);
+      // the arm on the target's side points
+      const side = this.v2.copy(this.pointTarget).sub(this.root.position).dot(right) > 0 ? "Left" : "Right";
+      const sh = this.bones[`${side}Arm`].getWorldPosition(new THREE.Vector3());
+      const dir = this.pointTarget.clone().sub(sh).normalize();
+      const upper = dir.clone().add(new THREE.Vector3(0, -0.24, 0)).addScaledVector(right, side === "Left" ? 0.14 : -0.14).normalize();
+      this.aim(`${side}Arm`, `${side}ForeArm`, upper, w);
+      this.aim(`${side}ForeArm`, `${side}Hand`, dir, w);
+      this.aim(`${side}Hand`, `${side}HandMiddle1`, dir, w * 0.9);
+      for (const f of FINGERS) for (const i of [1, 2, 3]) {
+        const b = this.bones[`${side}Hand${f}${i}`];
+        this.q2.copy(this.rest[b.name]);
+        if (f !== "Index") this.q2.multiply(this.q1.setFromAxisAngle(this.curlAxis[b.name], (i === 1 ? 0.7 : 1.05) * (side === "Left" ? 1 : -1)));
+        b.quaternion.slerp(this.q2, w);
+      }
+    }
+    if (this.chest > 0) {
+      const w = ease(this.chest);
+      const chest = new THREE.Vector3(0.0, 0.0, 0.15).applyMatrix4(this.bones.Spine2.matrixWorld);
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
+      const sh = this.bones.RightArm.getWorldPosition(new THREE.Vector3());
+      const elbowDir = new THREE.Vector3(0, -1, 0).addScaledVector(right, -0.42).addScaledVector(fwd, 0.28).normalize();
+      this.aim("RightArm", "RightForeArm", elbowDir, w);
+      const el = this.bones.RightForeArm.getWorldPosition(sh);
+      this.aim("RightForeArm", "RightHand", chest.addScaledVector(fwd, 0.085).sub(el).normalize(), w);
+      this.aim("RightHand", "RightHandMiddle1", new THREE.Vector3().addScaledVector(right, 1).addScaledVector(fwd, -0.12).setY(0.3).normalize(), w * 0.85);
+    }
+  }
+
+  private solveHair(dt: number) {
+    const vel = this.v1.copy(this.root.position).sub(this.lastPos).divideScalar(Math.max(dt, 1e-3));
+    const yawV = (this.root.rotation.y - this.lastYaw) / Math.max(dt, 1e-3);
+    this.lastPos.copy(this.root.position);
+    this.lastYaw = this.root.rotation.y;
+    const speed = Math.min(1.5, vel.length());
+    const goalX = -speed * 0.10 - Math.sin(this.time * 5.8) * 0.05 * speed + Math.sin(this.time * 0.9) * 0.015;
+    const goalY = THREE.MathUtils.clamp(-yawV * 0.12 - this.head.x * 0.1, -0.4, 0.4) + Math.sin(this.time * 2.9) * 0.05 * speed;
+    const s = this.tail[0];
+    const v = this.tail[1];
+    v.x += ((goalX - s.x) * 60 - v.x * 7) * dt;
+    v.y += ((goalY - s.y) * 60 - v.y * 7) * dt;
+    s.addScaledVector(v, Math.min(dt, 0.05));
+    this.twist("Ponytail1", s.x, 0, s.y);
+    this.twist("Ponytail2", s.x * 0.8, 0, s.y * 0.8);
+  }
+
+  private stepFace(dt: number) {
+    const goal: Record<string, number> = { ...FACE[this.emotion] };
+    for (const m of MICRO) {
+      const n = Math.sin((this.time * 6.283) / m.period) * Math.sin(this.time * 1.31 + m.period);
+      goal[m.morph] = (goal[m.morph] ?? 0) + Math.max(0, n) * m.amount;
+    }
+    for (const [k, v] of Object.entries(this.facePatch)) goal[k] = v;
+    // speech relaxes the pose of the lips so both can be read
+    let open = 0;
+    for (const v of Object.values(this.visemes)) open = Math.max(open, v ?? 0);
+    for (const k of Object.keys(goal)) if (k.startsWith("mouth") || k.startsWith("jaw")) goal[k] *= 1 - open * 0.55;
+    const keys = new Set([...Object.keys(this.face), ...Object.keys(goal)]);
+    for (const k of keys) if (!k.startsWith("viseme") && !k.startsWith("eyeLook")) this.face[k] = damp(this.face[k] ?? 0, goal[k] ?? 0, 4.5, dt);
+    for (const [k, v] of Object.entries(this.visemes)) this.face[k] = damp(this.face[k] ?? 0, (v ?? 0) * 0.92, 26, dt);
+    // blink
+    this.nextBlink -= dt;
+    if (this.nextBlink <= 0) {
+      this.blink = 1;
+      this.nextBlink = Math.random() < 0.16 ? 0.28 : 2.2 + Math.random() * 3.8;
+    }
+    this.blink = Math.max(0, this.blink - dt / 0.19);
+    const lid = Math.sin(Math.min(1, this.blink) * Math.PI);
+    const look = this.eye;
+    const set = (n: string, v: number) => (this.face[n] = v);
+    set("eyeLookOutLeft", Math.max(0, look.x) * 1.7);
+    set("eyeLookInRight", Math.max(0, look.x) * 1.7);
+    set("eyeLookInLeft", Math.max(0, -look.x) * 1.7);
+    set("eyeLookOutRight", Math.max(0, -look.x) * 1.7);
+    set("eyeLookDownLeft", Math.max(0, look.y) * 1.9);
+    set("eyeLookDownRight", Math.max(0, look.y) * 1.9);
+    set("eyeLookUpLeft", Math.max(0, -look.y) * 1.9);
+    set("eyeLookUpRight", Math.max(0, -look.y) * 1.9);
+    for (const mesh of this.faces) {
+      const dict = mesh.morphTargetDictionary;
+      const inf = mesh.morphTargetInfluences;
+      if (!dict || !inf) continue;
+      for (const k in dict) {
+        let v = this.face[k] ?? 0;
+        if (k === "eyeBlinkLeft" || k === "eyeBlinkRight") v = Math.max(v, lid);
+        inf[dict[k]] = THREE.MathUtils.clamp(v, 0, 1);
+      }
+    }
+  }
+
+  dispose() {
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.model);
+    this.materials.forEach((m) => m.dispose());
+    this.root.removeFromParent();
+  }
+}

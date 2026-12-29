@@ -2,54 +2,50 @@
 
 ## Estado de esta entrega
 
-Esta rama añade una primera escena tridimensional navegable de la sala interior. No implementa todavía el personaje Nemesis, el lobby, el menú de campaña, la narración, los debates ni la persistencia de campaña.
+Primera escena tridimensional navegable de la sala interior. No implementa el personaje Nemesis, el lobby, la campaña, la narración, los debates ni la persistencia narrativa.
 
 ## Ruta de prueba
 
 \`/aprender/sala-ia\`
 
-La ruta requiere una sesión autenticada de PeakScore. No se añade ningún enlace al catálogo ni a la navegación general: es una vista de trabajo aislada para revisar el entorno.
+La ruta requiere una sesión autenticada. No se añade al catálogo ni a la navegación general: es una vista aislada para revisar el entorno.
 
-## Distribución espacial
+## Distribución
 
-- Cámara compacta de laboratorio, abierta hacia el punto de observación.
-- Pared posterior con tablero digital ancho, actualmente con una visualización abstracta y espacio central libre.
-- Mesa de análisis holográfico en el centro.
-- Racks de servidores alineados a ambos laterales.
-- Dos módulos de contención/refrigeración vacíos.
-- Consolas auxiliares en los laterales y al fondo.
-- Estructura de techo, anillo técnico, canalizaciones y cableado.
-- Suelo industrial segmentado y rejillas técnicas.
+- Sala compacta de laboratorio industrial.
+- Tablero mural ancho, apagado y completamente vacío. No contiene retícula, gráfica, nodos, diagramas ni texto; queda reservado para integrar el motor de dibujo de OmegaX.
+- Mesa rectangular elevada inspirada en una consola de análisis: chasis metálico mecanizado, patas estructurales, ventilación lateral, cubierta de vidrio oscuro y líneas LED integradas en los bordes.
+- Racks de servidores en ambos laterales.
+- Dos módulos cilíndricos de refrigeración.
+- Consolas auxiliares, canalizaciones, cables y rejillas de suelo.
+- Paneles técnicos laterales que aportan escala y profundidad al muro posterior.
 
 ## Renderizado
 
-- Three.js 0.185.1 y React Three Fiber 9, dependencias ya presentes en el proyecto.
+- Three.js 0.185.1 y React Three Fiber 9, dependencias ya presentes.
 - Materiales MeshStandardMaterial y MeshPhysicalMaterial.
-- Textura de suelo y tablero generadas localmente mediante CanvasTexture.
+- Textura industrial del suelo generada localmente con CanvasTexture.
 - Tone mapping ACES Filmic y salida sRGB.
-- Una luz direccional con shadow maps; fuentes puntuales para iluminación de acento.
-- Niebla ambiental y partículas discretas.
-- OrbitControls con amortiguación para explorar sin añadir un controlador de personaje.
+- Luz direccional con shadow maps y fuentes de acento cian/ámbar.
+- Ambiente y niebla ajustados para que se lean paredes, equipos y volúmenes sin perder atmósfera.
+- Partículas discretas y OrbitControls para explorar la habitación.
 
 ## Controles
 
 - Arrastrar: orbitar cámara.
 - Rueda/pellizco: acercar y alejar.
-- Arrastre secundario: desplazar la vista, cuando el dispositivo lo permita.
+- Arrastre secundario: desplazar la vista cuando el dispositivo lo permita.
 - En móvil: gestos táctiles de OrbitControls.
 
 ## Límites deliberados
 
-- El tablero está preparado visualmente, pero todavía no se conecta al motor de dibujo de OmegaX.
-- La mesa muestra una retícula y un relieve abstracto; no es una interfaz de análisis funcional.
-- La iluminación utiliza luces y sombras en tiempo real, no un sistema completo de iluminación global.
-- No se incorpora un modelo GLB externo ni un personaje.
-- No se añaden migraciones de Supabase ni cambios de esquema.
-- La ruta está aislada y no altera el catálogo de Aprender.
+- El tablero está vacío: el motor de dibujo de OmegaX aún no está conectado.
+- La cubierta de la mesa también está vacía: no muestra proyecciones ni contenido funcional todavía.
+- La iluminación usa luces y sombras en tiempo real; no es un sistema completo de iluminación global.
+- No hay modelo GLB ni personaje.
+- No hay lobby, historia, debates ni migraciones de Supabase.
+- La ruta sigue aislada y no modifica el catálogo Aprender.
 
-## Siguientes pasos posibles
+## Validación pendiente
 
-1. Revisar geometría, escala y encuadre en Chrome de escritorio y móvil.
-2. Ajustar la calidad gráfica según hardware.
-3. Integrar el motor de dibujo OmegaX con el tablero mural.
-4. Incorporar el modelo holográfico y sus animaciones en una fase separada.
+La rama incluye pruebas de contrato de estructura, tablero vacío y mesa rectangular. El renderizado visual debe revisarse en Chrome de escritorio y en móvil, además de ejecutar lint/build en el entorno local del proyecto.

@@ -18,6 +18,7 @@ test("la sala contiene la distribución técnica solicitada", () => {
   assert.match(component, /function WallBoard/);
   assert.match(component, /function CoolantVessel/);
   assert.match(component, /function CeilingAssembly/);
+  assert.match(component, /function RearWallModules/);
   assert.match(component, /castShadow/);
   assert.match(component, /receiveShadow/);
 });
@@ -33,4 +34,16 @@ test("la vista es inmersiva y contempla safe areas y mobile", () => {
   assert.match(css, /position:\s*fixed/);
   assert.match(css, /env\(safe-area-inset/);
   assert.match(css, /max-width:\s*700px/);
+});
+
+test("el tablero mural inicia completamente vacío para el futuro motor OmegaX", () => {
+  assert.match(component, /function WallBoard\(\)/);
+  assert.doesNotMatch(component, /createWallDisplayTexture|gridHelper|boardTexture/);
+  assert.match(component, /color="#080f14"/);
+});
+
+test("la mesa es una plataforma rectangular física, no una retícula circular flotante", () => {
+  assert.match(component, /5\.72, 0\.24, 4\.5/);
+  assert.match(component, /5\.39, 0\.055, 4\.17/);
+  assert.doesNotMatch(component, /torusGeometry args=\{\[2\.72/);
 });

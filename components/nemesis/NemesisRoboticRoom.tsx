@@ -15,12 +15,12 @@ function createFloorTexture() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  ctx.fillStyle = "#18232b";
+  ctx.fillStyle = "#26343b";
   ctx.fillRect(0, 0, 1024, 1024);
 
   for (let y = 0; y < 1024; y += 128) {
     for (let x = 0; x < 1024; x += 128) {
-      ctx.fillStyle = (x / 128 + y / 128) % 2 === 0 ? "#1b2932" : "#17242c";
+      ctx.fillStyle = (x / 128 + y / 128) % 2 === 0 ? "#303d44" : "#27353d";
       ctx.fillRect(x + 3, y + 3, 122, 122);
       ctx.strokeStyle = "rgba(127,157,171,.12)";
       ctx.lineWidth = 2;
@@ -54,93 +54,6 @@ function createFloorTexture() {
   return texture;
 }
 
-function createWallDisplayTexture() {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 1536;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = "#07131c";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const glow = ctx.createRadialGradient(760, 310, 20, 760, 310, 620);
-  glow.addColorStop(0, "rgba(15,111,147,.24)");
-  glow.addColorStop(1, "rgba(3,13,20,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = "rgba(75,180,212,.14)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= canvas.width; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= canvas.height; y += 48) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = "rgba(94,210,236,.55)";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
-
-  ctx.fillStyle = "rgba(100,220,241,.72)";
-  ctx.fillRect(52, 54, 180, 5);
-  ctx.fillRect(52, 76, 92, 3);
-  ctx.fillRect(1275, 54, 205, 4);
-
-  // An abstract systems map keeps the board visually active but leaves its
-  // central surface clear for the future OmegaX drawing layer.
-  const nodes = [
-    [310, 180], [485, 130], [615, 245], [795, 155], [980, 260],
-    [1170, 150], [440, 410], [700, 455], [1000, 430], [1250, 390],
-  ];
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(55,191,226,.38)";
-  [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 7], [7, 8], [8, 9], [4, 8]].forEach(([a, b]) => {
-    ctx.beginPath();
-    ctx.moveTo(nodes[a][0], nodes[a][1]);
-    ctx.lineTo(nodes[b][0], nodes[b][1]);
-    ctx.stroke();
-  });
-
-  nodes.forEach(([x, y], index) => {
-    ctx.fillStyle = index % 3 === 0 ? "#e5b46d" : "#56c5e8";
-    ctx.beginPath();
-    ctx.arc(x, y, index % 3 === 0 ? 7 : 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(105,220,245,.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 17, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
-  // Peripheral instrumentation: small bars, traces and status blocks.
-  for (let i = 0; i < 18; i += 1) {
-    const x = 54 + i * 32;
-    const height = 24 + ((i * 29) % 86);
-    ctx.fillStyle = i % 4 === 0 ? "rgba(221,171,99,.52)" : "rgba(69,181,216,.48)";
-    ctx.fillRect(x, 550 - height, 13, height);
-  }
-  for (let i = 0; i < 8; i += 1) {
-    const y = 120 + i * 48;
-    ctx.fillStyle = "rgba(91,194,222,.35)";
-    ctx.fillRect(1320, y, 128 + (i % 3) * 22, 3);
-    ctx.fillRect(1320, y + 10, 58 + (i % 4) * 16, 2);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
 function Metal({ color = "#26343e", roughness = 0.48, metalness = 0.72 }: {
   color?: string;
@@ -290,93 +203,120 @@ function CoolantVessel({ position }: { position: [number, number, number] }) {
   );
 }
 
-function WallBoard({ texture }: { texture: THREE.CanvasTexture | null }) {
+function WallBoard() {
   return (
     <group position={[0, 4.15, -6.68]}>
-      <RoundedBox args={[8.9, 3.65, 0.34]} radius={0.12} smoothness={4}>
-        <Metal color="#1e2c34" roughness={0.37} metalness={0.78} />
+      <RoundedBox args={[9.25, 3.82, 0.42]} radius={0.13} smoothness={5} castShadow receiveShadow>
+        <meshStandardMaterial color="#34434a" roughness={0.42} metalness={0.78} />
       </RoundedBox>
-      <mesh position={[0, 0, 0.181]}>
-        <planeGeometry args={[8.5, 3.28]} />
-        <meshBasicMaterial color="#07131b" />
+      <RoundedBox args={[8.94, 3.5, 0.11]} radius={0.085} smoothness={4} position={[0, 0, 0.24]}>
+        <meshPhysicalMaterial color="#080f14" roughness={0.3} metalness={0.28} clearcoat={0.72} clearcoatRoughness={0.24} />
+      </RoundedBox>
+      {[-4.43, 4.43].map((x) => (
+        <group key={x} position={[x, 0, 0.31]}>
+          {[-1.55, 1.55].map((y) => (
+            <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.035, 0.035, 0.025, 12]} />
+              <meshStandardMaterial color="#91a1a7" metalness={0.85} roughness={0.28} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <mesh position={[0, 1.84, 0.18]}>
+        <boxGeometry args={[8.8, 0.035, 0.075]} />
+        <meshStandardMaterial color="#566a72" metalness={0.82} roughness={0.36} />
       </mesh>
-      <mesh position={[0, 0, 0.188]}>
-        <planeGeometry args={[8.42, 3.2]} />
-        <meshBasicMaterial map={texture ?? undefined} color={texture ? "#ffffff" : "#0a1a24"} toneMapped={false} />
+      <mesh position={[0, -1.84, 0.18]}>
+        <boxGeometry args={[8.8, 0.035, 0.075]} />
+        <meshStandardMaterial color="#566a72" metalness={0.82} roughness={0.36} />
       </mesh>
-      <mesh position={[0, 1.74, 0.12]}>
-        <boxGeometry args={[8.75, 0.055, 0.1]} />
-        <meshBasicMaterial color="#62c6e8" toneMapped={false} />
-      </mesh>
-      <mesh position={[0, -1.74, 0.12]}>
-        <boxGeometry args={[8.75, 0.055, 0.1]} />
-        <meshBasicMaterial color="#c08a4d" toneMapped={false} />
-      </mesh>
-      <pointLight position={[0, 0, 0.65]} color="#3bb8e6" intensity={0.65} distance={5} />
     </group>
   );
 }
+
 
 function ProjectionTable() {
-  const ringRef = useRef<THREE.Mesh>(null);
-  const innerRingRef = useRef<THREE.Mesh>(null);
-
-  useFrame((_, delta) => {
-    if (ringRef.current) ringRef.current.rotation.y += delta * 0.12;
-    if (innerRingRef.current) innerRingRef.current.rotation.y -= delta * 0.18;
-  });
-
   return (
     <group position={[0, 0, 0]}>
-      <mesh position={[0, 0.63, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.7, 2.95, 1.15, 12, 1]} />
-        <Metal color="#151f27" roughness={0.38} metalness={0.83} />
+      <RoundedBox args={[4.95, 0.24, 3.86]} radius={0.13} smoothness={5} position={[0, 0.15, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#18242b" roughness={0.42} metalness={0.82} />
+      </RoundedBox>
+      <mesh position={[0, 0.285, 0]}>
+        <boxGeometry args={[4.62, 0.025, 3.55]} />
+        <meshStandardMaterial color="#56636a" metalness={0.86} roughness={0.32} />
       </mesh>
-      <mesh position={[0, 1.19, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[3.12, 3.12, 0.16, 64]} />
-        <meshStandardMaterial color="#25333b" roughness={0.32} metalness={0.8} />
-      </mesh>
-      <mesh position={[0, 1.285, 0]}>
-        <cylinderGeometry args={[2.91, 2.91, 0.025, 64]} />
-        <meshPhysicalMaterial color="#09202b" roughness={0.2} metalness={0.45} clearcoat={0.65} clearcoatRoughness={0.2} />
-      </mesh>
-      <mesh ref={ringRef} position={[0, 1.31, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[2.72, 0.025, 8, 96]} />
-        <meshBasicMaterial color="#55c9ed" toneMapped={false} />
-      </mesh>
-      <mesh ref={innerRingRef} position={[0, 1.32, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[2.18, 0.012, 8, 96]} />
-        <meshBasicMaterial color="#d6a56a" toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 1.36, 0]}>
-        <circleGeometry args={[2.48, 64]} />
-        <meshBasicMaterial color="#0b2632" transparent opacity={0.22} />
-      </mesh>
-      <gridHelper args={[4.8, 32, "#4ac8ec", "#204958"]} position={[0, 1.375, 0]} />
-      {Array.from({ length: 8 }, (_, index) => {
-        const angle = (index / 8) * Math.PI * 2;
-        const x = Math.cos(angle) * 2.45;
-        const z = Math.sin(angle) * 2.45;
-        return (
-          <group key={index} position={[x, 1.39, z]}>
-            <mesh>
-              <sphereGeometry args={[0.055, 12, 12]} />
-              <meshBasicMaterial color={index % 2 === 0 ? "#66d5ed" : "#d3a56a"} toneMapped={false} />
+      {[-2.15, 2.15].flatMap((x) =>
+        [-1.58, 1.58].map((z) => (
+          <group key={String(x) + "-" + String(z)} position={[x, 0.73, z]}>
+            <RoundedBox args={[0.32, 0.96, 0.32]} radius={0.055} smoothness={3} castShadow receiveShadow>
+              <meshStandardMaterial color="#536169" roughness={0.34} metalness={0.84} />
+            </RoundedBox>
+            <mesh position={[0, 0, z > 0 ? 0.166 : -0.166]}>
+              <boxGeometry args={[0.075, 0.72, 0.012]} />
+              <meshBasicMaterial color="#43c9e9" toneMapped={false} />
             </mesh>
           </group>
-        );
-      })}
-      {Array.from({ length: 6 }, (_, index) => (
-        <mesh key={index} position={[0, 0.55, -1.7 + index * 0.68]}>
-          <boxGeometry args={[4.8, 0.035, 0.035]} />
-          <meshBasicMaterial color="#0b141b" />
+        )),
+      )}
+      <RoundedBox args={[5.15, 0.42, 3.98]} radius={0.11} smoothness={4} position={[0, 1.13, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#26343c" roughness={0.4} metalness={0.82} />
+      </RoundedBox>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * 2.594, 1.13, 0]} rotation={[0, side * Math.PI / 2, 0]}>
+          <mesh position={[0, 0, 0.018]}>
+            <boxGeometry args={[2.72, 0.245, 0.025]} />
+            <meshStandardMaterial color="#111b22" roughness={0.56} metalness={0.68} />
+          </mesh>
+          {Array.from({ length: 13 }, (_, index) => (
+            <mesh key={index} position={[-1.18 + index * 0.197, 0, 0.04]}>
+              <boxGeometry args={[0.075, 0.14, 0.018]} />
+              <meshStandardMaterial color="#718087" roughness={0.42} metalness={0.75} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.155, 0.045]}>
+            <boxGeometry args={[2.7, 0.018, 0.025]} />
+            <meshBasicMaterial color="#4abbdc" toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+      <RoundedBox args={[5.72, 0.24, 4.5]} radius={0.16} smoothness={6} position={[0, 1.47, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#77858a" roughness={0.31} metalness={0.88} />
+      </RoundedBox>
+      <RoundedBox args={[5.39, 0.055, 4.17]} radius={0.105} smoothness={5} position={[0, 1.615, 0]}>
+        <meshPhysicalMaterial color="#101a20" roughness={0.23} metalness={0.34} clearcoat={0.9} clearcoatRoughness={0.18} />
+      </RoundedBox>
+      <mesh position={[0, 1.603, 2.105]}>
+        <boxGeometry args={[4.72, 0.012, 0.025]} />
+        <meshBasicMaterial color="#52cbea" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 1.603, -2.105]}>
+        <boxGeometry args={[4.72, 0.012, 0.025]} />
+        <meshBasicMaterial color="#52cbea" toneMapped={false} />
+      </mesh>
+      {[-2.68, 2.68].map((x) => (
+        <mesh key={x} position={[x, 1.603, 0]}>
+          <boxGeometry args={[0.025, 0.012, 3.7]} />
+          <meshBasicMaterial color="#52cbea" toneMapped={false} />
         </mesh>
       ))}
-      <pointLight position={[0, 1.75, 0]} color="#36bce8" intensity={1.55} distance={5.5} decay={2} />
-      <pointLight position={[0, 0.95, 0]} color="#d28d4c" intensity={0.32} distance={4.2} decay={2} />
+      {[-1.98, -0.68, 0.68, 1.98].map((x, index) => (
+        <group key={x} position={[x, 1.13, 2.02]}>
+          <mesh>
+            <boxGeometry args={[0.48, 0.095, 0.018]} />
+            <meshStandardMaterial color="#101a20" roughness={0.3} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.012]}>
+            <boxGeometry args={[0.24, 0.018, 0.008]} />
+            <meshBasicMaterial color={index === 2 ? "#d6a466" : "#4ac7e6"} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+      <pointLight position={[0, 0.82, 0]} color="#49b9d8" intensity={0.85} distance={5.6} decay={2} />
+      <pointLight position={[0, 1.3, 2.1]} color="#d09a62" intensity={0.28} distance={3.4} decay={2} />
     </group>
   );
 }
+
 
 function Console({ position, rotation = 0, width = 2.2 }: {
   position: [number, number, number];
@@ -463,11 +403,11 @@ function RoomShell({ floorTexture }: { floorTexture: THREE.CanvasTexture | null 
       </mesh>
       <mesh position={[0, 3.75, -7.42]} receiveShadow>
         <boxGeometry args={[18, 7.7, 0.3]} />
-        <Metal color="#17232b" roughness={0.54} metalness={0.7} />
+        <Metal color="#2b3941" roughness={0.54} metalness={0.7} />
       </mesh>
       <mesh position={[-9.05, 3.75, 0]} receiveShadow>
         <boxGeometry args={[0.3, 7.7, 15]} />
-        <Metal color="#131e26" roughness={0.54} metalness={0.72} />
+        <Metal color="#25333b" roughness={0.54} metalness={0.72} />
       </mesh>
       <mesh position={[9.05, 3.75, 0]} receiveShadow>
         <boxGeometry args={[0.3, 7.7, 15]} />
@@ -475,7 +415,7 @@ function RoomShell({ floorTexture }: { floorTexture: THREE.CanvasTexture | null 
       </mesh>
       <mesh position={[0, 7.72, 0]} receiveShadow>
         <boxGeometry args={[18, 0.34, 15]} />
-        <Metal color="#111a20" roughness={0.48} metalness={0.78} />
+        <Metal color="#202d34" roughness={0.48} metalness={0.78} />
       </mesh>
       {[-8.82, 8.82].map((x) => (
         <group key={x} position={[x, 3.8, 0]}>
@@ -560,25 +500,56 @@ function DustParticles() {
   );
 }
 
+function RearWallModules() {
+  return (
+    <group>
+      {[-6.35, 6.35].map((x, sideIndex) => (
+        <group key={x} position={[x, 3.8, -7.17]}>
+          <RoundedBox args={[2.05, 5.95, 0.18]} radius={0.08} smoothness={3}>
+            <meshStandardMaterial color="#26353d" roughness={0.48} metalness={0.76} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.105]}>
+            <boxGeometry args={[1.78, 5.62, 0.035]} />
+            <meshStandardMaterial color="#17252d" roughness={0.55} metalness={0.56} />
+          </mesh>
+          {[-2.35, -0.8, 0.8, 2.35].map((y) => (
+            <mesh key={y} position={[0, y, 0.13]}>
+              <boxGeometry args={[1.52, 0.035, 0.025]} />
+              <meshStandardMaterial color="#596970" roughness={0.42} metalness={0.82} />
+            </mesh>
+          ))}
+          <mesh position={[sideIndex === 0 ? 0.78 : -0.78, 0, 0.145]}>
+            <boxGeometry args={[0.035, 4.8, 0.025]} />
+            <meshBasicMaterial color={sideIndex === 0 ? "#4ac6e4" : "#c89a64"} toneMapped={false} />
+          </mesh>
+          {Array.from({ length: 6 }, (_, index) => (
+            <mesh key={index} position={[-0.48 + (index % 3) * 0.42, -1.8 + Math.floor(index / 3) * 0.32, 0.15]}>
+              <boxGeometry args={[0.18, 0.12, 0.022]} />
+              <meshStandardMaterial color="#34464e" roughness={0.42} metalness={0.7} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function RoomScene({ shadowsEnabled }: { shadowsEnabled: boolean }) {
   const floorTexture = useMemo(() => createFloorTexture(), []);
-  const boardTexture = useMemo(() => createWallDisplayTexture(), []);
-
   useEffect(() => () => {
     floorTexture?.dispose();
-    boardTexture?.dispose();
-  }, [floorTexture, boardTexture]);
+  }, [floorTexture]);
 
   return (
     <>
       <color attach="background" args={["#071017"]} />
-      <fog attach="fog" args={["#071017", 12, 26]} />
-      <ambientLight intensity={0.28} />
-      <hemisphereLight args={["#9bc8d5", "#080d13", 0.42]} />
+      <fog attach="fog" args={["#0a151c", 17, 34]} />
+      <ambientLight intensity={0.54} />
+      <hemisphereLight args={["#c6e1e8", "#17232a", 0.78]} />
       <directionalLight
         position={[-5, 10, 5]}
-        intensity={2.1}
-        color="#c4e5f1"
+        intensity={2.65}
+        color="#d8e8ec"
         castShadow={shadowsEnabled}
         shadow-mapSize-width={shadowsEnabled ? 1024 : 512}
         shadow-mapSize-height={shadowsEnabled ? 1024 : 512}
@@ -591,12 +562,15 @@ function RoomScene({ shadowsEnabled }: { shadowsEnabled: boolean }) {
         shadow-bias={-0.00018}
         shadow-normalBias={0.025}
       />
-      <pointLight position={[-7.3, 4.4, -3.6]} color="#29a9da" intensity={2.4} distance={8} decay={2} />
-      <pointLight position={[7.3, 4.1, -3.2]} color="#d58d4f" intensity={1.7} distance={7} decay={2} />
-      <pointLight position={[0, 6.8, -5.7]} color="#4cbce5" intensity={1.5} distance={8} decay={2} />
+      <pointLight position={[-7.3, 4.4, -3.6]} color="#65c9df" intensity={3.1} distance={10} decay={2} />
+      <pointLight position={[7.3, 4.1, -3.2]} color="#dca66f" intensity={2.25} distance={9} decay={2} />
+      <pointLight position={[0, 6.8, -5.7]} color="#a7d8e5" intensity={2.4} distance={11} decay={2} />
+      <pointLight position={[-5.2, 5.2, 3.8]} color="#9acbd9" intensity={1.7} distance={8} decay={2} />
+      <pointLight position={[5.2, 5.2, 3.8]} color="#d6ad7b" intensity={1.35} distance={8} decay={2} />
       <RoomShell floorTexture={floorTexture} />
       <CeilingAssembly />
-      <WallBoard texture={boardTexture} />
+      <WallBoard />
+      <RearWallModules />
       <ProjectionTable />
 
       <ServerRack position={[-8.15, 0, -5.4]} rotation={Math.PI / 2} variant={0} />

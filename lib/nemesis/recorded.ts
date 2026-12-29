@@ -5,6 +5,7 @@
  * the audio, so it opens with the voice and closes with its pauses.
  */
 import type { Viseme } from "./lipsync";
+import type { NemesisEmotion } from "./types";
 import { voiceKey } from "./voice-key";
 
 const BASE = "/nemesis/voice/";
@@ -76,10 +77,30 @@ export function sampleSpectrum(bins: Uint8Array, hz: number, out: Partial<Record
   out.viseme_O = level * Math.max(0, (low / sum) * 1.9 - (high / sum) * 1.2);
 }
 
+/**
+ * What each emotion does to the recording: rate (and with it the pitch), body,
+ * edge and air. The anger adds the grain of a system that is being forced.
+ */
+const COLOUR: Record<NemesisEmotion, { rate: number; low: number; high: number; air: number; drive: number }> = {
+  neutral: { rate: 1, low: 1.5, high: 0, air: 12000, drive: 0 },
+  angry: { rate: 0.985, low: 5, high: 4, air: 12000, drive: 2.6 },
+  sad: { rate: 0.965, low: 0, high: -3, air: 5200, drive: 0 },
+  remorse: { rate: 0.95, low: 0, high: -5, air: 4200, drive: 0 },
+  vengeance: { rate: 0.93, low: 6.5, high: 1, air: 7500, drive: 1.3 },
+};
+function curve(drive: number): Float32Array<ArrayBuffer> {
+  const c = new Float32Array(1024);
+  for (let i = 0; i < c.length; i += 1) {
+    const x = (i / (c.length - 1)) * 2 - 1;
+    c[i] = Math.tanh(x * (1 + drive)) / Math.tanh(1 + drive);
+  }
+  return c;
+}
+
 export class RecordedVoice {
   private index: VoiceIndex | null = null;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
-  private playing: { source: AudioBufferSourceNode; startedAt: number; track: VoiceIndex[string] } | null = null;
+  private playing: { source: AudioBufferSourceNode; startedAt: number; rate: number; track: VoiceIndex[string] } | null = null;
   private analyser: AnalyserNode | null = null;
   private wave: Uint8Array<ArrayBuffer> | null = null;
 
@@ -122,7 +143,7 @@ export class RecordedVoice {
   }
 
   /** Resolves false when the line cannot sound: the caller goes on without it. */
-  async play(text: string, volume: number, wanted: () => boolean): Promise<boolean> {
+  async play(text: string, volume: number, emotion: NemesisEmotion, wanted: () => boolean): Promise<boolean> {
     const track = this.index?.[voiceKey(text)];
     const buffer = track ? await this.prepare(text) : null;
     const out = this.output();
@@ -138,17 +159,36 @@ export class RecordedVoice {
     source.buffer = buffer;
     const gain = ctx.createGain();
     gain.gain.value = volume;
-    source.connect(gain).connect(node);
+    const tone = COLOUR[emotion];
+    source.playbackRate.value = tone.rate;
+    const filter = (type: BiquadFilterType, frequency: number, db: number) => {
+      const b = ctx.createBiquadFilter();
+      b.type = type;
+      b.frequency.value = frequency;
+      b.gain.value = db;
+      return b;
+    };
+    let tail: AudioNode = source.connect(filter("lowshelf", 210, tone.low)).connect(filter("highshelf", 3400, tone.high)).connect(filter("lowpass", tone.air, 0));
+    if (tone.drive) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = curve(tone.drive);
+      tail = tail.connect(shaper);
+    }
+    tail.connect(gain).connect(node);
     gain.connect(this.analyser);
     source.start();
-    this.playing = { source, startedAt: ctx.currentTime, track };
+    this.playing = { source, startedAt: ctx.currentTime, rate: tone.rate, track };
     return true;
   }
 
   /** Seconds into the line. The clock is that of the audio itself: a pause freezes the mouth and the drawing. */
   get time(): number {
     const ctx = this.output()?.ctx;
-    return this.playing && ctx ? Math.max(0, ctx.currentTime - this.playing.startedAt) : 0;
+    return this.playing && ctx ? Math.max(0, ctx.currentTime - this.playing.startedAt) * this.playing.rate : 0;
+  }
+  /** Speed the current emotion plays the recording at. */
+  get rate(): number {
+    return this.playing?.rate ?? 1;
   }
   get seconds(): number {
     return this.playing?.track[0] ?? 1;

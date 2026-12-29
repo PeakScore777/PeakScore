@@ -11,7 +11,8 @@ import * as THREE from "three";
 import sharp from "sharp";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const [charPath, clipDir, mpfbPath, outDir] = process.argv.slice(2);
+const [charPath, clipDir, mpfbPath, outDir, mode] = process.argv.slice(2);
+const LITE = mode === "lite"; // the light copy: same skeleton, clips and face
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 mkdirSync(outDir, { recursive: true });
@@ -28,6 +29,7 @@ for (const t of mp.getRoot().listTextures()) for (const [k, [n, size]] of Object
     const flat = await sharp({ create: { width: size, height: size, channels: 3, background: "#c49a80" } }).png().toBuffer();
     const head = await image.ensureAlpha().composite([{ input: keep, blend: "dest-in" }]).png().toBuffer();
     await sharp(flat).composite([{ input: head }]).webp({ quality: 88 }).toFile(`${outDir}/skin.webp`);
+    await sharp(`${outDir}/skin.webp`).resize(1024).webp({ quality: 86 }).toFile(`${outDir}/skin-1k.webp`);
   }
 }
 
@@ -36,13 +38,13 @@ const root = doc.getRoot();
 const buffer = root.listBuffers()[0];
 
 // ---- geometry budget ------------------------------------------------------------------
-const RATIO = { Lashes: 0.25, Suit: 0.62, Teeth: 0.35 };
+const RATIO = LITE ? { Lashes: 0.1, Suit: 0.2, Teeth: 0.2, Hands: 0.55, Eyes: 0.6 } : { Lashes: 0.25, Suit: 0.7, Teeth: 0.35 };
 for (const node of root.listNodes()) {
   if (node.getName() === "Brows") { node.dispose(); continue; } // painted by the skin shader, hair by hair
   const r = RATIO[node.getName()];
   if (!node.getMesh()) continue;
   for (const p of node.getMesh().listPrimitives()) {
-    if (r) { weldPrimitive(p); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: r, error: node.getName() === "Suit" ? 0.0004 : 0.02 }); }
+    if (r) { weldPrimitive(p); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: r, error: node.getName() === "Suit" ? (LITE ? 0.004 : 0.0004) : 0.02 }); }
     console.log(node.getName(), "tris", p.getIndices().getCount() / 3, "morphs", p.listTargets().length);
   }
 }
@@ -133,4 +135,4 @@ console.log(meta);
 writeFileSync(`${outDir}/clips.json`, JSON.stringify(meta, null, 1));
 root.getAsset().copyright = "CC0 1.0. Head/skeleton: MPFB-MakeHuman (via met4citizen/TalkingHead). Motion: Mesh2Motion. Suit: PeakScore original.";
 await doc.transform(resample({ ready: Promise.resolve() }), dedup({ propertyTypes: ["Accessor", "Texture"] }), prune({ keepAttributes: true, keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "medium", quantizePosition: 14, quantizeNormal: 10, quantizeColor: 10 }));
-await io.write(`${outDir}/nemesis.glb`, doc);
+await io.write(`${outDir}/nemesis${LITE ? "-lite" : ""}.glb`, doc);

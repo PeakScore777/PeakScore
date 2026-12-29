@@ -7,7 +7,7 @@ import type { NemesisAudio } from "@/lib/nemesis/audio";
 import { getScene, pointTargetAt, scenesAfterBeat, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
 import { allPlayedBeats, type DirectorEffect, type DirectorPhase, type DirectorState, type FxId } from "@/lib/nemesis/director";
 import { EMOTION_PROFILES } from "@/lib/nemesis/emotion";
-import { QUALITY_PROFILES, QualityGovernor, type QualityTier } from "@/lib/nemesis/quality";
+import { QUALITY_PROFILES, type QualityTier } from "@/lib/nemesis/quality";
 import { ANCHORS, BOARD, DOORS, PLAYER, TABLE, blocked, boardToWorld, planPath } from "@/lib/nemesis/room-layout";
 import type { SpeechEngine, VoiceSource } from "@/lib/nemesis/speech";
 import { STORY_CHAPTERS } from "@/lib/nemesis/story";
@@ -16,6 +16,7 @@ import { DirectorRunner } from "@/lib/nemesis/three/bus";
 import { EmitterFx } from "@/lib/nemesis/three/emitter";
 import { PlayerBody } from "@/lib/nemesis/three/player";
 import type { AnchorId, NemesisEmotion } from "@/lib/nemesis/types";
+import { AdaptiveResolution, openingDpr } from "./AdaptiveResolution";
 import { PostFx } from "./PostFx";
 import { RackLights, RoomModel, type RoomMood } from "./RoomModel";
 import { useNemesisActor } from "./useNemesisActor";
@@ -27,7 +28,6 @@ export type StageSettings = { sensitivity: number; assist: boolean };
 
 export type RoomStageProps = {
   tier: QualityTier;
-  onTier: (tier: QualityTier) => void;
   resume: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion: NemesisEmotion };
   paused: boolean;
   settings: StageSettings;
@@ -98,7 +98,7 @@ function ContextGuard({ onLost }: { onLost: () => void }) {
 function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; roomReady: boolean }) {
   const { roomReady, moodRef, tier } = props;
   const { size, gl, scene, camera } = useThree();
-  const { actor, failed } = useNemesisActor();
+  const { actor, failed } = useNemesisActor(QUALITY_PROFILES[tier].lite);
   const p = useRef(props);
   useEffect(() => {
     p.current = props;
@@ -224,6 +224,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
           speech.prepare(all.slice(here + 1, here + 3).map((b) => b.text));
           speech.speak(e.beat.text, {
             ...EMOTION_PROFILES[e.beat.emotion].voice,
+            emotion: e.beat.emotion,
             onProgress: (progress) => st.runner?.send({ type: "SPEECH_PROGRESS", token, progress }),
             onEnd: () => {
               onHud({ voice: speech.source });
@@ -278,7 +279,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     control.current = {
       skip: () => st.runner?.send({ type: "SKIP" }),
       interact: () => undefined,
-      debug: () => ({ state: st.runner?.state, actor, player: st.body, board, stage: st, info: gl.info.render, gl }),
+      debug: () => ({ state: st.runner?.state, actor, player: st.body, board, stage: st, info: gl.info.render, gl, scene }),
     };
       onReady();
       st.runner.send({ type: "START", resume });
@@ -332,7 +333,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
         if (portrait) {
           // a tall screen cannot hold the wall: it follows the pen, and she stays at the edge of the frame
           const pen = boardToWorld(board.pen.x, board.pen.y);
-          k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, board.pen.active ? 0.5 : 0.36), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
+          k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, board.pen.active ? 0.36 : 0.24), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
           wantFov = 76;
         } else {
           const mid = (left + right) / 2;
@@ -555,32 +556,19 @@ function Dust({ count, moodRef }: { count: number; moodRef: React.RefObject<Room
   return <primitive ref={ref} object={points} frustumCulled={false} />;
 }
 
-function Governor({ tier, onTier }: { tier: QualityTier; onTier: (t: QualityTier) => void }) {
-  const governor = useRef<QualityGovernor | null>(null);
-  useEffect(() => {
-    if (governor.current?.tier !== tier) governor.current = new QualityGovernor(tier, tier);
-  }, [tier]);
-  const opened = useRef(0);
-  useFrame((_, dt) => {
-    // the first seconds (decoding, first uploads) say nothing about the device
-    opened.current += dt;
-    if (opened.current < 5) return;
-    const next = governor.current?.record(dt * 1000, performance.now());
-    if (next) onTier(next);
-  });
-  return null;
-}
-
 export default function RoomStage(props: RoomStageProps) {
   const [q] = useState(QUALITY_PROFILES[props.tier]);
   const moodRef = useRef<RoomMood>({ power: 0, hot: 0, tint: new THREE.Color("#3fd0ee") });
+  // the resolution lives in React state: the canvas re-applies its dpr prop whenever its parent renders
+  const [dpr, setDpr] = useState(() => openingDpr(props.tier));
+  const economyRef = useRef(false);
   const [roomReady, setRoomReady] = useState(false);
   const { onFail } = props;
   const ready = useCallback(() => setRoomReady(true), []);
   const fail = useCallback(() => onFail("room"), [onFail]);
   return (
     <Canvas
-      dpr={QUALITY_PROFILES[props.tier].dpr}
+      dpr={dpr}
       frameloop={props.paused ? "demand" : "always"}
       camera={{ position: [PLAYER.start.x, PLAYER.eyeHeight, PLAYER.start.z], fov: 62, near: 0.06, far: 40 }}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
@@ -594,9 +582,9 @@ export default function RoomStage(props: RoomStageProps) {
       <RackLights moodRef={moodRef} />
       <Dust count={q.dust} moodRef={moodRef} />
       <Director {...props} moodRef={moodRef} roomReady={roomReady} />
-      <PostFx samples={q.antialias ? 4 : 0} strength={0.34} radius={0.5} threshold={0.8} vignette={0.5} />
+      <AdaptiveResolution onDpr={setDpr} tier={props.tier} economyRef={economyRef} />
+      <PostFx economyRef={economyRef} samples={q.antialias ? 4 : 0} strength={0.34} radius={0.5} threshold={0.8} vignette={0.5} />
       <ContextGuard onLost={props.onContextLost} />
-      <Governor tier={props.tier} onTier={props.onTier} />
     </Canvas>
   );
 }

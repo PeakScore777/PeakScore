@@ -15,7 +15,7 @@ const WALK_CLIP = "walk-formal";
 const WALK_SPEED = 0.79;
 
 export type NemesisAssets = { gltf: GLTF; textures: Record<"skin" | "teeth", THREE.Texture> };
-let cache: Promise<NemesisAssets> | null = null;
+const cache: { full: Promise<NemesisAssets> | null; lite: Promise<NemesisAssets> | null } = { full: null, lite: null };
 
 /** One flat grey pixel: if a texture fails the character still renders, the room never goes black. */
 function flat(alpha = 255): THREE.Texture {
@@ -24,8 +24,10 @@ function flat(alpha = 255): THREE.Texture {
   return t;
 }
 
-export function loadNemesis(): Promise<NemesisAssets> {
-  cache ??= (async () => {
+/** `lite`: the same character with a third of the triangles of the body and half the texture. The face is untouched. */
+export function loadNemesis(lite = false): Promise<NemesisAssets> {
+  const slot = lite ? "lite" : "full";
+  const made = (cache[slot] ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const tex = async (name: string) => {
       try {
@@ -40,19 +42,23 @@ export function loadNemesis(): Promise<NemesisAssets> {
         return flat();
       }
     };
-    const [gltf, skin, teeth] = await Promise.all([loader.loadAsync(`${BASE}nemesis.glb`), tex("skin"), tex("teeth")]);
+    const [gltf, skin, teeth] = await Promise.all([loader.loadAsync(`${BASE}${lite ? "nemesis-lite" : "nemesis"}.glb`), tex(lite ? "skin-1k" : "skin"), tex("teeth")]);
     return { gltf, textures: { skin, teeth } };
   })().catch((error) => {
-    cache = null;
+    cache[slot] = null;
     throw error;
-  });
-  return cache;
+  }));
+  return made;
 }
 
 const FINGERS = ["Index", "Middle", "Ring", "Pinky"] as const;
 
 const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const toColor = (target: THREE.Color, c: RGB) => target.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+
+/** Gestures of the arms solved on the skeleton: 0..1 each, so any of them blends into any other. */
+const REST_POSE = new Set<GestureId>(["none", "relaxed", "tilt", "head-lowered", "turn-away"]);
+type Foot = { x: number; z: number; fx: number; fz: number; t: number };
 
 type Overlay = { clip: string; weight: number; speed: number; loop: boolean };
 /** What the body says before the voice does. lean: towards the player; still: how much of the idle movement is left; tempo: of the idle. */
@@ -73,7 +79,7 @@ const VOWELS: Record<string, FacePose> = {
   viseme_U: { jawOpen: 0.07, mouthPucker: 0.56 },
 };
 /** Three standing takes: every few seconds the weight goes from one to another. */
-const STANDS = ["idle-subtle", "idle-a", "idle-listening"] as const;
+const STANDS = ["idle-subtle", "idle-a"] as const;
 
 /** Upper-body motion capture per gesture; the rest is solved on the skeleton (pointing, hand on the chest, fists). */
 const GESTURE_CLIP: Partial<Record<GestureId, Overlay>> = {
@@ -133,9 +139,6 @@ export class NemesisActor {
   private path: Array<{ x: number; z: number }> = [];
   private finalYaw: number | null = null;
   private onArrive: (() => void) | null = null;
-  private tail: THREE.Vector2[] = [];
-  private lastPos = new THREE.Vector3();
-  private lastYaw = 0;
   private readonly pointTarget = new THREE.Vector3();
   private readonly stance = { ...STANCE.neutral };
   private readonly stand = [1, 0, 0];
@@ -144,10 +147,16 @@ export class NemesisActor {
   private stepLeft = 0;
   private press = 0;
   private interest = 0;
+  private relax = 1;
+  private behind = 0;
+  private tilt = 0;
+  private listening = 0;
+  private wantListening = false;
+  private readonly feet: Record<"Left" | "Right", Foot | null> = { Left: null, Right: null };
   /** 0..1: how much of the matter under the projection is seen. */
   solid = 0.24;
 
-  constructor(assets: NemesisAssets) {
+  constructor(assets: NemesisAssets, lite = false) {
     this.model = SkeletonUtils.clone(assets.gltf.scene) as THREE.Group;
     this.root.add(this.model);
     this.root.name = "nemesis";
@@ -164,7 +173,7 @@ export class NemesisActor {
       // GLTFLoader renames a mesh that shares its name with a bone ("Head" -> "Head_1"): the material name is the safe key
       const source = (mesh.material as THREE.Material).name.replace("nemesis_", "") as HologramPart;
       const part: HologramPart = source === ("head" as string) ? "skin" : source;
-      const material = createHologramMaterial(part, this.uniforms, map[part] ?? null, part === "suit" || part === "hair");
+      const material = createHologramMaterial(part, this.uniforms, map[part] ?? null, part === "suit", lite);
       if (mesh.isSkinnedMesh) {
         // the packed positions are quantized: this matrix brings them back to metres in the rest pose
         const m = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.bones[0].matrixWorld, mesh.skeleton.boneInverses[0]).multiply(mesh.bindMatrix);
@@ -172,10 +181,12 @@ export class NemesisActor {
       }
       mesh.material = material;
       mesh.frustumCulled = false;
-      mesh.renderOrder = part === "hair" || part === "lashes" || part === "brows" ? 3 : 2;
+      mesh.renderOrder = part === "lashes" ? 3 : 2;
       this.materials.push(material);
       if (mesh.morphTargetDictionary) this.faces.push(mesh);
     });
+    // narrower shoulders than the source skeleton: the clavicles are shortened, and every take follows
+    for (const n of ["LeftArm", "RightArm"]) this.bones[n]?.position.multiplyScalar(0.88);
     // real height 1.69 m, feet on the floor
     const headTop = 1.775;
     this.model.scale.setScalar(NEMESIS_HEIGHT / headTop);
@@ -193,7 +204,6 @@ export class NemesisActor {
       a.play();
       a.setEffectiveWeight(name === "idle-subtle" ? 1 : 0);
     }
-    this.tail = [new THREE.Vector2(), new THREE.Vector2()];
   }
 
   get height(): number {
@@ -289,6 +299,10 @@ export class NemesisActor {
   step(metres: number) {
     if (!this.path.length) this.stepLeft = metres;
   }
+  /** The other one has the word: she keeps still, looks and lets the face follow. */
+  setListening(on: boolean) {
+    this.wantListening = on;
+  }
   /** 0..1: she leans in to look at something closely. */
   setInterest(v: number) {
     this.interest = v;
@@ -303,8 +317,7 @@ export class NemesisActor {
     this.stop();
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
-    this.lastPos.copy(this.root.position);
-    this.lastYaw = yaw;
+    this.feet.Left = this.feet.Right = null;
     this.walkBlend = 0;
   }
 
@@ -337,10 +350,11 @@ export class NemesisActor {
     this.mixer.update(dt);
     for (const n in this.bones) this.clean[n].copy(this.bones[n].quaternion);
     this.root.updateMatrixWorld(true);
+    this.listening = damp(this.listening, this.wantListening && !this.speaking ? 1 : 0, 3, dt);
     this.solveBody(dt);
+    this.solveFeet(dt);
     this.solveLook(dt);
     this.solveArms(dt);
-    this.solveHair(dt);
     this.stepFace(dt);
   }
 
@@ -489,7 +503,8 @@ export class NemesisActor {
     const rate = 3.4 + e.tension * 2.5;
     this.head.x = damp(this.head.x, hy + Math.sin(this.time * 0.47) * 0.025, rate, dt);
     this.head.y = damp(this.head.y, hp + Math.sin(this.time * 0.61 + 1) * 0.014 + (this.speaking ? Math.sin(this.time * 3.1) * 0.018 + Math.sin(this.time * 1.7) * 0.02 : 0), rate, dt);
-    const roll = Math.sin(this.time * 0.29) * 0.02 * this.stance.still + this.stance.roll;
+    this.tilt = damp(this.tilt, this.gesture === "tilt" ? 0.17 : this.wantListening ? 0.09 : 0, 2.2, dt);
+    const roll = Math.sin(this.time * 0.29) * 0.02 * this.stance.still + this.stance.roll + this.tilt;
     this.twist("Spine2", 0, this.head.x * 0.14, 0);
     this.twist("Neck", this.head.y * 0.35, this.head.x * 0.32, roll * 0.4);
     this.twist("Head", this.head.y * 0.65, this.head.x * 0.54, roll);
@@ -533,6 +548,28 @@ export class NemesisActor {
     this.point = THREE.MathUtils.clamp(this.point + (canPoint ? dt / 0.8 : -dt / 0.7), 0, 1);
     this.chest = THREE.MathUtils.clamp(this.chest + (this.gesture === "hand-on-chest" && !canPoint ? dt / 1.1 : -dt / 0.8), 0, 1);
     const right = this.v1.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
+    const root = this.root.getWorldQuaternion(new THREE.Quaternion());
+    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(root);
+    const still = !this.walking && this.walkBlend < 0.5;
+    this.relax = damp(this.relax, still && REST_POSE.has(this.gesture) ? 1 : 0, 2.6, dt);
+    this.behind = THREE.MathUtils.clamp(this.behind + (still && this.gesture === "hands-behind" && !canPoint ? dt / 1.3 : -dt / 0.9), 0, 1);
+    const sway = Math.sin(this.time * 0.8) * 0.02 * this.stance.still;
+    if (this.relax > 0.01) for (const [S, s] of [["Left", 1], ["Right", -1]] as const) {
+      // hanging from the shoulder, elbow a little open, and the hand asleep. With anger the arms stiffen away from the body
+      const tense = this.emotionState.tension;
+      const w = this.relax * 0.86 * (1 - this.behind);
+      this.aim(`${S}Arm`, `${S}ForeArm`, new THREE.Vector3(0, -1, 0).addScaledVector(right, s * (0.15 + tense * 0.13 + sway)).addScaledVector(ahead, -0.05 - tense * 0.05).normalize(), w);
+      this.aim(`${S}ForeArm`, `${S}Hand`, new THREE.Vector3(0, -1, 0).addScaledVector(right, s * 0.04).addScaledVector(ahead, 0.16 + tense * 0.12 + sway * s).normalize(), w);
+    }
+    if (this.behind > 0) for (const [S, s] of [["Left", 1], ["Right", -1]] as const) {
+      const w = ease(this.behind);
+      // the hands meet at the small of the back: first the elbow goes back, then the forearm closes
+      this.aim(`${S}Arm`, `${S}ForeArm`, new THREE.Vector3(0, -1, 0).addScaledVector(right, s * 0.34).addScaledVector(ahead, -0.42).normalize(), Math.min(1, w * 1.5));
+      const meet = new THREE.Vector3(s * 0.015, 0.03 + s * 0.012, -0.175).applyQuaternion(root).add(this.bones.Hips.getWorldPosition(new THREE.Vector3()));
+      const elbow = this.bones[`${S}ForeArm`].getWorldPosition(new THREE.Vector3());
+      this.aim(`${S}ForeArm`, `${S}Hand`, meet.sub(elbow).normalize(), w);
+      this.aim(`${S}Hand`, `${S}HandMiddle1`, new THREE.Vector3(0, -0.5, 0).addScaledVector(right, -s).addScaledVector(ahead, -0.1).normalize(), w * 0.8);
+    }
     if (this.point > 0) {
       const w = ease(this.point);
       // the arm on the target's side points
@@ -563,21 +600,68 @@ export class NemesisActor {
     }
   }
 
-  private solveHair(dt: number) {
-    const vel = this.v1.copy(this.root.position).sub(this.lastPos).divideScalar(Math.max(dt, 1e-3));
-    const yawV = (this.root.rotation.y - this.lastYaw) / Math.max(dt, 1e-3);
-    this.lastPos.copy(this.root.position);
-    this.lastYaw = this.root.rotation.y;
-    const speed = Math.min(1.5, vel.length());
-    const goalX = -speed * 0.10 - Math.sin(this.time * 5.8) * 0.05 * speed + Math.sin(this.time * 0.9) * 0.015;
-    const goalY = THREE.MathUtils.clamp(-yawV * 0.12 - this.head.x * 0.1, -0.4, 0.4) + Math.sin(this.time * 2.9) * 0.05 * speed;
-    const s = this.tail[0];
-    const v = this.tail[1];
-    v.x += ((goalX - s.x) * 60 - v.x * 7) * dt;
-    v.y += ((goalY - s.y) * 60 - v.y * 7) * dt;
-    s.addScaledVector(v, Math.min(dt, 0.05));
-    this.twist("Ponytail1", s.x, 0, s.y);
-    this.twist("Ponytail2", s.x * 0.8, 0, s.y * 0.8);
+  /**
+   * The feet stay where they are. The idle takes, their blends and a turn of the
+   * body would drag them: each foot holds its place, and when it is too far from
+   * where the body wants it, it takes a short step. One foot at a time.
+   */
+  private readonly hipP = new THREE.Vector3();
+  private readonly kneeP = new THREE.Vector3();
+  private readonly ankP = new THREE.Vector3();
+  private readonly goalP = new THREE.Vector3();
+  private readonly poleP = new THREE.Vector3();
+  private readonly footQ = new THREE.Quaternion();
+  private solveFeet(dt: number) {
+    if (this.walkBlend > 0.06) {
+      this.feet.Left = this.feet.Right = null;
+      return;
+    }
+    const hold = 1 - this.walkBlend / 0.06;
+    for (const S of ["Left", "Right"] as const) {
+      const up = this.bones[`${S}UpLeg`];
+      const low = this.bones[`${S}Leg`];
+      const foot = this.bones[`${S}Foot`];
+      if (!up || !low || !foot?.parent) return;
+      const a = foot.getWorldPosition(this.ankP);
+      const f = (this.feet[S] ??= { x: a.x, z: a.z, fx: a.x, fz: a.z, t: 1 });
+      const other = this.feet[S === "Left" ? "Right" : "Left"];
+      if (f.t >= 1 && Math.hypot(a.x - f.x, a.z - f.z) > 0.075 && (!other || other.t >= 1)) {
+        f.fx = f.x;
+        f.fz = f.z;
+        f.t = 0;
+      }
+      // some takes sink the toes: the ground is the ground
+      const toe = this.bones[`${S}ToeBase`]?.getWorldPosition(this.poleP).y ?? 0;
+      let lift = Math.max(0, this.root.position.y + 0.012 - toe);
+      if (f.t < 1) {
+        f.t = Math.min(1, f.t + dt / 0.42);
+        const k = f.t * f.t * (3 - 2 * f.t);
+        f.x = f.fx + (a.x - f.fx) * k;
+        f.z = f.fz + (a.z - f.fz) * k;
+        lift += Math.sin(Math.PI * f.t) * 0.035;
+      }
+      const goal = this.goalP.set(a.x + (f.x - a.x) * hold, a.y + lift, a.z + (f.z - a.z) * hold);
+      const h = up.getWorldPosition(this.hipP);
+      const k = low.getWorldPosition(this.kneeP);
+      const la = h.distanceTo(k);
+      const lb = k.distanceTo(a);
+      const dir = goal.clone().sub(h);
+      const d = Math.min(dir.length(), (la + lb) * 0.999);
+      dir.normalize();
+      // the knee keeps pointing where the take had it
+      const pole = this.poleP.copy(k).sub(h);
+      pole.addScaledVector(dir, -pole.dot(dir));
+      if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(this.q2));
+      pole.normalize();
+      const along = (la * la - lb * lb + d * d) / (2 * d);
+      const out = Math.sqrt(Math.max(0, la * la - along * along));
+      const knee = h.clone().addScaledVector(dir, along).addScaledVector(pole, out);
+      foot.getWorldQuaternion(this.footQ);
+      this.aim(`${S}UpLeg`, `${S}Leg`, knee.sub(h).normalize(), 1);
+      this.aim(`${S}Leg`, `${S}Foot`, goal.clone().sub(low.getWorldPosition(this.kneeP)).normalize(), 1);
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(this.q2).invert().multiply(this.footQ));
+      foot.updateMatrixWorld(true);
+    }
   }
 
   private stepFace(dt: number) {
@@ -585,6 +669,22 @@ export class NemesisActor {
     for (const m of MICRO) {
       const n = Math.sin((this.time * 6.283) / m.period) * Math.sin(this.time * 1.31 + m.period);
       goal[m.morph] = (goal[m.morph] ?? 0) + Math.max(0, n) * m.amount;
+    }
+    // tension is never still: the jaw works and the lower lid trembles
+    const tense = Math.max(0, this.emotionState.tension - 0.35);
+    if (tense > 0) {
+      const jaw = Math.max(0, Math.sin(this.time * 2.1) * Math.sin(this.time * 0.73 + 1));
+      goal.mouthPressLeft = (goal.mouthPressLeft ?? 0) + jaw * tense * 0.5;
+      goal.mouthPressRight = (goal.mouthPressRight ?? 0) + jaw * tense * 0.5;
+      goal.jawForward = (goal.jawForward ?? 0) + jaw * tense * 0.25;
+      goal.eyeSquintLeft = (goal.eyeSquintLeft ?? 0) + Math.sin(this.time * 31) * Math.sin(this.time * 7.3) * tense * 0.06;
+    }
+    // listening: the brows rise a little and the mouth lets go
+    if (this.listening > 0.01) {
+      goal.browInnerUp = Math.max(goal.browInnerUp ?? 0, 0.22 * this.listening);
+      goal.browOuterUpLeft = Math.max(goal.browOuterUpLeft ?? 0, 0.25 * this.listening);
+      goal.mouthPressLeft = (goal.mouthPressLeft ?? 0) * (1 - 0.6 * this.listening);
+      goal.mouthPressRight = (goal.mouthPressRight ?? 0) * (1 - 0.6 * this.listening);
     }
     for (const [k, v] of Object.entries(this.facePatch)) goal[k] = v;
     // speech relaxes the pose of the lips so both can be read

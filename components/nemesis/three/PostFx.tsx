@@ -52,7 +52,8 @@ class FilmChain {
     this.bloom.threshold = threshold;
     this.grade.uniforms.uVignette.value = vignette;
   }
-  render(time: number, dt: number) {
+  render(time: number, dt: number, economy: boolean) {
+    this.bloom.enabled = !economy;
     this.grade.uniforms.uTime.value = time % 10;
     this.composer.render(dt);
   }
@@ -62,13 +63,13 @@ class FilmChain {
   }
 }
 
-export function PostFx({ strength = 0.55, radius = 0.6, threshold = 0.62, samples = 4, vignette = 0.55 }: { strength?: number; radius?: number; threshold?: number; samples?: number; vignette?: number }) {
+export function PostFx({ strength = 0.55, radius = 0.6, threshold = 0.62, samples = 4, vignette = 0.55, economyRef }: { economyRef?: React.RefObject<boolean>; strength?: number; radius?: number; threshold?: number; samples?: number; vignette?: number }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
   const fx = useMemo(() => new FilmChain(gl, scene, camera, samples), [gl, scene, camera, samples]);
   useEffect(() => fx.resize(size.width, size.height, dpr), [fx, size, dpr]);
   useEffect(() => fx.tune(strength, radius, threshold, vignette), [fx, strength, radius, threshold, vignette]);
   useEffect(() => () => fx.dispose(), [fx]);
-  useFrame((state, dt) => fx.render(state.clock.elapsedTime, dt), 1);
+  useFrame((state, dt) => fx.render(state.clock.elapsedTime, dt, economyRef?.current ?? false), 1);
   return null;
 }

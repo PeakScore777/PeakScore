@@ -14,7 +14,7 @@ import type { FetchLike } from "@/lib/nemesis/persistence";
 import type { QualityTier } from "@/lib/nemesis/quality";
 import type { SpeechEngine, VoiceSource } from "@/lib/nemesis/speech";
 import { FINAL_RECORD, closingLine } from "@/lib/nemesis/story";
-import { CHALLENGE_STAGES, RUBRIC_KEYS, type CampaignState, type Challenge, type ChallengeRecord, type NemesisEmotion, type RubricKey, type RubricScores } from "@/lib/nemesis/types";
+import { CHALLENGE_STAGES, RUBRIC_KEYS, type CampaignState, type Challenge, type GestureId, type ChallengeRecord, type NemesisEmotion, type RubricKey, type RubricScores } from "@/lib/nemesis/types";
 import styles from "./Debate.module.css";
 
 const InkPortrait = dynamic(() => import("./three/InkPortrait"), { ssr: false });
@@ -62,6 +62,8 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
     }
   }, [challenge, record, stage]);
   const spokenByHer = stage === "provocation" || stage === "counter" || stage === "evidence" || stage === "verdict";
+  // what her body does at each moment of the debate
+  const act: GestureId = stage === "provocation" ? "explain" : stage === "counter" ? "challenge" : stage === "evidence" ? "tilt" : stage === "answer" || stage === "second" ? "hands-behind" : stage === "verdict" ? (record?.verdict?.emotion === "angry" || record?.verdict?.emotion === "vengeance" ? "arms-crossed" : "relaxed") : "relaxed";
   const spoken = useMemo(() => {
     if (stage !== "verdict" || !record?.verdict) return says;
     return verdictLine(weightedRatio(record.verdict.scores), record.verdict.emotion, record.verdict.scores.thesis <= 1.5 && record.verdict.scores.criticalThinking <= 1.5);
@@ -86,7 +88,7 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
   const voice = useCallback(
     (line: string, emotion: NemesisEmotion, key: string) => {
       setVoicing(key);
-      speech.speak(line, { ...EMOTION_PROFILES[emotion].voice, onProgress: (_p, c) => { setShown((was) => (Math.abs(c - was) > 5 ? c : was)); setSource(speech.source); }, onEnd: () => setVoicing("") });
+      speech.speak(line, { ...EMOTION_PROFILES[emotion].voice, emotion, onProgress: (_p, c) => { setShown((was) => (Math.abs(c - was) > 5 ? c : was)); setSource(speech.source); }, onEnd: () => setVoicing("") });
     },
     [speech],
   );
@@ -150,7 +152,7 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
     const complete = isCampaignComplete(campaign);
     return (
       <main className={styles.screen}>
-        <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion="remorse" speech={speech} live={live} tier={tier} /></div>
+        <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion="remorse" speech={speech} live={live} act={act} tier={tier} /></div>
         <section className={styles.panel}>
           <p className={styles.her}>{complete ? closingLine(campaign.score) : "No queda ningún debate pendiente."}</p>
           {complete ? <article className={styles.letter}><h2>{FINAL_RECORD.code} · {FINAL_RECORD.title}</h2><p>{FINAL_RECORD.summary}</p></article> : null}
@@ -253,7 +255,7 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
   return (
     <main className={styles.screen} data-mood={mood}>
       <div className={styles.slash} aria-hidden="true" />
-      <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion={stage === "verdict" ? (record.verdict?.emotion ?? mood) : mood} speech={speech} live={live} tier={tier} /></div>
+      <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion={stage === "verdict" ? (record.verdict?.emotion ?? mood) : mood} speech={speech} live={live} act={act} tier={tier} /></div>
 
       <header className={styles.head}>
         <button type="button" className={styles.exit} onClick={onExit}>Salir al menú</button>

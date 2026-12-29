@@ -104,19 +104,22 @@ def reshape(v):
         A, C = (side_bone("Arm", v.x), side_bone("ForeArm", v.x)) if t < 1 else (side_bone("ForeArm", v.x), side_bone("Hand", v.x))
         if t >= 1: t = arm_t(v)
         q = A.lerp(C, t); out = q + (v - q) * (1 - .17 * min(1, max(0, (abs(v.x) - .20) / .06)))
+    # shoulders: a slimmer deltoid that falls instead of a pad
+    J = B[("Left" if v.x > 0 else "Right") + "Arm"]; w = min(1, max(0, (abs(v.x) - .095) / .07)) * min(1, max(0, (v.z - 1.27) / .06))
+    if w > 0: out = out.lerp(J + (out - J) * .80 + Vector((0, 0, -.006)), w * w * (3 - 2 * w))
     return out
 for v in me.vertices:
     v.co = reshape(v.co)
     if 1.13 < v.co.z < 1.40 and abs(v.co.x) < .19:   # rigid, flat breastplate
         lim = -.068 - .020 * math.exp(-((v.co.z - 1.30) / .09) ** 2) + .9 * max(0, abs(v.co.x) - .06) ** 1.6
         k = min(1, (v.co.z - 1.13) / .03) * min(1, (1.40 - v.co.z) / .10)
-        if v.co.y < lim: v.co.y += (lim - v.co.y) * .22 * k
+        if v.co.y < lim: v.co.y += (lim - v.co.y) * .0 * k
 me.update()
 bm = bmesh.new(); bm.from_mesh(me)   # the neck of the suit ends inside the collar
 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.488), plane_no=(0, -.25, 1), clear_outer=True)
 for v in bm.verts:
     if v.co.z > 1.40 and abs(v.co.x) < .10:
-        d = Vector((v.co.x, v.co.y - B["Neck"].y, 0)); v.co += d.normalized() * .0070 * min(1, (v.co.z - 1.40) / .03)
+        d = Vector((v.co.x, v.co.y - B["Neck"].y, 0)); v.co += d.normalized() * .0042 * min(1, (v.co.z - 1.40) / .03)
 bm.to_mesh(me); bm.free(); me.update()
 
 # ---- 2. plates: a signed distance per vertex, then relief ------------------------------
@@ -135,40 +138,44 @@ UA = (B["LeftForeArm"] - B["LeftArm"]).length; FA = (B["LeftHand"] - B["LeftFore
 torso = ax < .19
 def ang(cx_, cy_): return np.abs(np.arctan2(x - cx_, -(y - cy_)))          # 0 = front, pi = back
 ta = np.abs(np.arctan2(ax, -(y + .01)))
-# breastplate: angular halves around a glowing channel, notched toward the sternum
-P.append((1, .012, np.where(torso, I(ax - .014, line(.010, 1.150, .125, 1.215), line(.125, 1.215, .150, 1.33), 1.418 - z - ax * .42, .165 - ax, .025 - y), -1)))
-# abdomen chevrons
-for k, (a_, b_) in enumerate([(1.092, 1.136), (1.030, 1.072), (.968, 1.010)]):
-    P.append((2, .005, np.where(torso & (y < .02), I(z - a_ + ax * .45, b_ - z - ax * .45, .078 - k * .010 - ax, .02 - y), -1)))
-# flanks: a blade that sweeps from the ribs to the hip
-P.append((3, .007, np.where((ax < .158) & (z > .9), I(ax - .092 - .10 * (z - 1.0), z - .982, 1.175 - z + (y - .02) * .6, .11 - np.abs(y - .015)), -1)))
-# belt, higher at the back
-P.append((4, .009, np.where(ax < .24, I(z - .905 + ax * .22, .944 - z + ax * .10), -1)))
-# back
-P.append((5, .010, np.where(torso & (y > .02), I(ax - .030, 1.40 - z - ax * .35, z - 1.12 - ax * .5, .155 - ax, y - .03), -1)))
-P.append((6, .008, np.where(torso & (y > .02), I(.013 - ax, z - .965, 1.40 - z, y - .02), -1)))
-isarm = (ax > .225) & (z > .75) & (arm_p[:, 0] < .97)
-# gauntlet: pointed over the elbow
-fw_ = np.clip((z - np.interp(arm_p[:, 1], [0, 1], [B["LeftForeArm"].z, B["LeftHand"].z])) / .035, -1, 1)
-P.append((3, .006, np.where(isarm, I((arm_p[:, 0] - .60) * UA, (.84 - arm_p[:, 0]) * UA - .0), -1)))
-P.append((1, .011, np.where((ax > .3) & (arm_p[:, 0] > 1.0), I((arm_p[:, 1] - .28 + .14 * fw_) * FA, (.94 - arm_p[:, 1]) * FA), -1)))
+sm = lambda d: np.clip(d, 0, 1) ** 2 * (3 - 2 * np.clip(d, 0, 1))
+# SHELL (positive) and CORE (negative): one skin of translucent shell that opens along the muscles and lets the core be seen
+fr = y < .02
+width = np.where(fr, .014 + .050 * sm((z - 1.27) / .15) + .020 * sm((1.08 - z) / .14), .010 + .006 * np.abs(np.sin(z * 62)) + .03 * sm((z - 1.36) / .08))
+S = ax - width
+for k in range(3):                                                   # three gill-like cuts under the ribs
+    zc = 1.176 - .036 * k - .50 * (ax - .02) + 1.6 * np.maximum(0, ax - .02) ** 2
+    h = .0085 * np.sin(np.clip((ax - .035) / (.120 - .012 * k), 0, 1) * math.pi)
+    S = np.where(fr & (z > .95), np.minimum(S, np.abs(z - zc) * .9 - h), S)
+flank = np.sqrt(((ax - .150) / .054) ** 2 + ((z - 1.055) / .125) ** 2 + (y / .075) ** 2 * .6)
+S = np.where((z > .9) & (ax < .2), np.minimum(S, (flank - 1) * .036), S)                       # the waist
+S = np.where(ax < .12, np.minimum(S, 1.418 - z + .30 * np.maximum(0, ax - .045)), S)            # the neck is core
+hipline = .905 + .42 * ax + .9 * np.maximum(0, ax - .08) ** 2
+S = np.where((z < 1.0) & (ax < .2), np.minimum(S, np.abs(z - hipline) - .0042), S)
+P.append((2, 0, np.where((z > .86) & (ax < .225), S, -1)))
+def around(a, b, side):
+    """angle around a limb: 0 = front, positive to the outside"""
+    out = np.zeros(len(co))
+    for sgn in (1, -1):
+        m_ = np.sign(x) == sgn; A, C = B[side(sgn) + a], B[side(sgn) + b]; d_ = np.array((C - A).normalized()); q_ = co[m_] - np.array(A); q_ = q_ - (q_ @ d_)[:, None] * d_
+        f_ = np.array((0, -1, 0.)); f_ = f_ - d_ * (f_ @ d_); f_ /= np.linalg.norm(f_); o_ = np.cross(d_, f_) * (-sgn); out[m_] = np.arctan2(q_ @ o_, q_ @ f_)
+    return out
+sd_ = lambda sg_: "Left" if sg_ > 0 else "Right"
+wrap = lambda a: np.abs((a + math.pi) % (2 * math.pi) - math.pi)
+aU, aF = around("Arm", "ForeArm", sd_), around("ForeArm", "Hand", sd_)
+isarm = (ax > .20) & (z > .75)
+t1 = np.clip(arm_p[:, 0], 0, 1); t2 = np.clip(arm_p[:, 1], 0, 1); low = arm_p[:, 0] > 1
+strip = np.where(low, wrap(aF - (.9 - 1.9 * t2)), wrap(aU - (2.2 - 1.3 * t1)))
+P.append((1, 0, np.where(isarm, np.minimum((strip - .48 - .30 * np.sin(np.where(low, t2, t1) * math.pi)) * .040, np.abs(arm_p[:, 1] - .955) * FA - .006), -1)))
 knee, foot, hip = B["LeftLeg"], B["LeftFoot"], B["LeftUpLeg"]
-leg = (z < .88) & (ax < .3)
-tk = np.clip((z - knee.z) / (hip.z - knee.z), 0, 1); th = np.abs(np.arctan2(ax - (knee.x + (hip.x - knee.x) * tk) - .0, -(y - (knee.y + (hip.y - knee.y) * tk))))
-ts = np.clip((z - foot.z) / (knee.z - foot.z), 0, 1); sh = np.abs(np.arctan2(ax - (foot.x + (knee.x - foot.x) * ts), -(y - (foot.y + (knee.y - foot.y) * ts))))
-outer = np.where(leg, ax - (knee.x + (hip.x - knee.x) * tk), 0)
-# thigh: outer-front blade cut on the diagonal
-P.append((2, .010, np.where(leg, I(.80 - z + outer * .9, z - knee.z - .115 + outer * .35, (1.75 - np.abs(np.arctan2(ax - (knee.x + (hip.x - knee.x) * tk) - .02, -(y - (knee.y + (hip.y - knee.y) * tk))) - .55)) * .065), -1)))
-# knee
-P.append((4, .011, np.where(leg, I(z - knee.z + .058 - .02 * np.cos(sh), knee.z + .062 - z - .02 * th, (1.25 - th) * .06), -1)))
-# greave: pointed at the top, open at the calf
-P.append((1, .012, np.where(leg, I(knee.z - .070 - z - .030 * sh, z - foot.z - .085, (2.45 - sh) * .05), -1)))
-# boot
-P.append((5, .012, np.where(leg, I(foot.z + .050 - z + (y + .02) * .15), -1)))
+leg = (z < .90) & (ax < .3); aT, aS = around("UpLeg", "Leg", sd_), around("Leg", "Foot", sd_)
+tk = np.clip((hip.z - z) / (hip.z - knee.z), 0, 1); ts = np.clip((knee.z - z) / (knee.z - foot.z), 0, 1); shin = z < knee.z
+strip = np.where(shin, wrap(aS - (.9 + 1.5 * ts)), wrap(aT - (2.1 - 1.2 * tk)))
+P.append((3, 0, np.where(leg & (z < hipline), np.minimum(np.minimum((strip - .52 - .36 * np.sin(np.where(shin, ts, tk) * math.pi)) * .062, np.abs(z - foot.z - .045 - .10 * y) - .004), np.abs(z - hipline) - .0042), -1)))
 sd = np.full(len(co), -1.0); pid = np.zeros(len(co)); push = np.zeros(len(co))
 for i, h, d in P:
     take = d > sd; sd[take] = d[take]; pid[take] = i
-    t = np.clip((d + .005) / .012, 0, 1); push = np.maximum(push, .34 * h * t * t * (3 - 2 * t))   # a second skin, not armour
+    t = np.clip((d + .005) / .012, 0, 1); push = np.maximum(push, .0011 * t * t * (3 - 2 * t))   # a millimetre: a second skin
 new = co + no * push[:, None]
 me.vertices.foreach_set("co", new.ravel()); me.update()
 
@@ -182,23 +189,7 @@ def grid_mesh(name, pts, close_u, ids, sds):
     a = m.attributes.new("sd", "FLOAT", "POINT"); a.data.foreach_set("value", [s for r in sds for s in r])
     a = m.attributes.new("pid", "FLOAT", "POINT"); a.data.foreach_set("value", [float(ids)] * len(verts))
     return o
-# collar: open at the throat, rising at the back and sides
-nk = B["Neck"]; hd = B["Head"]
-cx, cy = 0, (nk.y + hd.y) / 2
-NU, NV = 72, 12
-pts, sds = [], []
-for j in range(NV):
-    t = j / (NV-1); rp, rs = [], []
-    for i in range(NU):
-        q = i / (NU-1); a = math.radians(30 + 300 * q)               # 0 = front
-        ca, sa = math.cos(a), math.sin(a); bk = (1 - ca) / 2
-        rise = .036 + .046 * bk ** .8
-        base = 1.392 + .036 * bk
-        r = .071 + .020 * (1-t) ** 2 + .017 * t ** 2 * (.35 + bk)
-        rp.append((cx + sa * r * .98, cy + .006 - ca * r * 1.04, base + rise * t))
-        rs.append(min(min(q, 1-q) * 300/57.3 * r, (1-t) * rise, t * rise + .012))
-    pts.append(rp); sds.append(rs)
-collar = grid_mesh("collar", pts, False, 7, sds); extra.append(collar)
+cy = (B["Neck"].y + B["Head"].y) / 2
 for o in extra:
     mod(o, "SOLIDIFY", thickness=.0035, offset=0, use_rim=True)
     # consistent outward normals
@@ -221,7 +212,6 @@ activate(suit); bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
 bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=.5, repeat=4)
 bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4); bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 bpy.ops.object.mode_set(mode="OBJECT")
-rigid(collar, [("Spine2", .62), ("Neck", .38)])
 suit = join([suit] + extra, "Suit")
 
 # ---- 5. head / hands split: only the head keeps morphs ---------------------------------------
@@ -248,6 +238,8 @@ def sculpt(co, brows=False):
     ax_ = ax_ + .0016 * np.exp(-((z_ - 1.622) / .013) ** 2 - ((ax_ - .050) / .014) ** 2) * frontal                     # cheekbones
     ax_ = ax_ * (1 - .17 * soft((.024 - ax_) / .012) * soft((-.146 - y_) / .008) * np.exp(-((z_ - 1.614) / .014) ** 2)) # nose
     y_ = y_ + .0016 * np.exp(-((z_ - 1.668) / .008) ** 2) * soft((.05 - ax_) / .03) * soft((-.135 - y_) / .01)         # a softer brow ridge
+    crown = soft((z_ - 1.655) / .09)                                                                                     # the skull: longer at the back, a clean arc
+    y_ = y_ + soft((z_ - 1.585) / .075) * .030 * soft((y_ + .07) / .10) + crown * .004; z_ = z_ - .007 * soft((z_ - 1.70) / .07) * soft((y_ + .13) / .08); ax_ = ax_ * (1 + .045 * crown)
     nk_ = soft((1.545 - z_) / .03); ax_ = ax_ * (1 - .07 * nk_)
     if brows: z_ = 1.6672 + (z_ - 1.6661) * .70 + .0022 * soft((ax_ - .022) / .025)
     return np.stack([sg * ax_, y_, z_], 1)
@@ -259,92 +251,28 @@ for n_ in ("Head", "Eyes", "Brows", "Lashes", "Teeth", "Tongue"):
         buf = np.empty(len(data) * 3); data.foreach_get("co", buf); data.foreach_set("co", (sculpt(buf.reshape(-1, 3), n_ == "Brows") + extra_).ravel())
     if o.data.shape_keys: buf = np.empty(len(o.data.vertices) * 3); o.data.shape_keys.key_blocks[0].data.foreach_get("co", buf); o.data.vertices.foreach_set("co", buf)
     o.data.update()
-# ---- hair: long, parted on one side. Every lock is combed from the parting and falls by gravity on her own body.
-import random
-random.seed(7)
-old = D["Hair"]; bpy.data.objects.remove(old)
-tmp = bmesh.new()
-for o in (human, suit): tmp.from_mesh(o.data)
-bmesh.ops.triangulate(tmp, faces=tmp.faces); bvh = BVHTree.FromBMesh(tmp); tmp.free()
-CEN = Vector((0, .008, 1.655)); PART = .022
-def skull(d):
-    h = bvh.ray_cast(CEN + d * .3, -d); return h[0] if h[0] else CEN + d * .1
-def scalp(az, el): return Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
-def hairline(a):
-    r = min(1.6, abs(a) / 90); z_ = 1.7175 - .008 * r - .050 * r ** 2.4
-    lo, hi = -.4, 1.4
-    for _ in range(22):
-        m_ = (lo + hi) / 2
-        if skull(scalp(math.radians(a), m_)).z < z_: lo = m_
-        else: hi = m_
-    return hi
-def clear(p, lift):
-    """keeps a point outside the head, the neck and the suit, and off the face"""
-    for _ in range(2):
-        q, n, _i, dist = bvh.find_nearest(p)
-        if q is None: break
-        sd_ = (p - q).dot(n)
-        if abs(sd_) < .06 and sd_ < lift: p = p + n * (lift - sd_)
-        elif sd_ < 0 and dist < .09: p = q + n * lift
-    if p.y < -.040 and 1.535 < p.z < 1.712:
-        edge_ = .066 + .010 * min(1, max(0, (1.70 - p.z) / .06)) - .014 * min(1, max(0, (1.60 - p.z) / .06))
-        if abs(p.x) < edge_: p.x = math.copysign(edge_, p.x if abs(p.x) > .02 else p.x - PART)
-    return p
-hv, hf, hc, huv, hn = [], [], [], [], []
-SEG = 13
-def strand(root_d, lift, width, thick, length, glow, curl):
-    p = skull(root_d) + root_d * .0030; side = 1 if p.x > PART else -1
-    n = root_d; back = min(1, max(0, (root_d.y + .15) / .75)); comb = Vector((side * (1 - .82 * back) * min(1, .55 + abs(p.x - PART) * 9), .22 + 1.1 * back, .06 if p.y < -.03 else -.05 - .3 * back))
-    dirv = (comb - n * comb.dot(n)).normalized(); path = [p.copy()]; step = length / SEG; ph = random.uniform(0, 6.28)
-    vel = dirv
-    for k in range(SEG):
-        g = min(1, .36 + k * .17)
-        vel = (vel * (1 - g * .52) + Vector((side * .015 * (1 - back), .06 if p.z > 1.60 else 0, -1)) * g * .52).normalized()
-        q = p + vel * step
-        w = k / SEG
-        q += Vector((math.sin(ph + w * 9) * curl, math.cos(ph * 1.7 + w * 8) * curl, 0)) * w
-        q = clear(q, max(.0035, lift * min(1, .5 + k * .25))); vel = (q - p).normalized() if (q - p).length > 1e-5 else vel; p = q; path.append(p.copy())
-    for _ in range(2): path = [path[0]] + [(path[i-1] + path[i] * 2 + path[i+1]) / 4 for i in range(1, len(path)-1)] + [path[-1]]
-    m = len(path); base = len(hv); rid = random.random()
-    for k, q in enumerate(path):
-        t = k / (m-1); T = (path[min(m-1, k+1)] - path[max(0, k-1)]).normalized()
-        nq, nn, _i, _d = bvh.find_nearest(q); O = nn if nn and k < 6 else (Vector((q.x, q.y - .005, .03))).normalized(); S = T.cross(O)
-        S = S.normalized() if S.length > 1e-4 else Vector((0, 1, 0)); O = S.cross(T).normalized()
-        if O.dot(q - Vector((0, 0, q.z))) < 0: O = -O
-        w = width * min(1, .8 + t * 3) * (1 - .72 * max(0, (t - .5) / .5) ** 1.4)
-        for e_ in (-1, 1): hv.append(tuple(q + S * e_ * w - O * thick * .6)); hn.append(tuple((O + S * e_ * .55).normalized())); hc.append((t, rid, 1.0 if glow else 0.0, 1)); huv.append((.5 + .5 * e_, t))
-    for k in range(m-1): hf.append((base+k*2, base+k*2+1, base+k*2+3, base+k*2+2))
-def roots(n):
-    """points spread over the scalp, denser along the hairline and the parting where the skin could show"""
-    out = []
-    for i in range(n):
-        az = -180 + 360 * ((i * .6180339887) % 1); u_ = (i + .5) / n
-        lo_e = hairline(az) if abs(az) < 118 else -.18
-        out.append(scalp(math.radians(az), lo_e + (1.50 - lo_e) * u_ ** 1.25))
-    return out
-def parting(n):
-    """the two rows of roots that close the parting, and the seam at the back of the head"""
-    out = []
-    for i in range(n):
-        el_ = hairline(12) + (2.35 - hairline(12)) * i / (n-1)
-        for sx in (random.uniform(-.007, 0), random.uniform(0, .007)):
-            d = Vector((PART / .1 * .92, -math.cos(el_), math.sin(el_))).normalized(); q = skull(d); d2 = (q + Vector((sx, 0, 0)) - CEN).normalized(); out.append(d2)
-    return out
-for d in parting(150): strand(d, .0062 * random.uniform(.7, 1.4), .0048 * random.uniform(.7, 1.3), .0016, .42 * random.uniform(.85, 1.1), False, .003)
-for count, lift, wd, th, L in ((420, .0035, .0130, .0012, .41), (360, .0070, .0110, .0012, .43), (260, .0105, .0085, .0012, .45), (240, .0135, .0045, .0010, .46), (160, .0160, .0018, .0008, .47)):
-    for d in roots(count): strand(d, lift * random.uniform(.8, 1.25), wd * random.uniform(.75, 1.2), th, L * random.uniform(.82, 1.12) * (1 if d.y > -.2 else .92), False, .004)
-for i in range(260):   # short fine hair along the hairline: no edge
-    a = -112 + 224 * (i + .5) / 260 + random.uniform(-1, 1); strand(scalp(math.radians(a), hairline(a) - random.uniform(0, .035)), .0032, .0030, .0004, .40 * random.uniform(.7, 1.1), False, .002)
-for d in roots(56): strand(d, .0165, .0009, .0004, .47 * random.uniform(.8, 1.1), True, .007)
-hm = bpy.data.meshes.new("Hair"); hm.from_pydata(hv, [], hf); hair = bpy.data.objects.new("Hair", hm); bpy.context.scene.collection.objects.link(hair)
-uvl = hm.uv_layers.new(name="UVMap")
-for l in hm.loops: uvl.data[l.index].uv = huv[l.vertex_index]
-ca_ = hm.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); ca_.data.foreach_set("color", np.array(hc).ravel()); hm.color_attributes.active_color = ca_
-# the top moves with the head, the ends stay on the shoulders
-gH, gN, gS = (hair.vertex_groups.new(name=n) for n in ("Head", "Neck", "Spine2"))
-for i, v in enumerate(hv):
-    k = min(1, max(0, (1.60 - v[2]) / .20)); k = k * k * (3 - 2 * k)
-    gH.add([i], 1 - k, "REPLACE"); gN.add([i], k * .35, "REPLACE"); gS.add([i], k * .65, "REPLACE")
+bpy.data.objects.remove(D["Hair"])
+# a bare skull shows its polygons: it gets a second level of detail, and only it
+def finer(smooth, weld):
+    b_ = bmesh.new(); b_.from_mesh(human.data)
+    if weld: bmesh.ops.remove_doubles(b_, verts=b_.verts, dist=1e-5)
+    bmesh.ops.subdivide_edges(b_, edges=[e for e in b_.edges if min(v.co.z for v in e.verts) > 1.672 and (max(v.co.z for v in e.verts) > 1.70 or e.verts[0].co.y > -.06)], cuts=1, smooth=smooth, use_grid_fill=True)
+    b_.verts.ensure_lookup_table(); return b_
+from mathutils.kdtree import KDTree
+flat_, ref_, round_ = finer(0.0, False), finer(0.0, True), finer(0.6, True)      # rounded on a welded copy: the seams of the texture stay closed
+for _ in range(5): bmesh.ops.smooth_vert(round_, verts=[v for v in round_.verts if v.co.z > 1.690 and not v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+kd_ = KDTree(len(ref_.verts))
+for i_, v in enumerate(ref_.verts): kd_.insert(v.co, i_)
+kd_.balance()
+keys_ = [flat_.verts.layers.shape[k] for k in flat_.verts.layers.shape.keys()]
+for a_ in flat_.verts:
+    if a_.co.z < 1.66: continue
+    _c, i_, _d = kd_.find(a_.co); d_ = round_.verts[i_].co - ref_.verts[i_].co
+    if d_.length > 1e-7:                                          # the expressions keep their own offsets over it
+        for k_ in keys_: a_[k_] = a_[k_] + d_
+        a_.co = a_.co + d_
+bmesh.ops.triangulate(flat_, faces=[f_ for f_ in flat_.faces if len(f_.verts) > 4]); activate(human); flat_.to_mesh(human.data)
+for b_ in (flat_, ref_, round_): b_.free()
 for o in (suit, hands):
     c = o.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     n = len(o.data.vertices); buf = np.ones((n, 4))
@@ -358,11 +286,10 @@ for o in (suit, hands):
     o.data.color_attributes.active_color = c
 def mat(n):
     m = bpy.data.materials.new(n); m.use_nodes = True; return m
-MATS = {k: mat("nemesis_" + k.lower()) for k in ("Head", "Suit", "Hands", "Eyes", "Brows", "Lashes", "Hair", "Teeth", "Tongue")}
+MATS = {k: mat("nemesis_" + k.lower()) for k in ("Head", "Suit", "Hands", "Eyes", "Brows", "Lashes", "Teeth", "Tongue")}
 for k, m in MATS.items():
     o = D[k]; o.data.materials.clear(); o.data.materials.append(m)
     for p in o.data.polygons: p.use_smooth = True; p.material_index = 0
-    if k == "Hair": o.data.normals_split_custom_set_from_vertices(hn)
     if not any(q.type == "ARMATURE" for q in o.modifiers):
         q = o.modifiers.new("arm", "ARMATURE"); q.object = arm
     o.parent = arm

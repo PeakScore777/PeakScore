@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { NemesisEmotion } from "@/lib/nemesis/types";
+import type { GestureId, NemesisEmotion } from "@/lib/nemesis/types";
 import { QUALITY_PROFILES, type QualityTier } from "@/lib/nemesis/quality";
 import type { SpeechEngine } from "@/lib/nemesis/speech";
 import type { NemesisActor } from "@/lib/nemesis/three/actor";
 import type { NemesisLive } from "@/lib/nemesis/live";
+import { AdaptiveResolution, openingDpr } from "./AdaptiveResolution";
 import { useNemesisActor } from "./useNemesisActor";
 
 /**
@@ -64,7 +65,6 @@ class InkStage {
     if (!actor) return;
     this.world.add(actor.root);
     actor.setLookTarget(this.look);
-    actor.setGesture("arms-crossed");
     actor.setKeyLight(-0.66, 0.56, 0.5);
     this.age = 0;
   }
@@ -107,8 +107,8 @@ class InkStage {
   }
 }
 
-function Portrait({ emotion, speech, live, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; tier: QualityTier }) {
-  const { actor } = useNemesisActor();
+function Portrait({ emotion, speech, live, act, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; act: GestureId; tier: QualityTier }) {
+  const { actor } = useNemesisActor(QUALITY_PROFILES[tier].lite);
   const stage = useMemo(() => new InkStage(QUALITY_PROFILES[tier].antialias ? 4 : 0), [tier]);
   useEffect(() => () => stage.dispose(), [stage]);
   useEffect(() => {
@@ -118,14 +118,21 @@ function Portrait({ emotion, speech, live, tier }: { emotion: NemesisEmotion; sp
   useEffect(() => {
     actor?.setEmotion(emotion);
   }, [actor, emotion]);
+  useEffect(() => {
+    actor?.setGesture(act);
+    actor?.setListening(act === "hands-behind" || act === "tilt");
+  }, [actor, act]);
   useFrame((s, dt) => stage.frame(s.gl, s.camera as THREE.PerspectiveCamera, dt, s.size.width, s.size.height, s.viewport.dpr, s.pointer, speech, live.current));
   return <primitive object={stage.quad} />;
 }
 
-export default function InkPortrait({ emotion, speech, live, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; tier: QualityTier }) {
+export default function InkPortrait({ emotion, speech, live, act, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; act: GestureId; tier: QualityTier }) {
+  // the resolution lives in React state: the canvas re-applies its dpr prop whenever its parent renders
+  const [dpr, setDpr] = useState(() => openingDpr(tier));
   return (
-    <Canvas dpr={QUALITY_PROFILES[tier].dpr} camera={{ fov: 24, near: 0.05, far: 10, position: [0, 1.5, 1.4] }} gl={{ alpha: true, antialias: false, powerPreference: "high-performance" }}>
-      <Portrait emotion={emotion} speech={speech} live={live} tier={tier} />
+    <Canvas dpr={dpr} camera={{ fov: 24, near: 0.05, far: 10, position: [0, 1.5, 1.4] }} gl={{ alpha: true, antialias: false, powerPreference: "high-performance" }}>
+      <AdaptiveResolution onDpr={setDpr} tier={tier} />
+      <Portrait emotion={emotion} speech={speech} live={live} act={act} tier={tier} />
     </Canvas>
   );
 }

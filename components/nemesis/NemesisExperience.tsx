@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NemesisAudio } from "@/lib/nemesis/audio";
 import { completeBeat, createCampaign, markIntroDone, setEmotion } from "@/lib/nemesis/campaign";
 import { CampaignStore, type FetchLike, type SaveStatus } from "@/lib/nemesis/persistence";
-import { chooseTier, lowerTier, type QualityTier } from "@/lib/nemesis/quality";
+import { probeGpu } from "@/lib/nemesis/probe";
+import { chooseTier, classifyDevice, lowerTier, tierFromProbe, type QualityTier } from "@/lib/nemesis/quality";
 import { RecordedVoice } from "@/lib/nemesis/recorded";
 import { SpeechEngine } from "@/lib/nemesis/speech";
 import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
@@ -35,7 +36,16 @@ function detectTier(): QualityTier {
   } catch {
     // no WebGL info: decide with the rest
   }
-  return chooseTier({ cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory ?? 8, coarsePointer: matchMedia("(pointer: coarse)").matches, saveData: Boolean(nav.connection?.saveData), width: innerWidth, height: innerHeight, dpr: devicePixelRatio, gpu });
+  const info = { cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory ?? 8, coarsePointer: matchMedia("(pointer: coarse)").matches, saveData: Boolean(nav.connection?.saveData), width: innerWidth, height: innerHeight, dpr: devicePixelRatio, gpu };
+  const guess = chooseTier(info);
+  if (guess === "low" && (info.saveData || /swiftshader|software|llvmpipe/i.test(gpu ?? ""))) return "low";
+  let storage: Storage | null = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    // private mode: measured every time
+  }
+  return tierFromProbe(guess, probeGpu(storage), classifyDevice(info));
 }
 
 export type NemesisExperienceProps = { userId: string; start?: Screen; seed?: CampaignState | null; fetchImpl?: FetchLike; tier?: QualityTier };
@@ -341,7 +351,6 @@ function Room(props: {
           <RoomStage
             key={stage.take}
             tier={tier}
-            onTier={props.onTier}
             resume={stage.resume}
             paused={paused}
             settings={stageSettings}

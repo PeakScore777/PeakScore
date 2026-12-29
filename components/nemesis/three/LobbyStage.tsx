@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import type { NemesisEmotion } from "@/lib/nemesis/types";
+import type { GestureId, NemesisEmotion } from "@/lib/nemesis/types";
 import { QUALITY_PROFILES, type QualityTier } from "@/lib/nemesis/quality";
+import { AdaptiveResolution, openingDpr } from "./AdaptiveResolution";
 import { PostFx } from "./PostFx";
 import { useNemesisActor } from "./useNemesisActor";
 
@@ -29,6 +30,16 @@ void main(){
   // far structure: slim vertical ribs, almost lost
   float ribs = smoothstep(.46,.5,abs(fract(p.x*2.6+.2)-.5)) * smoothstep(-.1,.7,p.x) * .022;
   col += vec3(.5,.6,.7) * ribs * smoothstep(.6,-.2,p.y) * (.4+smoke);
+  // the emitter behind her: broken rings that turn at different speeds, out of focus
+  vec2 e = p - vec2(uFocusX, .10); float er = length(e), ea = atan(e.y, e.x);
+  float rings = 0.;
+  for (int i = 0; i < 4; i++) { float f = float(i); float r = .30 + f*.085; float turn = ea + uTime*(.020 + .011*f)*(mod(f,2.)*2.-1.);
+    float seg = step(.22 + .10*mod(f,3.), fract(turn*(9.+f*5.)/6.2832)); rings += smoothstep(.010+.004*f, .0, abs(er-r)) * (.30+.70*seg) * (.9 - f*.16); }
+  col += (uTint*.10 + vec3(.012)) * rings * (.55 + smoke*.8);
+  // racks at the back, with their lights
+  vec2 k = vec2((p.x + .15)*7., p.y*26.); vec2 kc = floor(k); float rack = step(.12, fract(k.x)) * step(fract(k.x), .88) * smoothstep(-.10,.35,p.x) * smoothstep(.62,.40,abs(p.x-.55)+.0) ;
+  float led = step(.80, h(kc*vec2(3.,1.)+floor(uTime*.7+h(kc)*9.))) * smoothstep(.30,.08,abs(fract(k.y)-.5)) * smoothstep(.10,.04,abs(fract(k.x*3.)-.5));
+  col += uTint * led * rack * .10 * smoothstep(.5,-.1,p.y);
   // her light on the wall behind her
   float halo = exp(-dot(p-vec2(uFocusX,.02),p-vec2(uFocusX,.02))*3.4);
   col += uTint * halo * (.050 + smoke*.055);
@@ -112,8 +123,8 @@ function Motes({ count, tint }: { count: number; tint: React.RefObject<THREE.Col
   return <points ref={points} geometry={geometry} material={material} renderOrder={5} frustumCulled={false} />;
 }
 
-function Bust({ emotion, onReady, onFail, tint, still }: { emotion: NemesisEmotion; onReady: () => void; onFail: () => void; tint: React.RefObject<THREE.Color>; still: boolean }) {
-  const { actor, failed } = useNemesisActor();
+function Bust({ lite, emotion, onReady, onFail, tint, still }: { lite: boolean; emotion: NemesisEmotion; onReady: () => void; onFail: () => void; tint: React.RefObject<THREE.Color>; still: boolean }) {
+  const { actor, failed } = useNemesisActor(lite);
   const { size, pointer } = useThree();
   const target = useRef(new THREE.Vector3());
   const age = useRef(0);
@@ -127,12 +138,22 @@ function Bust({ emotion, onReady, onFail, tint, still }: { emotion: NemesisEmoti
     actor.setReveal(0);
     actor.setKeyLight(-0.72, 0.5, 0.48);
     actor.setLookTarget(target.current);
-    actor.setGesture("arms-crossed");
+    actor.setGesture("relaxed");
     age.current = 0;
     onReady();
   }, [actor, onReady]);
   useEffect(() => {
-    actor?.setEmotion(emotion);
+    if (!actor) return;
+    actor.setEmotion(emotion);
+    // she never waits twice in the same way; the crossed arms are only for when she looks down on you
+    const acts: GestureId[] = emotion === "vengeance" ? ["arms-crossed", "hands-behind"] : emotion === "angry" ? ["relaxed", "arms-crossed"] : ["hands-behind", "relaxed", "tilt", "relaxed"];
+    let i = 0;
+    actor.setGesture(acts[0]);
+    const id = window.setInterval(() => {
+      i = (i + 1) % acts.length;
+      actor.setGesture(acts[i]);
+    }, 9000);
+    return () => window.clearInterval(id);
   }, [actor, emotion]);
 
   useFrame((state, dt) => {
@@ -165,9 +186,12 @@ function Bust({ emotion, onReady, onFail, tint, still }: { emotion: NemesisEmoti
 export default function LobbyStage({ emotion, tier, onReady, onFail, still = false }: { emotion: NemesisEmotion; tier: QualityTier; onReady: () => void; onFail: () => void; still?: boolean }) {
   const q = QUALITY_PROFILES[tier];
   const tint = useRef(new THREE.Color("#7fe6ff"));
+  // the resolution lives in React state: the canvas re-applies its dpr prop whenever its parent renders
+  const [dpr, setDpr] = useState(() => openingDpr(tier));
+  const economyRef = useRef(false);
   return (
     <Canvas
-      dpr={q.dpr}
+      dpr={dpr}
       camera={{ position: [0, 1.3, 2.4], fov: 24, near: 0.05, far: 30 }}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       onCreated={({ gl }) => {
@@ -176,9 +200,10 @@ export default function LobbyStage({ emotion, tier, onReady, onFail, still = fal
       }}
     >
       <Backdrop tint={tint} focusX={0.42} />
-      <Bust emotion={emotion} onReady={onReady} onFail={onFail} tint={tint} still={still} />
+      <Bust lite={q.lite} emotion={emotion} onReady={onReady} onFail={onFail} tint={tint} still={still} />
       <Motes count={Math.round(q.particles * 0.5)} tint={tint} />
-      <PostFx samples={q.antialias ? 4 : 0} strength={0.42} radius={0.7} threshold={0.55} vignette={0.62} />
+      <AdaptiveResolution onDpr={setDpr} tier={tier} economyRef={economyRef} />
+      <PostFx economyRef={economyRef} samples={q.antialias ? 4 : 0} strength={0.42} radius={0.7} threshold={0.55} vignette={0.62} />
     </Canvas>
   );
 }

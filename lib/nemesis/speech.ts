@@ -12,10 +12,11 @@
 import { sampleVisemes, unitsAtChar, visemeTrack, type Viseme, type VisemeTrack } from "./lipsync";
 import type { RecordedVoice } from "./recorded";
 import { estimateSpeechSeconds } from "./story";
+import type { NemesisEmotion } from "./types";
 
 export type SpeechMode = "voice" | "text";
 export type VoiceSource = "recorded" | "browser" | "text";
-export type SpeakOptions = { rate: number; pitch: number; volume: number; onProgress: (p: number, char: number) => void; onEnd: () => void };
+export type SpeakOptions = { emotion?: NemesisEmotion; rate: number; pitch: number; volume: number; onProgress: (p: number, char: number) => void; onEnd: () => void };
 
 type Line = {
   text: string;
@@ -102,7 +103,7 @@ export class SpeechEngine {
     if (this.recordings?.has(text)) {
       line.recorded = false;
       this.source = "recorded";
-      void this.recordings.play(text, opts.volume, () => this.line === line && line.recorded === false).then((ok) => {
+      void this.recordings.play(text, opts.volume, opts.emotion ?? "neutral", () => this.line === line && line.recorded === false).then((ok) => {
         if (this.line !== line || line.recorded !== false) return;
         if (ok) line.recorded = true;
         else {

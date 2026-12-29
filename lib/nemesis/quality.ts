@@ -23,15 +23,17 @@ export type QualityProfile = {
   boardTexture: 1024 | 2048;
   /** Anisotropy for the floor texture. */
   anisotropy: 1 | 4 | 8;
+  /** One layer of depth under the glass of her body instead of two, and the light copy of the character. */
+  lite: boolean;
   /** Target frame time in ms the governor tries to keep. */
   targetFrameMs: number;
 };
 
 export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
-  ultra: { tier: "ultra", dpr: [1, 1.5], shadows: true, shadowMapSize: 2048, antialias: true, particles: 220, dust: 520, maxPointLights: 6, boardTexture: 2048, anisotropy: 8, targetFrameMs: 16.7 },
-  high: { tier: "high", dpr: [1, 1.25], shadows: true, shadowMapSize: 1024, antialias: true, particles: 160, dust: 360, maxPointLights: 5, boardTexture: 2048, anisotropy: 8, targetFrameMs: 16.7 },
-  medium: { tier: "medium", dpr: [1, 1.1], shadows: true, shadowMapSize: 1024, antialias: true, particles: 100, dust: 200, maxPointLights: 4, boardTexture: 2048, anisotropy: 4, targetFrameMs: 20 },
-  low: { tier: "low", dpr: [0.75, 1], shadows: false, shadowMapSize: 512, antialias: false, particles: 48, dust: 80, maxPointLights: 3, boardTexture: 1024, anisotropy: 1, targetFrameMs: 33.3 },
+  ultra: { tier: "ultra", dpr: [1, 1.5], shadows: true, shadowMapSize: 2048, antialias: true, particles: 220, dust: 520, maxPointLights: 6, boardTexture: 2048, anisotropy: 8, lite: false, targetFrameMs: 16.7 },
+  high: { tier: "high", dpr: [1, 1.25], shadows: true, shadowMapSize: 1024, antialias: true, particles: 160, dust: 360, maxPointLights: 5, boardTexture: 2048, anisotropy: 8, lite: false, targetFrameMs: 16.7 },
+  medium: { tier: "medium", dpr: [1, 1.1], shadows: true, shadowMapSize: 1024, antialias: true, particles: 100, dust: 200, maxPointLights: 4, boardTexture: 2048, anisotropy: 4, lite: true, targetFrameMs: 22 },
+  low: { tier: "low", dpr: [0.75, 1], shadows: false, shadowMapSize: 512, antialias: false, particles: 48, dust: 80, maxPointLights: 3, boardTexture: 1024, anisotropy: 1, lite: true, targetFrameMs: 33.3 },
 };
 
 export type DeviceInfo = {
@@ -71,51 +73,89 @@ const ORDER: QualityTier[] = ["ultra", "high", "medium", "low"];
 export function lowerTier(t: QualityTier): QualityTier {
   return ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(t) + 1)];
 }
-export function higherTier(t: QualityTier): QualityTier {
-  return ORDER[Math.max(0, ORDER.indexOf(t) - 1)];
-}
 
 /**
- * Watches frame times and steps the tier down when the device cannot keep the
- * target, and (cautiously) back up when there is a lot of headroom. It uses a
- * trimmed average over a window, so one hitch (a GLB decode) never lowers the
- * quality, and it waits between changes so the picture does not flicker.
+ * Resolution that follows the device. It looks at the real time between frames,
+ * not at what the browser says about the hardware.
+ *
+ *  - a moving average decides, over a window, so one hitch changes nothing;
+ *  - two thresholds: it goes down above the target and only comes back up when
+ *    there is clear room (hysteresis), and going up asks for three times longer;
+ *  - each time that going up had to be undone, the next attempt waits twice as
+ *    long; after three it settles;
+ *  - when the smallest resolution is not enough, `economy` asks the scene to drop
+ *    the glow, the most expensive pass that can go without touching the drawing.
+ *
+ * Only the size of the buffers moves: canvas, room and textures stay.
  */
-export class QualityGovernor {
+export class DynamicResolution {
+  scale = 1;
+  economy = false;
+  changes = 0;
   private samples: number[] = [];
-  private since = 0;
-  private lowered = 0;
-  readonly floor: QualityTier;
-  constructor(public tier: QualityTier, private readonly cap: QualityTier = "ultra", floor: QualityTier = "low") {
-    this.floor = floor;
-  }
+  private last = 0;
+  private patience = 6000;
+  private raised = false;
+  private undone = 0;
+  constructor(private readonly targetMs: number, private readonly min = 0.6, private readonly step = 0.12) {}
 
-  /** frameMs: duration of the last frame. now: ms timestamp. Returns the new tier if it changed. */
-  record(frameMs: number, now: number): QualityTier | null {
-    if (frameMs > 1000) return null; // a tab that was hidden
+  /** Returns true when scale or economy changed. `now` in ms. */
+  record(frameMs: number, now: number): boolean {
+    if (frameMs > 600) {
+      this.samples = []; // a hidden tab or a load: it says nothing about the scene
+      return false;
+    }
+    if (!this.last) this.last = now;
     this.samples.push(frameMs);
-    if (this.samples.length < 90) return null;
-    if (now - this.since < 4000 && this.since !== 0) {
-      this.samples.shift();
-      return null;
-    }
+    if (this.samples.length < 45) return false;
+    if (this.samples.length > 90) this.samples.shift();
+    const since = now - this.last;
+    if (since < 1500) return false;
     const sorted = [...this.samples].sort((a, b) => a - b);
-    const trimmed = sorted.slice(Math.floor(sorted.length * 0.1), Math.ceil(sorted.length * 0.9));
-    const mean = trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
-    this.samples = [];
-    const target = QUALITY_PROFILES[this.tier].targetFrameMs;
-    if (mean > target * 1.25 && this.tier !== this.floor) {
-      this.tier = lowerTier(this.tier);
-      this.since = now;
-      this.lowered += 1;
-      return this.tier;
+    const core = sorted.slice(Math.floor(sorted.length * 0.1), Math.ceil(sorted.length * 0.9));
+    const mean = core.reduce((a, b) => a + b, 0) / core.length;
+    if (mean > this.targetMs * 1.18) {
+      if (this.scale > this.min + 1e-3) {
+        // far from the target it goes down in bigger steps
+        this.scale = Math.max(this.min, this.scale - this.step * (mean > this.targetMs * 1.7 ? 2 : 1));
+        if (this.raised) {
+          this.undone += 1;
+          this.patience *= 2;
+        }
+      } else if (!this.economy) this.economy = true;
+      else return false;
+      return this.commit(now, false);
     }
-    // raise only if we have never had to lower, and there is a lot of room
-    if (this.lowered === 0 && mean < target * 0.55 && ORDER.indexOf(this.tier) > ORDER.indexOf(this.cap)) {
-      this.tier = higherTier(this.tier);
-      this.since = now;
-      return this.tier;
+    // a display with vsync never shows less than its period: "room" is being on target without a late frame
+    const late = sorted[Math.floor(sorted.length * 0.95)] > this.targetMs * 1.3;
+    if (!late && mean < this.targetMs * 1.06 && since > this.patience && this.undone < 3) {
+      if (this.scale >= 1 && !this.economy) return false;
+      if (this.scale >= 0.8 && this.economy) this.economy = false;
+      else this.scale = Math.min(1, this.scale + this.step);
+      return this.commit(now, true);
     }
-    return null;
+    return false;
   }
+  private commit(now: number, raised: boolean): true {
+    this.samples = [];
+    this.last = now;
+    this.raised = raised;
+    this.changes += 1;
+    return true;
+  }
+}
+
+/** Milliseconds that a megapixel of a shader like hers costs, measured on the device. */
+export type ProbeResult = { msPerMp: number };
+
+/** What the probe says goes over what the device claims: a "gaming" phone that is hot, or a modest one that is not. */
+export function tierFromProbe(guess: QualityTier, probe: ProbeResult | null, cls: DeviceClass): QualityTier {
+  if (!probe || !Number.isFinite(probe.msPerMp)) return guess;
+  const ms = probe.msPerMp;
+  const measured: QualityTier = ms < 0.9 ? "ultra" : ms < 2.4 ? "high" : ms < 6 ? "medium" : "low";
+  // memory and heat also matter on what is held in the hand: never over medium there
+  const cap = cls === "phone" || cls === "tablet" ? "medium" : "ultra";
+  const worst = ORDER.indexOf(measured) < ORDER.indexOf(cap) ? cap : measured;
+  // one step at most above the guess
+  return ORDER.indexOf(worst) < ORDER.indexOf(guess) - 1 ? ORDER[ORDER.indexOf(guess) - 1] : worst;
 }

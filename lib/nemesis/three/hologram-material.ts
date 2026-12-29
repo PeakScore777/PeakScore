@@ -6,7 +6,7 @@ import * as THREE from "three";
  * what makes it a machine: engraved plates, circuit pulses, data falling along
  * the suit, scanlines, and the front of light that assembles or dissolves it.
  */
-export type HologramPart = "skin" | "suit" | "hands" | "eyes" | "brows" | "lashes" | "hair" | "teeth" | "tongue";
+export type HologramPart = "skin" | "suit" | "hands" | "eyes" | "brows" | "lashes" | "teeth" | "tongue";
 
 export type HologramUniforms = {
   uTime: { value: number };
@@ -84,11 +84,6 @@ void main(){
   #include <morphtarget_vertex>
   #include <skinning_vertex>
   vec4 world = modelMatrix * vec4(transformed, 1.0);
-  #ifdef PART_HAIR
-    // the ends breathe: a slow current, different for every lock
-    float loose = vInfo.r * vInfo.r;
-    world.xyz += vec3(sin(uTime * 0.9 + vInfo.g * 6.28), 0.0, cos(uTime * 0.7 + vInfo.g * 9.0)) * 0.0045 * loose * (1.0 + vInfo.b * 2.0);
-  #endif
   // digital tearing: thin horizontal slices slip sideways, only when the script asks for it
   float slice = floor(vRest.y * 34.0);
   float beat = floor(uTime * 11.0);
@@ -137,6 +132,17 @@ vec2 circuit(vec2 p, float seed){
   float pulse = smoothstep(0.93, 1.0, sin(p.y * 0.8 + h1(lane + seed) * 40.0 - uTime * (0.8 + h1(lane) * 1.6)));
   return vec2(l, l * pulse);
 }
+/** What is under the glass: points of light at two depths that slide when the view moves. Costs two hashes per layer. */
+float cosmos(vec3 p, vec3 v, float dens){
+  float s = 0.0;
+  for (int i = 0; i < DEPTHS; i++) {
+    vec3 q = (p - v * (0.006 + 0.013 * float(i))) * (i == 0 ? 150.0 : 88.0);
+    vec3 c = floor(q); float r = h3(c + float(i) * 17.0);
+    float d = length(fract(q) - 0.5 - (vec3(h3(c + 3.0), h3(c + 5.0), h3(c + 9.0)) - 0.5) * 0.5);
+    s += step(1.0 - dens, r) * smoothstep(0.30, 0.02, d) * (0.45 + 0.55 * sin(uTime * (0.7 + r * 3.0) + r * 50.0)) * (i == 0 ? 1.0 : 1.6);
+  }
+  return s;
+}
 void main(){
   // ---- presence: assembling front and decomposition ----
   float edge = 0.0;
@@ -154,13 +160,14 @@ void main(){
   }
 
   vec3 N = normalize(vN);
-  #ifndef PART_HAIR
   if (!gl_FrontFacing) N = -N;
-  #endif
   vec3 V = normalize(vView);
   #ifdef PART_SKIN
     // the painted skin has pores, folds and lashes in it: its slope becomes relief
     vec3 tx = texture2D(uMap, vUv2).rgb;
+    // the painted map brings a shaved scalp: over the brow and behind the temples the skin is synthetic and even
+    float shell = clamp(smoothstep(1.674, 1.712, vRest.y) + smoothstep(0.085, 0.040, vRest.z) * smoothstep(1.575, 1.615, vRest.y) + smoothstep(1.56, 1.52, vRest.y), 0.0, 1.0);
+    tx = mix(tx, vec3(0.52, 0.36, 0.28), shell);
     float lum = dot(tx, vec3(0.32, 0.46, 0.22));
     float near = smoothstep(2.6, 0.7, length(vView));
     if (near > 0.0) {
@@ -171,12 +178,7 @@ void main(){
       N = normalize(mix(N, normalize(abs(det) * N + grad), near * 0.7));
     }
   #endif
-  #ifdef PART_HAIR
-  float ndv = abs(dot(N, V));
-  float behind = smoothstep(-0.35, 0.25, dot(N, V));  // the inside of the hair is a dark place
-  #else
   float ndv = clamp(dot(N, V), 0.0, 1.0);
-  #endif
   float fres = pow(1.0 - ndv, 3.2);
 
   // ---- colour: anger is seen to spread from the chest and the eyes outward ----
@@ -189,7 +191,7 @@ void main(){
   float g = dot(body, vec3(0.3, 0.55, 0.15));
   body = mix(body, vec3(g), uDesat * 0.5);
   // the angrier she is, the less light and the more matter: the red lives in the filaments, not on the skin
-  float solid = clamp(uSolid + turned * 0.56, 0.0, 1.0);
+  float solid = clamp(uSolid + turned * 0.68, 0.0, 1.0);
 
   // ---- light: a sculpted key, a soft sky, a hard light from behind ----
   vec3 L = uKey;
@@ -203,8 +205,9 @@ void main(){
   float spec = pow(ndh, 46.0);
   // a studio softbox and a strip light, mirrored by whatever is glossy
   vec3 R = reflect(-V, N);
-  float box = 0.8 * pow(smoothstep(0.35, 1.0, dot(R, normalize(vec3(-0.5, 0.75, 0.45)))), 2.0) + 0.7 * smoothstep(0.10, 0.0, abs(R.x - 0.72)) * smoothstep(-0.5, 0.3, R.y);
-  float tone = key, gloss = 0.25, glow = 0.0, alpha = 0.94, rimK = 1.0;
+  float softbox = 0.8 * pow(smoothstep(0.35, 1.0, dot(R, normalize(vec3(-0.5, 0.75, 0.45)))), 2.0);
+  float box = softbox + 0.7 * smoothstep(0.10, 0.0, abs(R.x - 0.72)) * smoothstep(-0.5, 0.3, R.y);
+  float tone = key, gloss = 0.25, glow = 0.0, alpha = 1.0, rimK = 1.0;
   vec3 real = vec3(0.05);   // the colour of the matter, lit
   vec3 extra = vec3(0.0);
 
@@ -218,7 +221,6 @@ void main(){
     float liner = smoothstep(0.0235, 0.0180, lid0) * step(0.05, vRest.z);
     float cavity = 1.0 - 0.42 * socket * step(0.05, vRest.z);
     cavity *= 1.0 - 0.55 * smoothstep(1.560, 1.520, vRest.y) * smoothstep(0.10, 0.04, vRest.z);
-    float scalp = smoothstep(1.700, 1.713, vRest.y - axm * 0.10 + (0.10 - vRest.z) * 0.32 + (vnoise(vRest * vec3(420.0, 160.0, 160.0)) - 0.5) * 0.010);
     // brows: hair by hair, thin towards the temple
     float bu = clamp((axm - 0.0145) / 0.041, 0.0, 1.0);
     float bm = 1.6672 + 0.0052 * sin(bu * 2.5) - 0.0035 * bu * bu;
@@ -231,87 +233,84 @@ void main(){
     tone = lit * cavity * mix(0.30, 0.98, albedo);
     tone *= 1.0 - lips * 0.42;
     tone *= (1.0 - liner * 0.62) * (1.0 - brow * 0.93);
-    tone *= 1.0 - 0.94 * scalp;
+    
     gloss = 0.16 + lips * 0.55;
-    vec3 grey = mix(vec3(lum), tx, 0.16) * mix(vec3(0.62, 0.90, 1.0), vec3(0.70, 0.76, 0.80), turned) * (1.0 - liner * 0.62) * (1.0 - brow * 0.93);
+    vec3 grey = mix(vec3(lum), tx, 0.16) * mix(vec3(0.62, 0.90, 1.0), vec3(0.30, 0.33, 0.36), turned) * (1.0 - liner * 0.62) * (1.0 - brow * 0.93);
     grey = mix(grey, grey * vec3(0.80, 0.52, 0.55), lips);
-    real = grey * (lit * 0.95 * cavity + 0.035) * (1.0 - 0.97 * scalp);
-    real += vec3(0.75, 0.85, 1.0) * (pow(ndh, 14.0) * 0.07 + pow(ndh, 90.0) * lips * 0.55) * (1.0 - scalp);
-    // light under the skin: runs that climb the neck, cross the temple and die on the cheekbone
-    vec2 nk = circuit(vec2(atan(vRest.x, vRest.z + 0.02) * 13.0, vRest.y * 70.0), 3.0) * smoothstep(1.555, 1.505, vRest.y) * smoothstep(0.015, 0.035, axm);
-    vec2 tp = circuit(vec2(vRest.z * 120.0, vRest.y * 110.0), 11.0) * smoothstep(0.050, 0.062, axm) * smoothstep(1.600, 1.625, vRest.y) * (1.0 - scalp);
-    glow += (nk.x * 0.20 + nk.y * 1.2) + (tp.x * 0.10 + tp.y * 0.8);
-    // the mark of N-07: a hairline of light under each eye
-    float run = 0.0338 + max(0.0, 1.634 - vRest.y) * 0.16;
-    float tear = lineAt(axm - run, 0.00016) * step(vRest.y, 1.634) * smoothstep(1.606, 1.626, vRest.y) * smoothstep(0.070, 0.088, vRest.z);
-    glow += tear * (0.16 + 0.45 * smoothstep(0.7, 1.0, sin(vRest.y * 95.0 + uTime * 2.2)));
+    real = grey * (lit * 0.95 * cavity + 0.035);
+    real += vec3(0.75, 0.85, 1.0) * (pow(ndh, 14.0) * 0.07 + pow(ndh, 90.0) * lips * 0.55);
+    // porcelain: the skull mirrors the softbox, the face only a little
+    float coat = mix(0.10, 0.42, shell) * (1.0 - liner);
+    tone += softbox * coat * 0.55; real += vec3(0.70, 0.82, 0.95) * softbox * coat * 0.42;
+    // the open side of the head: a window flush with the surface, from the temple over the ear and down the neck
+    vec2 sp = vec2(vRest.z - 0.018, vRest.y - 1.650);
+    float an0 = atan(sp.y, sp.x); an0 = an0 < -0.95 ? an0 + 6.2832 : an0;
+    float open0 = smoothstep(0.42, 1.25, an0) * smoothstep(4.75, 4.1, an0);
+    float win = abs(length(sp * vec2(1.0, 0.92)) - 0.052) - 0.0135 * open0 + (1.0 - open0) * 0.02;
+    float strip = abs(vRest.z + 0.006 - (vRest.y - 1.50) * 0.10) - 0.024 * smoothstep(1.600, 1.545, vRest.y);
+    strip = max(strip, vRest.y - 1.590);
+    float hh = clamp(0.5 + 0.5 * (strip - win) / 0.014, 0.0, 1.0);
+    float sdw = mix(strip, win, hh) - 0.014 * hh * (1.0 - hh);
+    sdw = max(sdw, 0.036 - axm);
+    // the throat opens in thin slats
+    float throat = max(abs(fract(axm * 62.0) - 0.5) / 62.0 - 0.0052, max(vRest.y - 1.520 - axm * 0.35, axm - 0.033));
+    sdw = min(sdw, throat);
+    float aw = fwidth(sdw) + 0.0002;
+    float inside = smoothstep(aw, -aw, sdw);
+    float lip = 1.0 - smoothstep(0.0, 0.0007 + aw, abs(sdw));
+    float stars = inside > 0.01 ? cosmos(vRest, V, 0.22) : 0.0;
+    vec2 wires = inside > 0.01 ? circuit(vec2(vRest.z * 105.0 + vRest.x * 40.0, vRest.y * 88.0), 9.0) : vec2(0.0);
+    tone = mix(tone, 0.02 + box * 0.45, inside); real = mix(real, vec3(0.006, 0.008, 0.011) + vec3(0.6, 0.75, 0.9) * box * 0.22, inside);
+    gloss = mix(gloss, 0.9, inside);
+    glow += inside * (stars * 0.85 + wires.x * 0.10 + wires.y * 1.1) + lip * (0.10 + 0.30 * smoothstep(0.6, 1.0, sin(an0 * 2.0 - uTime * 0.9)));
+    // hairline joints of the shell: from the ear to the chin and across the crown
+    float jaw = lineAt(vRest.y - 1.5985 + (vRest.z - 0.040) * 0.40 - 0.004 * sin(vRest.z * 60.0), 0.00025) * smoothstep(0.030, 0.045, axm) * smoothstep(0.128, 0.100, vRest.z) * step(0.040, vRest.z);
+    float crownLine = lineAt(axm - 0.020 - max(0.0, vRest.z - 0.02) * 0.16, 0.00022) * smoothstep(1.728, 1.742, vRest.y);
+    float joint = max(jaw, crownLine) * (1.0 - inside);
+    tone *= 1.0 - joint * 0.45; real *= 1.0 - joint * 0.5;
+    glow += joint * smoothstep(0.86, 1.0, sin(vRest.z * 45.0 + vRest.y * 30.0 - uTime * 1.7)) * 0.9;
+    // energy under the surface of the temples, seen through it
+    vec2 tp = circuit(vec2(vRest.z * 120.0, vRest.y * 105.0) - V.xy * 0.25, 11.0) * smoothstep(0.052, 0.064, axm) * smoothstep(1.640, 1.665, vRest.y) * smoothstep(0.055, 0.085, vRest.z) * (1.0 - inside);
+    glow += tp.x * 0.07 + tp.y * 0.75;
   #endif
 
   #ifdef PART_HANDS
-    tone = key * 0.20; gloss = 0.55;
-    float joints = lineAt(fract(vRest.y * 58.0 + abs(vRest.x) * 40.0) - 0.5, 0.030);
-    glow += joints * 0.16;
-    real = vec3(0.012, 0.014, 0.018) * (0.4 + key) + vec3(0.7, 0.82, 1.0) * box * 0.12;
+    // the same shell as the body, with its joints
+    tone = key * 0.27 + box * 0.15; gloss = 0.5;
+    float joints = lineAt(fract(vRest.y * 58.0 + abs(vRest.x) * 40.0) - 0.5, 0.020);
+    tone *= 1.0 - joints * 0.4; glow += joints * 0.10;
+    real = vec3(0.085, 0.10, 0.115) * (0.10 + key * 0.9) + vec3(0.7, 0.82, 1.0) * box * 0.16;
   #endif
 
   #ifdef PART_SUIT
     float sd = (vInfo.r - 0.5) * 0.16;
-    float plate = smoothstep(-0.0006, 0.0010, sd);
+    float as = fwidth(sd) + 0.0002;
+    float plate = smoothstep(-as, as, sd);           // 1 = shell, 0 = core
     float id = floor(vInfo.g * 8.0 + 0.5);
-    // glossy black: panels like lacquer, and between them a finer knit
-    vec2 hx = vec2(vRest.x + vRest.z, vRest.y) * 210.0; hx.x += mod(floor(hx.y), 2.0) * 0.5;
-    vec2 hc = fract(hx) - 0.5; float weave = smoothstep(0.42, 0.18, length(hc));
-    float px = max(fwidth(hx.x), fwidth(hx.y)); weave = mix(weave, 0.45, smoothstep(0.35, 1.0, px));
-    tone = mix(key * (0.05 + 0.09 * weave), key * (0.15 + 0.035 * mod(id, 3.0)) + box * 0.09, plate);
-    gloss = mix(0.30, 0.5, plate);
-    real = mix(vec3(0.010, 0.012, 0.015) * (0.6 + weave), vec3(0.014, 0.016, 0.021), plate) * (0.5 + key * 1.2);
-    real += vec3(0.72, 0.84, 1.0) * (box * mix(0.05, 0.15, plate) + spec * mix(0.05, 0.30, plate) + back * 0.05);
-    // the seams are the filaments; a charge travels through them
-    float seam = lineAt(sd, 0.00055);
-    float inner = lineAt(sd - 0.0100, 0.00035) * 0.45;
-    float travel = pow(0.5 + 0.5 * sin(vRest.y * 15.0 - uTime * 2.1 + abs(vRest.x) * 9.0), 8.0);
-    glow += seam * (0.42 + travel * 1.35) + inner * plate * (0.18 + travel * 0.7);
-    // microcircuits over the knit and, much finer, inside the panels
     float ang = atan(vRest.x, vRest.z);
-    vec2 c1 = circuit(vec2(ang * 11.0, vRest.y * 42.0), 5.0) * (1.0 - plate) * step(abs(vRest.x), 0.24);
-    vec2 c2 = circuit(vec2((vRest.x + vRest.z * 0.6) * 120.0, vRest.y * 100.0), 23.0) * plate * smoothstep(0.006, 0.014, sd);
-    glow += c1.x * 0.13 + c1.y * 1.0 + c2.x * 0.07 + c2.y * 0.5;
-    // the core: the channel between the panels of the chest carries the voice
-    float chan = smoothstep(0.0100, 0.002, abs(vRest.x)) * smoothstep(1.12, 1.19, vRest.y) * smoothstep(1.40, 1.34, vRest.y) * smoothstep(0.0, 0.04, vRest.z) * (1.0 - plate);
-    float cells = smoothstep(0.2, 0.5, abs(fract(vRest.y * 62.0 - uTime * 0.6) - 0.5) * 2.0);
-    glow += chan * cells * (0.55 + uVoice * 2.0);
-    alpha = mix(0.86, 0.96, plate);
-  #endif
-
-  #ifdef PART_HAIR
-    // vInfo: how far along the lock, which lock, and whether it is a filament of light
-    float id = vInfo.g;
-    float fx = max(fwidth(vUv2.x) * 22.0, 0.0001);
-    float fibre = mix(h1(floor(vUv2.x * 22.0) + floor(id * 97.0) * 31.0), 0.5, smoothstep(0.5, 1.4, fx));
-    float soft = mix(1.0, smoothstep(0.0, 0.18, vUv2.x) * smoothstep(1.0, 0.82, vUv2.x), 0.5);
-    // the tip is not cut: the fibres end at different heights
-    if (vInfo.r > 0.86 + 0.14 * fibre) discard;
-    // cards become threads towards the ends, and at the root there is no edge
-    if (vInfo.b < 0.5 && fract(fibre * 7.3) < smoothstep(0.35, 1.0, vInfo.r) * 0.55) discard;
-    if (vInfo.r < 0.075 * fract(fibre * 3.7) - 0.006) discard;
-    vec3 T = normalize(vec3(0.0, 1.0, 0.0) - N * N.y + vec3(0.0001));
-    float shift = (fibre - 0.5) * 0.28 + (id - 0.5) * 0.10;
-    vec3 T1 = normalize(T + N * shift);
-    float th = dot(T1, H);
-    float streak = pow(sqrt(max(0.0, 1.0 - th * th)), 70.0) * smoothstep(-0.2, 0.5, ndl);
-    float th2 = dot(normalize(T + N * (shift - 0.22)), H);
-    float streak2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 18.0) * smoothstep(-0.3, 0.5, ndl);
-    float depthy = mix(0.45, 1.0, smoothstep(0.0, 0.35, vInfo.r)) * soft;
-    tone = (key * 0.05 + streak2 * 0.13) * (0.25 + fibre * 1.1) * depthy;
-    tone *= 0.15 + 0.85 * behind; gloss = 0.0; rimK = 0.26 * soft * behind;
-    extra += rim * streak * (0.25 + fibre * 0.55) * depthy * 0.55;
-    real = vec3(0.010, 0.011, 0.014) * (0.5 + key) * (0.5 + fibre) + vec3(0.62, 0.74, 0.90) * (streak * 0.22 + streak2 * 0.035) * (0.3 + fibre) * depthy;
-    real *= 0.2 + 0.8 * behind; extra *= behind;
-    // filaments: whole threads of light, and sparks that slide down some fibres
-    float thread = step(0.5, vInfo.b);
-    float slide = smoothstep(0.90, 1.0, sin(vInfo.r * 7.0 + id * 40.0 - uTime * 1.6));
-    glow += thread * (0.35 + slide * 1.5) + (1.0 - thread) * step(0.985, fibre) * step(0.72, id) * slide * 0.8;
-    alpha = mix(0.97, 0.65, smoothstep(0.75, 1.0, vInfo.r));
+    // SHELL: translucent. It keeps the light of the anatomy, thins towards the openings and lets the circuits show through
+    float thin = exp(-max(sd, 0.0) * 55.0);
+    float lit = smoothstep(-0.38, 1.0, ndl); lit = lit * lit * (3.0 - 2.0 * lit) * 0.9 + 0.08 * sky;
+    float shellTone = lit * mix(0.36, 0.16, thin) + box * 0.11;
+    // CORE: black glass with depth
+    float coreStars = plate < 0.99 ? cosmos(vRest, V, 0.17) : 0.0;
+    tone = mix(0.012 + box * 0.32, shellTone, plate);
+    gloss = mix(0.85, 0.55, plate);
+    vec3 shellReal = mix(vec3(0.085, 0.10, 0.115), vec3(0.03, 0.04, 0.05), thin) * (0.05 + lit);
+    real = mix(vec3(0.006, 0.008, 0.011), shellReal, plate) + vec3(0.72, 0.84, 1.0) * (box * mix(0.20, 0.17, plate) + spec * 0.16);
+    // light that escapes at the edge of the shell, never all of it at once
+    float seam = lineAt(sd, 0.00042);
+    float travel = pow(0.5 + 0.5 * sin(vRest.y * 11.0 - uTime * 1.7 + abs(vRest.x) * 14.0), 6.0);
+    glow += seam * (0.16 + travel * 1.15);
+    // circuits: clear in the core, a shadow of light under the shell
+    vec2 c1 = circuit(id > 1.5 && id < 2.5 ? vec2(vRest.x * 95.0 + step(vRest.z, 0.0) * 7.0, vRest.y * 58.0) : vec2(ang * 13.0 + vRest.x * 30.0, vRest.y * 58.0), 5.0);
+    vec2 c2 = plate > 0.01 ? circuit(vec2((vRest.x + vRest.z * 0.5) * 78.0, vRest.y * 70.0) - V.xy * 0.35, 23.0) : vec2(0.0);
+    glow += (1.0 - plate) * (coreStars * 0.75 + c1.x * 0.20 + c1.y * 1.3) + plate * (c2.x * 0.060 + c2.y * 0.16) * (0.6 + thin);
+    // the channel of the chest carries the voice
+    float chan = smoothstep(0.0085, 0.001, abs(vRest.x)) * smoothstep(1.10, 1.17, vRest.y) * smoothstep(1.40, 1.32, vRest.y) * smoothstep(0.0, 0.04, vRest.z) * (1.0 - plate);
+    float cells = smoothstep(0.25, 0.5, abs(fract(vRest.y * 74.0 - uTime * 0.5) - 0.5) * 2.0);
+    glow += chan * cells * (0.22 + uVoice * 1.9);
+    alpha = 1.0;
   #endif
 
   #if defined(PART_BROWS) || defined(PART_LASHES)
@@ -344,8 +343,8 @@ void main(){
     float inIris = smoothstep(1.0 + aa, 1.0 - aa, rr) * smoothstep(pr - aa, pr + aa, rr);
     float shade = smoothstep(-0.35, 0.75, dot(N, L)) * 0.75 + 0.25;
     float lid = 1.0 - 0.75 * smoothstep(1.6525, 1.6600, vRest.y);  // the upper lid throws its shadow on the ball
-    vec3 white = mix(body * 0.13, vec3(0.34, 0.38, 0.42), 0.45 + solid * 0.45) * shade * lid * (1.0 - 0.45 * smoothstep(1.2, 2.3, rr));
-    vec3 ic = mix(mix(uEye, rim, 0.45), vec3(1.0, 0.10, 0.045), hot) * 0.85;
+    vec3 white = mix(body * 0.13, vec3(0.20, 0.24, 0.28), 0.40 + solid * 0.45) * shade * lid * (1.0 - 0.45 * smoothstep(1.2, 2.3, rr));
+    vec3 ic = mix(mix(body * 1.5, rim, 0.38), vec3(1.0, 0.10, 0.045), hot) * 0.95;
     float ring1 = smoothstep(0.045 + aa, 0.018, abs(rr - 0.66)) * step(0.22, fract(an * 3.819 + uTime * 0.05));
     float ring2 = smoothstep(0.030 + aa, 0.010, abs(rr - 0.86)) * step(0.40, fract(an * 9.549 - uTime * 0.03));
     float core = smoothstep(pr + 0.16, pr, rr);
@@ -385,8 +384,8 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function createHologramMaterial(part: HologramPart, shared: HologramUniforms, map: THREE.Texture | null, hasInfo: boolean): THREE.ShaderMaterial {
-  const defines: Record<string, string> = { [`PART_${part.toUpperCase()}`]: "" };
+export function createHologramMaterial(part: HologramPart, shared: HologramUniforms, map: THREE.Texture | null, hasInfo: boolean, lite = false): THREE.ShaderMaterial {
+  const defines: Record<string, string> = { [`PART_${part.toUpperCase()}`]: "", DEPTHS: lite ? "1" : "2" };
   if (hasInfo) defines.HAS_INFO = "";
   return new THREE.ShaderMaterial({
     name: `nemesis-${part}`,
@@ -395,7 +394,8 @@ export function createHologramMaterial(part: HologramPart, shared: HologramUnifo
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     vertexColors: hasInfo,
-    transparent: true,
+    // opaque on purpose: what is seen "through" her is drawn in the shader, so there is no overdraw
+    transparent: false,
     depthWrite: true,
     side: part === "skin" || part === "eyes" || part === "hands" ? THREE.FrontSide : THREE.DoubleSide,
   });

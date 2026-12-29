@@ -20,7 +20,10 @@ export type GestureId =
   | "head-lowered"
   | "turn-away"
   | "challenge" // chin up, one step forward
-  | "clench"; // tense fists, controlled anger
+  | "clench"
+  | "relaxed"
+  | "hands-behind"
+  | "tilt"; // tense fists, controlled anger
 
 /** Places Nemesis can walk to. World coordinates live in room-layout.ts. */
 export type AnchorId = "table-top" | "table-side" | "player-front" | "board-front" | "room-center";

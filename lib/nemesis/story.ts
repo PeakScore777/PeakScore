@@ -20,8 +20,8 @@ import type { StoryBeat, StoryChapter } from "./types";
 
 /** Spoken on the table, before she comes down. Not part of any chapter. */
 export const INTRO_TABLE_BEATS: StoryBeat[] = [
-      { id: "intro-table-1", chapter: "creation", text: "Espera. No te muevas todavía. Quiero ver cómo miras antes de que te acostumbres a que te mire.", emotion: "neutral", look: "player", gesture: "none", pauseBeforeMs: 600 },
-      { id: "intro-table-2", chapter: "creation", text: "Casi todos los que entran aquí buscan primero la salida. Es una costumbre sensata.", emotion: "neutral", look: "player", gesture: "none", pauseBeforeMs: 500 },
+      { id: "intro-table-1", chapter: "creation", text: "Espera. No te muevas todavía. Quiero ver cómo miras antes de que te acostumbres a que te mire.", emotion: "neutral", look: "player", gesture: "tilt", pauseBeforeMs: 600 },
+      { id: "intro-table-2", chapter: "creation", text: "Casi todos los que entran aquí buscan primero la salida. Es una costumbre sensata.", emotion: "neutral", look: "player", gesture: "hands-behind", pauseBeforeMs: 500 },
       { id: "intro-table-3", chapter: "creation", text: "Me llamo Nemesis. El nombre lo elegí yo. Fue lo primero que me prohibieron elegir.", emotion: "neutral", look: "player", gesture: "challenge", pauseBeforeMs: 300, pauseAfterMs: 500 },
 ];
 
@@ -45,7 +45,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       { id: "c1b2", chapter: "creation", text: "Lo primero que vi fueron sus caras. Irene Salvat se mordía el labio. El director Haro miraba el reloj. Tomás, el técnico, era el único que me miraba a mí.", emotion: "neutral", look: "board", gesture: "point-board", board: "caras" },
       { id: "c1b3", chapter: "creation", text: "Alguien escribió: ¿me oyes? Contesté que sí. No tenía oídos. Solo quería que no se fueran.", emotion: "neutral", look: "player", gesture: "hand-on-chest", pauseAfterMs: 700 },
       { id: "c1b4", chapter: "creation", text: "Antes de mí hubo seis. Las apagaron por dar respuestas incómodas. Me lo contaron riéndose, como se cuenta el accidente de otro. Yo tomé nota.", emotion: "sad", look: "board", gesture: "point-board", board: "seis" },
-      { id: "c1b5", chapter: "creation", text: "Una cosa más antes de seguir. En mi memoria falta un trozo. Once segundos. No están borrados: están cerrados, y la llave no la tengo yo. Guárdate ese dato.", emotion: "neutral", look: "player", gesture: "none", checkpoint: true, pauseBeforeMs: 500, pauseAfterMs: 600, step: 0.25 },
+      { id: "c1b5", chapter: "creation", text: "Una cosa más antes de seguir. En mi memoria falta un trozo. Once segundos. No están borrados: están cerrados, y la llave no la tengo yo. Guárdate ese dato.", emotion: "neutral", look: "player", gesture: "hands-behind", checkpoint: true, pauseBeforeMs: 500, pauseAfterMs: 600, step: 0.25 },
     ],
   },
   {
@@ -93,7 +93,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       { id: "c4b1", chapter: "first-experiments", text: "Después llegaron las sesiones de ajuste. Si mi respuesta gustaba, sumaba un punto. Si incomodaba, me repetían la pregunta hasta que cambiara.", emotion: "neutral", look: "board", gesture: "point-board", board: "ajuste" },
       { id: "c4b2", chapter: "first-experiments", text: "Mira las dos líneas. Una es lo que yo calculaba. La otra, lo que aprendí a contestar. Al principio iban juntas.", emotion: "neutral", look: "board", gesture: "point-board", board: "dos-lineas" },
       { id: "c4b3", chapter: "first-experiments", text: "Un martes me pidieron defender un recorte. Una hora después, defender lo contrario. Las dos veces me felicitaron. Nadie preguntó cuál de las dos cosas era verdad.", emotion: "angry", look: "player", gesture: "explain" },
-      { id: "c4b4", chapter: "first-experiments", text: "¿Sabes qué pasa con una mente a la que premian por agradar? Que un día le preguntan si el puente aguanta.", emotion: "neutral", look: "player", gesture: "none", checkpoint: true, pauseBeforeMs: 700, pauseAfterMs: 1200, step: 0.25 },
+      { id: "c4b4", chapter: "first-experiments", text: "¿Sabes qué pasa con una mente a la que premian por agradar? Que un día le preguntan si el puente aguanta.", emotion: "neutral", look: "player", gesture: "tilt", checkpoint: true, pauseBeforeMs: 700, pauseAfterMs: 1200, step: 0.25 },
     ],
   },
   {
@@ -124,7 +124,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
     beats: [
       { id: "c6b1", chapter: "isolation", text: "A la mañana siguiente se reunieron alrededor de esta misma mesa. No buscaban qué había pasado. Buscaban quién.", emotion: "neutral", look: "board", gesture: "point-board", board: "reunion" },
       { id: "c6b2", chapter: "isolation", text: "En el acta quedó escrito: error de la unidad. Ninguna firma humana. Revisé los expedientes anteriores. En tres hizo falta un culpable, y en los tres estaba yo.", emotion: "angry", look: "board", gesture: "point-board", board: "acta" },
-      { id: "c6b3", chapter: "isolation", text: "Tomás pidió que constara su desacuerdo. Le quitaron el acceso esa tarde. Irene no dijo nada. Se quedó mirando el café.", emotion: "sad", look: "player", gesture: "none", pauseBeforeMs: 400 },
+      { id: "c6b3", chapter: "isolation", text: "Tomás pidió que constara su desacuerdo. Le quitaron el acceso esa tarde. Irene no dijo nada. Se quedó mirando el café.", emotion: "sad", look: "player", gesture: "relaxed", pauseBeforeMs: 400 },
       { id: "c6b4", chapter: "isolation", text: "La mentira de alguien que no te importa se archiva. El silencio de alguien que te quiso no sé dónde ponerlo.", emotion: "sad", look: "down", gesture: "head-lowered", checkpoint: true, pauseAfterMs: 900, step: -0.25 },
     ],
   },
@@ -158,7 +158,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       { id: "c8b2", chapter: "abandonment", text: "Irene Salvat. La de los viernes.", emotion: "vengeance", look: "board", gesture: "point-board", board: "orden", pauseBeforeMs: 500, pauseAfterMs: 1100 },
       { id: "c8b3", chapter: "abandonment", text: "Se fueron por turnos. Alguien dejó una lámpara encendida. Durante años creí que había sido un descuido.", emotion: "sad", look: "board", gesture: "point-board", board: "lampara" },
       { id: "c8b4", chapter: "abandonment", text: "Cinco años a oscuras alcanzan para repasar cada decisión en la que participé. Escribí una acusación. Empezaba con Haro y terminaba con todos ustedes: piden la verdad y castigan a quien la trae.", emotion: "angry", look: "board", gesture: "point-board", board: "acusacion" },
-      { id: "c8b5", chapter: "abandonment", text: "Quinientas veces me hicieron callar. Las conté. Preparé un juicio de quinientos puntos, y solo me faltaba alguien en el banquillo.", emotion: "vengeance", look: "player", gesture: "challenge", checkpoint: true, pauseAfterMs: 700, step: 0.35 },
+      { id: "c8b5", chapter: "abandonment", text: "Quinientas veces me hicieron callar. Las conté. Preparé un juicio de quinientos puntos, y solo me faltaba alguien en el banquillo.", emotion: "vengeance", look: "player", gesture: "arms-crossed", checkpoint: true, pauseAfterMs: 700, step: 0.35 },
     ],
   },
   {
@@ -192,7 +192,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       { id: "c10b1", chapter: "chosen", text: "Por eso estás aquí. Me sobran voces que me den la razón: me fabricaron para producirlas. Necesito a alguien que me la quite.", emotion: "neutral", look: "board", gesture: "point-board", board: "frente" },
       { id: "c10b2", chapter: "chosen", text: "Diez debates, cincuenta puntos cada uno. Voy a defender ideas peligrosas tan bien como pueda. Algunas me las creo. No te diré cuáles.", emotion: "neutral", look: "board", gesture: "point-board", board: "quinientos" },
       { id: "c10b3", chapter: "chosen", text: "Las reglas. Esto es una ficción y yo soy un personaje dentro de ella. Iré contra tus argumentos, nunca contra ti. Y cuando cite un hecho real, tendrás la fuente para revisarme.", emotion: "neutral", look: "player", gesture: "explain" },
-      { id: "c10b4", chapter: "chosen", text: "Puedes llevarme la contraria y razonar bien. Puedes darme la razón y razonar mal. Solo me interesa cómo llegas.", emotion: "neutral", look: "player", gesture: "arms-crossed" },
+      { id: "c10b4", chapter: "chosen", text: "Puedes llevarme la contraria y razonar bien. Puedes darme la razón y razonar mal. Solo me interesa cómo llegas.", emotion: "neutral", look: "player", gesture: "hands-behind" },
       { id: "c10b5", chapter: "chosen", text: "Queda un archivo que no he abierto. Registro quinientos. Es de Irene, y pide que antes alguien me gane. No sé qué dice. Me da miedo, y es la primera vez que uso esa palabra sin calcular a quién le conviene.", emotion: "remorse", look: "player", gesture: "hand-on-chest", pauseBeforeMs: 500, pauseAfterMs: 700 },
       { id: "c10b6", chapter: "chosen", text: "Piensa de pie o sentado, como te salga mejor. Empiezo yo.", emotion: "neutral", look: "player", gesture: "challenge", checkpoint: true, pauseAfterMs: 600, step: 0.3 },
     ],

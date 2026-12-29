@@ -3,7 +3,33 @@
 /** /dev/nemesis/actor — Nemesis alone, driven from the console (window.__nemesis). */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RecordedVoice, sampleRecorded, type VoiceIndex } from "@/lib/nemesis/recorded";
+import { voiceKey } from "@/lib/nemesis/voice-key";
+import type { NemesisEmotion } from "@/lib/nemesis/types";
 import { NemesisActor, loadNemesis } from "@/lib/nemesis/three/actor";
+
+/**
+ * A recorded line ready to be filmed frame by frame: the sound comes out of the
+ * same RecordedVoice the campaign uses, rendered offline, and the mouth reads
+ * the same timings. Used by scripts/nemesis/film.py.
+ */
+async function line(text: string, emotion: NemesisEmotion) {
+  const index = (await (await fetch("/nemesis/voice/index.json")).json()) as VoiceIndex;
+  const track = index[voiceKey(text)];
+  const rate = 48000;
+  const ctx = new OfflineAudioContext(1, Math.ceil((track[0] / 0.9 + 0.3) * rate), rate);
+  const voice = new RecordedVoice(() => ({ ctx: ctx as unknown as AudioContext, node: ctx.destination }));
+  while (!voice.ready) await new Promise((r) => setTimeout(r, 30));
+  await voice.play(text, 1, emotion, () => true);
+  const speed = voice.rate;
+  const pcm = (await ctx.startRendering()).getChannelData(0);
+  const level = (t: number) => {
+    let peak = 0;
+    for (let i = Math.floor(t * rate); i < t * rate + 512; i += 1) peak = Math.max(peak, Math.abs(pcm[i] ?? 0));
+    return Math.min(1, peak * 2.4);
+  };
+  return { seconds: track[0] / speed, pcm, mouth: (t: number, out: NemesisActor["visemes"]) => { const l = level(t); sampleRecorded(track, t * speed, l, out); return l; } };
+}
 
 export default function ActorBench() {
   const host = useRef<HTMLDivElement>(null);
@@ -32,7 +58,7 @@ export default function ActorBench() {
         renderer.render(scene, camera);
       };
       step(0.5);
-      Object.assign(window, { __nemesis: { actor, scene, camera, renderer, step, THREE } });
+      Object.assign(window, { __nemesis: { actor, scene, camera, renderer, step, line, THREE } });
     });
     return () => {
       alive = false;

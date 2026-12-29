@@ -13,6 +13,8 @@ const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatM
   readFile(new URL("../supabase/migrations/20261202025455_20261202035000_rafael_current_message_context_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
+const chatLiveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+
 testCase("Rafael is a read-only archangel guardian with the uploaded PNG artwork", () => {
   assert.match(page, /const RAFAEL_BOT_ID = "system-guardian:rafael"/);
   assert.match(page, /avatar_url: "\/images\/community\/bots\/rafael-avatar\.png"/);
@@ -86,8 +88,10 @@ testCase("Each guardian uses its own avatar in desktop and mobile rosters", () =
 });
 
 testCase("Guardian badges use the author-specific avatar instead of KERUV's fallback", () => {
-  assert.equal((page.match(/message\.author\?\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot/g) ?? []).length, 2);
-  assert.match(page, /selectedCommunityProfile\.avatarUrl \?\? COMMUNITY_ROLE_ICON_PATHS\.bot/);
+  // Rafael y Miguel usan el icono de arcángel; el resto, el avatar propio del bot.
+  assert.match(page, /COMMUNITY_ARCANGEL_BOT_IDS = new Set<string>\(\[RAFAEL_BOT_ID, MIGUEL_BOT_ID\]\)/);
+  assert.match(page, /return avatarUrl \?\? COMMUNITY_ROLE_ICON_PATHS\.bot;/);
+  assert.ok((page.match(/getCommunityBotRoleIcon\(/g) ?? []).length >= 3);
 });
 
 testCase("Rafael warns on narrowly defined direct attacks and explicit threats after message insert", () => {
@@ -135,7 +139,7 @@ testCase("Rafael writes into the normal chat stream with a member mention, not a
   assert.match(page, /message\.isBotMessage && message\.botKey === "rafael"/);
   assert.match(page, /community-chat-message-bot-normal/);
   assert.match(page, /message\.botMetadata\?\.description \?\? message\.body/);
-  assert.match(chatStyles, /\.community-chat-message-bot-normal \.community-chat-message-body/);
+  assert.match(chatLiveCss, /\.community-chat-message-bot-normal \.community-chat-message-body/);
   assert.match(chatStyles, /display: block !important/);
   assert.match(plainChatMigration, /channel_id, bot_key, command_key, body, metadata/);
   assert.match(plainChatMigration, /v_description,/);
@@ -174,16 +178,13 @@ testCase("Rafael escalates three moderate violations to KÉRUV with progressive 
   assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
 });
   
-testCase("Rafael warning marker is red and uses no generic shield-check icon", () => {
-  assert.match(page, /community-chat-rafael-warning-pill/);
-  const warningPillStart = page.indexOf('className="community-chat-rafael-warning-pill"');
-  assert.ok(warningPillStart >= 0);
-  const warningPillEnd = page.indexOf("</span>", warningPillStart);
-  assert.ok(warningPillEnd > warningPillStart);
-  assert.doesNotMatch(page.slice(warningPillStart, warningPillEnd), /ShieldCheck|Check/);
-  assert.match(chatStyles, /community-chat-rafael-warning-pill/);
-  assert.match(chatStyles, /#ff7777/);
-  assert.match(chatStyles, /239 68 68/);
+testCase("Rafael warnings are marked on the message itself without a separate pill", () => {
+  // La píldora se retiró (3f3f78bd1); el aviso se distingue por la clase del propio mensaje.
+  assert.match(page, /community-chat-message-rafael-warning/);
+  assert.doesNotMatch(page, /community-chat-rafael-warning-pill/);
+  assert.match(page, /const isRafaelWarning = botKey === "rafael" && Boolean\(commandKey\?\.startsWith\("warning_"\)\)/);
+  assert.match(chatLiveCss, /\.community-chat-message-rafael-warning \.community-chat-message-body/);
+  assert.match(chatLiveCss, /239 68 68/);
 });
 
 testCase("A neutral follow-up cannot inherit a previous sexual-spam burst", () => {

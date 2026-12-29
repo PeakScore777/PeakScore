@@ -461,9 +461,9 @@ export default function RegisterPage() {
     let startedAt = 0;
     let frame = 0;
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- restart the visible count when the registration step changes.
+     
     setAnimatedDailyMinutes(startMinutes);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset progress before the new animation begins.
+     
     setTimeTipProgress(0);
 
     const animate = (timestamp: number) => {
@@ -630,7 +630,7 @@ export default function RegisterPage() {
       default:
         return "";
     }
-  }, [step, isProfessor, isParent]);
+  }, [step]);
 
   function update<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
     const safeValue =

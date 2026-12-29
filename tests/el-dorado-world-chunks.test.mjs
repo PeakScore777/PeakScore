@@ -38,10 +38,6 @@ const {
   CLAN_CITY_PRELOAD_MARGIN,
 } = await jiti.import("../lib/game/world/clan-map.ts");
 
-const clanMapSource = readFileSync(new URL("../lib/game/world/clan-map.ts", import.meta.url), "utf8");
-const clanServerSource = readFileSync(new URL("../lib/game/server/online.ts", import.meta.url), "utf8");
-const clanRouteSource = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
-const clanAppSource = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
 
 const artSource = readFileSync(new URL("../lib/game/world/art.ts", import.meta.url), "utf8");
 const engineSource = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");

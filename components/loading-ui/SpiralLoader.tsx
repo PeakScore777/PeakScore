@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 const SPIRAL_DOTS = [
   { top: 2, left: 22, size: 4, opacity: 0.28 },
   { top: 6, left: 32, size: 5, opacity: 0.4 },

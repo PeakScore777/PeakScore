@@ -131,9 +131,9 @@ testCase("community visual system uses obsidian black surfaces with GameCode typ
   assert.match(skin, /\.community-member-sidebar/);
   assert.match(skin, /--ps-discord-base:#08090b!important/);
   assert.match(skin, /\.community-live-layout[\s\S]*?background:#08090b!important/);
-  assert.match(page, /useState<"server" \| "black" \| "gray" \| "white" \| "custom">\("black"\)/);
-  assert.match(page, /saved\.mode === "white" \|\| saved\.mode === "custom" \? saved\.mode : "black"/);
-  assert.match(page, /appearanceMode === "gray"[\s\S]*?"#24282e"/);
+  assert.match(page, /useState<CommunityAppearanceMode>\("onyx"\)/);
+  assert.match(page, /allowedModes\.includes\(savedMode as CommunityAppearanceMode\)/);
+  assert.match(page, /COMMUNITY_APPEARANCE_PALETTES\.find\(\(palette\) => palette\.id === appearanceMode\)/);
 });
 
 
@@ -174,9 +174,9 @@ testCase("member profiles use only complete cache entries and prepare media befo
   assert.match(page, /cached\.appearanceReady/);
   assert.match(page, /cached\.accountNameReady/);
   assert.match(page, /cached\.bannerReady/);
-  assert.match(page, /if \(cachedIsComplete && cached\)/);
-  assert.match(page, /fetch\("\/api\/community\/profile\/" \+ memberId/);
-  assert.match(page, /void preloadCommunityProfileMedia\(resolvedProfile\)\.catch/);
+  assert.match(page, /cached\.bannerReady\s*&& cacheIsFresh\s*\) \{\s*return Promise\.resolve\(cached\)/);
+  assert.match(page, /fetch\("\/api\/community\/profile\/" \+ encodeURIComponent\(memberId\)/);
+  assert.match(page, /void preloadCommunityProfileMedia\(sourceProfile\)\.catch/);
   assert.match(page, /setSelectedCommunityProfile\(resolvedProfile\)/);
   assert.match(page, /requestId !== communityProfileRequestRef\.current/);
   assert.match(page, /CommunityProfileStudio/);
@@ -584,11 +584,11 @@ testCase("profile editor and every community identity picker use obsidian black 
 testCase("light member-sheet Members button stays white with a dark people icon", () => {
   const memberButton = communityChatStyles.slice(communityChatStyles.lastIndexOf("Light foldable member-sheet control: keep the Members icon on a white button."));
   assert.notEqual(communityChatStyles.lastIndexOf("Light foldable member-sheet control: keep the Members icon on a white button."), -1);
-  assert.match(memberButton, /community-member-sheet-toggle,[\\s\\S]*?background:#fff!important/);
-  assert.match(memberButton, /community-member-sheet-toggle:hover,[\\s\\S]*?background:#fff!important/);
-  assert.match(memberButton, /community-member-sheet-toggle:active,[\\s\\S]*?background:#fff!important/);
-  assert.match(memberButton, /community-member-sheet-toggle > svg[\\s\\S]*?stroke:#263246!important/);
-  assert.match(memberButton, /community-member-sheet-toggle::before[\\s\\S]*?display:none!important/);
+  assert.match(memberButton, /community-member-sheet-toggle,[\s\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle:hover,[\s\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle:active,[\s\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle > svg[\s\S]*?stroke:#263246!important/);
+  assert.match(memberButton, /community-member-sheet-toggle::before[\s\S]*?display:none!important/);
   assert.match(page, /community-member-sheet-toggle/);
   assert.match(page, /<Users size=\{19\} strokeWidth=\{2\.2\}\/>/);
 });
@@ -596,17 +596,17 @@ testCase("light member-sheet Members button stays white with a dark people icon"
 testCase("foldable light member sheet matches the white-band, black-own-card reference", () => {
   const reference = communityChatStyles.slice(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."));
   assert.notEqual(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."), -1);
-  assert.match(reference, /@media[\\s\\S]*?max-width: 680px[\\s\\S]*?max-width: 1180px[\\s\\S]*?pointer: coarse/);
-  assert.match(reference, /community-member-sidebar-header[\\s\\S]*?background:#fff!important/);
-  assert.match(reference, /community-member-channel-info[\\s\\S]*?background:#fff!important/);
-  assert.match(reference, /community-member-details-tabs[\\s\\S]*?background:#fff!important/);
-  assert.match(reference, /community-member-details-tab\.is-active::after[\\s\\S]*?background:#8065f3!important/);
-  assert.match(reference, /community-member-self-section[\\s\\S]*?background:#fff!important/);
-  assert.match(reference, /community-member-self-heading[\\s\\S]*?background:#fff!important/);
-  assert.match(reference, /community-member-self-label[\\s\\S]*?color:#202630!important/);
-  assert.match(reference, /community-member-self-row[\\s\\S]*?background:#050607!important/);
-  assert.match(reference, /community-member-sidebar-scroll \.community-member-row:not\(\.community-member-self-row\)[\\s\\S]*?background:#f0f2f6!important/);
-  assert.match(reference, /community-member-row:not\(\.community-member-self-row\):hover[\\s\\S]*?background:#e9edf3!important/);
+  assert.match(reference, /@media[\s\S]*?max-width: 680px[\s\S]*?max-width: 1180px[\s\S]*?pointer: coarse/);
+  assert.match(reference, /community-member-sidebar-header[\s\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-channel-info[\s\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-details-tabs[\s\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-details-tab\.is-active::after[\s\S]*?background:#8065f3!important/);
+  assert.match(reference, /community-member-self-section[\s\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-self-heading[\s\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-self-label[\s\S]*?color:#202630!important/);
+  assert.match(reference, /community-member-self-row[\s\S]*?background:#050607!important/);
+  assert.match(reference, /community-member-sidebar-scroll \.community-member-row:not\(\.community-member-self-row\)[\s\S]*?background:#f0f2f6!important/);
+  assert.match(reference, /community-member-row:not\(\.community-member-self-row\):hover[\s\S]*?background:#e9edf3!important/);
 });
 
 testCase("profile editor Avatar settings sit below the live profile preview on foldables", () => {
@@ -622,18 +622,18 @@ testCase("mobile profile editor title follows the selected light or dark surface
 });
 
 testCase("banner collection grid has no horizontal scrollbar and a premium vertical scrollbar", () => {
-  const bannerGridRuleStart = profileEditorStyles.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
+  const bannerGridRuleStart = profileStudio.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
   assert.ok(bannerGridRuleStart >= 0, "Could not locate the current poster collection scroll surface.");
-  const bannerScroll = profileEditorStyles.slice(bannerGridRuleStart);
+  const bannerScroll = profileStudio.slice(bannerGridRuleStart);
   assert.match(bannerScroll, /overflow-x:hidden!important/);
   assert.match(bannerScroll, /overflow-y:auto!important/);
-  assert.match(bannerScroll, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
+  assert.match(profileStudio, /ps-community-poster-collection-grid[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
   assert.match(bannerScroll, /scrollbar-width:thin!important/);
-  assert.match(bannerScroll, /scrollbar-color:#292e35 #080a0d!important/);
-  assert.match(bannerScroll, /::-webkit-scrollbar \{[\s\S]*?width:6px!important;[\s\S]*?height:0!important/);
-  assert.match(bannerScroll, /::-webkit-scrollbar:horizontal \{[\s\S]*?display:none!important/);
-  assert.match(bannerScroll, /::-webkit-scrollbar-thumb \{[\s\S]*?linear-gradient\(180deg,#303741 0%,#252b33 50%,#1b2027 100%\)/);
-  assert.match(bannerScroll, /::-webkit-scrollbar-thumb:hover/);
+  assert.match(profileStudio, /scrollbar-color:#292e35 #080a0d!important/);
+  assert.match(profileStudio, /ps-community-poster-collection-grid::-webkit-scrollbar \{[\s\S]*?width:6px!important;[\s\S]*?height:0!important/);
+  assert.match(profileStudio, /ps-community-poster-collection-grid::-webkit-scrollbar:horizontal \{[\s\S]*?display:none!important/);
+  assert.match(profileStudio, /ps-community-poster-collection-grid::-webkit-scrollbar-thumb \{[\s\S]*?linear-gradient\(180deg,#303741 0%,#252b33 50%,#1b2027 100%\)/);
+  assert.match(profileStudio, /ps-community-poster-collection-grid::-webkit-scrollbar-thumb:hover/);
 });
 
 testCase("community popouts, member profile cards and inline menus share the black theme", () => {
@@ -707,9 +707,9 @@ testCase("member roster order follows the role catalogue positions rather than a
 testCase("community theme toggle is placed after search and before Founder bots or member list", () => {
   assert.match(page, /const renderCommunityAppearancePicker = \(variant: "desktop" \| "mobile"\)/);
   assert.match(page, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
-  assert.match(page, /setAppearanceSurfaceMode\(\(current\) => current === "dark" \? "light" : "dark"\)/);
-  assert.match(page, /surfaceMode: appearanceSurfaceMode/);
-  assert.match(communityChatStyles, /\.community-appearance-mode/);
+  assert.match(page, /surfaceMode=\{appearanceSurfaceMode\}/);
+  assert.match(page, /data-community-surface=\{appearanceSurfaceMode\}/);
+  assert.match(communityGlobalStyles, /\.community-appearance-mode/);
   assert.match(communityChatStyles, /\.community-page\[data-community-surface="dark"\][\s\S]*?\.is-sun-mode[\s\S]*?color:#f6d35d!important/);
   assert.match(communityChatStyles, /\.community-page\[data-community-surface="light"\][\s\S]*?\.is-moon-mode[\s\S]*?color:#435574!important/);
 });
@@ -747,8 +747,8 @@ testCase("light theme keeps the channel list and member roster white while the o
 testCase("light profile editor has no gray outer settings tray or black section frames", () => {
   const cleanSettings = profileEditorStyles.slice(profileEditorStyles.lastIndexOf(".ps-community-editor-settings-sidebar {"));
   assert.ok(cleanSettings.length > 0);
-  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar \{[\\s\\S]*?background:transparent!important[\\s\\S]*?border:0!important[\\s\\S]*?box-shadow:none!important/);
-  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar > \.ps-community-editor-settings-section \{[\\s\\S]*?border:0!important[\\s\\S]*?outline:0!important[\\s\\S]*?background:transparent!important[\\s\\S]*?box-shadow:none!important/);
+  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar \{[\s\S]*?background:transparent!important[\s\S]*?border:0!important[\s\S]*?box-shadow:none!important/);
+  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar > \.ps-community-editor-settings-section \{[\s\S]*?border:0!important[\s\S]*?outline:0!important[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
   assert.match(cleanSettings, /\.ps-community-editor-avatar-tile/);
   assert.match(cleanSettings, /\.ps-community-editor-theme-stop/);
   assert.match(cleanSettings, /\.ps-community-editor-choice-row/);

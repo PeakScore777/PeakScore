@@ -653,13 +653,12 @@ export default function CreatorContentActions({
           </span>
           {commentPreview ? (
             <span className="flex min-w-0 items-start gap-3">
-              <img
+              <Image unoptimized
                 src={commentPreview.avatarUrl || "/avatars/default-user.png"}
                 alt=""
                 width={36}
                 height={36}
                 loading="lazy"
-                decoding="async"
                 onError={(event) => {
                   event.currentTarget.onerror = null;
                   event.currentTarget.src = "/avatars/default-user.png";

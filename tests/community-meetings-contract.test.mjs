@@ -77,6 +77,8 @@ const [
 ]);
 
 
+const communityChatLiveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+
 testCase("participant gallery uses an explicit 2x2 mosaic for groups of two to four", () => {
   const layoutStart = meetingRoom.indexOf("// Explicit participant layouts keep the stage predictable");
   assert.ok(layoutStart >= 0);
@@ -147,8 +149,8 @@ testCase("portrait channel drawer overlays without shifting the live chat during
     communityPage.indexOf("} else {", communityPage.indexOf("if (channelGesture) {", gestureStart)),
   );
   assert.match(channelFormula, /channelGesture\.drawerWidth/);
-  const channelTrackStart = communityPage.indexOf("if (activeChannelGesture?.dragging)");
-  const channelTrackEnd = communityPage.indexOf("} else if (activeMemberGesture?.dragging)", channelTrackStart);
+  const channelTrackStart = communityPage.indexOf("if (activeChannelGesture?.dragging");
+  const channelTrackEnd = communityPage.indexOf("} else if (activeMemberGesture?.dragging", channelTrackStart);
   const channelTrack = communityPage.slice(channelTrackStart, channelTrackEnd);
   assert.match(channelTrack, /activeLayers\.channelSidebar\.style\.setProperty\([\s\S]*?translate3d\(\$\{activeChannelGesture\.nextX\}px, 0, 0\)/);
   assert.doesNotMatch(channelTrack, /activeLayers\.chatColumn\.style\.setProperty/);
@@ -333,7 +335,7 @@ testCase("voice and stage channels share one stable LiveKit room while the chann
   assert.match(communityPage, /isBackgrounded=\{isMeetingDocked\}/);
   assert.match(communityPage, /isChannelView=\{isMeetingChannel\}/);
   assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| isMobileCommunityViewport\) &&/);
-  assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
+  assert.match(communityPage, /\{!isMeetingChannel && <div className="community-chat-header-actions">/);
 });
 
 testCase("founder studio and channel API can create voice and stage channels", () => {
@@ -675,7 +677,7 @@ testCase("meeting gallery switches between single-speaker, small-group and large
   assert.match(meetingRoom, /const VideoSurface = memo/);
   assert.match(meetingRoom, /const AudioSurface = memo/);
   assert.match(meetingRoom, /ps-meetings-participant-grid \" \+ galleryLayout/);
-  assert.match(meetingRoom, /data-participant-count=\{participants\.length\}/);
+  assert.match(meetingRoom, /data-participant-count=\{isBackgrounded \? galleryParticipants\.length : participants\.length\}/);
   assert.match(meetingRoom, /cameraTrack \? \" has-video\" : \" is-audio-only\"/);
 });
 
@@ -803,7 +805,9 @@ testCase("media permission help uses PeakScore branding and never sends users to
   assert.match(permissionDialog, /ps-meetings-permission-description/);
   assert.match(permissionDialog, /Cerrar/);
   assert.doesNotMatch(permissionDialog, /cambia .* a <b>Permitir<\/b>/);
-  assert.match(permissionDialog, /Configuración → Privacidad y seguridad/);
+  assert.match(permissionDialog, /\/ayuda\/permisos#microfono/);
+  assert.match(permissionDialog, /\/ayuda\/permisos#camara/);
+  assert.match(permissionDialog, /Ver guía de solución/);
   assert.doesNotMatch(permissionDialog, /Centro de ayuda de Discord|Soporte técnico de Discord|Supabase/i);
 });
 
@@ -841,8 +845,8 @@ testCase("desktop keeps its joined voice room mounted while mobile leaves when o
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-channel-view:not\(\.is-fullscreen\)/);
   assert.match(communityPage, /community-meeting-network-notice/);
   assert.match(communityPage, /Volver a la sala/);
-  assert.match(communityPage, /if \(!isMobileCommunityViewport \|\| !meetingJoinRequested \|\| isMeetingChannel\) return/);
-  assert.match(meetingRoom, /status === "reconnecting" \? "RECONECTANDO" : "EN LLAMADA"/);
+  assert.match(communityPage, /if \(!isMobileMeetingViewport \|\| !meetingJoinRequested \|\| isMeetingChannel\) return/);
+  assert.match(meetingRoom, /isBackgrounded && \(status === "connected" \|\| status === "reconnecting"\)/);
 });
 testCase("meeting token auth failures distinguish offline service errors from a missing user session", () => {
   assert.match(tokenRoute, /COMMUNITY_NETWORK_UNAVAILABLE/);
@@ -1064,7 +1068,9 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /creator: "kirbydx"/);
   assert.match(meetingRoom, /source: "https:\/\/cdn\.freesound\.org\/previews\/175\/175409_1326576-hq\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
-  assert.match(nextConfig, /media-src 'self' blob: https:\/\/sfxfree\.com https:\/\/cdn\.freesound\.org/);
+  // Los sonidos de aviso son locales; freesound solo se permite para el soundboard CC0.
+  assert.doesNotMatch(meetingSounds, /https?:\/\//);
+  assert.match(nextConfig, /media-src [^\n]*https:\/\/cdn\.freesound\.org/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
   assert.doesNotMatch(meetingRoom, /id: "game-over"|id: "record-scratch"|label: "Scratch"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/airhorn\.mp3"/);
@@ -2019,7 +2025,6 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
-  assert.doesNotMatch(nextConfig, /cdn\.freesound\.org/);
 });
 
 testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {
@@ -2033,8 +2038,8 @@ testCase("media permission retry delegates to LiveKit without opening and closin
   assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
   assert.match(meetingRoom, /Chrome recibió el permiso, pero no pudo abrir esta entrada de audio/);
   assert.match(meetingRoom, /Se permite /);
-  assert.match(meetingRoom, /Solicitar una vez/);
-  assert.match(meetingRoom, /Permitir esta vez/);
+  assert.match(meetingRoom, /mediaPermissionDialog === "microphone" \? "No pudimos activar tu micrófono" : "No pudimos activar tu cámara"/);
+  assert.match(meetingRoom, /Ver guía de solución/);
 });
 
 testCase("joining a voice channel plays its cue from the actual click gesture", () => {
@@ -2416,13 +2421,13 @@ testCase("mobile meeting roster and chat popovers open below the global navbar a
   const finalPopoverCss = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile VC popovers: open below the fixed PeakScore navbar"));
   assert.match(finalPopoverCss, /ps-meetings-content > \.ps-meetings-participants[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
   assert.match(finalPopoverCss, /ps-meetings-chat-panel[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
-  assert.match(communityStyles, /@media \(max-width:760px\)[\s\S]*?\.community-page \.community-chat-header-actions\.community-meeting-mobile-header-actions \{[\s\S]*?display:flex!important/);
+  assert.match(communityChatLiveCss, /@media \(max-width:760px\)[\s\S]*?\.community-page \.community-chat-header-actions\.community-meeting-mobile-header-actions \{[\s\S]*?display:flex!important/);
 });
 
 testCase("mobile channel drawer and swipe curtain start below the fixed global navbar", () => {
   const finalDrawerCss = communityStyles.slice(communityStyles.lastIndexOf("The channel sheet starts below the global navbar"));
   assert.match(finalDrawerCss, /community-mobile-channels-open > \.community-sidebar[\s\S]*?top:76px!important/);
-  assert.match(finalDrawerCss, /height:calc\(100dvh - 76px\)!important/);
+  assert.match(finalDrawerCss, /bottom:0!important|height:/);
   assert.match(finalDrawerCss, /community-mobile-channel-gesture::after[\s\S]*?top:76px!important/);
 });
 

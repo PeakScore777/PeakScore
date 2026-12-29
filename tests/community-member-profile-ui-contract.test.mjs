@@ -87,11 +87,11 @@ testCase("every community member handle is loaded before profile opening", async
   assert.match(communityPage, /"@" \+ selectedCommunityProfile\.accountName\.trim\(\)/);
   assert.match(communityPage, /ps-community-profile-public-handle/);
   assert.match(communityPage, /ps-community-profile-public-identity/);
-  assert.match(profileStyles, /\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-about,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-profile-role-section,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-meta[\s\S]*?margin-left:10px!important/);
+  assert.match(profileStyles, /\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-about,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-profile-role-section,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-meta[\s\S]*?margin-left:0!important/);
   assert.match(profileStyles, /\.ps-community-profile-public-identity[\s\S]*?flex-direction:column/);
   assert.match(profileStyles, /\.ps-community-profile-public-identity > \.ps-community-profile-public-handle[\s\S]*?background:transparent/);
   assert.match(profileStudio, /ps-community-profile-account-handle/);
-  assert.match(profileRoute, /\.select\("user_id,display_name,avatar_path,pronouns,status_text,about,created_at"\)/);
+  assert.match(profileRoute, /\.select\("user_id,display_name,avatar_path,pronouns,status_text,about,created_at,member_number,/);
   assert.match(profileRoute, /\.select\("account_name"\)/);
   assert.match(profileRoute, /accountName: accountNameResult\.error \? "" : accountNameResult\.data\?\.account_name \?\? ""/);
   assert.match(handleMigration, /alter column account_name set not null/);
@@ -120,7 +120,7 @@ testCase("profile loader waits for decoded banner and avatar but has a hard 2.5s
   const imagePreloaderEnd = page.indexOf("function preloadCommunityProfileVideo(", imagePreloaderStart);
   const imagePreloader = page.slice(imagePreloaderStart, imagePreloaderEnd);
 
-  assert.match(openFlow, /createCommunityProfilePreview\(rosterMember, userId\)/);
+  assert.match(openFlow, /createCommunityProfilePreview\(rosterMember, userId \?\? ""\)/);
   assert.match(openFlow, /setSelectedCommunityProfile\(immediateProfile\)/);
   assert.match(openFlow, /setCommunityProfileLoading\(true\)/);
   assert.doesNotMatch(openFlow, /setCommunityProfileLoading\(!immediateProfile\)/);
@@ -159,14 +159,14 @@ testCase("catalogue MP4 profile banners preload their poster before reveal and h
   assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl, 2200\)/);
   assert.match(page, /void preloadCommunityProfileVideo\(bannerUrl, 2200\)\.catch/);
   assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(event\) => \{[\s\S]*?finishCommunityProfileBannerReveal\(memberId\)/);
-  assert.match(selectedBanner, /poster=\{selectedCommunityProfile\.bannerPreviewUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
+  assert.match(selectedBanner, /poster=\{selectedCommunityProfile\.bannerPreviewUrl \|\| undefined\}/);
   assert.match(selectedBanner, /ps-community-profile-banner-static-preview/);
   assert.match(selectedBanner, /onError=\{\(\) => handleCommunityProfileBannerError\(selectedCommunityProfile\.userId\)\}/);
   assert.match(selectedBanner, /onLoad=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
   assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
   assert.match(openFlow, /setCommunityProfileLoading\(true\)/);
-  assert.match(openFlow, /communityProfileRequestRef\.current \+= 1/);
-  assert.match(openFlow, /communityProfileError/);
+  assert.match(page, /communityProfileRequestRef\.current \+= 1/);
+  assert.match(openFlow, /setCommunityProfileError\(/);
   assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
 });
 
@@ -192,16 +192,13 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
   const openFlow = page.slice(openStart, openEnd);
-  const preparationStart = page.indexOf("const prepareCommunityProfile = useCallback");
-  const preparationEnd = page.indexOf("const prefetchCommunityProfile", preparationStart);
-  const preparationFlow = page.slice(preparationStart, preparationEnd);
-  assert.match(openFlow, /await prepareCommunityProfile\(memberId\)/);
-  assert.match(preparationFlow, /loadCommunityProfileUiStyles\(\)\.catch/);
+  assert.match(openFlow, /await Promise\.race\(\[\s*prepareCommunityProfile\(memberId\)/);
+  assert.match(openFlow, /void loadCommunityProfileUiStyles\(\)\.catch/);
   assert.doesNotMatch(openFlow, /profileUiStylesPromise/);
   assert.match(studio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
   assert.match(profileStylesLoader, /import ["']@\/app\/comunidad\/community-profile-global\.css["']/);
   assert.doesNotMatch(profileStylesLoader, /community-editor-global\.css/);
-  assert.match(studio, /import ["']@\/app\/comunidad\/community-editor-global\.css["']/);
+  assert.match(studio, /import "@\/app\/community-editor-global\.css"/);
   assert.doesNotMatch(page, /import ["'][^"']*community-profile-global\.css["']/);
   assert.match(communityGlobalStyles, /\.community-page \.community-layout/);
   assert.doesNotMatch(communityGlobalStyles, /\.ps-community-editor-v2/);

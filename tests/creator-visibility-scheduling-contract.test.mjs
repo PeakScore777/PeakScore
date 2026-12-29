@@ -145,8 +145,8 @@ testCase("YouTube-style scheduling uses a compact date calendar, direct time inp
   assert.ok(wizard.includes("display: none;"));
   assert.doesNotMatch(wizard, /isScheduleZoneHelpOpen|scheduleTimeZone|UTC−5|Zona horaria/);
   assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));
-  assert.ok(wizard.includes("const [scheduleClock, setScheduleClock] = useState<number | null>(null);"));
-  assert.ok(wizard.includes("setScheduleClock(Date.now())"));
+  assert.ok(wizard.includes("const scheduleClock = useNow();"));
+  assert.match(wizard, /import \{ useNow \} from "@\/lib\/hooks\/use-now"/);
   assert.match(wizard, /const minimumScheduleDate = scheduleClock === null[\s\S]*?new Date\(scheduleClock \+ 16 \* 60 \* 1000\)/);
   assert.match(wizard, /scheduledAtDate\.getTime\(\) >= scheduleClock \+ 16 \* 60 \* 1000/);
   assert.doesNotMatch(wizard, /Seleccionar hora de publicación|Fecha rápida|label: "Mañana"|label: "Pasado mañana"/);
@@ -163,7 +163,7 @@ testCase("Premium video publishing is separate from Premium material review", ()
   assert.match(wizard, /const isPremiumDraft = access === "premium" && intent === "premium_draft"/);
   assert.match(wizard, /isPremiumDraft \? "private" : "public"/);
   assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
-  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"[\s\S]*contentType === "course" \? "public"/);
+  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"\s*\? \(isPremiumDraft \? "private" : "public"\)/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);
   assert.match(premiumProfileMigration, /access_type = 'free'[\s\S]*or \(content_type = 'course' and access_type = 'premium'\)/);
 });

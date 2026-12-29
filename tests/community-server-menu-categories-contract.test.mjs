@@ -20,10 +20,10 @@ const [
   readFile(new URL("../supabase/migrations/20261125191455_community_server_menu_categories_and_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
-testCase("server header uses a compact Discord-style name row and purple verified check", () => {
+testCase("server header uses a compact Discord-style name row without a verification tick", () => {
   assert.match(page, /community-server-menu-trigger/);
   assert.match(page, /community-server-menu-chevron/);
-  assert.match(page, /community-verified-dot/);
+  assert.doesNotMatch(page, /community-verified-dot/);
   assert.doesNotMatch(page, /community-server-branding-edit/);
   assert.match(theme, /\.root :global\(\.community-verified-dot\)/);
   assert.match(theme, /background: #7657e8/);
@@ -32,7 +32,7 @@ testCase("server header uses a compact Discord-style name row and purple verifie
 
 testCase("the server dropdown exposes management actions only to the Founder", () => {
   assert.match(page, /\{isFounder \? \(/);
-  assert.match(page, /Ajustes del servidor/);
+  assert.match(page, /aria-label="Configuración de PeakScore Community"/);
   assert.match(page, /Crear canal/);
   assert.match(page, /Crear categoría/);
   assert.match(page, /openFounderStudio\("channels", "create-channel"\)/);
@@ -63,8 +63,8 @@ testCase("the Founder can set a server-wide background while members can keep lo
   assert.match(studio, /Fondo predeterminado del servidor/);
   assert.match(studio, /background_color: globalBranding\.background_color/);
   assert.match(brandingRoute, /update_community_global_appearance/);
-  assert.match(page, /appearanceMode === "server"/);
-  assert.match(page, /id: "server", label: "Servidor"/);
+  assert.match(page, /useState<CommunityAppearanceMode>\("onyx"\)/);
+  assert.match(page, /community:appearance:/);
   assert.match(migration, /update_community_global_appearance/);
   assert.match(migration, /community_spaces_background_color_check/);
 });

@@ -10,7 +10,7 @@ const RAIZ = path.resolve(import.meta.dirname, "..");
 const FUENTE = path.join(RAIZ, "assets-source/clanes/medieval/CastleKingdom");
 const PUBLICOS = ["public/game/el-dorado/clanes", "public/assets/clans/medieval"].map((p) => path.join(RAIZ, p));
 const md5 = (f) => crypto.createHash("md5").update(fs.readFileSync(f)).digest("hex");
-const recorrer = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? recorrer(p, out) : out.push(p); } return out; };
+const recorrer = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) recorrer(p, out); else out.push(p); } return out; };
 
 function csv(texto) {
   const filas = []; let fila = [], cel = "", q = false;
@@ -104,7 +104,8 @@ for (const f of filas) {
   const s = estado(r);
   const c = (cat[f.category] ??= { filas: 0, originales: 0, recolores: 0, derivadas: 0, ejemplos: 0, texto: 0, frames: 0, estados: {}, ejemplosVisibles: [] });
   c.filas++; c.frames += r.frames;
-  ({ original: "originales", recolor: "recolores", derived: "derivadas", example: "ejemplos", text: "texto" })[f.tag] && c[({ original: "originales", recolor: "recolores", derived: "derivadas", example: "ejemplos", text: "texto" })[f.tag]]++;
+  const grupo = ({ original: "originales", recolor: "recolores", derived: "derivadas", example: "ejemplos", text: "texto" })[f.tag];
+  if (grupo) c[grupo]++;
   c.estados[s.e] = (c.estados[s.e] ?? 0) + 1;
   if (s.e === "Exportado" || s.e === "Referenciado en código") sinUso.push(`${s.e}: ${(hashPublico.get(r.hash) ?? []).join(", ")}`);
   if (s.e === "Visible en el juego" && c.ejemplosVisibles.length < 6) c.ejemplosVisibles.push(`${path.basename(f.file)} (nivel ${s.niveles})`);

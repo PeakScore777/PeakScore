@@ -148,7 +148,7 @@ export async function POST(request: Request) {
         file.type as SupportedRasterMime,
         MAX_IMAGE_BYTES,
       );
-    } catch (error) {
+    } catch {
       return fail("No se pudo procesar la imagen. Verifica que sea un archivo PNG, JPG o WebP válido.", 400);
     }
     uploadBuffer = sanitized.buffer;

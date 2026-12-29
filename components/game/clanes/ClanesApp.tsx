@@ -148,7 +148,6 @@ export default function ClanesApp() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("mapa");
   const { avisos, avisar, cerrar: cerrarAviso } = useAvisos();
-  const setMsg = (m: { tone: "ok" | "error"; text: string } | null) => { if (m) avisar(m.tone, m.text); };
   const [coins, setCoins] = useState<number | null>(null);
   const [patrullasMapa, setPatrullasMapa] = useState<GrupoPatrulla[]>([]);
   const [piezasMapa, setPiezasMapa] = useState<PiezaColocada[]>([]);

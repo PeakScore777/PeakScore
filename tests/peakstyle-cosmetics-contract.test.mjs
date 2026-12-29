@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, legacyCommunityStyles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
+const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, , communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261129091500_peakstyle_banner_source_tracking.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -18,7 +18,7 @@ const [migration, nameplateDeleteMigration, bannerSourceMigration, route, namepl
   readFile(new URL("../app/perfil/avatar/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityNameplateMedia.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -36,7 +36,9 @@ const [migration, nameplateDeleteMigration, bannerSourceMigration, route, namepl
   readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
-const styles = legacyCommunityStyles + "\n" + communityGlobalBaseStyles + "\n" + profileGlobalStyles + "\n" + editorGlobalStyles;
+const profileSidebar = await readFile(new URL("../components/perfil/PerfilSidebar.tsx", import.meta.url), "utf8");
+const nameEditorCss = await readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8");
+const styles = communityGlobalBaseStyles + "\n" + profileGlobalStyles + "\n" + editorGlobalStyles;
 
 
 testCase("PeakStyle uses the existing profiles.coins wallet and never adds a real-money payment path", () => {
@@ -160,7 +162,7 @@ testCase("public profile RPC returns an explicit safe projection and equipped pu
 testCase("community identity editor is a native full-screen studio, separate from PeakStyle inventory", () => {
   assert.match(communityStudio, /id="ps-community-editor-title"/);
   assert.match(communityPage, /CommunityProfileStudio/);
-  assert.match(communityPage, /!communityProfileStudioOpen && selectedCommunityProfile && \(/);
+  assert.match(communityPage, /!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && \(/);
   assert.match(communityPage, /setCommunityProfileStudioOpen\(true\)/);
   assert.match(communityStudio, /Editar perfil/);
   assert.match(communityStudio, /Vista previa/);
@@ -185,7 +187,7 @@ testCase("community chat identity stays separate from PeakStyle cosmetics and ga
   assert.doesNotMatch(communityPage, /router\.push\("\/perfil\/estilo"\)/);
   assert.doesNotMatch(communityPage, /\/perfil\/ver\//);
   assert.match(publicPage, /get_peakstyle_public_profile|\/api\/profile\/public\//);
-  assert.match(charactersPage, /href="\/perfil\/estilo"/);
+  assert.match(profileSidebar, /href: "\/perfil\/avatar"/);
 });
 
 
@@ -232,7 +234,7 @@ testCase("the equipped nameplate stays off the profile card and member-list font
   assert.doesNotMatch(communityPage, /selectedCommunityProfile\.nameplate/);
   assert.match(communityPage, /ps-community-profile-nameplate-stage/);
   assert.match(communityPage, /CommunityAnimatedName[\s\S]*?ps-community-profile-name/);
-  assert.match(nameStyleCss, /ps-community-name-member-copy[\s\S]*?top: 5px !important;[\s\S]*?padding-left: 6px !important;/);
+  assert.match(nameEditorCss, /ps-community-name-member-copy[\s\S]*?top: 5px !important;[\s\S]*?padding-left: 6px !important;/);
   assert.match(nameStyleCss, /community-member-nameplate[\s\S]*?line-height: 1\.3 !important;/);
   assert.match(communityTheme, /community-member-row > \.community-member-copy[\s\S]*?padding-left: 6px;/);
 });
@@ -259,7 +261,7 @@ testCase("equipped nameplates animate in the identification tile and fill member
   assert.match(communityTheme, /community-member-row > \.community-member-nameplate-background/);
   assert.match(communityTheme, /community-member-row > \.community-member-copy/);
   assert.match(communityTheme, /community-member-row \.community-member-nameplate[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important;/);
-  assert.match(nameStyleCss, /ps-community-editor-nameplate-background/);
+  assert.match(nameEditorCss, /ps-community-editor-nameplate-background/);
 });
 
 testCase("unequipping a nameplate updates the preview silently without a generic success banner", () => {
@@ -306,11 +308,11 @@ testCase("banner collection marks the active poster and prevents applying it twi
   assert.match(bannerSourceMigration, /clear_stale_banner_poster_source/);
 });
 
-testCase("nameplate previews fill the plaque shape and only admins can delete any catalog animation", () => {
+testCase("nameplate previews fill the plaque shape and only admins can add catalog animations", () => {
   assert.match(nameplateCatalog, /is-nameplate-admin/);
-  assert.match(nameplateCatalog, /canManage && \([\s\S]*?removeCatalogPlate\(plate\)/);
+  assert.match(nameplateCatalog, /canManage && <button type="button" className="ps-community-poster-add-trigger"/);
   assert.doesNotMatch(nameplateCatalog, /canManage && !owned && !equipped/);
-  assert.match(nameplateCatalog, /Eliminar animación/);
+  assert.match(nameplateCatalog, /\{canManage && uploadOpen && \(/);
   assert.match(nameplateCatalog, /aspect-ratio:16\/5/);
   assert.match(nameplateCatalog, /padding:4px 22px 20px!important/);
   assert.match(nameplateCatalog, /outline:0!important;outline-offset:0!important;box-shadow:none!important/);
@@ -318,7 +320,7 @@ testCase("nameplate previews fill the plaque shape and only admins can delete an
   assert.doesNotMatch(nameplateCatalog, /outline:2px solid #8e9cff/);
   assert.match(nameplateCatalog, /object-fit:cover!important;transform:none!important/);
   assert.doesNotMatch(nameplateCatalog, /object-fit:contain!important;transform:none!important/);
-  assert.match(nameplateCatalog, /is-nameplate-admin \.ps-community-nameplate-remove/);
+  assert.doesNotMatch(nameplateCatalog, /ps-community-nameplate-remove/);
 });
 
 testCase("nameplate upload stores a validated clip and persistent visual framing", () => {

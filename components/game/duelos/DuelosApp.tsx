@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import { sanitizeAvatarConfig, type AvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
@@ -654,11 +655,10 @@ export default function DuelosApp() {
       {!error && estadoRed.estado !== "lleno" && estadoRed.estado !== "error" && (!listoMotor || !lobbyConectado) && (
         <div className={styles.loadingScreen} role="status" aria-live="polite" aria-label="Entrando a la Arena de Duelos">
           <div className={styles.loadingCard}>
-            <img
+            <Image unoptimized width={354} height={236}
               className={styles.loadingPoster}
               src="/game/duelos/duelos-6v6-poster.webp"
               alt="Ilustración de la Arena de Duelos"
-              decoding="async"
             />
             <div className={styles.loadingInfo}>
               <h1>[DUELOS] Arena de Duelos</h1>
@@ -722,7 +722,7 @@ export default function DuelosApp() {
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
         <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
         <button type="button" className={styles.pase} onClick={() => { setPestanaPase("recompensas"); setPanel("pase"); }} aria-label="Recompensas">
-          <img className={styles.paseOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
+          <Image unoptimized width={128} height={128} className={styles.paseOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
           <span className={styles.paseTxt}><b>{TEMA_PASE_PVP.titulo}</b></span>
         </button>
         <div className={styles.fichas}>
@@ -816,7 +816,7 @@ export default function DuelosApp() {
           <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
             {panel === "pase" ? (
               <header className={styles.paseHeader}>
-                <img className={styles.paseHeaderOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
+                <Image unoptimized width={128} height={128} className={styles.paseHeaderOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
                 <div className={styles.paseHeaderInfo}>
                   <h2>{TEMA_PASE_PVP.titulo}</h2>
                   <p>{TEMA_PASE_PVP.subtitulo}</p>

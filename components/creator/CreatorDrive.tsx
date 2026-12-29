@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   CheckCircle2,
@@ -1348,13 +1349,12 @@ export default function CreatorDrive() {
             <div className="flex min-h-[250px] flex-1 flex-col items-center justify-center px-4 py-6 text-center">
               {selectedFolderId ? (
                 <>
-                  <img
+                  <Image unoptimized
                     src="/images/creator/nova-empty-folder.webp"
                     alt="Nova sosteniendo una caja vacía"
                     width={220}
                     height={220}
                     loading="lazy"
-                    decoding="async"
                     className="mb-3 h-40 w-auto object-contain sm:h-48"
                   />
                   <p className="text-sm font-bold text-[#d1d7d2]">Esta carpeta está vacía</p>

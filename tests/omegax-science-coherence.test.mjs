@@ -13,7 +13,6 @@ const text = async (path) => (await readFile(new URL(path, import.meta.url), "ut
 const run = (code, deps = {}) => { const m = { exports: {} }; new Function("module", "exports", "require", code)(m, m.exports, (name) => deps[name] ?? require(name)); return m.exports; };
 const palette = run(compile(await text("../lib/ai/omegax-palette.ts")));
 const artMeta = run(compile(await text("../lib/ai/omegax-art.ts")));
-const artMarkup = run(compile(await text("../lib/ai/omegax-art-markup.ts")));
 const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "./omegax-palette": palette, "./omegax-art": artMeta });
 const check = run(compile(await text("../lib/ai/omegax-science-check.ts")));
 const protocol = await text("../lib/ai/omegax-stream-protocol.ts");

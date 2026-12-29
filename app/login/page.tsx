@@ -54,19 +54,25 @@ export default function LoginPage() {
   const normalizedEmail = email.trim().toLowerCase();
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("peakscore_last_auth_method");
-      if (saved === "google" || saved === "apple" || saved === "email") {
-        setLastMethod(saved);
+    // Se lee tras la hidratación: el servidor no conoce localStorage ni la query.
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const saved = window.localStorage.getItem("peakscore_last_auth_method");
+        if (saved === "google" || saved === "apple" || saved === "email") {
+          setLastMethod(saved);
+        }
+      } catch {
+        // El acceso sigue funcionando aunque el navegador bloquee localStorage.
       }
-    } catch {
-      // El acceso sigue funcionando aunque el navegador bloquee localStorage.
-    }
 
-    const authError = new URLSearchParams(window.location.search).get("auth_error");
-    if (authError === "oauth") {
-      setError("No pudimos completar el acceso con el proveedor. Inténtalo nuevamente.");
-    }
+      const authError = new URLSearchParams(window.location.search).get("auth_error");
+      if (authError === "oauth") {
+        setError("No pudimos completar el acceso con el proveedor. Inténtalo nuevamente.");
+      }
+    });
+    return () => { cancelled = true; };
   }, []);
 
   function rememberMethod(method: AuthMethod) {

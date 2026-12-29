@@ -602,7 +602,6 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
   );
 }
 
-const TOAST_ICON: Partial<Record<Toast["tone"], IconName>> = { xp: "star", oro: "goldbar", coin: "peakcoin", quest: "crown", level: "star", warn: "skull" };
 
 export function Toasts({ toasts }: { toasts: Toast[] }) {
   return (

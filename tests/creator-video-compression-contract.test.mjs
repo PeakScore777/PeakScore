@@ -11,7 +11,7 @@ const [wizard, bridge, worker, packageJson, globalCss] = await Promise.all([
 ]);
 
 testCase("creator compresses a course video before it is reserved and uploaded", () => {
-  const compressionIndex = wizard.indexOf("compressCreatorVideo(chapter.file");
+  const compressionIndex = wizard.indexOf("await compressCreatorVideo(videoFile");
   const uploadIndex = wizard.indexOf("file: compressed.file", compressionIndex);
   assert.notEqual(compressionIndex, -1);
   assert.ok(uploadIndex > compressionIndex);
@@ -25,7 +25,7 @@ testCase("source and final size limits are separately configurable", () => {
 });
 
 testCase("conversion uses a worker, WebCodecs and chunked disk output", () => {
-  assert.match(wizard, /new Worker/);
+  assert.match(bridge, /new Worker/);
   assert.match(worker, /new Input\(/);
   assert.match(worker, /new BlobSource\(file/);
   assert.match(worker, /hardwareAcceleration: "prefer-hardware"/);
@@ -56,31 +56,33 @@ testCase("signed resumable uploads include the user's JWT and path-bound signatu
 });
 
 testCase("course review removes access badges and provides a seekable optimized preview", () => {
-  const reviewStart = wizard.indexOf("{step === 4 &&");
-  const progressStart = wizard.indexOf("{isSubmitting &&", reviewStart);
+  const reviewStart = wizard.indexOf("{step === visibilityStep && (");
+  const progressStart = wizard.indexOf("const modalNextDisabled", reviewStart);
   const review = wizard.slice(reviewStart, progressStart);
   assert.notEqual(reviewStart, -1);
   assert.ok(!review.includes("Vista previa de publicación"));
-  assert.ok(!review.includes("Gratis"));
+  assert.ok(!review.includes("Etiqueta de acceso"));
   assert.ok(review.includes("controls"));
   assert.ok(review.includes("playsInline"));
-  assert.ok(review.includes("Reducción del"));
+  assert.ok(review.includes("videoPreviewUrl"));
 });
 
 testCase("rights confirmation uses a custom animated checkmark", () => {
   assert.ok(wizard.includes("checked={rightsConfirmed}"));
   assert.ok(wizard.includes("rightsConfirmed ?"));
   assert.ok(wizard.includes("<Check className="));
-  assert.ok(wizard.includes("peer-focus-visible:ring-4"));
+  assert.ok(wizard.includes("<RightsCheckAnimation checked={rightsConfirmed} />"));
+  // El checkbox nativo está oculto: el foco de teclado debe verse en la tarjeta.
+  assert.ok(wizard.includes("focus-within:ring-2"));
 });
 
-testCase("upload progress has no outer panel and uses the premium navy meter", () => {
-  const progressStart = wizard.indexOf("{isSubmitting &&");
-  const progressEnd = wizard.indexOf("{submitError", progressStart);
-  const progress = wizard.slice(progressStart, progressEnd);
-  assert.ok(!progress.includes("rounded-2xl border"));
-  assert.ok(progress.includes("h-[7px]"));
-  assert.ok(progress.includes("#142842"));
+testCase("upload progress uses the shared accessible progress card", async () => {
+  const progress = await readFile(new URL("../components/creator/CreatorUploadProgress.tsx", import.meta.url), "utf8");
+  assert.match(wizard, /<CreatorUploadProgress\s+progress=\{uploadProgress\}/);
+  assert.ok(progress.includes("aria-valuenow={percentage}"));
+  assert.ok(progress.includes("prefers-reduced-motion: reduce"));
+  assert.ok(progress.includes('role="progressbar"'));
+  assert.ok(progress.includes("Math.min(100, Math.round(progress))"));
 });
 
 testCase("Creator routes use the slim navy scrollbar", () => {

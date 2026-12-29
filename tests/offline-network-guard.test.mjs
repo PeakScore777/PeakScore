@@ -32,7 +32,9 @@ test("community bootstrap does not call Supabase or stay on its connecting loade
 
 test("analytics does not initialize offline and pauses when connectivity is lost", () => {
   assert.match(instrumentation, /if \(initialized \|\| !navigator\.onLine\) return/);
-  assert.match(instrumentation, /posthog\.disabled = true/);
+  // La pausa vive en memoria: opt_out_capturing persistiría y excluiría al usuario para siempre.
+  assert.match(instrumentation, /before_send: \(event\) => \(captureAllowed \? event : null\)/);
+  assert.doesNotMatch(instrumentation, /posthog\.opt_out_capturing/);
   assert.match(instrumentation, /window\.addEventListener\("offline", handleOffline\)/);
   assert.match(instrumentation, /window\.addEventListener\("online", handleOnline\)/);
 });
@@ -53,13 +55,13 @@ test("offline screen reuses the VC water background and join-button design", asy
   assert.match(offlineScreen, /className="community-voice-lobby-join"/);
   assert.match(offlineScreen, /Volver a entrar/);
   assert.match(background, /enableOnMobile\?: boolean/);
-  assert.match(background, /enableOnMobileRef = useRef\(enableOnMobile\)/);
-  assert.match(background, /enableOnMobileRef\.current = enableOnMobile/);
+  assert.match(background, /desktopViewport\.matches \|\| enableOnMobile;/);
+  assert.doesNotMatch(background, /enableOnMobileRef/);
   assert.match(background, /maxRipples: isMobileViewport \? 8 : 16/);
   assert.match(background, /dprCap: isMobileViewport \? 0\.65 : 1/);
-  assert.match(background, /ambient: enableOnMobileRef\.current && isMobileViewport \? 2400 : 0/);
-  assert.match(background, /\}, \[\]\);/);
-  assert.doesNotMatch(background, /\}, \[enableOnMobile\]\);/);
+  assert.match(background, /ambient: enableOnMobile && isMobileViewport \? 2400 : 0/);
+  assert.match(background, /\}, \[enableOnMobile\]\);/);
+  assert.match(background, /return \(\) => \{/);
   assert.match(communityCss, /community-page\[data-community-surface="light"\] \.community-voice-channel-participant-name/);
   assert.match(voiceCss, /community-page\.community-offline-page \.community-voice-lobby-liquid-canvas/);
 });

@@ -32,7 +32,7 @@ test("the database constraint includes black without changing existing presets",
 
 test("poster collection no longer renders or filters through a search field", () => {
   assert.doesNotMatch(studio, /posterSearch|Buscar en carteles|ps-community-poster-search/);
-  assert.match(studio, /posterCollectionItems\.length \?/);
-  assert.match(studio, /posterCollectionItems\.map\(\(poster\) =>/);
+  assert.match(studio, /posterCollectionItems\.length > 0 && \(/);
+  assert.match(studio, /posterCollectionItems\.map\(\(poster, index\) =>/);
   assert.doesNotMatch(studio, /posterCollectionItems\.filter\(\(poster\) => poster\.title/);
 });

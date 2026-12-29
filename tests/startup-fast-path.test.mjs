@@ -21,6 +21,14 @@ test("the root layout does not fetch Google Fonts during compilation", () => {
   assert.doesNotMatch(layout, /Press_Start_2P|Silkscreen|Kalam|Caveat|FontResumeRecovery/);
 });
 
+test("no component downloads fonts from Google during compilation", () => {
+  for (const path of ["components/Hero.tsx", "components/perfil/tu-rango/RankCard.tsx", "components/perfil/tu-rango/TuRango.tsx"]) {
+    assert.doesNotMatch(read(path), /next\/font\/google/, path);
+  }
+  assert.match(css, /font-family: "Press Start 2P";[^}]*url\("\.\/fonts\//);
+  assert.match(css, /font-family: "Silkscreen";[^}]*url\("\.\/fonts\//);
+});
+
 test("font variables resolve through local system stacks", () => {
   const variables = [
     "--font-geist-sans", "--font-geist-mono", "--font-press-start", "--font-silkscreen",

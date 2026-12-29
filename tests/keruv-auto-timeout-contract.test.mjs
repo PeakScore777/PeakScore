@@ -4,9 +4,9 @@ import testCase from "node:test";
 
 const [migration, escalationMigration, page, styles, rafaelTimeoutMigration, timeoutGuardMigration, rafaelVisibilityMigration, messageRoute, attachmentRoute] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202011616_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202010133_rafael_keruv_escalation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261202145525_community_timeout_insert_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -53,7 +53,7 @@ testCase("The member can continue reading but sees a timer and loses write actio
   assert.match(page, /community-chat-timeout-countdown/);
   assert.match(page, /row.bot_key === "rafael" && row.command_key === "automatic_timeout"/);
   assert.match(page, /const isCommunityInteractionBlocked = isCommunityTimedOut \|\| isCommunityRaidHeld \|\| isCommunityMiguelUrgentHeld/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
   assert.match(page, /isCommunityInteractionBlocked \|\| !CHAT_REACTIONS\.includes\(reaction\)/);
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(styles, /\.community-chat-rafael-warning-pill/);
@@ -117,7 +117,7 @@ testCase("Message and image APIs reject active timeouts and return the exact exp
 testCase("A 423 during send immediately activates Rafael's local timeout state without restoring uploads", () => {
   assert.match(page, /activateTimeoutFromResponse\(payload\.timeout\)/);
   assert.match(page, /timeoutActivatedDuringSend/);
-  assert.match(page, /submittedFile && !timeoutActivatedDuringSend/);
+  assert.match(page, /submittedFile && !attachmentAcceptedByServer && !timeoutActivatedDuringSend/);
   assert.match(page, /submittedReply && !timeoutActivatedDuringSend/);
 });
 

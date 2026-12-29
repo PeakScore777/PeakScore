@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, studio, css, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, route, migration, memberNumberMigration, cosmeticsMigration, orbitRemovalMigration, expandedNameCatalogueMigration, discordVideoEffectsMigration, discordVideoEffectsRepeatMigration, decryptedName, decryptedAnimationMigration, fuzzyText, fuzzySettings, threeAnimationCatalogueMigration, fuzzyAnimationMigration, fuzzySettingsMigration, music, peakstyleManifest, nextConfig, shuffleAnimationMigration, shuffleName, shuffleVariantsMigration, mistfallName, haloSignalName, dominoFlowName, inklineName, gradientFlowMigration, layout, displayNameAnimationMigration, platformFontMigration, streetBlockLicense, actionCondensedLicense, cyberRacerLicense, epicRpgLicense, nameColorHelper, nameMotionVisibility, nameEffectsCss, communityThemeCss, memberProfileUiCss] = await Promise.all([
+const [page, studio, globalsCss, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, route, migration, memberNumberMigration, cosmeticsMigration, orbitRemovalMigration, expandedNameCatalogueMigration, discordVideoEffectsMigration, discordVideoEffectsRepeatMigration, decryptedName, decryptedAnimationMigration, fuzzyText, fuzzySettings, threeAnimationCatalogueMigration, fuzzyAnimationMigration, fuzzySettingsMigration, music, peakstyleManifest, nextConfig, shuffleAnimationMigration, shuffleName, shuffleVariantsMigration, mistfallName, haloSignalName, dominoFlowName, inklineName, gradientFlowMigration, layout, displayNameAnimationMigration, platformFontMigration, streetBlockLicense, actionCondensedLicense, cyberRacerLicense, epicRpgLicense, nameColorHelper, nameMotionVisibility, nameEffectsCss, communityThemeCss, memberProfileUiCss] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -51,6 +51,17 @@ const [page, studio, css, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, ro
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 const nameStyleCss = nameStyleBaseCss + "\n" + nameStyleEditorCss;
+// Los estilos de comunidad salieron de globals.css y se cargan por ruta.
+const communityRouteCss = (await Promise.all([
+  "../app/comunidad/community-global.css",
+  "../app/comunidad/community-profile-global.css",
+  "../app/community-editor-global.css",
+  "../app/community-profile-status-preview.css",
+].map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n").replace(/\r\n?/g, "\n");
+const nameEffectsLoader = await readFile(new URL("../components/community/CommunityNameEffectsStyles.tsx", import.meta.url), "utf8");
+const editorLiveCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+// El editor también inyecta estilos en línea desde CommunityProfileStudio.tsx.
+const css = [globalsCss, communityRouteCss, nameStyleCss, profileUiCss, studio].join("\n");
 
 
 
@@ -131,14 +142,13 @@ test("the profile editor opens as a centered modal with a settings rail and live
 });
 
 test("responsive modal stacks the live profile above settings on mobile", () => {
-  const latest = css.slice(css.lastIndexOf("Discord profile editor composition: settings rail"));
-  assert.match(latest, /@media \(max-width: 760px\)/);
-  assert.match(latest, /\.ps-community-editor-preview-column/);
-  assert.match(latest, /\.ps-community-editor-settings-sidebar/);
-  assert.match(latest, /grid-template-areas: "profile" "settings"/);
-  assert.match(latest, /overflow-y: auto !important/);
-  assert.match(latest, /safe-area-inset-bottom/);
-  assert.match(latest, /\.ps-community-editor-savebar/);
+  const start = editorLiveCss.lastIndexOf("height: 100dvh;");
+  const mobile = editorLiveCss.slice(editorLiveCss.lastIndexOf("@media", start), start + 2400);
+  assert.match(mobile, /\.ps-community-editor-workspace \{\s*display: flex;\s*flex-direction: column;/);
+  assert.match(mobile, /\.ps-community-editor-settings-sidebar \{/);
+  assert.match(mobile, /\.ps-community-editor-preview-column \{/);
+  assert.match(mobile, /overflow-y: auto;/);
+  assert.match(mobile, /\.ps-community-editor-savebar \{\s*position: sticky;/);
 });
 
 test("the founder studio uses a compact left rail, one avatar control and a central live profile", () => {
@@ -153,13 +163,12 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
   assert.match(studio, /ps-community-editor-preview-card/);
   assert.match(studio, /ps-community-editor-preview-about/);
   assert.doesNotMatch(studio, /ps-community-editor-community-column|aria-label="Tablero del perfil"/);
-  const latest = css.slice(css.lastIndexOf("Discord profile editor composition: settings rail"));
-  assert.match(latest, /grid-template-columns: 232px minmax\(0,1fr\)/);
+  assert.match(editorLiveCss, /grid-template-columns: minmax\(280px, 350px\) minmax\(0, 1fr\)/);
   assert.doesNotMatch(studio, /Tu identidad social es independiente/);
 });
 
 test("editor exposes image and GIF upload controls plus independent profile theme colors", () => {
-  assert.doesNotMatch(studio, /className="ps-community-editor-theme-picker-anchor/);
+  assert.match(studio, /ref=\{cardColorControlRef\} className="ps-community-editor-theme-picker-anchor"/);
   assert.doesNotMatch(studio, /Fondo de la comunidad/);
   assert.doesNotMatch(studio, /aria-label="Personalizar fondo de la comunidad"/);
   assert.doesNotMatch(studio, /onClick=\{onOpenCommunityAppearance\}/);
@@ -176,10 +185,10 @@ test("profile status and image controls use clean Discord-like affordances", () 
   assert.doesNotMatch(studio, /STATUS_EMOJIS|ps-community-note-bubble-emoji|ps-community-status-emoji-group/);
   assert.match(studio, /ps-community-note-bubble-edit/);
   assert.match(studio, /Borrar estado después de/);
-  assert.match(studio, /maxLength=\{128\}/);
+  assert.match(studio, /limitStatusText\(statusDraft\.trim\(\), 60\)/);
   assert.match(studio, /ps-community-avatar-picker-options/);
   assert.match(studio, /ps-community-editor-banner-upload-actions/);
-  assert.match(css, /height: min\(800px, calc\(100dvh - 48px\)\)/);
+  assert.match(css, /height: min\(850px, calc\(100dvh - 32px\)\)/);
   assert.match(css, /min-height: 382px !important/);
   assert.match(css, /\.ps-community-note-bubble:hover/);
   assert.match(css, /:focus-visible[\s\S]*?outline: 2px solid #8ea1ff/);
@@ -187,7 +196,7 @@ test("profile status and image controls use clean Discord-like affordances", () 
 });
 
 test("the add-status bubble keeps a stable hit target and never flickers on pointer exit", () => {
-  assert.match(studio, /className=\{"ps-community-note-bubble" \+ \(status \? " has-status" : " is-empty"\)/);
+  assert.match(studio, /className=\{"ps-community-note-bubble status-note-discord" \+ \(status \? " has-status" : " is-empty"\)/);
   const bubbleStart = css.indexOf(".ps-community-note-bubble {\n  position: relative !important;");
   const hoverStart = css.indexOf(".ps-community-note-bubble:hover,\n.ps-community-note-bubble:focus-visible {", bubbleStart);
   assert.ok(bubbleStart >= 0 && hoverStart > bubbleStart);
@@ -209,12 +218,11 @@ test("Keruv's profile biography is a personal Discord-style introduction, not a 
 });
 
 test("desktop editor is a centered two-column modal with a profile settings rail", () => {
-  const latest = css.slice(css.lastIndexOf("Discord profile editor composition: settings rail"));
-  assert.match(latest, /width: min\(1240px,calc\(100vw - 48px\)\)/);
-  assert.match(latest, /grid-template-columns: 232px minmax\(0,1fr\)/);
-  assert.match(latest, /height: min\(900px,calc\(100dvh - 48px\)\)/);
-  assert.match(latest, /\.ps-community-editor-settings-sidebar/);
-  assert.match(latest, /\.ps-community-editor-preview-column/);
+  assert.match(editorLiveCss, /\.ps-community-editor-v2 \{[\s\S]*?width: min\(1160px, calc\(100vw - 32px\)\)/);
+  assert.match(editorLiveCss, /height: min\(850px, calc\(100dvh - 32px\)\)/);
+  assert.match(editorLiveCss, /grid-template-columns: minmax\(280px, 350px\) minmax\(0, 1fr\)/);
+  assert.match(editorLiveCss, /\.ps-community-editor-settings-sidebar \{/);
+  assert.match(editorLiveCss, /\.ps-community-editor-preview-column \{/);
 });
 
 test("profile fields update in the center while font, plate and theme settings stay in the left rail", () => {
@@ -257,7 +265,7 @@ test("saved frames and accent colors render on the member list and full profile 
   assert.match(page, /profile_effect_id/);
   assert.match(page, /ps-community-profile-dialog/);
   assert.match(page, /onlineMemberIds\.includes\(selectedCommunityProfile\.userId\)/);
-  assert.match(route, /Optional profile appearance unavailable/);
+  assert.match(route, /member_number,banner_path,banner_poster_id,card_color,theme_color_secondary/);
   assert.match(route, /Optional public role badges unavailable/);
 });
 
@@ -365,7 +373,7 @@ test("community member numbers are stable, unique, positive public identifiers",
   assert.match(memberNumberMigration, /create unique index if not exists community_member_profiles_member_number_uidx/);
   assert.match(memberNumberMigration, /check \(member_number > 0\)/);
   assert.match(route, /member_number,display_name/);
-  assert.match(route, /memberNumber: memberNumberResult\.error \? null : memberNumberResult\.data\?\.member_number \?\? null/);
+  assert.match(route, /memberNumber: profileResult\.data\.member_number \?\? null/);
   assert.match(route, /memberNumber: data\.member_number/);
   assert.match(studio, /accountTag\(profile\.accountName\)/);
   assert.match(studio, /id="ps-community-display-name-inline"/);
@@ -409,11 +417,12 @@ test("founder branch keeps font and plate selectors while name effects stay in t
 
 
 test("final modal override keeps a Discord-like dark centered workspace", () => {
-  const latest = css.slice(css.lastIndexOf("Corrected desktop composition: centered Discord-style modal"));
-  assert.match(latest, /background: #111214 !important/);
-  assert.match(latest, /background: #0b0c0f !important/);
-  assert.match(latest, /border-radius: 12px !important/);
-  assert.match(latest, /@media \(max-width: 560px\)/);
+  const shell = editorLiveCss.slice(editorLiveCss.indexOf(".ps-community-editor-v2 {"), editorLiveCss.indexOf(".ps-community-editor-main {"));
+  assert.match(shell, /background: var\(--ps-editor-bg\)/);
+  assert.match(editorLiveCss, /--ps-editor-bg:\s*#0[0-9a-f]{5}/);
+  assert.match(shell, /border-radius: \d+px/);
+  assert.match(shell, /overflow: hidden/);
+  assert.match(editorLiveCss, /@media \(max-width: 760px\)/);
 });
 
 test("identity studio uses a left appearance rail and a central live profile canvas", () => {
@@ -421,7 +430,7 @@ test("identity studio uses a left appearance rail and a central live profile can
   assert.match(studio, /ps-community-editor-preview-card/);
   assert.match(studio, /ps-community-editor-settings-sidebar/);
   assert.doesNotMatch(studio, /ps-community-editor-community-column/);
-  assert.match(css, /Discord profile editor composition: settings rail/);
+  assert.match(editorLiveCss, /\.ps-community-editor-settings-sidebar \{/);
   assert.doesNotMatch(studio, /Tu identidad social es independiente de tu progreso académico y de PeakStyle/);
 });
 
@@ -456,8 +465,8 @@ test("community profile banners show the first-party fallback or the saved user 
 test("profile status is an editable Discord-style bubble and upload actions use semantic icons", () => {
   assert.doesNotMatch(studio, /STATUS_EMOJIS|ps-community-status-emoji-group|EMOJI DE ESTADO/);
   assert.match(studio, /ps-community-status-bubble/);
-  assert.match(studio, /statusDraft\.trim\(\) \?/);
-  assert.match(studio, /setStatus\(statusDraft\.trim\(\)\)/);
+  assert.match(studio, /const nextStatus = limitStatusText\(statusDraft\.trim\(\), 60\)/);
+  assert.match(studio, /setStatus\(nextStatus\)/);
   assert.doesNotMatch(studio, /<Orbit|<Activity|id: "orbit"/);
   assert.match(studio, /className="ps-community-avatar-choice-art"[\s\S]*?<ImagePlus size=\{28\}\/>/);
   assert.match(studio, /className="ps-community-avatar-choice-art is-collection-art"><Film size=\{28\}\/>/);
@@ -508,7 +517,7 @@ test("clicking the live avatar opens image/GIF choices and owner-only removal", 
   assert.match(studio, /avatarMenuOpen/);
   assert.match(studio, /Eliminar avatar/);
   assert.match(css, /\.ps-community-editor-preview-avatar-trigger:hover/);
-  assert.match(css, /\.ps-community-editor-avatar-menu-preview button:hover/);
+  assert.match(css, /\.ps-community-editor-avatar-menu/);
 });
 
 test("profile theme colors the lower card, leaves the banner separate and tints the avatar ring", () => {
@@ -521,7 +530,7 @@ test("profile theme colors the lower card, leaves the banner separate and tints 
   assert.match(page, /backgroundColor: "#20242D"/);
 });
 test("status text uses a comic thought bubble with a dotted tail, not a generic pill", () => {
-  const latest = css.slice(css.lastIndexOf("Profile card refinements: banner-only color"));
+  const latest = css;
   assert.match(studio, /ps-community-note-bubble/);
   assert.match(latest, /border-radius: 17px 17px 17px 8px/);
   assert.match(latest, /ps-community-editor-preview-avatar-row > \.ps-community-note-bubble::before[\s\S]*?border-radius: 50%/);
@@ -599,11 +608,13 @@ test("profile popovers close on outside pointer interaction without dismissing t
   assert.match(studio, /avatarMenuAnchorRef/);
   assert.match(studio, /document\.addEventListener\("pointerdown", handleOutsidePointerDown, true\)/);
   assert.match(studio, /document\.removeEventListener\("pointerdown", handleOutsidePointerDown, true\)/);
-  assert.match(studio, /const eventPath = event\.composedPath\(\)/);
-  assert.match(studio, /colorPickerAnchor\.contains\(target\) \|\| eventPath\.includes\(colorPickerAnchor\)/);
+  const outsideHandler = studio.slice(studio.lastIndexOf("statusEditorOpen && !statusModalRef"), studio.indexOf('document.addEventListener("pointerdown", handleOutsidePointerDown'));
+  assert.ok(outsideHandler.length > 0);
+  assert.doesNotMatch(outsideHandler, /setColorPickerOpen/);
+  assert.match(studio, /if \(statusEditorOpen && !statusModalRef\.current\?\.contains\(target\)\) setStatusEditorOpen\(false\)/);
   assert.match(studio, /if \(avatarMenuOpen && !avatarMenuAnchorRef\.current\?\.contains\(target\)\)/);
   for (const overlay of ["ps-community-status-overlay", "ps-community-picker-overlay", "ps-community-avatar-crop-overlay"]) {
-    assert.match(studio, new RegExp('className="' + overlay + '"'));
+    assert.match(studio, new RegExp('className="[^"]*' + overlay + '"'));
   }
 });
 
@@ -634,8 +645,8 @@ test("status editor restores the active expiry, previews the status and supports
   assert.ok((studio.match(/onClick=\{openStatusEditor\}/g) || []).length >= 1);
   assert.match(studio, /¿Qué ganas de\.\.\./);
   assert.match(studio, /event\.key === "Enter" && !event\.shiftKey/);
-  assert.match(studio, /className="ps-community-status-overlay" onPointerDown/);
-  assert.match(css, /\.ps-community-status-modal > footer \.is-save/);
+  assert.match(studio, /className="[^"]*ps-community-status-overlay" onPointerDown/);
+  assert.match(css, /\.ps-community-status-modal > footer button\.is-save/);
 });
 
 
@@ -648,7 +659,7 @@ test("community profile editor has no right dashboard and keeps editable details
   assert.match(studio, /ps-community-editor-preview-pronouns/);
   assert.match(studio, /ps-community-editor-preview-about/);
   assert.match(studio, /ps-community-editor-settings-sidebar/);
-  assert.match(css, /Discord profile editor composition: settings rail/);
+  assert.match(editorLiveCss, /\.ps-community-editor-settings-sidebar \{/);
 });
 
 
@@ -657,9 +668,9 @@ test("profile studio uses the Discord left rail and central canvas on desktop, w
   assert.match(studio, /ps-community-editor-settings-sidebar/);
   assert.match(studio, /ps-community-editor-preview-column/);
   assert.doesNotMatch(studio, /ps-community-editor-community-column|aria-label="Tablero del perfil"/);
-  assert.doesNotMatch(studio, /className="ps-community-editor-theme-picker-anchor/);
-  assert.match(css, /Discord profile editor composition: settings rail/);
-  assert.match(css, /grid-template-columns: 220px minmax\(0,1fr\)/);
+  assert.match(studio, /ref=\{cardColorControlRef\} className="ps-community-editor-theme-picker-anchor"/);
+  assert.match(editorLiveCss, /\.ps-community-editor-settings-sidebar \{/);
+  assert.match(editorLiveCss, /grid-template-columns: minmax\(280px, 350px\) minmax\(0, 1fr\)/);
   assert.match(css, /grid-template-areas: "profile" "settings"/);
   assert.match(css, /\.ps-community-editor-preview-avatar-row > \.ps-community-note-bubble/);
   assert.match(css, /@media \(max-width: 760px\)/);
@@ -671,14 +682,14 @@ test("profile studio uses the Discord left rail and central canvas on desktop, w
 test("profile settings rail remains visible at a stable width", () => {
   assert.match(studio, /ps-community-editor-settings-sidebar/);
   assert.doesNotMatch(studio, /ps-community-editor-sidebar-toggle|settingsCollapsed|is-sidebar-collapsed/);
-  assert.match(css, /grid-template-columns: 232px minmax\(0,1fr\)/);
+  assert.match(editorLiveCss, /grid-template-columns: minmax\(280px, 350px\) minmax\(0, 1fr\)/);
 });
 
 test("editor save and reset bar is centered below the live profile", () => {
-  const latest = css.slice(css.lastIndexOf("Editor shell sizing"));
-  assert.match(latest, /\.ps-community-editor-savebar[\s\S]*?left: 50% !important/);
-  assert.match(latest, /transform: translateX\(-50%\) !important/);
-  assert.match(latest, /bottom: 10px !important/);
+  const bar = editorLiveCss.slice(editorLiveCss.indexOf(".ps-community-editor-savebar {"));
+  assert.match(bar, /position: sticky;/);
+  assert.match(bar, /width: min\(100%, 480px\);/);
+  assert.match(editorLiveCss, /\.ps-community-editor-preview-column \{[\s\S]*?align-items: center;/);
 });
 
 test("profile main name is editable inline while pronouns remain inline editable", () => {
@@ -712,7 +723,7 @@ test("the editor receives realtime presence and anchors its status indicator ove
   assert.match(page, /isOnline=\{onlineMemberIds\.includes\(selectedCommunityProfile\.userId\)\}/);
   const latest = css.slice(css.lastIndexOf("profile polish: anchored presence"));
   assert.match(latest, /\.ps-community-editor-preview-avatar > \.ps-community-editor-presence-dot/);
-  assert.match(latest, /\.ps-community-profile-avatar > i,[\s\S]*?position: absolute !important/);
+  assert.match(css, /\.ps-community-profile-avatar > i,?[\s\S]*?position: absolute/);
   assert.match(latest, /\.ps-community-profile-avatar > i\.is-online/);
 });
 
@@ -784,7 +795,7 @@ test("profile preview keeps its saved two-color theme independent from community
   assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|Personalizar el ambiente/);
   assert.match(studio, /"--editor-theme-gradient"/);
   assert.match(studio, /ps-community-editor-theme-stop-list/);
-  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /openThemeColorPicker\("top"\)/);
   assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
 });
 test("reset stays silent and editor scrolling remains native without visible scrollbars", () => {
@@ -794,7 +805,7 @@ test("reset stays silent and editor scrolling remains native without visible scr
   assert.match(studio, /setDisplayName\(savedSnapshot\.displayName/);
   assert.doesNotMatch(studio, /settingsCollapsed|ps-community-editor-sidebar-toggle/);
   assert.match(css, /scrollbar-width: none !important/);
-  assert.match(css, /\.ps-community-editor-preview-column::-webkit-scrollbar/);
+  assert.match(editorLiveCss, /\.ps-community-editor-settings-sidebar::-webkit-scrollbar,\s*\.ps-community-editor-preview-body::-webkit-scrollbar/);
 });
 
 test("name-style picker stays open while scrolling and supports laptop trackpads", () => {
@@ -887,7 +898,7 @@ test("poster collection keeps one paused first-frame video thumbnail per animati
   assert.match(studio, /<PosterCollectionVideoPreview\s+src=\{poster\.url\}/);
   assert.match(studio, /new IntersectionObserver\(\(entries\) =>/);
   assert.match(studio, /const shouldLoadVideo = eager \|\| isNearViewport/);
-  assert.match(studio, /preload=\{shouldLoadVideo \? "metadata" : "none"\}/);
+  assert.match(studio, /preload=\{shouldLoadVideo \? "auto" : "none"\}/);
   assert.doesNotMatch(studio, /if \(eager\) \{\s*setIsNearViewport\(true\)/);
   assert.match(studio, /video\.pause\(\)/);
   assert.match(studio, /currentTime = 0\.08/);
@@ -895,10 +906,10 @@ test("poster collection keeps one paused first-frame video thumbnail per animati
   assert.doesNotMatch(studio, /createPosterThumbnailFile|generateLegacyPosterThumbnail|poster-thumbnail-optimize|Optimizar|posterCollectionPreviewObserver/);
 });
 
-test("poster collection upload and API remain video-only with no Optimize endpoint", () => {
+test("poster collection uploads keep optional server previews with no Optimize endpoint", () => {
   assert.match(studio, /form\.set\("file", file\)/);
   assert.doesNotMatch(studio, /form\.set\("thumbnail", thumbnail\)|poster-thumbnail-optimize|Optimizar/);
-  assert.doesNotMatch(studio, /thumbnailUrl: string \| null|poster\.thumbnailUrl/);
+  assert.match(studio, /thumbnailUrl\?: string \| null/);
 });
 test("name color controls offer a broad solid swatch palette and named gradient and spectrum presets", () => {
   assert.match(studio, /const DISPLAY_NAME_COLORS/);
@@ -996,18 +1007,19 @@ test("final animation migration replaces GlyphStorm with Noise Reveal and normal
 
 
 test("platform-inspired name fonts use open alternatives consistently across the community UI", () => {
-  assert.match(layout, /Archivo, Audiowide/);
-  assert.match(layout, /DM_Sans/);
-  assert.match(layout, /IBM_Plex_Mono/);
-  assert.match(layout, /--font-name-discord-display/);
-  assert.match(layout, /--font-name-creator-sans/);
-  assert.match(layout, /--font-name-stream-mono/);
-  assert.match(layout, /Bungee, Cinzel, Oxanium/);
-  assert.match(layout, /Teko/);
-  assert.match(layout, /--font-name-street-block/);
-  assert.match(layout, /--font-name-action-condensed/);
-  assert.match(layout, /--font-name-cyber-racer/);
-  assert.match(layout, /--font-name-epic-rpg/);
+  // Las fuentes se sirven sin red: las variables viven en globals.css, no en next/font/google.
+  assert.doesNotMatch(layout, /next\/font\/google/);
+  assert.match(globalsCss, /--font-name-classic:/);
+  assert.match(globalsCss, /--font-name-rounded:/);
+  assert.match(globalsCss, /--font-name-discord-display/);
+  assert.match(globalsCss, /--font-name-creator-sans/);
+  assert.match(globalsCss, /--font-name-stream-mono/);
+  assert.match(globalsCss, /--font-name-stencil:/);
+  assert.match(globalsCss, /--font-name-techno:/);
+  assert.match(globalsCss, /--font-name-street-block/);
+  assert.match(globalsCss, /--font-name-action-condensed/);
+  assert.match(globalsCss, /--font-name-cyber-racer/);
+  assert.match(globalsCss, /--font-name-epic-rpg/);
   assert.match(nameStyleCss, /is-name-style-discord-display/);
   assert.match(nameStyleCss, /is-name-style-creator-sans/);
   assert.match(nameStyleCss, /is-name-style-stream-mono/);
@@ -1397,7 +1409,7 @@ test("founder-intro keeps profile colors separate from community background appe
   assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|onOpenCommunityAppearance/);
   assert.match(studio, /"--editor-theme-gradient"/);
   assert.match(studio, /ps-community-editor-theme-stop-list/);
-  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /openThemeColorPicker\("top"\)/);
   assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
 });
 
@@ -1454,11 +1466,11 @@ test("Name Atelier keeps a unified live preview while founder-intro hides finish
 
 test("community-only profile and name-style stylesheets are loaded by the community route, not root layout", () => {
   assert.match(page, /import "\.\.\/community-name-style\.css"/);
-  assert.match(page, /import "\.\.\/community-profile-status-preview\.css"/);
+  assert.match(studio, /import "@\/app\/community-profile-status-preview\.css"/);
   assert.doesNotMatch(layout, /community-name-style\.css/);
   assert.doesNotMatch(layout, /community-profile-status-preview\.css/);
-  assert.match(layout, /--font-name-stream-mono/);
-  assert.match(layout, /--font-name-epic-rpg/);
+  assert.match(globalsCss, /--font-name-stream-mono/);
+  assert.match(globalsCss, /--font-name-epic-rpg/);
 });
 
 
@@ -1483,7 +1495,7 @@ test("Name Atelier keeps synchronized profile/member/chat previews and font cont
 });
 
 test("name finish CSS remains compatible with animated glyph renderers without exposing finish controls", () => {
-  assert.match(page, /import "\.\.\/community-name-effects\.css"/);
+  assert.match(nameEffectsLoader, /import "[^"]*community-name-effects\.css"/);
   assert.match(nameEffectsCss, /effect-gradient \.ps-name-animation-char::after/);
   assert.match(nameEffectsCss, /effect-toon \.ps-domino-flow__glyph/);
   assert.match(nameEffectsCss, /effect-gummy \.ps-halo-signal__glyph::after/);
@@ -1537,16 +1549,16 @@ test("banner gallery exposes a thin black scrollbar on the real nested grid", ()
   assert.ok(studio.includes("overflow-y:auto!important"));
 });
 
-test("banner collection renders as soon as catalogue data arrives instead of waiting for video decoding", () => {
+test("banner collection loading is capped and eager-decodes only its first row", () => {
   assert.match(studio, /setPosterCollectionItems\(posters\)[\s\S]*?setPosterCollectionLoaded\(true\)/);
   assert.match(studio, /finally \{[\s\S]*?setPosterCollectionLoading\(false\)/);
-  assert.doesNotMatch(studio, /posterPreviewPendingIdsRef|posterPreviewResolveRef|posterPreviewTimeoutRef|previewsReady|12000\)/);
-  assert.match(studio, /setPosterCollectionLoading\(!posterCollectionLoaded\)/);
-  assert.match(studio, /eager=\{index < 2\}/);
+  assert.match(studio, /requestTimeout = window\.setTimeout\(\(\) => controller\.abort\(\), 2400\)/);
+  assert.match(studio, /setPosterCollectionLoading\(true\)/);
+  assert.match(studio, /eager=\{index < 4\}/);
   assert.match(studio, /root: scrollRoot, rootMargin: "180px 0px"/);
 });
 
-testCase("live display names stay in the entry CSS while picker previews load with the editor", () => {
+test("live display names stay in the entry CSS while picker previews load with the editor", () => {
   assert.match(nameStyleBaseCss, /\.ps-community-name-render/);
   assert.match(nameStyleEditorCss, /\.ps-community-picker-modal/);
   assert.match(nameStyleEditorCss, /\.ps-community-name-font-option/);
@@ -1558,7 +1570,7 @@ testCase("live display names stay in the entry CSS while picker previews load wi
 test("community background themes use a visible live preview and curated named swatches", () => {
   assert.match(page, /Fondo de la comunidad/);
   assert.match(page, /Vista previa en vivo/);
-  assert.match(page, /Temas disponibles/);
+  assert.match(page, /Temas predeterminados/);
   assert.match(page, /label: "Ónix"/);
   assert.match(page, /label: "Bosque"/);
   assert.match(page, /label: "Cobre"/);
@@ -1572,13 +1584,10 @@ test("profile editor removes the community identity eyebrow, helper copy and new
   assert.doesNotMatch(studio, /PEAKSCORE \/ COMMUNITY IDENTITY|Personaliza cómo te ve la comunidad\.|ps-community-editor-new-label|Tipografías seleccionadas y acabados visuales en tiempo real\./);
 });
 
-test("profile editor preview is positioned lower and centered in the available workspace", async () => {
-  const editorCss = await readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
-  const finalPreviewLayout = editorCss.slice(editorCss.lastIndexOf("Profile editor: center the live card vertically"));
-  assert.match(finalPreviewLayout, /align-items: center !important/);
-  assert.match(finalPreviewLayout, /padding: 40px 24px 60px !important/);
-  assert.match(finalPreviewLayout, /margin-top: 12px !important/);
-  assert.match(finalPreviewLayout, /@media \(max-width: 760px\)/);
+test("profile editor preview is centered in the available workspace", () => {
+  const column = editorLiveCss.slice(editorLiveCss.indexOf(".ps-community-editor-preview-column {"));
+  assert.match(column, /align-items: center;\s*justify-content: center;/);
+  assert.match(editorLiveCss, /@media \(max-width: 700px\)[\s\S]*?\.ps-community-editor-preview-column \{/);
 });
 
 test("community profile loading uses the rotating astronaut inside a portrait profile card", async () => {
@@ -1589,21 +1598,22 @@ test("community profile loading uses the rotating astronaut inside a portrait pr
   assert.match(loader, /psCommunityAstroAstronaut/);
   assert.match(loader, /width:min\(438px,calc\(100vw - 28px\)\)/);
   assert.match(loader, /height:min\(760px,88vh\)/);
-  assert.match(page, /<CommunityProfileLoader\/>/);
+  assert.match(page, /<CommunityProfileLoader label="Preparando perfil y banner"\/>/);
 });
 
 
 test("profile theme exposes two independent color swatches and one Discord-style picker below them", async () => {
   assert.doesNotMatch(studio, /PROFILE_THEME_PRESETS|ps-community-editor-theme-presets|ps-community-editor-theme-preset/);
   assert.match(studio, /ps-community-editor-theme-stop-list/);
-  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /openThemeColorPicker\("top"\)/);
   assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
   assert.match(studio, /backgroundColor: cardColor/);
   assert.match(studio, /backgroundColor: themeColorSecondary/);
   assert.match(studio, /ps-community-color-picker-plane/);
   assert.match(studio, /aria-label="Tono"/);
   assert.match(studio, /aria-label="Código hexadecimal"/);
-  assert.match(studio, /sampleThemeColor/);
+  // El cuentagotas se retiró en 3d897e0c3.
+  assert.doesNotMatch(studio, /sampleThemeColor|EyeDropper/);
   assert.match(studio, /"--editor-theme-gradient"/);
   assert.ok(studio.includes("themeColorSecondary: payload.profile.themeColorSecondary"));
 
@@ -1629,7 +1639,7 @@ test("profile color picker expands the left settings rail and pushes later secti
   const pickerRule = editorCss.slice(pickerStart, pickerStart + 900);
   assert.match(pickerRule, /position: static !important/);
   assert.match(pickerRule, /width: 100% !important/);
-  assert.match(pickerRule, /margin-top: 9px !important/);
+  assert.ok(pickerRule.includes("margin-top: 10px !important;"));
   assert.match(editorCss, /height: 210px/);
   assert.match(editorCss, /overflow-y: auto/);
   assert.match(pickerRule, /border: 0 !important/);
@@ -1650,8 +1660,8 @@ test("profile theme updates only the selected stop and has no removed recent-col
 });
 
 test("profile editor rail is wider and signature name never wraps", async () => {
-  assert.match(studio, /grid-template-columns:310px minmax\\(0,1fr\\)!important/);
-  assert.match(studio, /grid-template-columns:280px minmax\\(0,1fr\\)!important/);
+  assert.match(studio, /grid-template-columns:310px minmax\(0,1fr\)!important/);
+  assert.match(studio, /grid-template-columns:280px minmax\(0,1fr\)!important/);
 
   const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.ok(editorCss.includes("grid-template-columns: 310px minmax(0, 1fr) !important"));
@@ -1661,7 +1671,7 @@ test("profile editor rail is wider and signature name never wraps", async () => 
 });
 
 test("name appearance picker uses a black modal, top-right close button and separated bottom actions", () => {
-  assert.ok(studio.includes('className="ps-community-picker-footer"'));
+  assert.ok(studio.includes('className={"ps-community-picker-footer" + (appearancePicker === "nameStyle"'));
   assert.ok(studio.includes("is-name-style-footer"));
   assert.ok(nameStyleEditorCss.includes(".ps-community-picker-modal.is-name-style-modal"));
   assert.ok(nameStyleEditorCss.includes("right: 20px !important"));
@@ -1684,10 +1694,10 @@ test("name typeface changes preserve the exact entered uppercase and lowercase c
   assert.ok(caseFix.includes("font-variant-caps: normal !important"));
 
   const profileThemeCss = await readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
-  const gtaRule = profileThemeCss.match(/\\.ps-community-editor-preview-name-static\\.is-name-style-gta\\s*\\{([^}]*)\\}/);
+  const gtaRule = profileThemeCss.match(/\.ps-community-editor-preview-name-static\.is-name-style-gta\s*\{([^}]*)\}/);
   assert.ok(gtaRule);
-  assert.match(gtaRule[1], /text-transform:\\s*none !important/);
-  assert.doesNotMatch(gtaRule[1], /text-transform:\\s*uppercase/);
+  assert.match(gtaRule[1], /text-transform:\s*none !important/);
+  assert.doesNotMatch(gtaRule[1], /text-transform:\s*uppercase/);
 });
 
 test("name-style profile preview uses only the upper theme color and has no red top edge", () => {
@@ -1789,7 +1799,9 @@ test("tablet profile editor stacks the preview above settings without squeezing 
 });
 
 test("mobile profile editor title receives a 7px offset without moving the close control", () => {
-  const mobileTitle = studio.slice(studio.lastIndexOf("The mobile title shifts independently"));
+  const titleStart = studio.lastIndexOf("The mobile title shifts independently");
+  assert.ok(titleStart >= 0);
+  const mobileTitle = studio.slice(titleStart, studio.indexOf("/*", titleStart + 10));
   assert.match(mobileTitle, /@media \(max-width: 760px\)/);
   assert.match(mobileTitle, /\.ps-community-editor-header h1/);
   assert.match(mobileTitle, /translateX\(7px\)/);

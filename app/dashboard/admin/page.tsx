@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   Brain,
-  FileUp,
   Database,
   Zap,
   ShieldCheck,

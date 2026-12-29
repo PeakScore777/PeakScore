@@ -436,7 +436,6 @@ test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes 
 test("fortaleza: usa capas separadas (sin el PNG completo de Tiled), puertas animadas, antorchas, cofres y los nueve personajes", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  const panel = readFileSync(new URL("../components/game/clanes/estructuras-historicas.ts", import.meta.url), "utf8");
   const mundo = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
   const root = new URL("../public/game/el-dorado/clanes/fortress/", import.meta.url);
   for (const file of ["gate.png", "torch.png", "chest.png", "fire.png", "capas/estructura.png", "capas/mapa.json"]) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { FileText } from "lucide-react";
 
@@ -186,17 +187,8 @@ export default function CreatorPdfThumbnail({ cacheKey, url, file, title, classN
     [cacheKey],
   );
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const [nativePreviewUrl, setNativePreviewUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!file) {
-      setNativePreviewUrl(url ?? null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(file);
-    setNativePreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file, url]);
+  const fileUrl = useObjectUrl(file ?? null);
+  const nativePreviewUrl = file ? fileUrl : url ?? null;
 
   useEffect(() => {
     const source = file ?? url;

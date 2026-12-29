@@ -30,14 +30,14 @@ testCase("community header renders the normal server name without a verification
   assert.match(page, /community-server-header relative isolate flex/);
   assert.match(page, /community-server-banner-image/);
   assert.match(page, /community-server-banner-shade/);
-  assert.match(page, /community-server-name/);
+  assert.match(page, /community-server-menu-trigger/);
   assert.doesNotMatch(page, /community-verified-dot|community-verified-tooltip/);
   assert.match(page, /activeSpaceBannerMediaKind === "video"/);
   assert.match(page, /activeSpaceBannerMediaKind === "audio"/);
   assert.match(page, /community-server-audio-toggle/);
-  assert.match(page, /community-server-name/);
+  assert.match(page, /aria-label="Abrir configuración de PeakScore Community"/);
   assert.match(page, /\{isFounder && \(/);
-  assert.match(page, /community-server-branding-edit/);
+  assert.match(page, /openFounderStudio\(/);
   assert.match(page, /setFounderStudioOpen\(true\)/);
   assert.match(styles, /\.root :global\(\.community-server-banner-image\)/);
   assert.match(styles, /\.root :global\(\.community-server-branding-edit\)/);
@@ -76,8 +76,8 @@ testCase("the branding editor exposes image, GIF, MP4 and WAV banner uploads wit
   assert.match(founderStudio, /uploadGlobalBrandingAsset\("banner", file\)/);
   assert.match(founderStudio, /video MP4 \(máx\. 20 MB\) o audio WAV \(máx\. 10 MB\)/);
   assert.match(founderStudio, /Los videos se reproducen en bucle y sin sonido/);
-  const previewStart = founderStudio.indexOf("Vista previa del servidor");
-  const previewEnd = founderStudio.indexOf("Nombre visible", previewStart);
+  const previewStart = founderStudio.indexOf('alt="Portada de la comunidad"');
+  const previewEnd = founderStudio.indexOf('<button type="submit"', previewStart);
   const preview = founderStudio.slice(previewStart, previewEnd);
   assert.ok(previewStart >= 0 && previewEnd > previewStart);
   assert.doesNotMatch(preview, /PEAKSCORE COMMUNITY/);

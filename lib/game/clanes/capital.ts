@@ -10,13 +10,12 @@
  * Cada estructura sigue siendo independiente: su distrito depende de su propio nivel. El nivel global (suma de las 12) solo
  * decide la densidad de viviendas, el material de las calles y la población.
  */
-import { recinto } from "@/lib/game/clanes/constructor/autotile";
 import { planificarExtension, type ResultadoExt, type RutaExt } from "@/lib/game/clanes/extension";
 import { despejarPuertas, funcionDe } from "@/lib/game/clanes/validador";
 import { corona, dentroDesp, radioContorno, radioOvalo, territorioDe, type Plaza, type Territorio } from "@/lib/game/clanes/territorio-reino";
 import { CALLES, CIUDADELA, ENTRADA_CIUDADELA, MANZANAS, PLAZA_REAL, YPORTON_BASE, casasPlan, patiosPlan } from "@/lib/game/clanes/ciudad";
 import { componer } from "@/lib/game/clanes/composiciones";
-import { TECHOS, idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
+import { idTorre, type Material, type TorreSpec } from "@/lib/game/clanes/castillo-kit";
 import { elegir, hash32 } from "@/lib/game/clanes/medieval";
 import { ESPECIES as ESPECIES_FAUNA, FAMILIAS_CIVILES, escalaHay, escalaSerene } from "@/lib/game/clanes/escala-visual";
 import { ajustarCuerpo, ajustarPuntoConRadio, cuerpoLibre, lineaLibre, lineaLibreConRadio, navegacionDe, rutaSegura, tramoCuerpoLibre, transitable, transitableConRadio } from "@/lib/game/clanes/navegacion";
@@ -256,66 +255,7 @@ function geometria(ids: number[], T: Territorio | null = null, claveT = ""): Geo
   if (GEO.size > 40) GEO.delete(GEO.keys().next().value as string);
   return g;
 }
-/**
- * Orientación Pixor según la tangente del anillo en pantalla (y hacia abajo): casi horizontal → sur (de frente), casi vertical → este (de perfil),
- * y las dos pendientes intermedias usan las vistas diagonales de la hoja de 8 orientaciones ("\\" → noreste, "/" → sureste), para que las curvas
- * del óvalo no se vean como escalones de cajas cardinales.
- */
-function ladoPorTangente(dx: number, dy: number): "sur" | "este" | "noreste" | "sureste" {
-  let a = (Math.atan2(dy, dx) * 180) / Math.PI; if (a < 0) a += 180; if (a >= 180) a -= 180;
-  if (a < 24 || a >= 156) return "sur";
-  if (a >= 66 && a < 114) return "este";
-  return a < 90 ? "noreste" : "sureste";
-}
-/**
- * Segmentos Pixor de la muralla sobre la trayectoria central del anillo (px). Cada tramo elige la vista cardinal más próxima a su
- * tangente (sur para lo horizontal, este para lo vertical); el tamaño del módulo crece con el nivel (32 → 48 → 64).
- * Se avanza por distancia real recorrida, así que el módulo nunca se deforma ni se repite sin separación.
- */
 export type TramoMuro = { id: string; x: number; y: number; vertical: boolean };
-function tramosMuralla(G: Geometria, nivel: number, progreso: number, yPortonPx: number): TramoMuro[] {
-  const tam = nivel >= 20 ? 64 : nivel >= 10 ? 48 : 32;
-  const vis = { 32: { w: 22, h: 26 }, 48: { w: 32, h: 40 }, 64: { w: 44, h: 54 } }[tam];
-  const punto = (ang: number): [number, number] => {
-    const r = (ang * Math.PI) / 180, f = G.m(ang);
-    return [CX + (A1 - 1.4) * CELDA * f * Math.cos(r), CY + (B1 - 1.4) * CELDA * f * Math.sin(r)];
-  };
-  const out: TramoMuro[] = [];
-  let ult: [number, number] | null = null;
-  for (let a = 90; a < 450; a += 0.5) {
-    const ang = a % 360;
-    if (((a - 90) / 360) > progreso) break;
-    const [x, y] = punto(ang), [x1, y1] = punto(ang - 0.6), [x2, y2] = punto(ang + 0.6);
-    const lado = ladoPorTangente(x2 - x1, y2 - y1), vertical = lado === "este";
-    if (Math.abs(x - CX) < 34 && y > CY && y > yPortonPx - 48) continue; // hueco del portón
-    const paso = vertical ? vis.h * 0.72 : lado === "sur" ? vis.w - 2 : vis.w * 0.78;
-    if (ult && Math.hypot(x - ult[0], y - ult[1]) < paso) continue;
-    ult = [x, y];
-    out.push({ id: `x:castle-wall:${tam}:${lado}`, x: Math.round(x), y: Math.round(y + vis.h / 2), vertical });
-  }
-  return out;
-}
-
-/**
- * Módulos Pixor sobre un óvalo cualquiera (semiejes en celdas): se usa para la segunda muralla, que va con el módulo `battlement`.
- * Mismo criterio que `tramosMuralla`: paso por distancia real, vista cardinal según la tangente y hueco del portón.
- */
-function tramosAnillo(G: Geometria, a: number, b: number, pieza: "battlement" | "castle-wall", tam: 32 | 48 | 64, yPortonPx: number): TramoMuro[] {
-  const vis = { 32: { w: 24, h: 14 }, 48: { w: 36, h: 20 }, 64: { w: 50, h: 26 } }[tam];
-  const punto = (ang: number): [number, number] => { const r = (ang * Math.PI) / 180, f = G.m(ang); return [CX + a * CELDA * f * Math.cos(r), CY + b * CELDA * f * Math.sin(r)]; };
-  const out: TramoMuro[] = [];
-  let ult: [number, number] | null = null;
-  for (let ang = 90; ang < 450; ang += 0.5) {
-    const [x, y] = punto(ang % 360), [x1, y1] = punto((ang - 0.6) % 360), [x2, y2] = punto((ang + 0.6) % 360);
-    const lado = ladoPorTangente(x2 - x1, y2 - y1), vertical = lado === "este";
-    if (Math.abs(x - CX) < 40 && y > CY && y > yPortonPx - 48) continue;
-    const paso = vertical ? vis.h * 1.5 : lado === "sur" ? vis.w - 2 : vis.w * 0.8;
-    if (ult && Math.hypot(x - ult[0], y - ult[1]) < paso) continue;
-    ult = [x, y];
-    out.push({ id: `x:${pieza}:${tam}:${lado}`, x: Math.round(x), y: Math.round(y + vis.h / 2), vertical });
-  }
-  return out;
-}
 
 /** Cara de la muralla: se levanta donde la celda de abajo no es muralla. */
 function lienzoElipse(celdas: C[], progreso: number, oscuro: boolean, d: Distrito): Lienzo {
@@ -954,12 +894,6 @@ function construir(niveles: Record<string, number>, ids: number[], clave: string
   const tope = Math.floor(total * 0.85);
   const viviendasBase = suma <= 0 ? 0 : Math.min(tope, 4 + Math.ceil(suma / 13));
   const viviendasN = suma <= 0 ? 0 : Math.max(viviendasBase, Math.min(tope, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
-  const casasSerene = [
-    "d:sr:casa_roja_3", "d:sr:casa_azul_3", "d:sr:casa_verde_3",
-    "d:sr:casa_roja_5", "d:sr:casa_azul_5", "d:sr:casa_verde_5",
-    "d:sr:casa_roja_7", "d:sr:casa_azul_7", "d:sr:casa_verde_7",
-    "d:sr:casa_roja_1", "d:sr:casa_azul_1", "d:sr:casa_verde_1",
-  ];
   const arboles = ["d:sv:tree_oak_small", "d:sv:tree_pine_small", "d:sv:tree_apple", "d:sv:tree_round_blossom", "d:sv:tree_round_autumn"];
   const matorrales = ["d:sv:bush_green", "d:sv:bush_round", "d:sv:bush_flowers_pink", "d:sv:bush_flowers_yellow", "d:sv:flowers_mixed"];
   let viviendas = 0;
@@ -1407,7 +1341,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     noble_lord: "merchant", noble_lady: "innkeeper", royal_advisor: "elder",
     ambassador: "fisherman", court_wizard: "bard", herald: "bard",
   };
-  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", _sprite: Npc["sprite"] = "vecino") => {
+  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
     const skin = pielPorRol[rol] ?? (skinsCiviles.includes(rol as typeof skinsCiviles[number]) ? rol as typeof skinsCiviles[number] : skinsCiviles[k % skinsCiviles.length]);
     // Toda la población, incluidos los cargos de la corte, usa habitantes civiles del Mercado.
@@ -1437,15 +1371,15 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   if (n("establos") >= 1) add("stable_hand", "Mozo de cuadra", "ecuestre", [[1560, 740], [1620, 740], [1620, 790], [1560, 790]], [{ i: 0, ms: 4000, texto: "Cepillando a los caballos" }, { i: 2, ms: 2000, texto: "Entregando un paquete", accion: "stable_hand_carry_parcel_4dir_4f" }], 18, "Llevando heno a los establos");
   // Comercio (oeste): los comerciantes atienden sus puestos; no se pasean por otros barrios.
   if (ctx.suma >= 18) {
-    const puesto = (x: number, y: number, texto: string) => add("merchant", "Comerciante", "mercado", [[x, y], [x, y]], [{ i: 0, ms: 60000, texto }], 1, texto, "vecino");
+    const puesto = (x: number, y: number, texto: string) => add("merchant", "Comerciante", "mercado", [[x, y], [x, y]], [{ i: 0, ms: 60000, texto }], 1, texto);
     puesto(436, 626, "Vendiendo pan fresco");
     puesto(548, 626, "Ofreciendo verduras");
     if (ctx.suma >= 30) puesto(580, 726, "Regateando el precio de la fruta");
-    if (n("almacen") >= 9) add("merchant", "Almacenero", "mercado", [[440, 556], [520, 556], [520, 590], [440, 590]], [{ i: 1, ms: 3500, texto: "Contando sacos de grano" }], 14, "Revisando el almacén", "vecino");
+    if (n("almacen") >= 9) add("merchant", "Almacenero", "mercado", [[440, 556], [520, 556], [520, 590], [440, 590]], [{ i: 1, ms: 3500, texto: "Contando sacos de grano" }], 14, "Revisando el almacén");
   }
   // Agricultor de los huertos de las manzanas pequeñas.
   const huerto = patiosPlan().find((q) => q.tipo === "pequena");
-  if (huerto && ctx.suma >= 18) add("farmer", "Jardinero", "residencial", [[huerto.x - 60, huerto.y + 30], [huerto.x + 60, huerto.y + 30]], [{ i: 0, ms: 4000, texto: "Cuidando el jardín" }, { i: 1, ms: 4000, texto: "Regando las flores" }], 12, "Yendo al jardín", "vecino");
+  if (huerto && ctx.suma >= 18) add("farmer", "Jardinero", "residencial", [[huerto.x - 60, huerto.y + 30], [huerto.x + 60, huerto.y + 30]], [{ i: 0, ms: 4000, texto: "Cuidando el jardín" }, { i: 1, ms: 4000, texto: "Regando las flores" }], 12, "Yendo al jardín");
   if (n("cuartel") >= 5) add("knight_captain", "Capitán", "militar", [[1340, 860], [1450, 860], [1450, 920], [1340, 920]], [{ i: 0, ms: 2500, texto: "Dando órdenes a la tropa" }], 20, "Supervisando el entrenamiento");
   if (n("cuartel") >= 9) add("guard_halberd", "Recluta", "militar", [[1420, 872], [1470, 872], [1470, 912], [1420, 912]], [{ i: 2, ms: 2000, texto: "Practicando con la alabarda" }], 26, "Corriendo en el campo de entrenamiento");
   if (s >= 9) add("castle_cook", "Cocinera del castillo", "castillo", ruta("castillo", "plazaN", "plaza", "lO", "lOS", "lO", "plaza", "plazaN"), [{ i: 0, ms: 4000, texto: "Cocinando para el salón", accion: "castle_cook_cook_4dir_4f" }, { i: 4, ms: 3000, texto: "Comprando en el mercado" }], 20, "Yendo al mercado");
@@ -1473,7 +1407,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   const tareas = ["Llevando pan a casa", "Comprando en el mercado", "Charlando en la plaza", "Volviendo del trabajo", "Recogiendo agua de la fuente", "Visitando a un amigo", "Cargando leña"];
   for (let i = 0; i < vecinos; i++) {
     const r = recorridos[i % recorridos.length];
-    add(roles[i % roles.length], "Vecino", "residencial", ruta(...r), [{ i: 0, ms: 3000 + (i % 3) * 1000, texto: "En casa" }, { i: Math.floor(r.length / 2), ms: 2500, texto: tareas[i % tareas.length] }], 17 + (i % 4) * 2, tareas[(i + 3) % tareas.length], "vecino");
+    add(roles[i % roles.length], "Vecino", "residencial", ruta(...r), [{ i: 0, ms: 3000 + (i % 3) * 1000, texto: "En casa" }, { i: Math.floor(r.length / 2), ms: 2500, texto: tareas[i % tareas.length] }], 17 + (i % 4) * 2, tareas[(i + 3) % tareas.length]);
   }
   // Campesinos de los barrios comprados
   for (let i = 0; i < Math.min(6, campos.length); i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
@@ -1492,7 +1426,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     if (rt.puntos.length < 2) continue;
     const o = oficios[rt.voc], ida = rt.puntos, fin = ida.length - 1;
     const circuito: [number, number][] = [...ida, ...ida.slice(1, -1).reverse()];
-    add(o.rol, o.oficio, o.d, circuito, [{ i: 0, ms: 2500, texto: o.vuelta }, { i: fin, ms: 5000, texto: o.trabajo }], o.vel, o.vuelta, o.sprite);
+    add(o.rol, o.oficio, o.d, circuito, [{ i: 0, ms: 2500, texto: o.vuelta }, { i: fin, ms: 5000, texto: o.trabajo }], o.vel, o.vuelta);
   }
 }
 

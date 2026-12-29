@@ -14,6 +14,9 @@ const [page, theme, spacesStudio, verificationMigration, readMigration, founderS
   readFile(new URL("../app/api/community/spaces/assets/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
+const meetingRoom = await readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8");
+const mediaSettings = await readFile(new URL("../components/community/MeetingMediaSettingsModal.tsx", import.meta.url), "utf8");
+
 testCase("unread channel markers restore per-user reads and count messages from other members", () => {
   assert.match(page, /community_channel_reads/);
   assert.match(page, /markChannelRead/);
@@ -31,35 +34,35 @@ testCase("unread channel markers restore per-user reads and count messages from 
   assert.match(page, /get_community_unread_counts/);
 });
 
-testCase("community appearance supports black, gray, white, custom color and a Chroma toggle", () => {
-  assert.match(page, /useState<"server" \| "black" \| "gray" \| "white" \| "custom">\("server"\)/);
-  assert.match(page, /appearanceMode === "gray"/);
-  assert.match(page, /appearanceMode === "white"/);
-  assert.match(page, /appearanceMode === "custom"/);
+testCase("community appearance offers PeakScore palettes and a custom hue on a light or dark surface", () => {
+  assert.match(page, /useState<CommunityAppearanceMode>\("onyx"\)/);
+  assert.match(page, /COMMUNITY_APPEARANCE_PALETTES/);
+  assert.match(page, /appearanceMode === option\.id/);
+  assert.match(page, /appearanceSecondaryColor/);
   assert.match(page, /community:appearance:/);
   assert.match(page, /community-appearance-swatch/);
-  assert.match(page, /Fondo Chroma/);
+  assert.match(page, /appearanceSurfaceMode/);
   assert.match(page, /communityCanvasStyle/);
   assert.match(theme, /community-appearance-popover/);
   assert.match(theme, /community-appearance-custom/);
   assert.match(theme, /community-chroma-opacity/);
 });
 
-testCase("audio preferences use real browser devices and expose the microphone only to staff roles", () => {
-  assert.match(page, /community-user-audio-controls/);
-  assert.match(page, /Headphones/);
-  assert.match(page, /canUseMicrophone/);
-  assert.match(page, /getUserMedia/);
-  assert.match(page, /enumerateDevices/);
-  assert.match(page, /setSinkId/);
-  assert.match(page, /mediaTrack\.stop\(\)/);
-  assert.match(page, /community-audio-popover/);
+testCase("audio preferences use real browser devices inside the meeting room", () => {
+  assert.doesNotMatch(page, /community-user-audio-controls/);
+  assert.match(meetingRoom, /MeetingMediaSettingsModal/);
+  assert.match(meetingRoom, /toggleMicrophone/);
+  assert.match(mediaSettings, /createMediaStreamDestination\(\)/);
+  assert.match(meetingRoom, /enumerateDevices/);
+  assert.match(mediaSettings, /setSinkId/);
+  assert.match(mediaSettings, /\.stop\(\)/);
+  assert.doesNotMatch(page, /community-audio-popover/);
 });
 
 testCase("verification requests are member-scoped and founder review is audited server-side", () => {
   assert.match(page, /request_community_space_verification/);
   assert.match(page, /community-verification-request/);
-  assert.match(page, /verification_status === "verified"/);
+  assert.match(page, /activeSpace\.verification_status !== "verified"/);
   assert.match(spacesStudio, /review_community_space_verification/);
   assert.match(spacesStudio, /Aprobar verificación/);
   assert.match(spacesStudio, /Rechazar solicitud/);
@@ -79,7 +82,7 @@ testCase("the old community experience remains readable when new verification co
 });
 
 testCase("the founder can configure the global server name, icon and banner through protected APIs", () => {
-  assert.match(founderStudio, /tabButton\("branding", "Identidad"/);
+  assert.match(founderStudio, /tabButton\("branding", "Perfil del servidor"/);
   assert.match(founderStudio, /saveGlobalBranding/);
   assert.match(founderStudio, /uploadGlobalBrandingAsset/);
   assert.match(founderStudio, /community-profile-avatars/);

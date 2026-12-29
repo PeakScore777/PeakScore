@@ -567,7 +567,7 @@ export default function RangoPage() {
     );
   }
 
-  const { rank, profile, season } = data;
+  const { rank, profile } = data;
   const seasonXp = Math.max(0, Number(profile.seasonXp ?? 0));
   const currentRankId = rank.id as RankId;
 

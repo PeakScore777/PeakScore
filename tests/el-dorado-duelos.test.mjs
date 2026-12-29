@@ -8,7 +8,7 @@ process.env.DUELOS_FIRMA = "clave-de-prueba-ficticia";
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 const jiti = createJiti(import.meta.url, { alias: { "@": raiz, "server-only": raiz + "tests/stubs/server-only.mjs" } });
 const { rangoDe, MODOS } = await jiti.import("../lib/game/duelos/rangos.ts");
-const { limpiarMensaje, moderar, esOfensivo, crearLimitador, CHAT_MAX } = await jiti.import("../lib/game/duelos/chat.ts");
+const { limpiarMensaje, esOfensivo, crearLimitador, CHAT_MAX } = await jiti.import("../lib/game/duelos/chat.ts");
 const { APARICIONES, PORTALES, esCaminable, mover, EMOTES } = await jiti.import("../lib/game/duelos/lobby-mapa.ts");
 const { crearInvitacion, leerInvitacion } = await jiti.import("../lib/game/duelos/invitaciones.ts");
 

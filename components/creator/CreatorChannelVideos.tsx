@@ -496,11 +496,10 @@ function PdfDocumentCover({
     >
       <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#252525] p-4">
         {coverUrl ? (
-          <img
+          <Image unoptimized width={360} height={480}
             src={coverUrl}
             alt={"Portada de " + file.original_filename}
             loading="lazy"
-            decoding="async"
             className={"h-full max-h-full w-auto max-w-full rounded-sm object-contain shadow-[0_5px_22px_rgba(0,0,0,.45)] " + (isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]" : "")}
           />
         ) : coverState === "loading" ? (

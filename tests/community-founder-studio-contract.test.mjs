@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, communityGlobalStyles, profileUiStyles] = await Promise.all([
+const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, , profileUiStyles] = await Promise.all([
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -189,9 +189,9 @@ testCase("profile loading and connection failure use PeakScore black surfaces an
   assert.match(profileLoader, /ps-community-astro-loader-label/);
   assert.match(profileLoader, /variant === "meeting"/);
   assert.match(profileLoader, /ps-community-profile-loader-meeting/);
-  assert.match(communityPage, /No se pudo cargar el perfil/);
-  assert.match(communityPage, /ps-community-profile-retry-button/);
-  assert.match(communityPage, /ps-community-profile-close-button/);
+  assert.match(communityPage, /No se pudo preparar el perfil/);
+  assert.match(communityPage, /role="alertdialog" aria-modal="true" aria-labelledby="ps-community-profile-load-error-title"/);
+  assert.match(communityPage, /requestOpenCommunityProfile\(communityProfilePendingId\)[\s\S]{0,420}Reintentar/);
   assert.match(profileLoader, /background:#111419!important/);
   assert.match(profileUiStyles, /ps-community-profile-retry-button[\s\S]*?background: #4568e8 !important;[\s\S]*?color: #fff !important;/);
 });

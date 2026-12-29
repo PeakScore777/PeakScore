@@ -5,7 +5,7 @@
  * Nada de esto es una imagen descargada: sale de estas funciones.
  */
 import { CELL, EDIFICIOS, MAP_H, MAP_W, T, TILE, type ObjectKind, type WorldMap } from "./map";
-import { bayer, blob, dither, fbm, hash2, hex, makeCanvas, mix, noise2, outline, px, type Canvas2D } from "./pixel";
+import { bayer, blob, dither, fbm, hash2, hex, makeCanvas, mix, outline, px, type Canvas2D } from "./pixel";
 
 // --------------------------------------------------------------- Paletas
 

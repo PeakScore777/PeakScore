@@ -36,7 +36,7 @@ for (const nivel of [1, 10, 20, 30, 40]) {
       const ia = (50.8 - 2.4) * C.CELDA, ib = (29.6 - 2.4) * C.CELDA;
       for (const o of libres) assert.ok(((o.x - 960) / ia) ** 2 + ((o.y - 640 - 10) / ib) ** 2 <= 0.95, `${o.id} fuera del suelo libre`);
       // no se rellena el territorio: la parte ocupada por huellas de objetos es una fracción pequeña del óvalo libre
-      const huella = libres.reduce((s, o) => s + 16 * 16, 0);
+      const huella = libres.reduce((s) => s + 16 * 16, 0);
       assert.ok(huella < 0.5 * Math.PI * ia * ib, "ciudad saturada: no queda espacio libre");
       // el castillo domina y está en el centro
       const cast = c.objs.filter((o) => o.d === "castillo" && !o.id.startsWith("x:castle-"));
@@ -74,7 +74,7 @@ test("clanes nuevos en una misma región: territorios de nivel 40 sin solaparse,
   for (const zona of ["b", ...Z.ZONAS.slice(0, 3).map((z) => z.id)].filter((id) => Z.ZONA_POR_ID.has(id))) {
     const ocupadas = [], clanes = [];
     for (let i = 0; i < 12; i++) {
-      const territorios = T.territoriosDe(clanes.map((c, k) => ({ id: c.id, color: "#fff", px: c.x, py: c.y, nivel: 40 })), Object.fromEntries(clanes.map((c) => [c.id, c.lote >= 0 ? [c.lote] : []])));
+      const territorios = T.territoriosDe(clanes.map((c) => ({ id: c.id, color: "#fff", px: c.x, py: c.y, nivel: 40 })), Object.fromEntries(clanes.map((c) => [c.id, c.lote >= 0 ? [c.lote] : []])));
       const p = P.elegirPlaza(zona, ocupadas, `clan-${zona}-${i}`, territorios);
       if (!p) break;
       const id = `c${i}`;

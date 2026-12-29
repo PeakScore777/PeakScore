@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import * as tus from "tus-js-client";
@@ -9,6 +10,8 @@ import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 import CreatorPdfThumbnail, { createCreatorPdfPagePreviewFile } from "./CreatorPdfThumbnail";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
+import { useNow } from "@/lib/hooks/use-now";
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
@@ -575,16 +578,13 @@ export default function CreatorCourseWizard({
   const [access, setAccess] = useState<AccessType>("free");
   const [visibility, setVisibility] = useState<ContentVisibility>(documentMode ? "public" : "private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
-  const [scheduleClock, setScheduleClock] = useState<number | null>(null);
+  const scheduleClock = useNow();
   const [scheduledDate, setScheduledDate] = useState(() => {
     const tomorrow = addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1);
     return tomorrow > MAX_SCHEDULE_DATE ? MAX_SCHEDULE_DATE : tomorrow;
   });
   const [scheduledTime, setScheduledTime] = useState("00:00");
 
-  useEffect(() => {
-    setScheduleClock(Date.now());
-  }, []);
   const [calendarMonth, setCalendarMonth] = useState(() => dateInputToCalendarDate(scheduledDate));
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
@@ -602,8 +602,8 @@ export default function CreatorCourseWizard({
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewError, setPreviewError] = useState("");
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
-  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
-  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
+  const videoPreviewUrl = useObjectUrl(videoFile);
+  const thumbnailPreviewUrl = useObjectUrl(thumbnailFile);
   const [isFramePickerOpen, setIsFramePickerOpen] = useState(false);
   const [isGeneratingFrames, setIsGeneratingFrames] = useState(false);
   const [framePickerError, setFramePickerError] = useState("");
@@ -622,26 +622,6 @@ export default function CreatorCourseWizard({
     if (!selectedFile) return "";
     return formatBytes(selectedFile.size);
   }, [selectedFile]);
-
-  useEffect(() => {
-    if (!videoFile) {
-      setVideoPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(videoFile);
-    setVideoPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [videoFile]);
-
-  useEffect(() => {
-    if (!thumbnailFile) {
-      setThumbnailPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(thumbnailFile);
-    setThumbnailPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [thumbnailFile]);
 
   useEffect(() => {
     if (!modalMode) return;
@@ -669,13 +649,17 @@ export default function CreatorCourseWizard({
     let cancelled = false;
     let result: Awaited<ReturnType<typeof compressCreatorVideo>> | null = null;
     let objectUrl: string | null = null;
-    setPreparedPreview(null);
-    setPreviewError("");
-    setPreviewProgress(0);
-    setPreviewStatus("optimizing");
-    void compressCreatorVideo(previewSourceFile, (progress) => {
-      if (!cancelled) setPreviewProgress(Math.max(0, Math.min(100, Math.round(progress * 100))));
+    void Promise.resolve().then(() => {
+      if (cancelled) return null;
+      setPreparedPreview(null);
+      setPreviewError("");
+      setPreviewProgress(0);
+      setPreviewStatus("optimizing");
+      return compressCreatorVideo(previewSourceFile, (progress) => {
+        if (!cancelled) setPreviewProgress(Math.max(0, Math.min(100, Math.round(progress * 100))));
+      });
     }).then((compressed) => {
+      if (!compressed) return;
       result = compressed;
       if (cancelled) {
         void compressed.cleanup();
@@ -1031,9 +1015,6 @@ export default function CreatorCourseWizard({
   const minimumScheduleDate = scheduleClock === null
     ? MAX_SCHEDULE_DATE
     : formatDateInputInTimeZone(new Date(scheduleClock + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
-  const tomorrowScheduleDate = scheduleClock === null
-    ? ""
-    : addDaysToDateInput(formatDateInputInTimeZone(new Date(scheduleClock), SCHEDULE_TIME_ZONE), 1);
   const visibleCalendarMonths = useMemo(
     () => [
       calendarMonth,
@@ -1110,7 +1091,7 @@ export default function CreatorCourseWizard({
       setSubmitError(message);
       return;
     }
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the attempted validation state once the required fields are complete.
+       
     setDetailsValidationAttempted(false);
     setRightsValidationAttempted(false);
     setSubmitError("");
@@ -1586,7 +1567,7 @@ export default function CreatorCourseWizard({
                   </div>
                   {thumbnailPreviewUrl && (
                     <div className="mt-3 flex items-center gap-3">
-                      <img src={thumbnailPreviewUrl} alt="Miniatura seleccionada" className="aspect-video w-36 rounded-lg border border-[#515151] object-cover" />
+                      <Image unoptimized width={640} height={360} src={thumbnailPreviewUrl} alt="Miniatura seleccionada" className="aspect-video w-36 rounded-lg border border-[#515151] object-cover" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-[#e2e2e2]">{thumbnailFile?.name}</p>
                         <p className="mt-1 text-[10px] text-[#929292]">Miniatura lista</p>
@@ -1694,7 +1675,7 @@ export default function CreatorCourseWizard({
               </div>
             </div>
 
-            <label className={"flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : rightsValidationAttempted ? "border-[#d95757] bg-[#211716] hover:border-[#f07878]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
+            <label className={"flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-all focus-within:ring-2 focus-within:ring-white/45 " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : rightsValidationAttempted ? "border-[#d95757] bg-[#211716] hover:border-[#f07878]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
               <input type="checkbox" checked={rightsConfirmed} onChange={(event) => {
                 const checked = event.target.checked;
                 setRightsConfirmed(checked);
@@ -2062,7 +2043,7 @@ export default function CreatorCourseWizard({
                   ) : contentType === "material" && materialFile ? (
                     <DocumentThumbnailPreview file={materialFile} className="h-full w-full rounded-none" />
                   ) : thumbnailPreviewUrl ? (
-                    <img src={thumbnailPreviewUrl} alt="Miniatura del contenido" className="h-full w-full object-cover" />
+                    <Image unoptimized width={640} height={360} src={thumbnailPreviewUrl} alt="Miniatura del contenido" className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center text-[#777]">
                       {contentType === "course" ? <FileVideo className="h-10 w-10" /> : <FileText className="h-10 w-10" />}
@@ -2307,7 +2288,7 @@ export default function CreatorCourseWizard({
                           onClick={() => setSelectedFrameId(frame.id)}
                           className={"group overflow-hidden rounded-xl border-2 bg-[#151515] text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#999] hover:shadow-[0_8px_24px_rgba(0,0,0,.28)] " + (active ? "border-white ring-2 ring-white/20" : "border-[#3d3d3d]")}
                         >
-                          <img src={frame.previewUrl} alt={"Fotograma " + (index + 1)} className="aspect-video w-full object-cover" />
+                          <Image unoptimized width={640} height={360} src={frame.previewUrl} alt={"Fotograma " + (index + 1)} className="aspect-video w-full object-cover" />
                           <span className="flex items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#c4c4c4]">
                             <span>Fotograma {index + 1}</span>
                             <span className="tabular-nums text-[#9c9c9c]">{frame.timeLabel}</span>

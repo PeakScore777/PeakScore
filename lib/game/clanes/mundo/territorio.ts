@@ -199,7 +199,6 @@ function suelo(c: Circulo & { poly: Punto[] }) {
   return { bosque: bosque / n, agua: agua / n, hostil: hostil / n };
 }
 
-const choca = (a: Circulo, b: Circulo, hueco = 0) => Math.hypot(a.x - b.x, a.y - b.y) < (a.re ?? a.r) + (b.re ?? b.r) + hueco;
 
 /** Texto que se le muestra al jugador por cada motivo de bloqueo (nunca una parcela "apagada" sin explicación). */
 export const MOTIVO_BLOQUEO: Record<Bloqueo, string> = {

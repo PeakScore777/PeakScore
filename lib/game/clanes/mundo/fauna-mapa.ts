@@ -3,7 +3,6 @@ import { SEA, campo, muestraNueva, LAGOS } from "./terreno";
 import { hash2 } from "./ruido";
 import { ESC } from "./objetos";
 import type { Cam } from "./vista";
-import type { Sprites } from "./sprites";
 
 /**
  * Animales del mapa de clanes: manadas fijas (siempre las mismas, en el mismo

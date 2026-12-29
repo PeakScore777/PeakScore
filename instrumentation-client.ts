@@ -1,7 +1,9 @@
 import posthog from "posthog-js";
 
 let initialized = false;
-let restoreCaptureAfterReconnect = false;
+// In-memory only. opt_out_capturing() persists in the browser, so closing the
+// tab while offline would exclude that visitor from analytics for good.
+let captureAllowed = true;
 
 function initializePostHog() {
   if (initialized || !navigator.onLine) return;
@@ -11,25 +13,18 @@ function initializePostHog() {
     autocapture: false,
     capture_performance: false,
     capture_heatmaps: false,
+    before_send: (event) => (captureAllowed ? event : null),
   });
   initialized = true;
 }
 
 function handleOffline() {
-  if (!initialized) return;
-  restoreCaptureAfterReconnect = !posthog.has_opted_out_capturing();
-  if (restoreCaptureAfterReconnect) posthog.opt_out_capturing();
+  captureAllowed = false;
 }
 
 function handleOnline() {
-  if (!initialized) {
-    initializePostHog();
-    return;
-  }
-  if (restoreCaptureAfterReconnect) {
-    restoreCaptureAfterReconnect = false;
-    posthog.opt_in_capturing({ captureEventName: false });
-  }
+  captureAllowed = true;
+  initializePostHog();
 }
 
 // Analytics must not even initialize while the browser is offline.

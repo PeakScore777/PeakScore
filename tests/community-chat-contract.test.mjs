@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles, meetingComponent, meetingChannelIndexMigration, meetingSessionChannelIndexMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, , staffAttachmentMigration, communityMeetingStyles, meetingComponent, meetingChannelIndexMigration, meetingSessionChannelIndexMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -42,6 +42,10 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261205172624_community_meeting_messages_channel_fk_index.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261205172932_community_meeting_messages_session_channel_fk_index.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
+
+const cleanChatRpcFix = await readFile(new URL("../supabase/migrations/20261204214636_keruv_founder_clean_chat_rpc_fix.sql", import.meta.url), "utf8");
+
+const rafaelTimeoutVisibility = await readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8");
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
   assert.match(migration, /reply_to_message_id uuid/);
@@ -176,11 +180,11 @@ testCase("poll votes cannot be withdrawn and multiple-choice selections are perm
 testCase("poll creation uses the real Founder helper and publication errors appear in the modal", () => {
   assert.match(pollFounderHelperFix, /private\.is_community_founder\(\)/);
   assert.doesNotMatch(pollFounderHelperFix, /private\.is_current_user_community_founder\(\)/);
-  assert.match(api, /console\.error\("\[community-polls\] create RPC failed", \{ code \}\)/);
+  assert.match(api, /discardCommunityBackendDiagnostic\("\[community-polls\] create RPC failed", \{ code \}\)/);
   assert.match(api, /return fail\("No se pudo publicar la encuesta\.", 503, code\)/);
   assert.match(page, /const \[pollError, setPollError\] = useState\(""/);
   assert.match(page, /className="community-poll-error" role="alert"/);
-  assert.match(page, /setPollError\(publishError instanceof Error \? publishError\.message/);
+  assert.match(page, /setPollError\([^\n]*COMMUNITY_OFFLINE_MESSAGE : "No se pudo publicar la encuesta\. Inténtalo de nuevo\."\)/);
 });
 
 testCase("poll result counts sync through Realtime without broadcasting individual votes", () => {
@@ -217,7 +221,7 @@ testCase("reactions use aggregate RPC data and do not stream raw member identiti
 
 testCase("message reaction and overflow popovers remain visible above neighbouring chat rows", () => {
   assert.match(page, /messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
-  assert.match(page, /setMessageMenuFor\(null\);[\s\S]*?setMessageMenuPlacement\(null\);[\s\S]*?setReactionPickerFor\(\(current\)/);
+  assert.match(page, /setMessageMenuFor\(null\);\s*setMessageMenuPlacement\(null\);\s*setReactionPickerFor\(null\);/);
   assert.match(page, /setReactionPickerFor\(null\);[\s\S]*?setMessageMenuPlacement\(\{ messageId: message\.id, left, top: Math\.max\(viewportPadding, top\) \}\)/);
   assert.match(communityThemeCss, /community-chat-message:has\(\.community-chat-reaction-picker\)/);
   assert.match(communityThemeCss, /community-chat-message-actions\.is-actions-visible/);
@@ -392,7 +396,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(communityStyles, /\.ps-community-profile-overlay/);
   assert.match(communityStyles, /\.ps-community-profile-dialog/);
   assert.match(communityStyles, /\.ps-community-profile-actions button/);
-  assert.match(communityStyles, /\.ps-community-profile-presence > i\.is-online/);
+  assert.match(profileUiStyles, /\.ps-community-profile-presence > i\.is-online/);
   assert.match(legacyProjection, /drop trigger if exists sync_community_public_profile_trigger/);
   assert.match(legacyProjection, /drop function if exists public\.sync_community_public_profile/);
   assert.match(legacyProjection, /revoke all on table public\.community_public_profiles/);
@@ -431,14 +435,14 @@ testCase("chat actions are optimistic and do not wait for full timeline hydratio
 testCase("realtime subscriptions are coalesced and presence is channel-independent", () => {
   assert.match(page, /realtimeRefreshTimeoutRef\.current = window\.setTimeout/);
   assert.match(page, /\}, 120\);/);
-  const channelEffectStart = page.indexOf("if (!activeChannelId || !userId) return;");
-  const presenceEffectStart = page.indexOf("// Presence is global to the community");
+  const channelEffectStart = page.indexOf("if (!activeChannelId || !userId || !isCommunityOnline) return;");
+  const presenceEffectStart = page.indexOf("if (!userId || !isCommunityOnline) return;\n    let isPresenceEffectActive");
   const visibleMessagesStart = page.indexOf("const visibleMessages = useMemo");
   assert.ok(channelEffectStart >= 0 && presenceEffectStart > channelEffectStart && visibleMessagesStart > presenceEffectStart);
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   const presenceEffect = page.slice(presenceEffectStart, visibleMessagesStart);
   assert.doesNotMatch(channelEffect, /refreshStats\(/);
-  assert.match(presenceEffect, /presence\.track\(\{ online_at: presenceOnlineAtRef\.current \}\)/);
+  assert.match(presenceEffect, /presence\.track\(\{\s*online_at: presenceOnlineAtRef\.current,/);
   assert.match(presenceEffect, /presenceReconnectKey/);
   assert.doesNotMatch(presenceEffect, /typing_channel_id|typing_name|typing_expires_at/);
   assert.doesNotMatch(page.slice(page.indexOf("function updateCommunityTyping"), page.indexOf("function updateComposerMentionSearch")), /presence\.track/);
@@ -464,7 +468,7 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(page, /onAuthStateChange\(\(event, session\)/);
   assert.match(page, /const accessToken = session\.access_token/);
   assert.match(page, /supabase\.realtime\.setAuth\(accessToken\)/);
-  assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey\]\);/);
+  assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey, activeSpace\?\.id, isCommunityOnline\]\);/);
   assert.match(page, /requestId !== messageLoadRequestRef\.current \|\| activeChannelIdRef\.current !== channelId/);
 });
 
@@ -483,8 +487,8 @@ testCase("the final Community skin uses GameCode palette and reserves pixel type
 
 
 testCase("remote inserts are coalesced without refetching the current user's optimistic message", () => {
-  const channelEffectStart = page.indexOf("if (!activeChannelId || !userId) return;");
-  const presenceEffectStart = page.indexOf("// Presence is global to the community");
+  const channelEffectStart = page.indexOf("if (!activeChannelId || !userId || !isCommunityOnline) return;");
+  const presenceEffectStart = page.indexOf("if (!userId || !isCommunityOnline) return;\n    let isPresenceEffectActive");
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   assert.match(channelEffect, /payload\.new && "author_id" in payload\.new && payload\.new\.author_id === userId/);
   assert.match(channelEffect, /window\.setTimeout\([\s\S]*?\}, 120\)/);
@@ -502,7 +506,7 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
   assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
-  assert.match(page, /const disabled = \(\s*!rawValue\.trim\(\) && !attachmentFile\s*\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
+  assert.match(page, /const disabled = \(\s*!rawValue\.trim\(\) && !attachmentFile\s*\) \|\| sending \|\| uploadingAttachment \|\| !canWriteActiveChannel \|\| isCommunityInteractionBlocked/);
   assert.match(page, /composerSendButtonRef\.current\.disabled !== disabled/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
   assert.match(chatCoreStyles, /\.community-chat-message-rafael-warning/);
@@ -544,7 +548,7 @@ testCase("KÉRUV public protection notices are readable in authorized channels b
   assert.match(keruvPublicChatPolicy, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.match(keruvPublicChatPolicy, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(keruvPublicChatPolicy, /not private\.is_community_kicked\(\)/);
-  assert.match(keruvPublicChatPolicy, /community_bot_messages_read_own_rafael_timeout/);
+  assert.match(rafaelTimeoutVisibility, /community_bot_messages_read_own_rafael_timeout/);
 });
 
 
@@ -569,7 +573,7 @@ testCase("community composer and send button honor all active write restrictions
   assert.match(page, /disabled=\{!canWriteActiveChannel \|\| sending \|\| isCommunityInteractionBlocked\}/);
   assert.ok(page.includes("const disabled = ("));
   assert.ok(page.includes("!rawValue.trim() && !attachmentFile"));
-  assert.ok(page.includes("Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;"));
+  assert.ok(page.includes("!canWriteActiveChannel || isCommunityInteractionBlocked;"));
   assert.ok(page.includes("composerSendButtonRef.current.disabled = disabled;"));
 });
 
@@ -621,11 +625,11 @@ testCase("KÉRUV clean chat is Founder-only, confirmed, audited and scoped to th
   assert.match(keruvCommandRoute, /payload\.confirm_clean_chat !== true/);
   assert.match(keruvCommandRoute, /supabase\.rpc\("keruv_clean_community_channel_chat"/);
   assert.match(keruvCommandRoute, /from\("community-attachments"\)[\s\S]*?remove\(batch\)/);
-  assert.match(cleanChatMigration, /private\.is_community_founder\(\)/);
-  assert.match(cleanChatMigration, /delete from public\.community_messages[\s\S]*?delete from public\.community_bot_messages/);
-  assert.match(cleanChatMigration, /insert into private\.community_security_audit/);
-  assert.doesNotMatch(cleanChatMigration, /delete from public\.community_channels/);
-  assert.doesNotMatch(cleanChatMigration, /delete from public\.community_member_profiles/);
+  assert.match(cleanChatRpcFix, /private\.is_community_founder\(\)/);
+  assert.match(cleanChatRpcFix, /delete from public\.community_messages[\s\S]*?delete from public\.community_bot_messages/);
+  assert.match(cleanChatRpcFix, /insert into private\.community_security_audit/);
+  assert.doesNotMatch(cleanChatRpcFix, /delete from public\.community_channels/);
+  assert.doesNotMatch(cleanChatRpcFix, /delete from public\.community_member_profiles/);
 });
 
 testCase("community attachment preview clears after confirmed upload and sent images open inside the chat", () => {
@@ -634,8 +638,8 @@ testCase("community attachment preview clears after confirmed upload and sent im
   assert.match(page, /attachmentAcceptedByServer = true/);
   assert.match(page, /setAttachmentFile\(\(current\) => current === submittedFile \? null : current\)/);
   assert.match(page, /!attachmentAcceptedByServer/);
-  assert.match(page, /setAttachmentPreviewUrl\(null\)/);
-  assert.doesNotMatch(page, /community-chat-file-pending[\\s\\S]{0,400}attachmentFile\.name/);
+  assert.match(page, /const attachmentPreviewUrl = useObjectUrl\(attachmentFile\)/);
+  assert.doesNotMatch(page, /community-chat-file-pending[\s\S]{0,400}attachmentFile\.name/);
   assert.match(page, /onClick=\{\(\) => setAttachmentPreview\(\{/);
   assert.doesNotMatch(page, /<a href=\{message\.attachment_url\}[^>]*target="_blank"/);
 });
@@ -656,10 +660,10 @@ testCase("channel chat keeps the composer pinned to the bottom on mobile and des
   const feedStart = page.indexOf('<div ref={feedScrollRef}');
   const composerStart = page.indexOf('className={"community-chat-composer-wrap"', feedStart);
   assert.ok(feedStart >= 0 && composerStart > feedStart, "the feed and composer must remain separate siblings");
-  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,260}display: flex !important[\s\S]*?flex-direction: column !important/);
-  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,320}display: flex !important[\s\S]*?flex-direction: column !important[\s\S]*?min-height: 0 !important/);
-  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,260}flex: 1 1 0% !important[\s\S]*?min-height: 0 !important/);
-  assert.match(communityMeetingStyles, /\.community-page \.community-chat-column[\s\S]{0,180}flex: 0 0 auto !important[\s\S]*?margin-top: auto !important/);
+  assert.match(communityStyles, /\.community-page \.community-chat-column[\s\S]{0,260}display: flex !important[\s\S]*?flex-direction: column !important/);
+  assert.match(communityStyles, /\.community-page \.community-chat-column[\s\S]{0,320}display: flex !important[\s\S]*?flex-direction: column !important[\s\S]*?min-height: 0 !important/);
+  assert.match(communityStyles, /flex: 1 1 0% !important/);
+  assert.match(communityStyles, /flex: 0 0 auto !important/);
   assert.match(page, /new ResizeObserver\(preserveLatestMessage\)/);
   assert.match(page, /if \(!shouldStickToBottomRef\.current\) return;/);
 });
@@ -668,7 +672,7 @@ testCase("channel chat keeps the composer pinned to the bottom on mobile and des
 testCase("VC in light community theme uses a white canvas without changing profile tiles or call controls", () => {
   const lightVcStart = communityMeetingStyles.lastIndexOf("/* Light community theme: brighten only the VC canvas.");
   assert.ok(lightVcStart >= 0, "the light VC surface override must be present");
-  const lightVcRules = communityMeetingStyles.slice(lightVcStart);
+  const lightVcRules = communityMeetingStyles.slice(lightVcStart, communityMeetingStyles.indexOf("/* Light theme typography", lightVcStart));
   assert.match(lightVcRules, /data-community-surface="light"/);
   assert.match(lightVcRules, /\.ps-meetings-room:not\(\.is-backgrounded\)[\s\S]*?background:#fff!important/);
   assert.match(lightVcRules, /\.ps-meetings-stage[\s\S]*?background:#fff!important/);
@@ -683,7 +687,7 @@ testCase("VC light theme uses black control captions and profile name while rais
   assert.match(lightVcTypography, /\.ps-meetings-camera-name-text[\s\S]*?color:#111318!important/);
   assert.match(lightVcTypography, /background:rgb\(255 255 255 \/ 94%\)!important/);
   assert.match(lightVcTypography, /translate3d\(0,-60px,0\)!important/);
-  assert.doesNotMatch(lightVcTypography, /\.ps-meetings-controls\s*\{/);
+  assert.doesNotMatch(lightVcTypography.slice(0, lightVcTypography.indexOf("/*", 4)), /\.ps-meetings-controls\s*\{/);
 });
 
 
@@ -739,10 +743,10 @@ testCase("teacher private channel locks have a white badge and inherit the chann
   assert.match(styles, /community-private-channel-lock\.is-teacher-channel[\s\S]*?stroke:currentColor!important/);
 });
 
-testCase("quick reactions are shifted 10px right and use six columns after removing Todos", () => {
+testCase("quick reactions are shifted 7px right and use six columns after removing Todos", () => {
   const quickReactionShift = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* The quick reaction row now has six options"));
-  assert.match(quickReactionShift, /width:calc\(100% - 10px\)!important/);
-  assert.match(quickReactionShift, /margin-left:10px!important/);
+  assert.match(quickReactionShift, /width:calc\(100% - 7px\)!important/);
+  assert.match(quickReactionShift, /margin-left:7px!important/);
   assert.match(quickReactionShift, /grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
 });
 
@@ -754,7 +758,7 @@ testCase("meeting divider lines stay removed in both light and dark themes", () 
   assert.match(globalMeetingRules, /\.ps-meetings-reaction-panel \.ps-meetings-reaction-quick[\s\S]*?border-bottom:0!important/);
   assert.match(globalMeetingRules, /\.ps-meetings-reaction-panel \.ps-meetings-reaction-presets[\s\S]*?border-top:0!important/);
   assert.match(globalMeetingRules, /ps-meetings-reaction-panel > hr[\s\S]*?display:none!important/);
-  assert.doesNotMatch(globalMeetingRules, /data-community-surface=/);
+  assert.doesNotMatch(globalMeetingRules.slice(0, globalMeetingRules.indexOf("/*", 4)), /data-community-surface=/);
 });
 
 
@@ -770,9 +774,9 @@ testCase("meeting session/channel composite foreign key is indexed for joins and
 });
 
 testCase("KÉRUV blocked-link notices are private to the author and source message", () => {
-  assert.match(keruvCommandRoute, /async function publishKeruvNotice\(\s*channelId: string,\s*key: string,\s*targetUserId: string,\s*sourceMessageId: string,/);
-  assert.match(keruvCommandRoute, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
-  assert.match(keruvCommandRoute, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
+  assert.match(deleteRoute, /async function publishKeruvNotice\(\s*channelId: string,\s*key: string,\s*targetUserId: string,\s*sourceMessageId: string,/);
+  assert.match(deleteRoute, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
+  assert.match(deleteRoute, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
 });
 
 

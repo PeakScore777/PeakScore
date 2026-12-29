@@ -71,3 +71,13 @@ La rama incluye pruebas de contrato para el uso de GLB, esqueleto, AnimationMixe
 - La variante enfadada pasa a rojo intenso; tristeza conserva azul atenuado.
 - CSP: \`img-src\` y \`connect-src\` permiten \`blob:\`. GLTFLoader crea Blob URLs para texturas embebidas y ImageBitmapLoader puede leerlas mediante fetch; permitirlas solo en img-src no cubre ese flujo.
 - Tras cambiar la CSP, hay que reiniciar el servidor Next.js local para que la política nueva se aplique a los documentos.
+
+
+## Escala de sala y pantalla de campaña
+
+- La cubierta de la mesa queda a **1,40 m** sobre el suelo mediante una escala vertical de 0,85 aplicada al conjunto físico.
+- La huella horizontal de la mesa se reduce al 72 % para que no domine toda la habitación.
+- Nemesis conserva una altura normalizada de **1,69 m** y se desplaza al borde delantero derecho de la mesa, más cerca del punto de observación.
+- `/aprender/sala-ia` es ahora la pantalla de campaña cinematográfica; presenta el mismo holograma 3D en un encuadre de personaje.
+- `/aprender/sala-ia/laboratorio` es la ruta autenticada de la sala 3D. La acción principal del menú entra en esa ruta y el botón de salida del laboratorio regresa al menú.
+- El menú utiliza tipografía condensada, composición lateral, scanlines discretas, señal ámbar y un personaje holográfico cian. Es una identidad original de PeakScore, no una copia de los recursos de Black Ops.

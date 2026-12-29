@@ -1,19 +1,15 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import NemesisRoboticRoom from "@/components/nemesis/NemesisRoboticRoom";
+import NemesisCampaignMenu from "@/components/nemesis/NemesisCampaignMenu";
 
 export const metadata = {
-  title: "Laboratorio de IA | PeakScore",
-  description: "Sala tridimensional de investigación de inteligencia artificial.",
+  title: "NEMESIS | PeakScore",
+  description: "Protocolo de evaluación humana. Acceso restringido.",
 };
 
-export default async function NemesisRoomPreviewPage() {
+export default async function NemesisCampaignPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-
-  return <NemesisRoboticRoom />;
+  return <NemesisCampaignMenu />;
 }

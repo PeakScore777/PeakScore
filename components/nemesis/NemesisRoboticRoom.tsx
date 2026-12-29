@@ -238,7 +238,7 @@ function WallBoard() {
 
 function ProjectionTable() {
   return (
-    <group position={[0, 0, 0]}>
+    <group position={[0, 0, 0]} scale={[0.72, 0.85, 0.72]}>
       <RoundedBox args={[4.95, 0.24, 3.86]} radius={0.13} smoothness={5} position={[0, 0.15, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#18242b" roughness={0.42} metalness={0.82} />
       </RoundedBox>
@@ -574,7 +574,7 @@ function RoomScene({ shadowsEnabled }: { shadowsEnabled: boolean }) {
       <RearWallModules />
       <ProjectionTable />
       <Suspense fallback={null}>
-        <NemesisHologram position={[-3.8, 0, -2.9]} rotationY={0.76} emotion="neutral" />
+        <NemesisHologram position={[2.55, 0, 1.05]} rotationY={0.72} emotion="neutral" />
       </Suspense>
 
       <ServerRack position={[-8.15, 0, -5.4]} rotation={Math.PI / 2} variant={0} />
@@ -713,9 +713,9 @@ export default function NemesisRoboticRoom() {
         <span>SECTOR 07</span>
       </div>
 
-      <Link href="/aprender" className={styles.exit}>
+      <Link href="/aprender/sala-ia" className={styles.exit}>
         <span aria-hidden="true">←</span>
-        <span>Salir de la sala</span>
+        <span>Volver al menú</span>
       </Link>
 
       <div className={styles.hint} aria-hidden="true">

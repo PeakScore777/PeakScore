@@ -54,8 +54,9 @@ test("la sala usa luz horneada: solo las luces de Nemesis son dinámicas", () =>
 
 test("el tablero nace vacío y dibuja dentro de la escena, no con HTML encima", () => {
   const board = read("lib/nemesis/three/board-renderer.ts");
-  assert.match(board, /CanvasTexture/);
-  assert.match(board, /this\.blank\(\);\s*\}/);
+  // lamina y tinta son texturas del cristal, y la tinta empieza transparente
+  assert.match(board, /new THREE\.DataTexture\(new Uint8Array\(width \* this\.canvas\.height \* 4\)/);
+  assert.match(board, /copyTextureToTexture/);
   assert.match(stage, /new BoardRenderer/);
   assert.doesNotMatch(stage, /<Html/);
 });

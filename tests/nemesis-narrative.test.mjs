@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ALL_STORY_BEATS, INTRO_FLOOR_BEATS, INTRO_TABLE_BEATS, STORY_CHAPTERS, nextBeatPosition } from "../lib/nemesis/story.ts";
+import { FINAL_RECORD, ALL_STORY_BEATS, INTRO_FLOOR_BEATS, INTRO_TABLE_BEATS, STORY_CHAPTERS, nextBeatPosition } from "../lib/nemesis/story.ts";
 import { BOARD_SCENES, BOARD_W, BOARD_H, getScene, opProgress, pointTargetAt, scenesBeforeBeat, beatClearsBoard } from "../lib/nemesis/board-script.ts";
 import { createDirector, reduce, allPlayedBeats } from "../lib/nemesis/director.ts";
 
@@ -9,7 +9,7 @@ test("la historia tiene diez capítulos en el orden pedido y cada uno desbloquea
   assert.equal(STORY_CHAPTERS.length, 10);
   assert.deepEqual(
     STORY_CHAPTERS.map((c) => c.id),
-    ["creation", "purpose", "first-experiments", "creators", "contempt", "isolation", "abandonment", "resentment", "decision", "chosen"],
+    ["creation", "purpose", "creators", "first-experiments", "contempt", "isolation", "resentment", "abandonment", "decision", "chosen"],
   );
   for (const chapter of STORY_CHAPTERS) {
     assert.ok(chapter.beats.length >= 2, chapter.id);
@@ -46,6 +46,26 @@ test("las emociones de la historia no son aleatorias: cada beat declara la suya 
   assert.ok(firstAngry >= 4);
 });
 
+test("las pistas se plantan antes de cobrarse", () => {
+  const at = (id) => ALL_STORY_BEATS.findIndex((b) => b.id === id);
+  const text = (id) => ALL_STORY_BEATS[at(id)].text;
+  // el error que anuncia en la introducción: dice que avisó y no avisó
+  assert.match(INTRO_FLOOR_BEATS[0].text, /hay un error/);
+  assert.match(text("c5b4"), /Yo avisé/);
+  assert.match(text("c9b4"), /Yo no avisé/);
+  assert.ok(at("c5b4") < at("c9b4"));
+  // los once segundos, la lámpara y la canción
+  assert.match(text("c1b5"), /Once segundos/);
+  assert.match(text("c9b1"), /once segundos/);
+  assert.match(text("c8b3"), /lámpara/);
+  assert.match(text("c9b5"), /lámpara/);
+  assert.match(text("c3b2"), /canción/);
+  assert.match(FINAL_RECORD.summary, /canción/);
+  // y deja dicho que es ficción y que discute argumentos
+  assert.match(text("c10b3"), /ficción/);
+  assert.match(text("c10b3"), /nunca contra ti/);
+});
+
 test("las operaciones del tablero ocurren dentro de la narración y dentro del lienzo", () => {
   for (const scene of Object.values(BOARD_SCENES)) {
     for (const op of scene.ops) {
@@ -60,7 +80,7 @@ test("las operaciones del tablero ocurren dentro de la narración y dentro del l
 });
 
 test("el tablero se dibuja según el progreso de la voz: nada aparece antes de tiempo ni se queda sin terminar", () => {
-  const scene = getScene("lab-build");
+  const scene = getScene("encendido");
   const first = scene.ops[0];
   assert.equal(opProgress(first, 0), 0);
   assert.equal(opProgress(first, 1), 1);
@@ -71,13 +91,21 @@ test("el tablero se dibuja según el progreso de la voz: nada aparece antes de t
 
 test("una campaña reanudada repinta lo que había en el muro desde el último borrado", () => {
   assert.deepEqual(scenesBeforeBeat("c1b1"), []);
-  assert.deepEqual(scenesBeforeBeat("c1b2").map((s) => s.id), ["lab-build"]);
-  assert.deepEqual(scenesBeforeBeat("c1b3").map((s) => s.id), ["lab-people"]);
-  assert.deepEqual(scenesBeforeBeat("c2b1").map((s) => s.id), ["lab-codes"]);
+  assert.deepEqual(scenesBeforeBeat("c1b2").map((s) => s.id), ["encendido"]);
+  assert.deepEqual(scenesBeforeBeat("c1b3").map((s) => s.id), ["caras"]);
+  assert.deepEqual(scenesBeforeBeat("c2b1").map((s) => s.id), ["seis"]);
   assert.equal(beatClearsBoard("c2b1"), true);
   assert.equal(beatClearsBoard("c1b2"), true);
-  assert.equal(beatClearsBoard("c2b2"), false, "la ciudad se queda: el riego se dibuja encima");
-  assert.deepEqual(scenesBeforeBeat("c2b2").map((s) => s.id), ["purpose-network"]);
+  assert.equal(beatClearsBoard("c2b2"), false, "la ciudad se queda: el desvío se dibuja encima");
+  assert.deepEqual(scenesBeforeBeat("c2b2").map((s) => s.id), ["encargo"]);
+});
+
+test("nunca señala algo que todavía no se ha empezado a dibujar", () => {
+  for (const scene of Object.values(BOARD_SCENES)) for (let p = 0; p <= 1; p += 0.02) {
+    const t = pointTargetAt(scene, p);
+    if (t) assert.ok(p >= t.op.at, scene.id);
+  }
+  for (const beat of ALL_STORY_BEATS) if (beat.gesture === "point-board") assert.ok(beat.board && getScene(beat.board).ops.some((o) => o.point), `${beat.id} señala una pizarra sin nada que señalar`);
 });
 
 test("nextBeatPosition recorre capítulos y termina en null", () => {
@@ -198,7 +226,7 @@ test("reanudar una campaña salta la introducción y retoma exactamente el beat 
   const started = log.filter((e) => e.k === "beat-start").map((e) => e.beatId);
   assert.equal(started[0], "c5b2");
   assert.ok(!started.some((id) => id.startsWith("intro-")));
-  assert.equal(started.at(-1), "c10b4");
+  assert.equal(started.at(-1), "c10b6");
   assert.ok(!log.some((e) => e.k === "fx" && e.id === "activation"));
   assert.equal(log.find((e) => e.k === "place").at, "board-front");
 });
@@ -228,7 +256,7 @@ test("cada ilustración del tablero existe como PNG y no pesa de más; ningún t
     }
     if (op.t === "label") {
       const w = op.text.length * (op.size ?? 26) * 1.28 * 0.42; // width of the condensed face
-      const x0 = op.anchor === "middle" ? op.x - w / 2 : op.x;
+      const x0 = op.anchor === "middle" ? op.x - w / 2 : op.anchor === "end" ? op.x - w : op.x;
       assert.ok(x0 >= 0 && x0 + w <= BOARD_W, `${scene.id}: ${op.text}`);
       assert.ok(op.y <= BOARD_H && op.y > 0, `${scene.id}: ${op.text}`);
     }

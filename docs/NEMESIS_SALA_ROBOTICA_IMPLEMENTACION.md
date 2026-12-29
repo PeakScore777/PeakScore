@@ -4,11 +4,11 @@ Ruta: `/aprender/sala-ia` (requiere sesión). Bancos de prueba sin sesión, solo
 
 | Ruta | Para qué |
 |---|---|
-| `/dev/nemesis/play?at=intro` | La experiencia completa. `at` admite `lobby`, `intro`, `debate` o el id de una escena (`c8b1`). `tier=low\|medium\|high\|ultra` |
+| `/dev/nemesis/play?at=intro` | La experiencia completa. `at` admite `lobby`, `intro`, `debate` o el id de una escena (`c8b1`). Con `at=debate`, `debate=<id>` abre uno concreto y `debate=final` el cierre. `tier=low\|medium\|high\|ultra` |
 | `/dev/nemesis/lobby?save=chapter` | El lobby con una partida de muestra |
 | `/dev/nemesis/actor` | Nemesis sola, manejada desde la consola (`window.__nemesis`) |
 | `/dev/nemesis/board?at=1` | Todas las escenas del tablero |
-| `/dev/nemesis/illustrate?shot=equipo` | El estudio donde se imprimen las ilustraciones |
+| `/dev/nemesis/illustrate?shot=caras` | El estudio donde se imprimen las ilustraciones |
 
 ## Arquitectura
 
@@ -16,11 +16,34 @@ Ruta: `/aprender/sala-ia` (requiere sesión). Bancos de prueba sin sesión, solo
 - `director.ts`: máquina de estados pura. Emite efectos; la escena responde con eventos. No hay cadenas de temporizadores.
 - `three/actor.ts`: esqueleto, mezcla de clips, mirada, señalado, respiración, expresiones, labios y caminata.
 - `three/hologram-material.ts`: sombreador del holograma. `three/emitter.ts`: proyector.
-- `three/board-renderer.ts`: el muro es un canvas usado como textura del cristal.
+- `three/board-renderer.ts`: el muro tiene tres capas en la GPU: la lámina (se sube una vez y la revela el sombreador), la tinta (solo se envía el rectángulo del trazo, 15 veces por segundo) y la luz del lápiz.
 - `three/player.ts` + `room-layout.ts`: primera persona. El plano es la única fuente: con él se modela la sala y se calculan las colisiones.
-- `speech.ts`, `lipsync.ts`, `dictation.ts`: voz del navegador, visemas a partir del texto y dictado opcional.
+- `speech.ts`: elige la voz. Primero la grabada (`recorded.ts`), después la del navegador, y si no hay ninguna, un reloj de lectura. La interfaz avisa cuando no suena la grabada.
+- `live.ts`, `live-persona.ts` y `app/api/nemesis/live`: conversación con Gemini Live en los debates, solo para los adultos autorizados. `dictation.ts`: dictado opcional.
 - `campaign.ts`, `persistence.ts`: progreso, copia local y sincronización.
 - `components/nemesis/`: lobby, HUD de la sala, debates en 2D.
+
+## Historia y debates
+
+La historia contiene un error anunciado al principio: en `c5b4` ella dice que avisó y en `c9b4` se descubre que no. Las pistas (los once segundos, la canción, la lámpara, el reverso de la orden) están anotadas en la cabecera de `story.ts`. El registro 500 se abre al terminar los diez debates.
+
+Cada provocación esconde de dos a cuatro fallos de razonamiento (`traps`). El contraargumento va al primero que el estudiante no señaló. La rúbrica tiene siete criterios y no mira de qué lado se está. El analizador local reconoce maneras habituales de señalar cada fallo: puede no reconocer una formulación rara, y lo dice en pantalla.
+
+Las partidas de la edición anterior se abren: `normalizeCampaign` conserva los debates terminados y sus puntos.
+
+## Voz grabada
+
+123 líneas, 17 minutos y medio, 5,5 MB. Grabadas sin conexión con **Kokoro** (pesos Apache 2.0) y `kokoro-onnx` (MIT), voz `ef_dora`, con el tono algo más bajo. `public/nemesis/voice/index.json` guarda el instante de cada sonido, tomado del propio modelo, y con él se mueven los labios.
+
+Si cambia un texto hay que volver a grabarlo (una prueba lo detecta): `npx tsx scripts/nemesis/voice/lines.mts > lines.json` y `python3 scripts/nemesis/voice/render.py lines.json <carpeta de kokoro> public/nemesis/voice`.
+
+## Rendimiento
+
+- La calidad se elige al abrir la sala. Durante la partida solo baja la resolución: nunca se recargan sala, texturas ni partículas.
+- Los sombreadores se compilan y las texturas se suben antes de levantar el telón.
+- La sala es una malla por material. Partirla además por regiones se midió y no compensa: 2,5 % menos de triángulos a cambio de 27 llamadas más.
+- Si el navegador retira el contexto gráfico, la sala se reconstruye en una calidad más baja desde la última escena guardada.
+- `python3 scripts/nemesis/profile.py <etiqueta> <ruta> <segundos> <ancho>x<alto>` mide la página real.
 
 ## Personaje
 
@@ -28,7 +51,7 @@ El modelo anterior (CDN de Mint, 17 huesos, sin rostro animable) se sustituyó p
 
 - Cabeza, manos y esqueleto: MPFB / MakeHuman, **CC0**, a través de `mpfb.glb` del repositorio met4citizen/TalkingHead.
 - Movimiento: Mesh2Motion, **CC0**, transferido al esqueleto por `scripts/nemesis/pack-character.mjs`.
-- Traje, armadura, cuello y peinado: originales, modelados en `scripts/nemesis/build-character.py`.
+- Traje, peinado y retoque del rostro: originales, modelados en `scripts/nemesis/build-character.py`. Los ojos, las cejas y los circuitos los dibuja el sombreador.
 
 ## Sala
 
@@ -51,4 +74,5 @@ Saira Extra Condensed e IBM Plex Mono, licencia **OFL** (copias en `public/nemes
 ## Pendiente de activar
 
 - La migración `20261228120000_nemesis_campaigns.sql` **no está aplicada**. Hasta entonces la campaña se guarda en el dispositivo y la interfaz lo dice.
-- El contraargumento con IA usa Cloudflare Workers AI si su nivel gratuito está configurado. Sin él responde el argumento preparado y evalúa el analizador local, que mide estructura y no veracidad.
+- El contraargumento con IA usa Cloudflare Workers AI si su nivel gratuito está configurado. Sin él responde el argumento preparado y evalúa el analizador local, que no comprueba si los datos son ciertos.
+- Gemini Live necesita `GEMINI_API_KEY`, `PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED=true` y el correo del adulto en `PEAKSCORE_GEMINI_LIVE_ADULT_TESTERS`, en desarrollo o Preview. **No se ha probado contra el servicio real.** Los estudiantes no tienen acceso por las condiciones de Google.

@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { counterFor, extractThesis, trapsSeen, verdictLine } from "../lib/nemesis/evaluation.ts";
+import { normalizeCampaign } from "../lib/nemesis/campaign.ts";
 import { CHALLENGES, orderChallenges, POINTS_PER_CHALLENGE } from "../lib/nemesis/challenges.ts";
 import { evaluateLocally, weightedRatio, pointsFor, RUBRIC_WEIGHT, buildVerdict, combineAttempts } from "../lib/nemesis/evaluation.ts";
 import { newRecord, advance, checkAnswer, receiveAnswer, receiveCounter, receiveSecond, issueVerdict, isStudentTurn } from "../lib/nemesis/debate.ts";
@@ -24,7 +26,7 @@ test("hay diez desafíos que suman exactamente 500 puntos y ninguno es una pregu
     for (const f of c.facts) assert.ok(f.source.length > 5, "cada hecho cita su fuente: " + c.id);
   }
   const areas = new Set(CHALLENGES.map((c) => c.area));
-  assert.deepEqual([...areas].sort(), ["ciencias", "etica", "historia", "lectura", "sociales"]);
+  assert.deepEqual([...areas].sort(), ["ciencias", "datos", "etica", "historia", "lectura", "matematicas", "sociales"]);
 });
 
 test("la dificultad crece a lo largo de la campaña", () => {
@@ -285,4 +287,67 @@ test("tristeza y remordimiento son más tenues y desaturados que el neutral; ven
   assert.ok(r.desaturation > s.desaturation && s.desaturation > n.desaturation);
   assert.ok(v.pulseHz > 1 && v.pulseDepth > EMOTION_PROFILES.angry.pulseDepth);
   assert.ok(s.headDrop > 0 && r.headDrop > s.headDrop);
+});
+
+const by = (id) => CHALLENGES.find((c) => c.id === id);
+
+test("cada debate esconde al menos dos fallos y ninguno se ve en la propia provocación ni en la consigna", () => {
+  for (const c of CHALLENGES) {
+    assert.ok(c.traps.length >= 2, c.id);
+    assert.equal(new Set(c.traps.map((t) => t.id)).size, c.traps.length);
+    for (const t of c.traps) assert.ok(t.counter.length > 60 && t.seen.length >= 4, `${c.id}/${t.id}`);
+    // repetir lo que ella dijo no puede contar como haber visto sus trampas
+    assert.ok(trapsSeen(c.provocation, c).seen.length < c.traps.length, `${c.id}: la provocación se delata entera`);
+  }
+});
+
+test("puntúa cómo se razona y no de qué lado se está", () => {
+  const c = by("ia-medica");
+  const doctor = evaluateLocally("Creo que la última palabra debe tenerla el médico, porque el 92 % se midió con adultos de grandes ciudades y este hospital es rural y con niños. Por lo tanto ese dato no representa a sus pacientes. Aunque la IA acierte más en promedio, eso no decide cada caso. Además alguien tiene que responder si sale mal. Faltaría probarla con niños antes de confiar.", c);
+  const machine = evaluateLocally("Creo que la última palabra debe tenerla la IA, porque en promedio falla menos. Aunque es cierto que el 92 % se midió con adultos de ciudades y aquí hay niños, eso se resuelve probándola antes con pacientes de esta población. Por lo tanto exigiría esa prueba. El médico podría dejar por escrito su desacuerdo y el hospital sería responsable. Con los datos actuales no es seguro que acierte.", c);
+  const a = weightedRatio(doctor.scores), b = weightedRatio(machine.scores);
+  assert.ok(a > 0.6 && b > 0.6, `${a} ${b}`);
+  assert.ok(Math.abs(a - b) < 0.12, `${a} ${b}`);
+});
+
+test("escribir bonito sobre otra cosa no puntúa, y ver las trampas pesa más que las palabras de relleno", () => {
+  const c = by("dos-hospitales");
+  const offTopic = evaluateLocally("Defiendo que el fútbol es el deporte más bonito porque une a la gente; por ejemplo, según un estudio de 2010, millones lo ven. Sin embargo, reconozco que otros prefieren la música, aunque por lo tanto cada gusto merece respeto.", c);
+  assert.ok(weightedRatio(offTopic.scores) < 0.4, String(weightedRatio(offTopic.scores)));
+  const saw = evaluateLocally("No lo cerraría. En casos leves el Norte recupera el 95 % y el Sur el 90 %. En casos graves el Norte el 60 % y el Sur el 50 %. El total engaña porque el Norte atiende a muchos más pacientes graves. Si se cierra, esos 800 irían al que peor los trata. Faltaría saber cómo decide cada hospital qué es grave.", c);
+  const fell = evaluateLocally("Yo lo cerraría porque el Sur recupera 820 de 1000 y el Norte 670 de 1000, y por lo tanto el Sur salva más gente según los datos de la tabla, aunque sea una decisión dura.", c);
+  assert.ok(weightedRatio(saw.scores) > weightedRatio(fell.scores) + 0.2, `${weightedRatio(saw.scores)} ${weightedRatio(fell.scores)}`);
+  assert.match(fell.notes.criticalThinking, /trampa/);
+});
+
+test("el contraargumento va a lo que el estudiante no vio y cita su tesis con sus palabras", () => {
+  const c = by("noventa-y-nueve");
+  const answer = "Yo no la aislaría todavía. Hay unos mil sanos que también dan positivo, porque el 1 % de casi 100 000 es mucha gente.";
+  const { trapId } = counterFor(answer, c);
+  assert.ok(trapId && !trapsSeen(answer, c).seen.some((t) => t.id === trapId));
+  assert.ok(answer.includes(extractThesis(answer)));
+  const full = c.traps.map((t) => t.seen[0].replace("+", " ")).join(". ");
+  assert.equal(counterFor(full, c).trapId, null);
+  assert.equal(counterFor(full, c).counter, c.fallbackCounter);
+});
+
+test("una partida guardada con la edición anterior se abre sin perder lo ganado", () => {
+  const old = createCampaign(5);
+  const finished = { challengeId: "encuentro-o-invasion", stage: "verdict", attempts: [], maxPoints: 50, points: 37, completedAt: 9 };
+  const legacy = { ...old, phase: "challenges", introDone: true, chapterIndex: 2, beatIndex: 40, challengeOrder: ["encuentro-o-invasion", "mayoria-todo", "estudios-contrarios", ...old.challengeOrder.slice(0, 7)], challenges: { "encuentro-o-invasion": finished, "mayoria-todo": { ...finished, challengeId: "mayoria-todo", completedAt: undefined } }, score: 37 };
+  const now = normalizeCampaign(legacy);
+  assert.equal(now.score, 37);
+  assert.equal(now.challengeOrder.length, 10);
+  assert.equal(now.challengeOrder[0], "encuentro-o-invasion");
+  assert.ok(!now.challengeOrder.includes("mayoria-todo"));
+  assert.ok(now.beatIndex < STORY_CHAPTERS[2].beats.length);
+  assert.equal(normalizeCampaign(now), now, "una partida al día no se toca");
+});
+
+test("el registro 500 solo se abre al terminar los diez debates", () => {
+  const st = createCampaign(1);
+  assert.ok(!unlockedRecords(st).some((r) => r.code === "REG-500"));
+  const challenges = Object.fromEntries(st.challengeOrder.map((id) => [id, { challengeId: id, stage: "verdict", attempts: [], maxPoints: 50, points: 1, completedAt: 2 }]));
+  assert.ok(unlockedRecords({ ...st, challenges }).some((r) => r.code === "REG-500"));
+  assert.notEqual(verdictLine(0.9, "remorse"), verdictLine(0.1, "angry"));
 });

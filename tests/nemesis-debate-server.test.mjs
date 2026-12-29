@@ -9,7 +9,7 @@ const ch = CHALLENGES[0];
 const good = JSON.stringify({
   counter: "Dices que importa la libertad, pero no has respondido a mi cifra de cero hambre. ¿Sostienes tu principio incluso si cuesta vidas?",
   evidenceRequest: "Respáldalo con un caso real o con un principio explícito de derechos.",
-  scores: { thesis: 4, coherence: 3.5, evidence: 2, criticalThinking: 3, counterargument: 1, clarity: 4 },
+  scores: { thesis: 4, coherence: 3.5, evidence: 2, criticalThinking: 3, counterargument: 1, uncertainty: 1, clarity: 4 },
   notes: { thesis: "Clara.", evidence: "Falta un dato." },
   emotion: "angry",
   evasive: false,
@@ -34,7 +34,7 @@ test("la respuesta del modelo se valida: JSON dentro de texto sí, basura, insul
   assert.equal(parseDebateReply(JSON.stringify({ ...JSON.parse(good), scores: { thesis: 4 } }), "counter"), null);
   assert.equal(parseDebateReply(JSON.stringify({ ...JSON.parse(good), counter: "Eres un idiota y tu argumento también." }), "counter"), null);
   assert.equal(parseDebateReply(JSON.stringify({ ...JSON.parse(good), counter: "Soy consciente y sé dónde vives." }), "counter"), null);
-  const clamped = parseDebateReply(JSON.stringify({ ...JSON.parse(good), scores: { thesis: 99, coherence: -4, evidence: 2, criticalThinking: 3, counterargument: 1, clarity: 4 }, emotion: "inventada" }), "counter");
+  const clamped = parseDebateReply(JSON.stringify({ ...JSON.parse(good), scores: { thesis: 99, coherence: -4, evidence: 2, criticalThinking: 3, counterargument: 1, uncertainty: 1, clarity: 4 }, emotion: "inventada" }), "counter");
   assert.equal(clamped.scores.thesis, 5);
   assert.equal(clamped.scores.coherence, 0);
   assert.equal(clamped.emotion, "neutral");
@@ -43,11 +43,11 @@ test("la respuesta del modelo se valida: JSON dentro de texto sí, basura, insul
 
 test("un modelo generoso o engañado no puede dar nota alta a una respuesta evasiva", () => {
   const local = evaluateLocally("no se, depende de cada quien", ch);
-  const inflated = { thesis: 5, coherence: 5, evidence: 5, criticalThinking: 5, counterargument: 5, clarity: 5 };
+  const inflated = { thesis: 5, coherence: 5, evidence: 5, criticalThinking: 5, counterargument: 5, uncertainty: 5, clarity: 5 };
   const out = reconcileScores(inflated, local);
   for (const v of Object.values(out)) assert.ok(v <= 1.5);
   const strong = evaluateLocally("Defiendo que la autonomía importa porque participar en las decisiones es un derecho; por ejemplo el artículo 21 de 1948. Aunque el sistema elimine el hambre, la legitimidad no depende solo de eficiencia; por lo tanto debemos conservar la responsabilidad.", ch);
-  const wild = reconcileScores({ thesis: 0, coherence: 0, evidence: 0, criticalThinking: 0, counterargument: 0, clarity: 0 }, strong);
+  const wild = reconcileScores({ thesis: 0, coherence: 0, evidence: 0, criticalThinking: 0, counterargument: 0, uncertainty: 0, clarity: 0 }, strong);
   for (const key of Object.keys(wild)) assert.ok(wild[key] >= strong.scores[key] - 2.01);
 });
 

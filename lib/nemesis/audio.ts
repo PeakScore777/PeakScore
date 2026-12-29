@@ -7,7 +7,19 @@ export class NemesisAudio {
   private master: GainNode | null = null;
   private room: { gain: GainNode; stop: () => void } | null = null;
   private noise: AudioBuffer | null = null;
+  private voice: GainNode | null = null;
   constructor(private volume = 0.5) {}
+
+  /** Where her voice enters the mix: over the room, with the same volume control. */
+  readonly voiceOutput = (): { ctx: AudioContext; node: AudioNode } | null => {
+    if (!this.ctx || !this.master) return null;
+    if (!this.voice) {
+      this.voice = this.ctx.createGain();
+      this.voice.gain.value = 1.7;
+      this.voice.connect(this.master);
+    }
+    return { ctx: this.ctx, node: this.voice };
+  };
 
   unlock() {
     if (typeof window === "undefined") return;
@@ -132,6 +144,7 @@ export class NemesisAudio {
     this.stopRoom();
     const ctx = this.ctx;
     this.ctx = null;
+    this.voice = null;
     if (ctx) window.setTimeout(() => void ctx.close(), 1800);
   }
 }

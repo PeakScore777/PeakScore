@@ -1,14 +1,20 @@
 /**
- * The voice of Nemesis. Free path only: the Spanish voices of the browser.
- * `boundary` events of the engine tell which word is being said, and that is
- * what moves the mouth, the subtitle and the drawing on the board. Where the
- * device has no voice (or the player mutes it) the same line runs on a reading
- * clock, so the story never blocks.
+ * The voice of Nemesis, by order of preference:
+ *
+ *  1. recorded: the fixed lines, with the instant of every sound (recorded.ts).
+ *  2. browser: the Spanish voices of the device, for lines written on the spot.
+ *     Its `boundary` events say which word is being spoken.
+ *  3. text: no sound; the line advances on a reading clock.
+ *
+ * `source` says which one is speaking, and the interface shows it. Whatever the
+ * source, the same progress moves the mouth, the subtitle and the board.
  */
 import { sampleVisemes, unitsAtChar, visemeTrack, type Viseme, type VisemeTrack } from "./lipsync";
+import type { RecordedVoice } from "./recorded";
 import { estimateSpeechSeconds } from "./story";
 
 export type SpeechMode = "voice" | "text";
+export type VoiceSource = "recorded" | "browser" | "text";
 export type SpeakOptions = { rate: number; pitch: number; volume: number; onProgress: (p: number, char: number) => void; onEnd: () => void };
 
 type Line = {
@@ -25,6 +31,8 @@ type Line = {
   started: boolean;
   ended: boolean;
   utterance: SpeechSynthesisUtterance | null;
+  /** null: not recorded. false: still decoding. true: sounding. */
+  recorded: boolean | null;
 };
 
 const norm = (s: string) => s.toLowerCase().replace("_", "-");
@@ -59,7 +67,7 @@ export class SpeechEngine {
     this.voices = this.synth?.getVoices() ?? [];
   };
 
-  constructor(mode: SpeechMode = "voice", synth: SpeechSynthesis | null = typeof window !== "undefined" ? (window.speechSynthesis ?? null) : null) {
+  constructor(mode: SpeechMode = "voice", synth: SpeechSynthesis | null = typeof window !== "undefined" ? (window.speechSynthesis ?? null) : null, private readonly recordings: RecordedVoice | null = null) {
     this.mode = mode;
     this.synth = synth;
     this.refresh();
@@ -72,7 +80,13 @@ export class SpeechEngine {
 
   /** Is there a Spanish voice in this device? */
   get available(): boolean {
-    return pickVoice(this.voices) >= 0;
+    return Boolean(this.recordings?.ready) || pickVoice(this.voices) >= 0;
+  }
+  /** What the line in course sounds with (or what the last one did). */
+  source: VoiceSource = "text";
+  /** Has the lines that come next ready, so that they start without a gap. */
+  prepare(texts: string[]) {
+    if (this.mode === "voice") for (const t of texts) void this.recordings?.prepare(t);
   }
   get speaking(): boolean {
     return Boolean(this.line && !this.line.ended);
@@ -81,10 +95,33 @@ export class SpeechEngine {
   speak(text: string, opts: SpeakOptions) {
     this.cancel();
     const seconds = estimateSpeechSeconds(text) / Math.max(0.6, opts.rate);
-    const line: Line = { text, track: visemeTrack(text), opts, seconds, elapsed: 0, anchorChar: 0, anchorAt: 0, units: 0, voiced: false, started: false, ended: false, utterance: null };
+    const line: Line = { text, track: visemeTrack(text), opts, seconds, elapsed: 0, anchorChar: 0, anchorAt: 0, units: 0, voiced: false, started: false, ended: false, utterance: null, recorded: null };
     this.line = line;
+    this.source = "text";
+    if (this.mode !== "voice") return;
+    if (this.recordings?.has(text)) {
+      line.recorded = false;
+      this.source = "recorded";
+      void this.recordings.play(text, opts.volume, () => this.line === line && line.recorded === false).then((ok) => {
+        if (this.line !== line || line.recorded !== false) return;
+        if (ok) line.recorded = true;
+        else {
+          line.recorded = null;
+          this.browser(line);
+        }
+      });
+      return;
+    }
+    this.browser(line);
+  }
+
+  private browser(line: Line) {
+    const { text, opts } = line;
     const i = pickVoice(this.voices);
-    if (this.mode !== "voice" || !this.synth || i < 0) return;
+    line.elapsed = 0;
+    this.source = "text";
+    if (!this.synth || i < 0) return;
+    this.source = "browser";
     const u = new SpeechSynthesisUtterance(text);
     u.voice = this.voices[i];
     u.lang = this.voices[i].lang;
@@ -105,6 +142,7 @@ export class SpeechEngine {
       // the engine refused (no gesture yet, no audio device): the line continues on the reading clock
       if (e.error === "canceled" || e.error === "interrupted") return;
       line.voiced = false;
+      this.source = "text";
       line.elapsed = Math.max(line.elapsed, 0);
     };
     line.voiced = true;
@@ -128,6 +166,25 @@ export class SpeechEngine {
       return;
     }
     line.elapsed += dt;
+    if (line.recorded !== null && this.recordings) {
+      if (!line.recorded) {
+        // a slow network must not leave her silent: after a moment the line goes on without the recording
+        if (line.elapsed > 3.5) {
+          line.recorded = null;
+          this.browser(line);
+        }
+        return;
+      }
+      const p = Math.min(1, this.recordings.time / this.recordings.seconds);
+      this.recordings.mouth(mouth);
+      line.units = Math.max(line.units, p * line.track.length);
+      line.opts.onProgress(Math.min(p, 0.999), Math.round(p * line.text.length));
+      if (p >= 1) {
+        this.recordings.stop();
+        this.finish(line);
+      }
+      return;
+    }
     // a voice that never starts (some mobile browsers) must not freeze the scene
     if (line.voiced && !line.started && line.elapsed > 2.5) {
       line.voiced = false;
@@ -153,6 +210,7 @@ export class SpeechEngine {
     this.line = null;
     if (had) had.ended = true;
     if (had?.voiced) this.synth?.cancel();
+    if (had && had.recorded !== null) this.recordings?.stop();
   }
   pause(on: boolean) {
     if (this.paused === on) return;

@@ -1,4 +1,4 @@
-"""Measures the room in a real Chrome: python3 profile.py [label] [url path] [seconds] [WxH]
+"""Measures the room in a real Chrome: python3 profile.py [label] [url path] [seconds] [WxH] [CPU slowdown]
 Intercepts WebGL2, requestAnimationFrame and React commits, so the numbers come from the running page.
 On a machine without GPU the frame rate is that of a software renderer: compare before/after, not with a PC."""
 import sys, json
@@ -23,6 +23,8 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     pg = b.new_page(viewport={"width": w, "height": h}); pg.add_init_script(HOOK); net = []
     pg.on("response", lambda r: net.append(r.url) if "/nemesis/" in r.url and "/dev/" not in r.url and "_next" not in r.url else None)
+    slow = int(sys.argv[5]) if len(sys.argv) > 5 else 1  # CPU slowdown applied by Chrome itself; it does not make the GPU slower
+    if slow > 1: b.contexts[0].new_cdp_session(pg).send("Emulation.setCPUThrottlingRate", {"rate": slow})
     pg.goto("http://localhost:3100" + path); pg.wait_for_selector("main[data-ready=true]", timeout=180000)
     load = pg.evaluate("performance.now()"); boot = pg.evaluate("({p:__prof.prog,pm:__prof.progMs,mb:__prof.upBytes/1e6})"); n0 = len(net)
     pg.wait_for_timeout(1500); pg.evaluate("__prof.reset()"); pg.wait_for_timeout(int(secs * 1000))

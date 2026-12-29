@@ -39,11 +39,15 @@ Si cambia un texto hay que volver a grabarlo (una prueba lo detecta): `npx tsx s
 
 ## Rendimiento
 
-- La calidad se elige al abrir la sala. Durante la partida solo baja la resolución: nunca se recargan sala, texturas ni partículas.
+- La calidad se elige al entrar con una prueba de dibujo de unos milisegundos (`lib/nemesis/probe.ts`), que se recuerda una semana. Si contradice a lo que el equipo dice de sí mismo, manda la prueba. En los ajustes se puede fijar a mano.
+- Durante la partida solo cambia la resolución (`DynamicResolution`): media móvil, margen entre bajar y subir, y una espera que se duplica cada vez que se arrepiente. En el último escalón apaga el brillo. Nunca se recargan sala, texturas ni partículas, ni se desmonta el lienzo.
+- Los niveles bajo y medio usan `nemesis-lite.glb` (la mitad de triángulos, el mismo rostro) y la piel a 1K.
+- `/dev/nemesis/lab?at=<escena>&tier=<nivel>` abre el laboratorio de rendimiento sobre la campaña real. La memoria de texturas es una estimación por tamaño; el tiempo de GPU solo aparece si el navegador ofrece un temporizador.
+- **WebGPU: investigado, no adoptado.** El `WebGPURenderer` de three.js no admite `ShaderMaterial` ni `EffectComposer`, y de ellos dependen el holograma, el tablero y la imagen final. Habría que reescribirlos en TSL sin una medida que lo justifique.
 - Los sombreadores se compilan y las texturas se suben antes de levantar el telón.
 - La sala es una malla por material. Partirla además por regiones se midió y no compensa: 2,5 % menos de triángulos a cambio de 27 llamadas más.
 - Si el navegador retira el contexto gráfico, la sala se reconstruye en una calidad más baja desde la última escena guardada.
-- `python3 scripts/nemesis/profile.py <etiqueta> <ruta> <segundos> <ancho>x<alto>` mide la página real.
+- `python3 scripts/nemesis/profile.py <etiqueta> <ruta> <segundos> <ancho>x<alto> [freno de CPU]` mide la página real.
 
 ## Personaje
 
@@ -51,7 +55,13 @@ El modelo anterior (CDN de Mint, 17 huesos, sin rostro animable) se sustituyó p
 
 - Cabeza, manos y esqueleto: MPFB / MakeHuman, **CC0**, a través de `mpfb.glb` del repositorio met4citizen/TalkingHead.
 - Movimiento: Mesh2Motion, **CC0**, transferido al esqueleto por `scripts/nemesis/pack-character.mjs`.
-- Traje, peinado y retoque del rostro: originales, modelados en `scripts/nemesis/build-character.py`. Los ojos, las cejas y los circuitos los dibuja el sombreador.
+- Cráneo, traje y retoque del rostro: originales, modelados en `scripts/nemesis/build-character.py`. Los ojos, las cejas y los circuitos los dibuja el sombreador.
+
+`python3 scripts/nemesis/film.py salida.mp4` la filma hablando, fotograma a fotograma, con la voz y los tiempos de labios de la campaña. No es una grabación en tiempo real.
+
+## Archivo
+
+`lib/nemesis/archive.ts` guarda dos documentos por capítulo (cartas, transcripciones, informes). Se abren en Archivos al escuchar cada capítulo. Personas, lugares y fechas son ficticios.
 
 ## Sala
 

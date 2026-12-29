@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ANCHORS, BOARD, COLLIDERS, PLAYER, ROOM, TABLE, blocked, boardToWorld, moveWithCollisions, planPath } from "../lib/nemesis/room-layout.ts";
-import { QUALITY_PROFILES, QualityGovernor, chooseTier, classifyDevice } from "../lib/nemesis/quality.ts";
+import { DynamicResolution, QUALITY_PROFILES, chooseTier, classifyDevice, tierFromProbe } from "../lib/nemesis/quality.ts";
 
 test("la mesa central proyecta a 1.40 m y el tablero queda dentro de la pared", () => {
   assert.equal(TABLE.topY, 1.4);
@@ -65,12 +65,53 @@ test("la calidad escala por dispositivo y un gobernador baja si no llega a los f
   assert.equal(chooseTier({ cores: 16, memoryGb: 16, coarsePointer: false, saveData: false, width: 1920, height: 1080, dpr: 1 }), "ultra");
   assert.equal(chooseTier({ cores: 16, memoryGb: 16, coarsePointer: false, saveData: false, width: 1920, height: 1080, dpr: 1, gpu: "ANGLE SwiftShader" }), "low");
   assert.ok(QUALITY_PROFILES.low.maxPointLights < QUALITY_PROFILES.ultra.maxPointLights);
-  const gov = new QualityGovernor("high");
-  let changed = null;
-  for (let i = 0; i < 200 && !changed; i += 1) changed = gov.record(40, 1000 + i * 40);
-  assert.equal(changed, "medium");
-  const hitch = new QualityGovernor("high");
-  let out = null;
-  for (let i = 0; i < 100; i += 1) out = hitch.record(i === 50 ? 300 : 16, 1000 + i * 16) ?? out;
-  assert.equal(out, null, "un tirón aislado no baja la calidad");
+});
+
+/** Runs the resolution against a device whose frame costs `cost(scale, economy)` ms. */
+function drive(cost, seconds, target = 16.7) {
+  const dr = new DynamicResolution(target);
+  const seen = [];
+  let t = 1000;
+  for (const end = t + seconds * 1000; t < end; ) {
+    const ms = Math.max(target, cost(dr.scale, dr.economy, t));
+    t += ms;
+    if (dr.record(ms, t)) seen.push([Math.round(t), +dr.scale.toFixed(2), dr.economy]);
+  }
+  return { dr, seen };
+}
+
+test("la resolución baja hasta sostener el objetivo y se queda ahí sin oscilar", () => {
+  const { dr, seen } = drive((s) => 27 * s * s, 120);
+  assert.ok(dr.scale < 0.9 && dr.scale >= 0.6, String(dr.scale));
+  assert.ok(27 * dr.scale ** 2 <= 16.7 * 1.18);
+  assert.ok(seen.length <= 9, `demasiados cambios: ${JSON.stringify(seen)}`);
+  const late = seen.filter(([t]) => t > 80_000);
+  assert.ok(late.length <= 1, "al final ya no cambia");
+});
+
+test("en un equipo muy modesto llega al mínimo, apaga el brillo y no sigue insistiendo", () => {
+  const { dr, seen } = drive((s, eco) => (eco ? 45 : 60) * s, 60, 33.3 / 2);
+  assert.equal(dr.scale, 0.6);
+  assert.equal(dr.economy, true);
+  assert.ok(seen.length <= 5);
+});
+
+test("un tirón aislado o una pestaña oculta no bajan la calidad, y un equipo sobrado no cambia nada", () => {
+  assert.equal(drive(() => 8, 60).seen.length, 0);
+  assert.equal(drive((_s, _e, t) => (Math.floor(t / 16.7) % 400 === 0 ? 300 : 9), 60).seen.length, 0);
+  const dr = new DynamicResolution(16.7);
+  for (let i = 0; i < 300; i += 1) dr.record(5000, i * 5000);
+  assert.equal(dr.changes, 0);
+});
+
+test("cuando sobra tiempo recupera la resolución", () => {
+  const { dr } = drive((s, _e, t) => (t < 15_000 ? 40 * s : 9), 90);
+  assert.equal(dr.scale, 1);
+});
+
+test("la prueba de arranque manda sobre lo que el equipo dice de sí mismo", () => {
+  assert.equal(tierFromProbe("ultra", { msPerMp: 9 }, "desktop"), "low");
+  assert.equal(tierFromProbe("medium", { msPerMp: 0.3 }, "laptop"), "high", "sube de uno en uno");
+  assert.equal(tierFromProbe("medium", { msPerMp: 0.3 }, "phone"), "medium", "en la mano nunca pasa de media");
+  assert.equal(tierFromProbe("high", null, "laptop"), "high");
 });

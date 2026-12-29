@@ -79,7 +79,7 @@ test("el personaje empaquetado trae esqueleto, morphs faciales, visemas y las an
   assert.equal((g.images ?? []).length, 0, "las texturas van aparte: así no hay URLs blob: que fallen");
   assert.match(g.asset.copyright, /CC0/);
   assert.ok(statSync("public/nemesis/character/nemesis.glb").size < 4_500_000);
-  for (const t of ["skin", "teeth"]) assert.ok(existsSync(`public/nemesis/character/${t}.webp`));
+  for (const t of ["skin", "skin-1k", "teeth"]) assert.ok(existsSync(`public/nemesis/character/${t}.webp`));
   const meta = JSON.parse(readFileSync("public/nemesis/character/clips.json", "utf8"));
   assert.ok(Math.abs(meta["walk-formal"].strideSpeed - Number(actor.match(/WALK_SPEED = ([\d.]+)/)[1])) < 0.03, "la velocidad es la medida en el clip: el pie no patina");
 });
@@ -175,4 +175,25 @@ test("el tablero solo repinta la zona del trazo: ninguna operación de tinta ocu
     assert.ok(b.x1 > b.x0 && b.y1 > b.y0);
     assert.ok(((b.x1 - b.x0) * (b.y1 - b.y0)) / (1600 * 626) < 0.75, `${scene.id}: ${op.t}`);
   }
+});
+
+import { PAPERS } from "../lib/nemesis/archive.ts";
+test("la copia ligera conserva el rostro: mismos huesos, mismos clips y las mismas expresiones", () => {
+  const read = (n) => { const b = readFileSync(`public/nemesis/character/${n}.glb`); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8")); };
+  const [full, lite] = [read("nemesis"), read("nemesis-lite")];
+  const morphs = (g) => [...new Set(g.meshes.flatMap((m) => m.extras?.targetNames ?? []))].sort();
+  const tris = (g) => g.meshes.flatMap((m) => m.primitives).reduce((s, p) => s + g.accessors[p.indices].count / 3, 0);
+  assert.deepEqual(morphs(lite), morphs(full));
+  assert.deepEqual(lite.animations.map((a) => a.name).sort(), full.animations.map((a) => a.name).sort());
+  assert.equal(lite.skins[0].joints.length, full.skins[0].joints.length);
+  assert.ok(tris(lite) < tris(full) * 0.55, `${tris(lite)} ${tris(full)}`);
+  assert.ok(!full.materials.some((m) => /hair/i.test(m.name)), "Nemesis es calva");
+});
+
+test("cada capítulo abre dos documentos con fecha y autor, sin repetirse", () => {
+  const all = Object.values(PAPERS).flat();
+  assert.equal(Object.keys(PAPERS).length, 10);
+  assert.ok(Object.values(PAPERS).every((p) => p.length === 2));
+  assert.equal(new Set(all.map((p) => p.body)).size, all.length);
+  assert.ok(all.every((p) => p.date && p.from && p.body.length > 60));
 });

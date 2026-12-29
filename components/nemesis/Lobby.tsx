@@ -7,6 +7,7 @@ import type { SaveStatus } from "@/lib/nemesis/persistence";
 import type { QualityTier } from "@/lib/nemesis/quality";
 import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
 import type { NemesisAudio } from "@/lib/nemesis/audio";
+import { PAPERS } from "@/lib/nemesis/archive";
 import { Wordmark } from "./Wordmark";
 import styles from "./Lobby.module.css";
 
@@ -23,6 +24,8 @@ const SAVE_TEXT: Record<SaveStatus, string> = {
   offline: "Sin conexión · guardado en este dispositivo",
   error: "No se pudo guardar en este dispositivo",
 };
+
+const MOOD: Record<NemesisEmotion, string> = { neutral: "Estable", angry: "Alterada", sad: "Baja energía", remorse: "Retraída", vengeance: "Hostil" };
 
 export type LobbyProps = {
   campaign: CampaignState | null;
@@ -49,6 +52,8 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
 
   const progress = describeProgress(campaign);
   const records = campaign ? unlockedRecords(campaign) : [];
+  const open = records[record];
+  const papers = open && open.code !== "REG-500" ? PAPERS[open.chapterId] : [];
   const locked = lockedRecordCount(campaign ?? { chaptersDone: [] });
   const complete = campaign ? isCampaignComplete(campaign) : false;
 
@@ -196,12 +201,35 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
                 <article className={styles.recordText}>
                   <h2>{records[record]?.title}</h2>
                   <p>{records[record]?.summary}</p>
+                  {papers.map((p) => (
+                    <section key={p.date + p.from} className={styles.paper}>
+                      <h3>{p.kind}<span>{p.date}</span></h3>
+                      <p className={styles.from}>{p.from}</p>
+                      <p className={styles.body}>{p.body}</p>
+                    </section>
+                  ))}
                 </article>
               </div>
             )}
           </div>
         )}
       </section>
+
+      {view === "menu" && campaign ? (
+        <dl className={styles.status} aria-label="Estado de la campaña">
+          {([
+            ["Historia", campaign.chaptersDone.length, 10],
+            ["Debates", Object.values(campaign.challenges).filter((c) => c.completedAt).length, campaign.challengeOrder.length],
+            ["Puntos", campaign.score, campaign.maxScore],
+          ] as const).map(([name, value, of]) => (
+            <div key={name} style={{ ["--v" as string]: of ? value / of : 0 }}>
+              <dt>{name}</dt>
+              <dd>{value}<small>/{of}</small></dd>
+            </div>
+          ))}
+          <div data-plain="true"><dt>Estado de N-07</dt><dd>{MOOD[emotion]}</dd></div>
+        </dl>
+      ) : null}
 
       <footer className={styles.footer}>
         <span>{campaign ? SAVE_TEXT[saveStatus] : "Ficción interactiva"}</span>

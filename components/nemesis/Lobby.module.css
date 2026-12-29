@@ -48,6 +48,23 @@
 .note { min-height: 3em; max-width: 40ch; margin: 22px 0 0; color: #aeb8bc; font: 400 clamp(17px, 2.1vh, 21px) / 1.35 "Nemesis", "Arial Narrow", sans-serif; letter-spacing: 0.02em; }
 .question { margin: 0 0 18px; font-size: clamp(24px, 3.4vh, 34px); color: #ffb3a8; }
 
+/* the state of the campaign, read from the save: a scale down the right edge */
+.status { position: absolute; right: max(28px, env(safe-area-inset-right)); top: 50%; width: 132px; margin: 0; transform: translateY(-50%); display: grid; gap: 22px; }
+.status div { position: relative; padding: 0 14px 10px 0; border-right: 1px solid rgb(233 238 240 / 0.28); text-align: right; }
+.status div::after { position: absolute; right: -2px; bottom: 0; width: 3px; height: calc(100% * var(--v, 0)); background: var(--amber); content: ""; }
+.status div[data-plain="true"]::after { display: none; }
+.status dt { color: #aeb8bc; font-size: 17px; }
+.status dd { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.status dd small { color: var(--mute); font-size: 17px; font-weight: 400; }
+.screen[data-hot="true"] .status div::after { background: #ff3b2e; }
+
+.recordText { max-height: 52vh; overflow: auto; scrollbar-width: thin; }
+.paper { margin-top: 22px; padding-top: 14px; border-top: 1px solid rgb(233 238 240 / 0.2); }
+.paper h3 { display: grid; gap: 0; margin: 0; color: var(--amber); font-size: 19px; font-weight: 600; }
+.paper h3 span { font-size: 17px; color: var(--mute); font-weight: 400; }
+.from { margin: 2px 0 8px !important; color: #aeb8bc; font-size: 18px !important; }
+.body { margin: 0; font: 400 15px/1.55 "NemesisMono", monospace !important; white-space: pre-line; }
+
 .archive { width: min(760px, 56vw); }
 .archiveHead { display: flex; align-items: baseline; gap: 24px; margin-bottom: 18px; color: var(--mute); font-size: 19px; }
 .back { padding: 6px 0; border: 0; background: none; color: var(--amber); font: 600 24px "Nemesis", sans-serif; text-transform: uppercase; cursor: pointer; }
@@ -93,3 +110,5 @@
 @media (prefers-reduced-motion: reduce) {
   .stage, .curtain, .option, .blade { transition: none; }
 }
+
+@media (max-width: 1100px), (max-aspect-ratio: 95/100) { .status { display: none; } }

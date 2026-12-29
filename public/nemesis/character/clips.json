@@ -1,0 +1,88 @@
+{
+ "idle-subtle": {
+  "duration": 2.542,
+  "lowestFoot": -0.006
+ },
+ "idle-a": {
+  "duration": 3.083,
+  "lowestFoot": -0.007
+ },
+ "idle-foldarms": {
+  "duration": 2.458,
+  "lowestFoot": -0.008
+ },
+ "idle-listening": {
+  "duration": 1.625,
+  "lowestFoot": 0.002
+ },
+ "idle-talking": {
+  "duration": 3.625,
+  "lowestFoot": -0.006
+ },
+ "walk-female": {
+  "duration": 1.333,
+  "lowestFoot": 0,
+  "strideSpeed": 1.015
+ },
+ "walk-formal": {
+  "duration": 1.625,
+  "lowestFoot": -0.006,
+  "strideSpeed": 0.79
+ },
+ "turn-left-90": {
+  "duration": 1.983,
+  "lowestFoot": -0.003
+ },
+ "turn-right-90": {
+  "duration": 1.983,
+  "lowestFoot": -0.013
+ },
+ "turn-left-180": {
+  "duration": 2.483,
+  "lowestFoot": -0.009
+ },
+ "turn-right-180": {
+  "duration": 3.967,
+  "lowestFoot": -0.012
+ },
+ "angry": {
+  "duration": 0.75,
+  "lowestFoot": -0.013
+ },
+ "reject": {
+  "duration": 3.708,
+  "lowestFoot": -0.001
+ },
+ "insult": {
+  "duration": 2.767,
+  "lowestFoot": -0.004
+ },
+ "confused": {
+  "duration": 2.833,
+  "lowestFoot": -0.001
+ },
+ "tired-hunched": {
+  "duration": 0.958,
+  "lowestFoot": 0.083
+ },
+ "head-nod": {
+  "duration": 0.792,
+  "lowestFoot": -0.001
+ },
+ "chest-open": {
+  "duration": 1.333,
+  "lowestFoot": -0.007
+ },
+ "levitate-idle": {
+  "duration": 1.917,
+  "lowestFoot": 0.204
+ },
+ "interact": {
+  "duration": 2.458,
+  "lowestFoot": -0.007
+ },
+ "power-up": {
+  "duration": 0.667,
+  "lowestFoot": -0.015
+ }
+}

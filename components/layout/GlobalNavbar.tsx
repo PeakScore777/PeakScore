@@ -611,7 +611,7 @@ export default function GlobalNavbar() {
             </span>
 
             <span
-              className={`text-[19px] font-black tracking-[-0.04em] transition-opacity group-hover:opacity-80 sm:text-[21px] ${
+              className={`text-[19px] font-black tracking-[-0.04em] transition-opacity max-[359px]:hidden group-hover:opacity-80 sm:text-[21px] ${
                 isDark ? "text-white" : "text-slate-950"
               }`}
             >

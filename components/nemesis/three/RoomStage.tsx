@@ -1,0 +1,542 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import type { NemesisAudio } from "@/lib/nemesis/audio";
+import { getScene, pointTargetAt, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
+import type { DirectorEffect, DirectorPhase, DirectorState, FxId } from "@/lib/nemesis/director";
+import { EMOTION_PROFILES } from "@/lib/nemesis/emotion";
+import { QUALITY_PROFILES, QualityGovernor, type QualityTier } from "@/lib/nemesis/quality";
+import { ANCHORS, BOARD, DOORS, PLAYER, TABLE, blocked, boardToWorld, planPath } from "@/lib/nemesis/room-layout";
+import type { SpeechEngine } from "@/lib/nemesis/speech";
+import { STORY_CHAPTERS } from "@/lib/nemesis/story";
+import { BoardRenderer } from "@/lib/nemesis/three/board-renderer";
+import { DirectorRunner } from "@/lib/nemesis/three/bus";
+import { EmitterFx } from "@/lib/nemesis/three/emitter";
+import { PlayerBody } from "@/lib/nemesis/three/player";
+import type { AnchorId, NemesisEmotion } from "@/lib/nemesis/types";
+import { PostFx } from "./PostFx";
+import { RackLights, RoomModel, type RoomMood } from "./RoomModel";
+import { useNemesisActor } from "./useNemesisActor";
+
+export type InteractId = "door" | "archive";
+export type StageHud = { phase: DirectorPhase; line: string; char: number; chapter: string; prompt: InteractId | null; canSkip: boolean };
+export type StageInput = { forward: number; strafe: number; run: boolean; jump: boolean; lookX: number; lookY: number };
+export type StageSettings = { sensitivity: number; assist: boolean };
+
+export type RoomStageProps = {
+  tier: QualityTier;
+  onTier: (tier: QualityTier) => void;
+  resume: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion: NemesisEmotion };
+  paused: boolean;
+  settings: StageSettings;
+  input: React.RefObject<StageInput>;
+  speech: SpeechEngine;
+  audio: NemesisAudio;
+  onHud: (patch: Partial<StageHud>) => void;
+  onReady: () => void;
+  onFail: (what: "room" | "actor") => void;
+  onIntroDone: () => void;
+  onBeatDone: (id: string) => void;
+  onEmotion: (e: NemesisEmotion) => void;
+  onStoryEnd: () => void;
+  /** The stage hands out its remote control: skip a line, interact. */
+  control: React.RefObject<{ skip: () => void; interact: () => void; debug: () => unknown } | null>;
+};
+
+const FX_SECONDS: Record<FxId, number> = { activation: 5.2, "materialize-table": 3.8, "dematerialize-table": 2.4, "materialize-floor": 2.8, handoff: 1.8 };
+/** Where a still player ends up: beside the table, with her standing on the left and the whole board opening to the right. */
+const VIEW_SPOT = { x: -2.78, z: -0.35 };
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; roomReady: boolean }) {
+  const { roomReady, moodRef, tier } = props;
+  const { size, gl } = useThree();
+  const { actor, failed } = useNemesisActor();
+  const p = useRef(props);
+  useEffect(() => {
+    p.current = props;
+  });
+  useEffect(() => {
+    if (failed) p.current.onFail("actor");
+  }, [failed]);
+
+  const quality = QUALITY_PROFILES[tier];
+  const [boardWidth] = useState(quality.boardTexture);
+  const board = useMemo(() => new BoardRenderer(boardWidth), [boardWidth]);
+  const emitter = useMemo(() => new EmitterFx(quality.particles), [quality.particles]);
+  useEffect(() => () => board.dispose(), [board]);
+  useEffect(() => () => emitter.dispose(), [emitter]);
+  const glass = useMemo(() => new THREE.MeshBasicMaterial({ map: board.texture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true }), [board]);
+  useEffect(() => () => glass.dispose(), [glass]);
+
+  const s = useRef({
+    body: new PlayerBody(),
+    runner: null as DirectorRunner | null,
+    time: 0,
+    fx: null as { id: FxId; t: number } | null,
+    pause: null as { token: number; left: number } | null,
+    look: "player" as DirectorState["look"],
+    scene: null as BoardScene | null,
+    visible: false,
+    lit: 0,
+    gather: 0,
+    fov: 62,
+    route: null as Array<{ x: number; z: number }> | null,
+    prompt: null as InteractId | null,
+    lastChar: -1,
+    lastPen: 0,
+    walkStep: 0,
+    started: false,
+  });
+  const v = useRef({ eye: new THREE.Vector3(), player: new THREE.Vector3(), look: new THREE.Vector3(), point: new THREE.Vector3(), focus: new THREE.Vector3(0, 1.5, TABLE.centerZ), color: new THREE.Color() });
+
+  const stage = useCallback(
+    (e: DirectorEffect, state: DirectorState) => {
+      const a = actor;
+      const st = s.current;
+      const { audio, speech, onHud } = p.current;
+      if (!a) return;
+      switch (e.k) {
+        case "phase":
+          onHud({ phase: e.phase });
+          if (e.phase === "done") p.current.onStoryEnd();
+          break;
+        case "fx":
+          st.fx = { id: e.id, t: 0 };
+          if (e.id === "activation") {
+            audio.startRoom();
+            audio.relay();
+          } else if (e.id.startsWith("materialize")) audio.materialize(FX_SECONDS[e.id]);
+          else audio.dematerialize(FX_SECONDS[e.id]);
+          break;
+        case "actor":
+          st.visible = e.mode !== "hidden";
+          a.setReveal(0);
+          a.setDissolve(0);
+          break;
+        case "place": {
+          const t = ANCHORS[e.at];
+          const yaw = Math.atan2(st.body.x - t.x, st.body.z - t.z);
+          a.place(t.x, e.at === "table-top" ? TABLE.topY + 0.009 : 0, t.z, yaw);
+          break;
+        }
+        case "move": {
+          const to = e.to;
+          const here = { x: a.root.position.x, z: a.root.position.z };
+          let dest: { x: number; z: number } = ANCHORS[to];
+          if (to === "player-front") {
+            // she comes to you, wherever you are standing, and stops at a conversational distance
+            const dx = here.x - st.body.x;
+            const dz = here.z - st.body.z;
+            const d = Math.hypot(dx, dz) || 1;
+            dest = here;
+            for (let q = 1.35; q < d; q += 0.12) {
+              const c = { x: st.body.x + (dx / d) * q, z: st.body.z + (dz / d) * q };
+              if (!blocked(c.x, c.z, 0.34)) {
+                dest = c;
+                break;
+              }
+            }
+          }
+          const path = planPath(here, dest, 0.3);
+          const end = path[path.length - 1] ?? here;
+          const yaw = Math.atan2(st.body.x - end.x, st.body.z - end.z);
+          a.walk(path, yaw, () => st.runner?.send({ type: "ARRIVED", anchor: to as AnchorId }));
+          break;
+        }
+        case "look":
+          st.look = e.target;
+          break;
+        case "gesture":
+          a.setGesture(e.id);
+          break;
+        case "emotion":
+          if ((e.value === "angry" || e.value === "vengeance") && a.emotion !== e.value) audio.anger();
+          a.setEmotion(e.value);
+          p.current.onEmotion(e.value);
+          break;
+        case "beat-start": {
+          if (e.list !== "story") break;
+          const beat = STORY_CHAPTERS[state.chapterIndex]?.beats.find((b) => b.id === e.beatId);
+          const next = getScene(beat?.board) ?? null;
+          st.scene = next;
+          board.setScene(next, next && next.clear !== false ? [] : scenesBeforeBeat(e.beatId));
+          onHud({ chapter: `${state.chapterIndex + 1}. ${STORY_CHAPTERS[state.chapterIndex]?.title ?? ""}` });
+          break;
+        }
+        case "speak": {
+          const token = e.token;
+          a.setSpeaking(true);
+          st.lastChar = -1;
+          onHud({ line: e.beat.text, char: 0, canSkip: true });
+          speech.speak(e.beat.text, {
+            ...EMOTION_PROFILES[e.beat.emotion].voice,
+            onProgress: (progress, char) => {
+              st.runner?.send({ type: "SPEECH_PROGRESS", token, progress });
+              if (Math.abs(char - st.lastChar) > 3 || progress === 1) {
+                st.lastChar = char;
+                onHud({ char });
+              }
+            },
+            onEnd: () => {
+              a.setSpeaking(false);
+              st.runner?.send({ type: "SPEECH_END", token });
+            },
+          });
+          break;
+        }
+        case "cancel-speech":
+          a.setSpeaking(false);
+          speech.cancel();
+          break;
+        case "pause":
+          st.pause = { token: e.token, left: e.ms / 1000 };
+          break;
+        case "beat-done":
+          onHud({ line: "", canSkip: false });
+          p.current.onBeatDone(e.beatId);
+          break;
+        case "intro-done":
+          p.current.onIntroDone();
+          break;
+        case "hold":
+          speech.pause(e.on);
+          audio.suspend(e.on);
+          break;
+        case "checkpoint":
+          break;
+      }
+    },
+    [actor, board],
+  );
+
+  // Curtain up: once the room and the character are both there.
+  useEffect(() => {
+    const st = s.current;
+    if (!actor || !roomReady || st.started) return;
+    st.started = true;
+    actor.setKeyLight(-0.45, 0.72, 0.52);
+    actor.setLookTarget(v.current.look);
+    st.runner = new DirectorRunner(stage);
+    const { resume, control, onReady } = p.current;
+    if (resume.introDone) {
+      st.body.x = VIEW_SPOT.x;
+      st.body.z = VIEW_SPOT.z;
+      st.lit = 1;
+    }
+    control.current = {
+      skip: () => st.runner?.send({ type: "SKIP" }),
+      interact: () => undefined,
+      debug: () => ({ state: st.runner?.state, actor, player: st.body, board, stage: st, info: gl.info.render, gl }),
+    };
+    onReady();
+    st.runner.send({ type: "START", resume });
+  }, [actor, roomReady, stage, board, gl]);
+
+  useEffect(() => {
+    s.current.runner?.send({ type: "HOLD", on: props.paused });
+  }, [props.paused]);
+
+  useFrame((frame, raw) => {
+    const st = s.current;
+    const k = v.current;
+    const { input, settings, paused, onHud, speech, audio } = p.current;
+    const held = paused || !st.runner;
+    const dt = Math.min(raw, 0.1);
+    const run = held ? 0 : dt;
+    st.time += run;
+    const state = st.runner?.state;
+
+    // ---- player ----
+    const body = st.body;
+    if (!held) {
+      const i = input.current;
+      if (i.lookX || i.lookY) body.look(i.lookX, i.lookY, settings.sensitivity);
+      i.lookX = i.lookY = 0;
+      body.update(dt, i);
+      i.jump = false;
+      if (body.stepped) audio.step();
+    }
+    const cinematic = state && state.phase !== "idle";
+    const portrait = size.width / size.height < 0.95;
+    const idle = settings.assist && body.idle > (state?.phase === "activation" ? 0.2 : 2.2);
+
+    // ---- what the scene is about right now ----
+    let wantFov = portrait ? 72 : 62;
+    let strength = 1.5;
+    if (actor && state && cinematic) {
+      actor.eyePosition(k.eye);
+      const drawing = state.phase === "story" && st.scene !== null && state.status !== "moving";
+      if (state.phase === "activation" || !st.visible) k.focus.lerp(k.point.set(0, 1.75, TABLE.centerZ), 1 - Math.exp(-dt * 2.5));
+      else if (drawing) {
+        const at = actor.root.position;
+        const angle = (x: number, z: number) => Math.atan2(x - body.x, body.z - z);
+        const right = angle(BOARD.centerX + BOARD.width / 2, BOARD.z);
+        const left = Math.min(angle(BOARD.centerX - BOARD.width / 2, BOARD.z), actor.walking ? 9 : angle(at.x, at.z) - 0.10);
+        const aspect = size.width / size.height;
+        if (portrait) {
+          // a tall screen cannot hold the wall: it follows the pen, and she stays at the edge of the frame
+          const pen = boardToWorld(board.pen.x, board.pen.y);
+          k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, 0.22), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
+          wantFov = 76;
+        } else {
+          const mid = (left + right) / 2;
+          k.focus.lerp(k.point.set(body.x + Math.sin(mid) * 6, 1.98, body.z - Math.cos(mid) * 6), 1 - Math.exp(-dt * 2));
+          wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.min(1.3, (right - left) * 0.53)) / aspect)), 34, 68);
+        }
+      } else if (st.fx && st.fx.id !== "handoff") {
+        // the whole body has to be in the frame while it is built or undone
+        k.focus.lerp(k.point.copy(actor.root.position).setY(actor.root.position.y + 0.78), 1 - Math.exp(-dt * 3));
+        const d = Math.hypot(actor.root.position.x - body.x, actor.root.position.z - body.z);
+        wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(1.35 / Math.max(0.8, d))), 24, portrait ? 66 : 58);
+      } else {
+        k.focus.lerp(k.point.copy(k.eye).setY(k.eye.y - (actor.walking ? 0.45 : state.phase === "contact" ? 0.36 : 0.16)), 1 - Math.exp(-dt * 3.5));
+        const d = Math.hypot(k.eye.x - body.x, k.eye.z - body.z);
+        // the lens closes on her when she speaks to you
+        const span = actor.walking ? 2.5 : state.phase === "contact" ? 1.7 : 1.25;
+        wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(span / 2 / Math.max(0.8, d))), 24, portrait ? 66 : 58);
+      }
+      if (idle && !held) {
+        body.assist(k.focus.x, k.focus.y, k.focus.z, dt, strength);
+        // a player who lets go is walked to the place with the best view
+        if (state.phase === "story" && body.idle > 3) {
+          const far = Math.hypot(VIEW_SPOT.x - body.x, VIEW_SPOT.z - body.z);
+          if (far > 0.25) {
+            st.route ??= planPath(body, VIEW_SPOT, PLAYER.radius + 0.04);
+            const t = st.route[0];
+            if (t) {
+              const dx = t.x - body.x;
+              const dz = t.z - body.z;
+              const d = Math.hypot(dx, dz);
+              const step = Math.min(d, 1.15 * dt * Math.min(1, 0.3 + far));
+              if (d < 0.08) st.route.shift();
+              else if (!blocked(body.x + (dx / d) * step, body.z + (dz / d) * step, PLAYER.radius)) {
+                body.x += (dx / d) * step;
+                body.z += (dz / d) * step;
+              } else st.route = null;
+            }
+          }
+        }
+      } else {
+        st.route = null;
+        wantFov = portrait ? 72 : 62;
+      }
+    } else strength = 0;
+    st.fov += (wantFov - st.fov) * (1 - Math.exp(-dt * 1.6));
+    const cam = frame.camera as THREE.PerspectiveCamera;
+    cam.position.set(body.x, body.eyeY, body.z);
+    cam.rotation.set(body.pitch, body.yaw, 0, "YXZ");
+    if (Math.abs(cam.fov - st.fov) > 0.01) {
+      cam.fov = st.fov;
+      cam.updateProjectionMatrix();
+    }
+    k.player.copy(cam.position);
+
+    // ---- scripted effects ----
+    let gatherGoal = 0;
+    if (st.fx && !held) {
+      st.fx.t += dt;
+      const { id, t } = st.fx;
+      const u = clamp01(t / FX_SECONDS[id]);
+      if (id === "activation") {
+        // relays close one after another: the room wakes up in steps, then the emitter takes the light
+        const steps = [0.9, 1.7, 2.3, 2.7];
+        const before = steps.filter((x) => t - dt >= x).length;
+        const now = steps.filter((x) => t >= x).length;
+        if (now > before) audio.relay();
+        const flick = now > 0 && t - steps[now - 1] < 0.22 ? 0.55 + 0.45 * Math.sin(t * 90) : 1;
+        st.lit = (now / steps.length) * 0.62 * flick;
+        gatherGoal = smooth(clamp01((t - 2.6) / 2.2));
+      } else if (id.startsWith("materialize") && actor) {
+        actor.setReveal(0.04 + 0.96 * smooth(u));
+        gatherGoal = 1 - smooth(clamp01((u - 0.55) / 0.45));
+        st.lit += (0.62 + 0.38 * u - st.lit) * (1 - Math.exp(-dt * 2));
+      } else if ((id === "dematerialize-table" || id === "handoff") && actor) {
+        actor.setDissolve(u);
+        gatherGoal = 1 - Math.abs(u - 0.5) * 2;
+        if (id === "handoff") st.lit = 1 - 0.8 * smooth(u);
+      }
+      if (u >= 1) {
+        st.fx = null;
+        if (actor && id.startsWith("materialize")) actor.setReveal(1);
+        st.runner?.send({ type: "FX_DONE", id });
+      }
+    } else if (state?.phase === "story") st.lit += (0.86 - st.lit) * (1 - Math.exp(-dt * 0.8));
+    st.gather += (gatherGoal - st.gather) * (1 - Math.exp(-dt * 4));
+    if (st.pause && !held) {
+      st.pause.left -= dt;
+      if (st.pause.left <= 0) {
+        const token = st.pause.token;
+        st.pause = null;
+        st.runner?.send({ type: "PAUSE_DONE", token });
+      }
+    }
+
+    // ---- Nemesis ----
+    if (actor) {
+      speech.update(run, actor.visemes);
+      let voice = 0;
+      for (const w of Object.values(actor.visemes)) voice = Math.max(voice, w ?? 0);
+      actor.setVoiceLevel(actor.uniforms.uVoice.value + (voice - actor.uniforms.uVoice.value) * (1 - Math.exp(-dt * 14)));
+      const target = state?.phase === "story" ? pointTargetAt(st.scene ?? undefined, state.speech) : null;
+      const speaking = state?.status === "speaking";
+      if (target && speaking && actor.gesture === "point-board" && !actor.walking) {
+        const w = boardToWorld(target.anchor[0], target.anchor[1]);
+        actor.setPointTarget(k.point.set(w.x, w.y, w.z));
+      } else actor.setPointTarget(null);
+      // she looks at what she draws, and comes back to your eyes to see if you followed
+      const glance = Math.sin(st.time * 0.9) > 0.15;
+      if (actor.walking) k.look.lerp(k.point.set(k.player.x, k.player.y, k.player.z), 0.08);
+      else if ((actor.pointAt && glance) || (st.look === "board" && glance)) {
+        const w = boardToWorld(board.pen.active ? board.pen.x : 800, board.pen.active ? board.pen.y : 313);
+        k.look.lerp(new THREE.Vector3(w.x, w.y, w.z), 1 - Math.exp(-dt * 6));
+      } else if (st.look === "down") k.look.lerp(new THREE.Vector3(actor.root.position.x + Math.sin(actor.root.rotation.y) * 1.2, 0.5, actor.root.position.z + Math.cos(actor.root.rotation.y) * 1.2), 1 - Math.exp(-dt * 4));
+      else if (st.look === "away") k.look.lerp(new THREE.Vector3(5.5, 1.5, 1.2), 1 - Math.exp(-dt * 3));
+      else if (st.look === "table") k.look.lerp(new THREE.Vector3(0, 1.45, TABLE.centerZ), 1 - Math.exp(-dt * 5));
+      else k.look.lerp(k.player, 1 - Math.exp(-dt * 9));
+      actor.setVisible(st.visible);
+      if (!held) {
+        // a turned body follows the player when they walk around her
+        if (!actor.walking && st.visible && state?.phase !== "story") {
+          const want = Math.atan2(body.x - actor.root.position.x, body.z - actor.root.position.z);
+          const d = Math.atan2(Math.sin(want - actor.root.rotation.y), Math.cos(want - actor.root.rotation.y));
+          if (Math.abs(d) > 0.5) actor.setYaw(actor.root.rotation.y + d * (1 - Math.exp(-dt * 1.4)));
+        }
+        actor.update(dt);
+        if (actor.walking) {
+          st.walkStep += dt;
+          if (st.walkStep > 0.68) {
+            st.walkStep = 0;
+            audio.step();
+          }
+        }
+      }
+      const e = actor.emotionState;
+      k.color.setRGB(e.emitter[0], e.emitter[1], e.emitter[2], THREE.SRGBColorSpace);
+      const presence = st.visible ? clamp01(actor.uniforms.uReveal.value * 1.2) * (1 - actor.uniforms.uDissolve.value) : 0;
+      const on = Math.max(presence, st.gather);
+      const at = actor.root.position;
+      if (st.visible) emitter.place(at.x, at.y, at.z, actor.root.rotation.y);
+      else emitter.place(0, TABLE.topY + 0.009, TABLE.centerZ, 0);
+      emitter.update(st.time, k.color, on, st.gather, 0.35 + e.roomLight * (1 + actor.uniforms.uPulse.value), frame.viewport.dpr);
+      moodRef.current.hot += (e.redSpread * 0.9 - moodRef.current.hot) * (1 - Math.exp(-dt * 1.2));
+      moodRef.current.tint.copy(k.color).multiplyScalar(1.6);
+    }
+    moodRef.current.power = st.lit;
+
+    // ---- board ----
+    if (state) {
+      board.update(state.speech, st.time);
+      if (board.pen.active && !held && st.time - st.lastPen > 0.19) {
+        st.lastPen = st.time;
+        audio.draw();
+      }
+      const flick = 0.97 + 0.03 * Math.sin(st.time * 47);
+      glass.color.setScalar(1.12 * flick * Math.max(0.3, st.lit));
+    }
+
+    // ---- interaction prompt ----
+    let prompt: InteractId | null = null;
+    const facing = (x: number, z: number, reach: number) => {
+      const dx = x - body.x;
+      const dz = z - body.z;
+      const d = Math.hypot(dx, dz);
+      return d < reach && (-Math.sin(body.yaw) * dx - Math.cos(body.yaw) * dz) / (d || 1) > 0.72;
+    };
+    if (facing(DOORS.main.x, DOORS.main.z, 1.9)) prompt = "door";
+    else if (facing(6.9, 0.9, 1.7)) prompt = "archive";
+    if (prompt !== st.prompt) {
+      st.prompt = prompt;
+      onHud({ prompt });
+    }
+  });
+
+  const boardGeo = useMemo(() => new THREE.PlaneGeometry(BOARD.width, BOARD.height), []);
+  useEffect(() => () => boardGeo.dispose(), [boardGeo]);
+  return (
+    <>
+      <primitive object={emitter.group} />
+      {actor ? <primitive object={actor.root} /> : null}
+      <mesh position={[BOARD.centerX, BOARD.centerY, BOARD.z + 0.004]} geometry={boardGeo} material={glass} renderOrder={1} />
+    </>
+  );
+}
+
+/** Air: dust that only shows where there is light. */
+function Dust({ count, moodRef }: { count: number; moodRef: React.RefObject<RoomMood> }) {
+  const points = useMemo(() => {
+    const pos = new Float32Array(count * 3);
+    let s = 3;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < count; i += 1) pos.set([(r() - 0.5) * 13, r() * 4.6, (r() - 0.5) * 12], i * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uPx: { value: 1 } },
+      vertexShader: `uniform float uTime, uPx; varying float vA; void main(){ vec3 p = position; float k = position.x * 7.0 + position.z * 3.0;
+        p += vec3(sin(uTime * 0.11 + k) * 0.5, sin(uTime * 0.07 + k * 1.7) * 0.35, cos(uTime * 0.09 + k * 0.6) * 0.5);
+        vec4 mv = viewMatrix * vec4(p, 1.0); vA = (0.35 + 0.65 * abs(sin(uTime * 0.4 + k))) * smoothstep(0.4, 1.2, -mv.z); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uPx * 7.0 / -mv.z, 1.0, 5.0); }`,
+      fragmentShader: "uniform float uPower; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)); gl_FragColor = vec4(vec3(0.55, 0.72, 0.8) * a * vA * 0.30 * uPower, 1.0); }",
+    });
+    return new THREE.Points(g, m);
+  }, [count]);
+  useEffect(() => () => {
+    points.geometry.dispose();
+    (points.material as THREE.Material).dispose();
+  }, [points]);
+  const ref = useRef<THREE.Points>(null);
+  useFrame((st) => {
+    const u = (ref.current?.material as THREE.ShaderMaterial | undefined)?.uniforms;
+    if (!u) return;
+    u.uTime.value = st.clock.elapsedTime;
+    u.uPower.value = moodRef.current.power;
+    u.uPx.value = st.viewport.dpr;
+  });
+  return <primitive ref={ref} object={points} frustumCulled={false} />;
+}
+
+function Governor({ tier, onTier }: { tier: QualityTier; onTier: (t: QualityTier) => void }) {
+  const governor = useRef<QualityGovernor | null>(null);
+  useEffect(() => {
+    if (governor.current?.tier !== tier) governor.current = new QualityGovernor(tier, tier);
+  }, [tier]);
+  useFrame((_, dt) => {
+    const next = governor.current?.record(dt * 1000, performance.now());
+    if (next) onTier(next);
+  });
+  return null;
+}
+
+export default function RoomStage(props: RoomStageProps) {
+  const q = QUALITY_PROFILES[props.tier];
+  const moodRef = useRef<RoomMood>({ power: 0, hot: 0, tint: new THREE.Color("#3fd0ee") });
+  const [roomReady, setRoomReady] = useState(false);
+  const { onFail } = props;
+  const ready = useCallback(() => setRoomReady(true), []);
+  const fail = useCallback(() => onFail("room"), [onFail]);
+  return (
+    <Canvas
+      dpr={q.dpr}
+      camera={{ position: [PLAYER.start.x, PLAYER.eyeHeight, PLAYER.start.z], fov: 62, near: 0.06, far: 40 }}
+      gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+      onCreated={({ gl, scene }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.05;
+        scene.background = new THREE.Color("#020304");
+      }}
+    >
+      <RoomModel moodRef={moodRef} quality={q} onReady={ready} onFail={fail} />
+      <RackLights moodRef={moodRef} />
+      <Dust count={q.dust} moodRef={moodRef} />
+      <Director {...props} moodRef={moodRef} roomReady={roomReady} />
+      <PostFx samples={q.antialias ? 4 : 0} strength={0.34} radius={0.5} threshold={0.8} vignette={0.5} />
+      <Governor tier={props.tier} onTier={props.onTier} />
+    </Canvas>
+  );
+}

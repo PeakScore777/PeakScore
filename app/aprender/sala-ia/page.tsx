@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import NemesisCampaignMenu from "@/components/nemesis/NemesisCampaignMenu";
+import NemesisExperience from "@/components/nemesis/NemesisExperience";
 
 export const metadata = {
   title: "NEMESIS | PeakScore",
-  description: "Protocolo de evaluación humana. Acceso restringido.",
+  description: "Una campaña narrativa sobre pensar, argumentar y decidir.",
 };
 
-export default async function NemesisCampaignPage() {
+export default async function NemesisPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  return <NemesisCampaignMenu />;
+  return <NemesisExperience userId={user.id} />;
 }

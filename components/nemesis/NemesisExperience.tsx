@@ -1,0 +1,361 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NemesisAudio } from "@/lib/nemesis/audio";
+import { completeBeat, createCampaign, markIntroDone, setEmotion } from "@/lib/nemesis/campaign";
+import { CampaignStore, type FetchLike, type SaveStatus } from "@/lib/nemesis/persistence";
+import { chooseTier, type QualityTier } from "@/lib/nemesis/quality";
+import { SpeechEngine } from "@/lib/nemesis/speech";
+import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
+import Lobby from "./Lobby";
+import { RoomHud, type RoomSettings } from "./RoomHud";
+import type { StageHud, StageInput } from "./three/RoomStage";
+import styles from "./Room.module.css";
+
+const RoomStage = dynamic(() => import("./three/RoomStage"), { ssr: false });
+const Debate = dynamic(() => import("./Debate"), { ssr: false });
+
+type Screen = "lobby" | "room" | "debate";
+const SETTINGS_KEY = "peakscore:nemesis:settings:v1";
+const DEFAULTS: RoomSettings = { sensitivity: 1, volume: 0.5, voice: true, assist: true, subtitles: true, tier: "auto" };
+const HUD: StageHud = { phase: "idle", line: "", char: 0, chapter: "", prompt: null, canSkip: false };
+const SAVE: Record<SaveStatus, string> = { idle: "", saving: "Guardando…", saved: "Guardado", "local-only": "Guardado en este dispositivo", offline: "Sin conexión, guardado aquí", error: "No se pudo guardar" };
+
+function detectTier(): QualityTier {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  let gpu: string | undefined;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    if (gl && info) gpu = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    // no WebGL info: decide with the rest
+  }
+  return chooseTier({ cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory ?? 8, coarsePointer: matchMedia("(pointer: coarse)").matches, saveData: Boolean(nav.connection?.saveData), width: innerWidth, height: innerHeight, dpr: devicePixelRatio, gpu });
+}
+
+export type NemesisExperienceProps = { userId: string; start?: Screen; seed?: CampaignState | null; fetchImpl?: FetchLike; tier?: QualityTier };
+
+export default function NemesisExperience({ userId, start = "lobby", seed, fetchImpl, tier: forced }: NemesisExperienceProps) {
+  const router = useRouter();
+  const [screen, setScreen] = useState<Screen>(start);
+  const [campaign, setCampaign] = useState<CampaignState | null>(seed ?? null);
+  const [loading, setLoading] = useState(seed === undefined);
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [settings, setSettings] = useState<RoomSettings>(DEFAULTS);
+  const [auto, setAuto] = useState<QualityTier | null>(forced ?? null);
+  const [touch, setTouch] = useState(false);
+  const [kit, setKit] = useState<{ audio: NemesisAudio; speech: SpeechEngine; store: CampaignStore; fetch: FetchLike } | null>(null);
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const [openArchive, setOpenArchive] = useState(false);
+  const live = useRef<CampaignState | null>(seed ?? null);
+
+  // devices, voice, sound and saves live as long as the experience
+  useEffect(() => {
+    const request: FetchLike = fetchImpl ?? ((url, init) => window.fetch(url, init));
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    const next = { audio: new NemesisAudio(), speech: new SpeechEngine(), store: new CampaignStore(userId, storage, request), fetch: request };
+    let alive = true;
+    let saved: Partial<RoomSettings> = {};
+    try {
+      saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? "{}") as Partial<RoomSettings>;
+    } catch {
+      saved = {};
+    }
+    const off = next.store.subscribe((s) => alive && setStatus(s));
+    const boot = window.setTimeout(() => {
+      setKit(next);
+      setSettings({ ...DEFAULTS, ...saved });
+      setAuto((t) => t ?? detectTier());
+      setTouch(matchMedia("(pointer: coarse)").matches);
+    }, 0);
+    if (seed === undefined)
+      void next.store.load().then((c) => {
+        if (!alive) return;
+        live.current = c;
+        setCampaign(c);
+        setLoading(false);
+      });
+    const voices = window.setInterval(() => setVoiceAvailable(next.speech.available), 1200);
+    const online = () => next.store.retryNow();
+    const hide = () => void next.store.flush();
+    window.addEventListener("online", online);
+    window.addEventListener("pagehide", hide);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      alive = false;
+      off();
+      window.clearTimeout(boot);
+      window.clearInterval(voices);
+      window.removeEventListener("online", online);
+      window.removeEventListener("pagehide", hide);
+      document.body.style.overflow = overflow;
+      void next.store.flush();
+      next.store.dispose();
+      next.speech.dispose();
+      next.audio.dispose();
+    };
+  }, [userId, fetchImpl, seed]);
+
+  useEffect(() => {
+    if (!kit) return;
+    kit.audio.setVolume(settings.volume);
+    kit.speech.setMode(settings.voice ? "voice" : "text");
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // private mode: the settings last for this visit
+    }
+  }, [settings, kit]);
+
+  const update = useCallback(
+    (next: CampaignState) => {
+      live.current = next;
+      setCampaign(next);
+      kit?.store.save(next);
+    },
+    [kit],
+  );
+  const change = useCallback((f: (c: CampaignState) => CampaignState) => {
+    if (live.current) update(f(live.current));
+  }, [update]);
+
+  const enter = useCallback((c: CampaignState) => setScreen(c.phase === "challenges" ? "debate" : "room"), []);
+  const begin = useCallback(() => {
+    const c = createCampaign();
+    update(c);
+    enter(c);
+  }, [update, enter]);
+  const resume = useCallback(() => {
+    if (live.current) enter(live.current);
+  }, [enter]);
+  const lobby = useCallback((archive = false) => {
+    setOpenArchive(archive);
+    kit?.speech.cancel();
+    kit?.audio.stopRoom();
+    void kit?.store.flush();
+    setScreen("lobby");
+  }, [kit]);
+
+  const tier: QualityTier = settings.tier === "auto" ? (auto ?? "medium") : settings.tier;
+  if (!kit || !auto) return <main className={styles.screen}><p className={styles.loading}>Cargando…</p></main>;
+  if (screen === "debate" && campaign) return <Debate campaign={campaign} tier={tier} speech={kit.speech} fetchImpl={kit.fetch} onChange={update} onExit={() => lobby()} saveText={SAVE[status]} />;
+  if (screen === "room" && campaign)
+    return (
+      <Room
+        campaign={campaign}
+        kit={kit}
+        tier={tier}
+        touch={touch}
+        settings={settings}
+        voiceAvailable={voiceAvailable}
+        saveText={SAVE[status]}
+        onTier={(t) => settings.tier === "auto" && setAuto(t)}
+        onSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+        change={change}
+        onExit={() => lobby()}
+        onArchive={() => lobby(true)}
+        onEnd={() => setScreen("debate")}
+      />
+    );
+  return <Lobby campaign={campaign} loading={loading} saveStatus={status} tier={tier} openArchive={openArchive} audio={kit.audio} onContinue={resume} onNew={begin} onExit={() => router.push("/aprender")} />;
+}
+
+function Room(props: {
+  campaign: CampaignState;
+  kit: { audio: NemesisAudio; speech: SpeechEngine };
+  tier: QualityTier;
+  touch: boolean;
+  settings: RoomSettings;
+  voiceAvailable: boolean;
+  saveText: string;
+  onTier: (t: QualityTier) => void;
+  onSettings: (patch: Partial<RoomSettings>) => void;
+  change: (f: (c: CampaignState) => CampaignState) => void;
+  onExit: () => void;
+  onArchive: () => void;
+  onEnd: () => void;
+}) {
+  const { campaign, kit, tier, touch, settings, change, onExit, onArchive, onEnd } = props;
+  // the stage starts from the save once; afterwards the director owns the position
+  const [resume] = useState(() => ({ introDone: campaign.introDone, chapterIndex: campaign.chapterIndex, beatIndex: campaign.beatIndex, emotion: campaign.emotion }));
+  const [hud, setHud] = useState<StageHud>(HUD);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState<"room" | "actor" | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const input = useRef<StageInput>({ forward: 0, strafe: 0, run: false, jump: false, lookX: 0, lookY: 0 });
+  const control = useRef<{ skip: () => void; interact: () => void; debug: () => unknown } | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const hudRef = useRef(hud);
+  useEffect(() => {
+    hudRef.current = hud;
+  }, [hud]);
+
+  const leave = useCallback((then: () => void) => {
+    setLeaving(true);
+    document.exitPointerLock?.();
+    window.setTimeout(then, 900);
+  }, []);
+  const interact = useCallback(() => {
+    const what = hudRef.current.prompt;
+    if (what) leave(what === "archive" ? onArchive : onExit);
+  }, [leave, onExit, onArchive]);
+
+  useEffect(() => {
+    kit.audio.unlock();
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __room: control });
+  }, [kit]);
+
+  // keyboard, mouse look with pointer lock, and drag to look when the browser refuses the lock
+  useEffect(() => {
+    if (paused) return;
+    const keys = new Set<string>();
+    const apply = () => {
+      const on = (...k: string[]) => k.some((x) => keys.has(x));
+      const i = input.current;
+      i.forward = (on("KeyW", "ArrowUp") ? 1 : 0) - (on("KeyS", "ArrowDown") ? 1 : 0);
+      i.strafe = (on("KeyD", "ArrowRight") ? 1 : 0) - (on("KeyA", "ArrowLeft") ? 1 : 0);
+      i.run = on("ShiftLeft", "ShiftRight");
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Escape" || e.code === "KeyP") {
+        setPaused(true);
+        return;
+      }
+      if (e.repeat) return;
+      if (e.code === "Space") {
+        if (e.target instanceof HTMLButtonElement) return;
+        e.preventDefault();
+        input.current.jump = true;
+      } else if (e.code === "KeyE") interact();
+      else if (e.code === "Enter" && !(e.target instanceof HTMLButtonElement)) control.current?.skip();
+      if (e.code.startsWith("Arrow")) e.preventDefault();
+      keys.add(e.code);
+      apply();
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.delete(e.code);
+      apply();
+    };
+    const clear = () => {
+      keys.clear();
+      apply();
+    };
+    let dragging = false;
+    const el = host.current;
+    const press = (e: PointerEvent) => {
+      kit.audio.unlock();
+      if (e.pointerType !== "mouse") return;
+      dragging = true;
+      try {
+        const lock = el?.requestPointerLock?.() as unknown as Promise<void> | undefined;
+        lock?.catch?.(() => undefined);
+      } catch {
+        // dragging still works
+      }
+    };
+    const release = () => (dragging = false);
+    const move = (e: MouseEvent) => {
+      if (document.pointerLockElement === el || dragging) {
+        input.current.lookX += e.movementX;
+        input.current.lookY += e.movementY;
+      }
+    };
+    let locked = false;
+    const lockChange = () => {
+      const now = document.pointerLockElement === el;
+      if (locked && !now) setPaused(true); // Esc releases the mouse: that is the pause key
+      locked = now;
+    };
+    const blur = () => document.hidden && setPaused(true);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("pointerup", release);
+    el?.addEventListener("pointerdown", press);
+    document.addEventListener("pointerlockchange", lockChange);
+    document.addEventListener("visibilitychange", blur);
+    return () => {
+      clear();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("pointerup", release);
+      el?.removeEventListener("pointerdown", press);
+      document.removeEventListener("pointerlockchange", lockChange);
+      document.removeEventListener("visibilitychange", blur);
+    };
+  }, [paused, kit, interact]);
+
+  const patch = useCallback((p: Partial<StageHud>) => setHud((h) => ({ ...h, ...p })), []);
+  const onReady = useCallback(() => setReady(true), []);
+  const onIntroDone = useCallback(() => change(markIntroDone), [change]);
+  const onBeatDone = useCallback((id: string) => change((c) => completeBeat(c, id)), [change]);
+  const onEmotion = useCallback((e: NemesisEmotion) => change((c) => (c.emotion === e ? c : setEmotion(c, e))), [change]);
+  const onStoryEnd = useCallback(() => leave(onEnd), [leave, onEnd]);
+  const stageSettings = useMemo(() => ({ sensitivity: settings.sensitivity, assist: settings.assist }), [settings.sensitivity, settings.assist]);
+
+  return (
+    <main className={styles.screen} data-ready={ready} data-leaving={leaving}>
+      <div className={styles.canvas} ref={host}>
+        {failed ? null : (
+          <RoomStage
+            tier={tier}
+            onTier={props.onTier}
+            resume={resume}
+            paused={paused}
+            settings={stageSettings}
+            input={input}
+            speech={kit.speech}
+            audio={kit.audio}
+            onHud={patch}
+            onReady={onReady}
+            onFail={setFailed}
+            onIntroDone={onIntroDone}
+            onBeatDone={onBeatDone}
+            onEmotion={onEmotion}
+            onStoryEnd={onStoryEnd}
+            control={control}
+          />
+        )}
+      </div>
+      <p className={styles.loading} aria-live="polite">Abriendo el laboratorio…</p>
+      {failed ? (
+        <div className={styles.error} role="alert">
+          <p>No se pudo cargar {failed === "room" ? "la sala" : "a Nemesis"}. Revisa tu conexión. Tu progreso está guardado.</p>
+          <button type="button" onClick={onExit}>Volver al menú</button>
+        </div>
+      ) : (
+        <RoomHud
+          hud={hud}
+          touch={touch}
+          started={ready}
+          paused={paused}
+          settings={settings}
+          activeTier={tier}
+          voiceAvailable={props.voiceAvailable}
+          saveText={props.saveText}
+          input={input}
+          onSettings={props.onSettings}
+          onPause={setPaused}
+          onSkip={() => control.current?.skip()}
+          onInteract={interact}
+          onExit={() => leave(onExit)}
+        />
+      )}
+      <div className={styles.curtain} aria-hidden="true" />
+    </main>
+  );
+}

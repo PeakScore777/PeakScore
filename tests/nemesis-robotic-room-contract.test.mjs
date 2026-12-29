@@ -1,99 +1,67 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
-const component = readFileSync("components/nemesis/NemesisRoboticRoom.tsx", "utf8");
-const route = readFileSync("app/aprender/sala-ia/page.tsx", "utf8");
-const roomRoute = readFileSync("app/aprender/sala-ia/laboratorio/page.tsx", "utf8");
-const css = readFileSync("components/nemesis/NemesisRoboticRoom.module.css", "utf8");
-const hologram = readFileSync("components/nemesis/NemesisHologram.tsx", "utf8");
-const menu = readFileSync("components/nemesis/NemesisCampaignMenu.tsx", "utf8");
-const menuCss = readFileSync("components/nemesis/NemesisCampaignMenu.module.css", "utf8");
-const nextConfig = readFileSync("next.config.ts", "utf8");
+const read = (p) => readFileSync(p, "utf8");
+const page = read("app/aprender/sala-ia/page.tsx");
+const experience = read("components/nemesis/NemesisExperience.tsx");
+const stage = read("components/nemesis/three/RoomStage.tsx");
+const room = read("components/nemesis/three/RoomModel.tsx");
+const lobby = read("components/nemesis/Lobby.tsx");
+const actor = read("lib/nemesis/three/actor.ts");
+const config = read("next.config.ts");
 
-test("la sala usa el motor 3D que ya existe en PeakScore", () => {
-  assert.match(component, /@react-three\/fiber/);
-  assert.match(component, /@react-three\/drei/);
-  assert.match(component, /three/);
+const glb = (p) => {
+  const b = readFileSync(p);
+  return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8"));
+};
+
+test("la ruta exige sesión y entra por el lobby; el laboratorio ya no se abre sin pasar por la campaña", () => {
+  assert.match(page, /auth\.getUser/);
+  assert.match(page, /redirect\("\/login"\)/);
+  assert.match(page, /<NemesisExperience userId=\{user\.id\}/);
+  assert.match(experience, /start = "lobby"/);
+  assert.match(read("app/aprender/sala-ia/laboratorio/page.tsx"), /redirect\("\/aprender\/sala-ia"\)/);
 });
 
-test("la sala contiene la distribución técnica solicitada", () => {
-  assert.match(component, /function ServerRack/);
-  assert.match(component, /function ProjectionTable/);
-  assert.match(component, /function WallBoard/);
-  assert.match(component, /function CoolantVessel/);
-  assert.match(component, /function CeilingAssembly/);
-  assert.match(component, /function RearWallModules/);
-  assert.match(component, /castShadow/);
-  assert.match(component, /receiveShadow/);
+test("los bancos de prueba no existen en producción", () => {
+  assert.match(read("app/dev/nemesis/layout.tsx"), /NODE_ENV === "production"\) notFound\(\)/);
 });
 
-test("la primera ruta muestra el menú de campaña autenticado", () => {
-  assert.match(route, /createClient/);
-  assert.match(route, /auth\.getUser/);
-  assert.match(route, /redirect\("\/login"\)/);
-  assert.match(route, /NemesisCampaignMenu/);
-  assert.doesNotMatch(route, /NemesisRoboticRoom/);
+test("el lobby ofrece las cuatro opciones reales y pide confirmación antes de borrar", () => {
+  for (const label of ["Continuar campaña", "Nueva campaña", "Archivos", "Regresar a PeakScore"]) assert.ok(lobby.includes(label), label);
+  assert.match(lobby, /if \(campaign\) \{\s*setView\("confirm"\)/);
 });
 
-test("el laboratorio 3D vive en una ruta separada y autenticada", () => {
-  assert.match(roomRoute, /createClient/);
-  assert.match(roomRoute, /auth\.getUser/);
-  assert.match(roomRoute, /redirect\("\/login"\)/);
-  assert.match(roomRoute, /NemesisRoboticRoom/);
+test("todo el arte 3D es local: ninguna CDN externa ni URL blob: de la que dependa la sala", () => {
+  for (const source of [actor, room, stage, config]) assert.doesNotMatch(source, /cdn\.mint\.gg/);
+  for (const f of ["character/nemesis.glb", "room/room.glb"]) assert.equal((glb(`public/nemesis/${f}`).images ?? []).length, 0, f);
+  for (const f of ["light-2k.webp", "light-1k.webp", "env.webp", "leds.json"]) assert.ok(existsSync(`public/nemesis/room/${f}`), f);
 });
 
-test("el menú cinematográfico usa el mismo holograma 3D y entra al laboratorio", () => {
-  assert.match(menu, /<Canvas/);
-  assert.match(menu, /<NemesisHologram/);
-  assert.match(menu, /href="\/aprender\/sala-ia\/laboratorio"/);
-  assert.match(menu, /href="\/aprender"/);
-  assert.match(menu, /INICIAR PROTOCOLO/);
-  assert.match(menuCss, /heroCanvas/);
-  assert.match(menuCss, /@media \(max-width: 700px\)/);
+test("si una textura falla la sala conserva luz propia y el personaje un tono plano", () => {
+  assert.match(room, /if \(!light\) m\.emissive/);
+  assert.match(actor, /return flat\(\)/);
 });
 
-test("la sala conserva una vista inmersiva y contempla safe areas y mobile", () => {
-  assert.match(css, /position:\s*fixed/);
-  assert.match(css, /env\(safe-area-inset/);
-  assert.match(css, /max-width:\s*700px/);
+test("la sala usa luz horneada: solo las luces de Nemesis son dinámicas", () => {
+  assert.doesNotMatch(room, /pointLight|PointLight|SpotLight|DirectionalLight/);
+  assert.doesNotMatch(stage, /<(point|spot|directional)Light/);
+  const g = glb("public/nemesis/room/room.glb");
+  assert.ok(g.meshes.flatMap((m) => m.primitives).length <= 16, "pocas llamadas de dibujo");
+  assert.ok(g.meshes.flatMap((m) => m.primitives).filter((p) => p.attributes.TEXCOORD_1 !== undefined).length >= 9, "UV de lightmap");
 });
 
-test("el tablero mural inicia completamente vacío para el futuro motor OmegaX", () => {
-  assert.match(component, /function WallBoard\(\)/);
-  assert.doesNotMatch(component, /createWallDisplayTexture|gridHelper|boardTexture/);
-  assert.match(component, /color="#080f14"/);
+test("el tablero nace vacío y dibuja dentro de la escena, no con HTML encima", () => {
+  const board = read("lib/nemesis/three/board-renderer.ts");
+  assert.match(board, /CanvasTexture/);
+  assert.match(board, /this\.blank\(\);\s*\}/);
+  assert.match(stage, /new BoardRenderer/);
+  assert.doesNotMatch(stage, /<Html/);
 });
 
-test("la mesa mide 1,40 m de alto y mantiene una huella más compacta", () => {
-  assert.match(component, /scale=\{\[0\.72, 0\.85, 0\.72\]\}/);
-  assert.match(component, /5\.72, 0\.24, 4\.5/);
-  assert.match(component, /5\.39, 0\.055, 4\.17/);
-  assert.doesNotMatch(component, /torusGeometry args=\{\[2\.72/);
-});
-
-test("Nemesis mide 1,69 m y queda junto al borde delantero de la mesa", () => {
-  assert.match(hologram, /const targetHeight = 1\.69/);
-  assert.match(component, /NemesisHologram position=\{\[2\.55, 0, 1\.05\]\}/);
-  assert.match(hologram, /useGLTF/);
-  assert.match(hologram, /SkeletonUtils\.clone/);
-  assert.match(hologram, /AnimationMixer/);
-  assert.match(hologram, /idle-subtle/);
-  assert.match(hologram, /preferredClip = walking \? "walk"/);
-  assert.match(hologram, /onBeforeCompile/);
-  assert.match(hologram, /uNemesisColor/);
-  assert.doesNotMatch(hologram, /latheGeometry|capsuleGeometry|TORSO_PROFILE/);
-});
-
-test("la CSP permite el CDN del modelo y las texturas embebidas en blob URLs", () => {
-  assert.match(nextConfig, /https:\/\/cdn\.mint\.gg/);
-  assert.match(nextConfig, /"img-src 'self' data: blob:"/);
-  assert.match(nextConfig, /"connect-src",[\s\S]*?"blob:"/);
-});
-
-test("el holograma conserva circuito, Fresnel y escaneo de señal", () => {
-  assert.match(hologram, /nemesisFresnel/);
-  assert.match(hologram, /nemesisScan/);
-  assert.match(hologram, /nemesisCircuit/);
-  assert.match(hologram, /peakscore-nemesis-hologram-v3/);
+test("la licencia de los recursos externos queda registrada", () => {
+  const doc = read("docs/NEMESIS_SALA_ROBOTICA_IMPLEMENTACION.md");
+  for (const s of ["MPFB", "Mesh2Motion", "CC0", "OFL"]) assert.ok(doc.includes(s), s);
+  assert.ok(readdirSync("public/nemesis/fonts").some((f) => f.startsWith("OFL")));
 });

@@ -1061,12 +1061,18 @@
   position: absolute;
   inset: auto 0 0;
   padding: 90px 16px calc(92px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--panel) 46%);
+  /* Solo detrás de las letras: a los lados puede haber una mascota y no debe quedar a oscuras. */
+  background: radial-gradient(ellipse min(46%, 340px) 100% at 50% 100%, var(--panel) 52%, transparent);
   display: grid;
   justify-items: center;
   gap: 10px;
   text-align: center;
   pointer-events: none;
+}
+
+.openingText .kept {
+  color: var(--soft, var(--ink));
+  font-size: 14px;
 }
 
 .openingText h2 {
@@ -2013,4 +2019,40 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .dock button:nth-child(n + 4) { display: none; }
   .days span { display: none; }
+}
+
+/* Armario cerrado: con una mascota mítica elegida solo se puede mirar. */
+.closetLock {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #ff9a1f 14%, var(--panel-bg, transparent));
+  border: 1px solid color-mix(in srgb, #ff9a1f 45%, transparent);
+}
+.closetLock p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.closetLock button {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(180deg, #ff9a1f, #f26a0c);
+  cursor: pointer;
+}
+.closetLock button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.item[aria-disabled="true"],
+.outfit[aria-disabled="true"] {
+  cursor: default;
+  filter: saturate(0.75);
 }

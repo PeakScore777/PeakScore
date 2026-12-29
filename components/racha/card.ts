@@ -2,13 +2,10 @@ import type { Rarity } from "@/lib/streak/catalog";
 
 export interface CardData {
   name: string;
-  evolution: string;
-  form: string | null;
-  outfit: string | null;
-  collection: string | null;
+  subtitle: string;
+  /** Datos al pie, en orden. Los vacíos no se dibujan. */
+  facts: (readonly [string, string])[];
   rarity: { id: Rarity; label: string };
-  /** Fecha legible en que consiguió esa etapa. */
-  date: string | null;
 }
 
 const EDGE: Record<Rarity, readonly [string, string]> = {
@@ -75,8 +72,8 @@ export function drawCard(photo: HTMLCanvasElement, backdrop: readonly [string, s
   text(data.rarity.label, W - 84 - tag / 2, 127, 34, 900, data.rarity.id === "legendaria" ? "#2a1500" : "#ffffff", "center");
 
   text(data.name, 80, 1122, 88, 1000, "#17172a", "left", W - 160);
-  text(data.form ? `${data.evolution} · ${data.form}` : data.evolution, 80, 1184, 42, 800, "#b35c00");
-  const facts = [["Conjunto", data.outfit], ["Colección", data.collection], ["Desde", data.date]].filter((fact): fact is [string, string] => Boolean(fact[1]));
+  text(data.subtitle, 80, 1184, 42, 800, "#b35c00");
+  const facts = data.facts.filter(([, value]) => value !== "").slice(0, 5);
   const column = (W - 160) / Math.max(1, facts.length);
   facts.forEach(([label, value], i) => {
     text(label, 80 + i * column, 1276, 28, 700, "#62677c", "left", column - 20);

@@ -30,4 +30,14 @@ export const TIERS: readonly TierProfile[] = [
 
 export const tierIndexFor = (streak: number) => TIERS.reduce((found, tier, index) => (streak >= tier.from ? index : found), 0);
 
+/**
+ * La evolución sale de la MEJOR racha y nunca retrocede; la racha de hoy solo decide la energía.
+ * `pending` es la etapa recién alcanzada que falta celebrar: hasta entonces se ve la anterior.
+ * Una etapa ganada en el pasado se ve siempre, aunque nunca se celebrara.
+ */
+export function evolutionOf({ best, todayStreak, celebratedTier }: { best: number; todayStreak: number; celebratedTier: number }) {
+  const reached = tierIndexFor(Math.max(best, todayStreak)), fresh = tierIndexFor(todayStreak) === reached && reached > celebratedTier;
+  return { reached, shown: fresh ? celebratedTier : reached, pending: fresh ? reached : null };
+}
+
 export type StreakPhase = "frozen" | "celebrating" | "active";

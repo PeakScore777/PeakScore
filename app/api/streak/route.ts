@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { parseLineup } from "@/lib/creature/variants";
-import { MAX_TIER, bogotaDate, celebrateTier, openChest, parseForm, parseName, parseSets, parseTemperament, wearLook, wholeNumber } from "@/lib/streak/state";
+import { CLOSET_LOCKED, MAX_TIER, bogotaDate, closetViolation, celebrateTier, openChest, parseForm, parseName, parseSets, parseTemperament, wearLook, wholeNumber } from "@/lib/streak/state";
 import { readStreakState, writeStored } from "@/lib/streak/server";
 import { tierIndexFor } from "@/lib/streak/tiers";
 import { createClient } from "@/lib/supabase/server";
@@ -66,9 +66,12 @@ export async function PUT(request: Request) {
   const input = await mutation(request);
   if (input instanceof NextResponse) return input;
   const { user, body, state } = input;
+  const form = body.form === undefined ? state.form : parseForm(body.form, state.best);
   let next = body.look === undefined ? state : wearLook(state, body.look);
   if (body.sets !== undefined) next = { ...next, sets: parseSets(body.sets, state) };
-  if (body.form !== undefined) next = { ...next, form: parseForm(body.form, state.best) };
+  // Con una mascota mítica elegida el armario está cerrado: no basta con deshabilitar botones, el servidor lo exige.
+  if (closetViolation(form, state, next)) return fail(CLOSET_LOCKED, 409);
+  if (body.form !== undefined) next = { ...next, form };
   // Se funde con lo guardado: cambiar un dragón no toca al fénix.
   if (body.lineup !== undefined) next = { ...next, lineup: { ...state.lineup, ...parseLineup(body.lineup, state.seed, state.best) } };
   if (body.name !== undefined) next = { ...next, name: parseName(body.name) };

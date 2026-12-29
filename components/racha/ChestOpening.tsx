@@ -8,6 +8,8 @@ import type { ChestEngine, ChestMoment } from "@/components/creature-engine/ches
 import type { SoundBoard } from "@/components/creature-engine/sound";
 import styles from "./racha.module.css";
 
+type ChestPetSetup = NonNullable<ConstructorParameters<typeof ChestEngine>[1]["pet"]>;
+
 interface ChestOpeningProps {
   chest: Chest;
   tier: number;
@@ -19,13 +21,17 @@ interface ChestOpeningProps {
   /** Reclama en el servidor: mensaje de error o null si el premio ya es suyo. */
   onClaim: (day: number) => Promise<string | null>;
   onEquip: (look: Look) => void;
+  /** Con una mascota mítica elegida el premio se guarda, pero no se puede equipar. */
+  canEquip?: boolean;
+  /** Mascota mítica elegida: acompaña el cofre en lugar de la llama. */
+  pet?: ChestPetSetup | null;
   onClose: () => void;
   /** Siguiente cofre pendiente, si lo hay. */
   next: Chest | null;
   onNext: (chest: Chest) => void;
 }
 
-export function ChestOpening({ chest, tier, look, dark, reducedMotion, supported, sound, onClaim, onEquip, onClose, next, onNext }: ChestOpeningProps) {
+export function ChestOpening({ chest, tier, look, dark, reducedMotion, supported, sound, canEquip = true, pet = null, onClaim, onEquip, onClose, next, onNext }: ChestOpeningProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ChestEngine | null>(null);
@@ -35,7 +41,7 @@ export function ChestOpening({ chest, tier, look, dark, reducedMotion, supported
   const [error, setError] = useState("");
   const claimRef = useRef(onClaim);
   // El conjunto y la etapa se fijan al abrir: cambiar de ropa no reinicia la escena.
-  const setup = useRef({ chest, tier, look, dark });
+  const setup = useRef({ chest, tier, look, dark, pet });
 
   useEffect(() => {
     claimRef.current = onClaim;
@@ -59,7 +65,8 @@ export function ChestOpening({ chest, tier, look, dark, reducedMotion, supported
     void import("@/components/creature-engine/chest-engine").then(async ({ ChestEngine: Engine }) => {
       const { loadStage } = await import("@/components/creature-engine/library");
       // La mascota acompaña el premio y la ropa se muestra puesta en una Llama.
-      await Promise.all([loadStage(setup.current.tier), loadStage(1)]);
+      const { loadPet } = await import("@/components/creature-engine/pets/load");
+      await Promise.all([loadStage(setup.current.tier), loadStage(1), setup.current.pet ? loadPet(setup.current.pet.species) : null]);
       if (cancelled) return;
       created = new Engine(canvas, {
         ...setup.current, sound,
@@ -151,13 +158,14 @@ export function ChestOpening({ chest, tier, look, dark, reducedMotion, supported
             </p>
           </div>
         )}
+        {done && !canEquip && <p className={styles.kept}>Guardado en tu armario. Vuelve a tu llama para equiparlo.</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
 
       <div className={styles.openingActions}>
         {done ? (
           <>
-            <button type="button" className={styles.equip} onClick={() => onEquip(wear)}>{chest.items.length > 1 ? "Equipar todo" : "Equipar"}</button>
+            {canEquip ? <button type="button" className={styles.equip} onClick={() => onEquip(wear)}>{chest.items.length > 1 ? "Equipar todo" : "Equipar"}</button> : null}
             {next ? <button type="button" onClick={() => onNext(next)}>Guardar y abrir otro</button> : <button type="button" onClick={onClose}>Guardar</button>}
           </>
         ) : moment === "reveal" ? (

@@ -11,7 +11,8 @@ export interface PetModel {
 const models = new Map<SpeciesId, PetModel>();
 const pending = new Map<SpeciesId, Promise<PetModel>>();
 export const petModel = (species: SpeciesId) => models.get(species);
-export const petAsset = (species: SpeciesId) => `${species}_v03`;
+/** El cuerpo y las piezas de evolución van en archivos aparte, con el mismo esqueleto. */
+export const petAssets = (species: SpeciesId) => [`${species}_v04`, `${species}_joven_v04`, `${species}_adulto_v04`] as const;
 
 /** Descarga una especie una sola vez, aunque la pidan varios a la vez. */
 export function loadPet(species: SpeciesId, onProgress?: Progress): Promise<PetModel> {
@@ -19,10 +20,14 @@ export function loadPet(species: SpeciesId, onProgress?: Progress): Promise<PetM
   if (ready) return Promise.resolve(ready);
   const running = pending.get(species);
   if (running) return running;
-  const task = loadScene(petAsset(species), onProgress).then((gltf) => {
-    gltf.scene.updateMatrixWorld(true);
+  const seen = petAssets(species).map(() => [0, 0]);
+  const task = Promise.all(petAssets(species).map((asset, i) => loadScene(asset, onProgress && ((loaded, total) => {
+    seen[i] = [loaded, total];
+    onProgress(seen.reduce((sum, [part]) => sum + part, 0), seen.reduce((sum, [, whole]) => sum + whole, 0));
+  })))).then((files) => {
     const model: PetModel = { parts: [], bones: [] };
-    gltf.scene.traverse((node) => {
+    for (const gltf of files) gltf.scene.updateMatrixWorld(true);
+    for (const gltf of files) gltf.scene.traverse((node) => {
       const mesh = node as SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
       const { bones } = mesh.skeleton;

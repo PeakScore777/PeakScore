@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
+import type { Feeling } from "@/lib/creature/acting";
 import type { Trait } from "@/lib/creature/dna";
 import type { FormId } from "@/lib/creature/forms";
 import type { PetVariant } from "@/lib/creature/lineage";
@@ -33,6 +34,8 @@ export interface StreakMascotHandle {
   power: (id: PowerId) => void;
   cancelPower: () => void;
   pose: (action: ActionName | null, at: number, face: Expression | null) => void;
+  /** Pose y emoción propias de la mascota mítica en pantalla. */
+  petPose: (id: string | null, feeling: Feeling | null) => void;
   light: (id: LightId) => void;
   /** Foto con fondo transparente; `null` si no hay 3D. */
   capture: (width: number, height: number) => HTMLCanvasElement | null;
@@ -43,9 +46,8 @@ interface StreakMascotProps {
   tier: number;
   /** Forma con la que empieza; después se cambia con `transform`. */
   form: FormId | null;
-  /** Variante de cada especie y colas del kitsune, según el linaje guardado. */
+  /** Variante de cada especie, según el linaje guardado. */
   variantOf: (species: FormId) => PetVariant;
-  tails: number;
   energy: EnergyState;
   temperament: Trait | null;
   dark: boolean;
@@ -69,13 +71,13 @@ interface StreakMascotProps {
  * aparte: la interfaz aparece antes que el modelo.
  */
 export function StreakMascot({
-  ref, tier, form, variantOf, tails, energy, temperament, dark, phase, onPhase, onEvolve, onReady, onPower, onForm, look, celebrationMs, particles, reducedMotion, paused, sound,
+  ref, tier, form, variantOf, energy, temperament, dark, phase, onPhase, onEvolve, onReady, onPower, onForm, look, celebrationMs, particles, reducedMotion, paused, sound,
 }: StreakMascotProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<MascotEngine | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [progress, setProgress] = useState(0);
-  const start = useRef({ tier, form, tails });
+  const start = useRef({ tier, form });
   const lineage = useRef(variantOf);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef(0);
@@ -189,6 +191,7 @@ export function StreakMascot({
       power: (id) => run((e) => { e.power(id); }),
       cancelPower: () => run((e) => e.cancelPower()),
       pose: (action, at, face) => run((e) => e.setPose(action, at, face)),
+      petPose: (id, feeling) => run((e) => e.setPetPose(id, feeling)),
       light: (id) => run((e) => e.setLight(id)),
       capture: (width, height) => live.current?.capture(width, height) ?? null,
     };

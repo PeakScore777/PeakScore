@@ -99,12 +99,6 @@ export function chosenVariant(species: SpeciesId, wanted: unknown, seed: number,
   return (steps.find((step) => step.variant.id === wanted && variantOwned(step, best)) ?? steps[0]).variant;
 }
 
-/** El kitsune gana una pareja de colas en cada tramo de constancia. */
-export const TAILS: readonly { from: number; count: number }[] = [
-  { from: 30, count: 1 }, { from: 55, count: 3 }, { from: 100, count: 5 }, { from: 200, count: 7 }, { from: 300, count: 9 },
-];
-export const tailsFor = (best: number) => TAILS.reduce((count, step) => (best >= step.from ? step.count : count), 1);
-
 /** Elección guardada por especie. Lo que no es suyo se descarta. */
 export type Lineup = Partial<Record<SpeciesId, string>>;
 export function parseLineup(value: unknown, seed: number, best: number): Lineup {

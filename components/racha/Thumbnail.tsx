@@ -30,14 +30,14 @@ export function ThumbnailProvider({ enabled, children }: { enabled: boolean; chi
   return <Queue value={queue}>{children}</Queue>;
 }
 
-export type Subject = { item: WardrobeItem } | { tier: number; look: Look } | { chest: Rarity } | { pet: PetVariant; tails: number };
+export type Subject = { item: WardrobeItem } | { tier: number; look: Look } | { chest: Rarity } | { pet: PetVariant; stage: number };
 
 /** Imagen del modelo 3D real. Solo se dibuja cuando entra en pantalla. */
 export const Thumbnail = memo(function Thumbnail({ subject, size }: { subject: Subject; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const queue = useContext(Queue);
   // La clave evita redibujar cuando el objeto es nuevo pero describe lo mismo.
-  const key = JSON.stringify("item" in subject ? [subject.item.slot, subject.item.id] : "pet" in subject ? [subject.pet.species, subject.pet.id, subject.tails] : subject);
+  const key = JSON.stringify("item" in subject ? [subject.item.slot, subject.item.id] : "pet" in subject ? [subject.pet.species, subject.pet.id, subject.stage] : subject);
   const latest = useRef(subject);
   useEffect(() => {
     latest.current = subject;
@@ -50,7 +50,7 @@ export const Thumbnail = memo(function Thumbnail({ subject, size }: { subject: S
       if (!entry.isIntersecting) return;
       sight.disconnect();
       const now = latest.current;
-      cancel = "item" in now ? queue.item(canvas, now.item) : "pet" in now ? queue.pet(canvas, now.pet, now.tails) : "chest" in now ? queue.chest(canvas, now.chest) : queue.portrait(canvas, now.tier, now.look);
+      cancel = "item" in now ? queue.item(canvas, now.item) : "pet" in now ? queue.pet(canvas, now.pet, now.stage) : "chest" in now ? queue.chest(canvas, now.chest) : queue.portrait(canvas, now.tier, now.look);
     }, { rootMargin: "120px" });
     sight.observe(canvas);
     return () => {

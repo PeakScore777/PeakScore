@@ -1,5 +1,8 @@
 "use client";
 
+import { findForm, type FormId } from "@/lib/creature/forms";
+import type { PetVariant } from "@/lib/creature/lineage";
+import { stageAbout, stageName } from "@/lib/creature/stages";
 import { TIERS } from "@/lib/streak/tiers";
 import { Thumbnail } from "./Thumbnail";
 import styles from "./racha.module.css";
@@ -20,11 +23,15 @@ interface EvolutionPathProps {
   current: number;
   shown: number;
   streak: number;
+  /** Con una mítica elegida, el camino es el suyo. */
+  form: FormId | null;
+  variantOf: (species: FormId) => PetVariant;
   onPick: (tierIndex: number) => void;
 }
 
 /** Camino de etapas. Tocar una reproduce su transformación, sin cambiar la racha. */
-export function EvolutionPath({ current, shown, streak, onPick }: EvolutionPathProps) {
+export function EvolutionPath({ current, shown, streak, form, variantOf, onPick }: EvolutionPathProps) {
+  const species = findForm(form)?.id;
   return (
     <ol className={styles.path}>
       {TIERS.map((tier, index) => {
@@ -33,10 +40,10 @@ export function EvolutionPath({ current, shown, streak, onPick }: EvolutionPathP
         return (
           <li key={tier.name} data-state={index === current ? "current" : locked ? "locked" : "done"}>
             <button type="button" aria-current={index === current ? "step" : undefined} aria-pressed={index === shown} onClick={() => onPick(index)}>
-              <Thumbnail subject={{ tier: index, look: BARE }} size={96} />
+              <Thumbnail subject={species ? { pet: variantOf(species), stage: index } : { tier: index, look: BARE }} size={96} />
               <span>
-                <b>{tier.name}</b>
-                <small>{NOTES[index]}</small>
+                <b>{species ? stageName(species, index) : tier.name}</b>
+                <small>{species ? stageAbout(species, index) : NOTES[index]}</small>
                 <em>
                   {index === current ? "Tu etapa actual" : locked ? `A los ${days} días · faltan ${Math.max(1, days - streak)}` : "Conseguida"}
                 </em>

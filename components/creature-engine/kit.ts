@@ -1,11 +1,13 @@
+import { LEVEL_ARM } from "@/lib/creature/grips";
 import {
-  BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, Group, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D,
+  BackSide, Bone, Box3, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, Group, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D,
 } from "three";
 
 import { NECK_SLOPE, handField, neckline, restPositions, skin, skullField, sleeveField, surfacePoint, trouserField, type Anchors, type BoneName } from "./body";
 import { cached } from "./cache";
 import { canvasTexture, cloth, surface, weave, type Painter } from "./materials";
 import { box, capsule, clamp, cylinderUV, ellipsoid, meshField, smax, smin, type Bounds, type Field, type Vec } from "./sdf";
+import { poseArm } from "./posing";
 import { group, mesh, type GarmentBuilder, type Motion, type Wear } from "./wear";
 
 const SIDES = [1, -1] as const;
@@ -429,14 +431,50 @@ export function gloves({ material, cuff, thick = 0.013, knuckles, long = 0.22 }:
 }
 
 /** Objeto en la mano derecha del dibujo. Se diseña con el puño en el origen y en unidades de mano. */
-export const held = (build: () => Object3D, tick?: (object: Object3D, motion: Motion) => void, tilt: Vec = [0, 0, 0]): GarmentBuilder => (a) => {
-  const object = build();
-  const size = a.arm.hand / 0.092;
-  object.scale.setScalar(size);
+export const held = (build: () => Object3D, tick?: (object: Object3D, motion: Motion) => void, tilt: Vec = [0, 0, 0], slide = 0): GarmentBuilder => (a) => {
+  const object = build(), r = a.arm.hand;
+  object.scale.setScalar(r / 0.092);
   object.rotation.set(...tilt);
-  const holder = new Group().add(object);
-  return { attached: [{ bone: "foreR", object: holder, at: local(a, "foreR", [a.hand[0] + a.arm.hand * 0.35, a.hand[1], a.hand[2] + a.arm.hand * 0.55]) }], tick: tick && ((motion) => tick(object, motion)) };
+  // El hueco del puño: los dedos cerrados pasan por delante del mango y la palma queda detrás.
+  const d = new Vector3(...a.armDir), front = new Vector3(0, 0, 1).addScaledVector(d, -a.armDir[2]).normalize();
+  const at = new Vector3(a.hand[0] + r * 0.35, a.hand[1], a.hand[2] + r * 0.55).addScaledVector(d, -r * 0.2).addScaledVector(front, r * (0.1 + slide));
+  return { attached: [{ bone: "foreR", object: new Group().add(object), at: local(a, "foreR", [at.x, at.y, at.z]) }], tick: tick && ((motion) => tick(object, motion)) };
 };
+
+/** Orientación del antebrazo en la postura de carga: con ella se deja el objeto derecho sobre la palma. */
+const levelFore = (() => {
+  const upper = new Bone(), fore = new Bone();
+  poseArm(upper, fore, 1, LEVEL_ARM.raise, LEVEL_ARM.fwd, LEVEL_ARM.bend);
+  return upper.quaternion.clone().multiply(fore.quaternion);
+})();
+
+/**
+ * Objeto que descansa sobre la palma (perfiles `tray`, `stand` y `cup` de lib/creature/grips.ts).
+ * Su base real se mide y se apoya en la palma: nada se hunde ni flota. `out` y `reach` lo desplazan hacia
+ * fuera del cuerpo y hacia las yemas, y `sink` lo asienta en una mano ahuecada, todo en radios de mano.
+ */
+export const palmHeld = (build: () => Object3D, tick?: (object: Object3D, motion: Motion) => void, options: { yaw?: number; out?: number; reach?: number; sink?: number; size?: number } = {}): GarmentBuilder => (a) => {
+  const { yaw = 0, out = 0, reach = 0, sink = 0, size = 1 } = options;
+  const object = build(), r = a.arm.hand;
+  // Las partes móviles ocupan su sitio antes de medir la base.
+  tick?.(object, { time: 0, dt: 0, swayX: 0, swayZ: 0, lift: 0, power: 0, visor: 0 });
+  object.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(object), base = new Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+  const seat = new Group().add(object);
+  seat.position.copy(base).negate();
+  const holder = new Group().add(new Group().add(seat));
+  const turn = holder.children[0];
+  turn.scale.setScalar((r / 0.092) * size);
+  turn.rotation.y = yaw;
+  // Ejes de la mano en la postura de carga: palma arriba, dedos al frente.
+  const inverse = levelFore.clone().invert();
+  const up = new Vector3(0, 1, 0).applyQuaternion(inverse), fingers = new Vector3(...a.armDir), side = new Vector3(1, 0, 0).applyQuaternion(inverse);
+  holder.quaternion.copy(inverse);
+  const at = new Vector3(...a.hand).addScaledVector(up, r * (PALM_TOP - sink)).addScaledVector(fingers, r * reach).addScaledVector(side, r * out);
+  return { attached: [{ bone: "foreR", object: holder, at: local(a, "foreR", [at.x, at.y, at.z]) }], tick: tick && ((motion) => tick(object, motion)) };
+};
+/** Altura de la palma sobre el centro de la mano, en radios de mano. */
+const PALM_TOP = 0.68;
 
 /** Algo colgado de la espalda. Se diseña con el origen en la superficie de la espalda, hacia -z. */
 export const onBack = (build: () => Object3D, tick?: (object: Object3D, motion: Motion) => void, straps?: Material): GarmentBuilder => (a) => {

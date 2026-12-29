@@ -3,7 +3,9 @@ import { Group, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "th
 import { SLOTS, findItem, sameLook, type GarmentSlot, type Look } from "@/lib/streak/catalog";
 import { dnaFor, type Trait } from "@/lib/creature/dna";
 import { VITALITY, type EnergyState } from "@/lib/creature/energy";
-import { petCrown, synergyFor } from "@/lib/creature/equipment";
+import { synergyFor } from "@/lib/creature/equipment";
+import { WAKES, petPose, type Feeling } from "@/lib/creature/acting";
+import { carryFor } from "@/lib/creature/grips";
 import { findForm, type FormId } from "@/lib/creature/forms";
 import type { PetVariant } from "@/lib/creature/lineage";
 import { findPower, type PowerId } from "@/lib/creature/powers";
@@ -12,10 +14,9 @@ import { anchorsFor } from "./body";
 import { disposeGeometries } from "./cache";
 import { Character } from "./character";
 import type { Expression } from "./face";
-import { GARMENTS } from "./garments";
 import { Ground } from "./ground";
 import { disposeStages, loadStage, stageModel, type Progress } from "./library";
-import { disposeMaterials, prepare } from "./materials";
+import { disposeMaterials } from "./materials";
 import { Particles } from "./particles";
 import { applyPose } from "./posing";
 import { disposePets, loadPet, petModel } from "./pets/load";
@@ -62,8 +63,6 @@ interface MascotOptions {
   form: FormId | null;
   /** Variante de cada especie según el linaje de su dueño. */
   variantOf: (species: FormId) => PetVariant;
-  /** Colas del kitsune ganadas con la constancia. */
-  tails: number;
   onPhase: (phase: StreakPhase) => void;
   onEvolve: (tier: number | null) => void;
   /** Poder en curso y forma en pantalla: la interfaz solo refleja lo que pasa aquí. */
@@ -278,7 +277,25 @@ export class MascotEngine extends Runtime {
 
   /* ---------- estudio de fotos ---------- */
 
-  /** Fija una pose y una expresión; `null` devuelve el movimiento libre. */
+  /** Pose y emoción propias de la mítica en pantalla; `null` la devuelve a su vida normal. */
+  setPetPose(id: string | null, feeling: Feeling | null) {
+    this.wakeUp();
+    this.petShot = id === null && feeling === null ? null : { id, feeling };
+    this.poseShot();
+  }
+
+  private petShot: { id: string | null; feeling: Feeling | null } | null = null;
+  private poseShot() {
+    if (!this.pet) return;
+    const shot = this.petShot;
+    this.pet.pose = shot ? petPose(this.pet.species, shot.id) : null;
+    this.pet.feeling = shot?.feeling ?? null;
+    // Quieta para la foto: respira y parpadea, pero no se va a otro gesto a mitad del encuadre.
+    this.animator.still = shot ? { name: "look", at: 0 } : null;
+    this.animator.mask = shot?.feeling ?? null;
+  }
+
+  /** Fija una pose y una expresión de la llama; `null` devuelve el movimiento libre. */
   setPose(name: ActionName | null, at = 0.5, face: Expression | null = null) {
     this.wakeUp();
     this.animator.still = name ? { name, at } : null;
@@ -536,6 +553,7 @@ export class MascotEngine extends Runtime {
       }
     }
     if (this.phase === "celebrating" && this.phaseTime * 1000 >= this.celebrationMs) this.enter("active");
+    this.stepWake(dt);
     this.stepSwap(dt);
     this.stepEvolution(dt);
     this.stepTransform(dt);
@@ -570,10 +588,16 @@ export class MascotEngine extends Runtime {
     this.form = next;
     if (next && !this.pet) {
       this.pet = new Pet(next, this.options.variantOf(next));
-      this.pet.setTails(this.options.tails);
+      this.pet.setStage(this.tier);
       if (this.phase === "frozen") this.pet.settle(0);
       this.holder.add(this.pet.root);
+      this.poseShot();
       this.crownPet();
+    }
+    if (!this.pet && this.petShot) {
+      this.petShot = null;
+      this.animator.still = null;
+      this.animator.mask = null;
     }
     this.character.root.visible = !this.pet;
     this.tintBody();
@@ -582,14 +606,11 @@ export class MascotEngine extends Runtime {
     this.options.onForm?.(next, false);
   }
 
-  /** Coronas, diademas y auriculares también sirven a las mascotas: se apoyan en su cráneo. */
+  /** Las mascotas míticas conservan su diseño: el armario de la llama no les pone nada encima. */
   private crownPet() {
     this.dropCrown();
     this.dropCrown = () => undefined;
-    if (!this.pet) return;
-    const id = petCrown(this.look), piece = id ? GARMENTS.hat?.[id]?.(anchorsFor(this.tier)).crown : undefined;
-    this.pet.wearCrown(piece ?? null);
-    if (piece) this.dropCrown = prepare(piece);
+    this.pet?.wearCrown(null);
   }
 
   private tintBody() {
@@ -675,13 +696,19 @@ export class MascotEngine extends Runtime {
     this.options.onPhase(phase);
   }
 
+  /** Las llamas crecen un poco con la etapa; las míticas no: su evolución es de diseño, nunca de tamaño. */
+  private tierScale() {
+    return this.pet ? 1 : TIERS[this.tier].scale;
+  }
+
   private applyTier(index: number) {
     this.tier = index;
     this.character.setTier(index);
+    this.pet?.setStage(index);
     const profile = TIERS[index];
     this.animator.tempo = profile.tempo;
     this.animator.setDna(dnaFor(index, this.temperament));
-    this.holder.scale.setScalar(profile.scale);
+    this.holder.scale.setScalar(this.tierScale());
     if (this.phase !== "frozen") this.ground.tint(findForm(this.form)?.colors.mid ?? profile.colors.mid);
     this.fitIce();
   }
@@ -690,6 +717,7 @@ export class MascotEngine extends Runtime {
     this.look = look;
     this.character.setLook(look);
     this.animator.special = specialsFor(look);
+    this.animator.carry = carryFor(look.hands);
     this.crownPet();
     this.fitIce();
   }
@@ -760,8 +788,9 @@ export class MascotEngine extends Runtime {
     }
     run.time += dt;
     const plan = EVOLUTIONS[run.to];
-    const t = run.time / plan.seconds, white = this.character.flame.uWhite;
-    const middle: Vec = [0, this.character.height * this.holder.scale.y * 0.5, 0];
+    const t = run.time / plan.seconds, white = this.pet?.uniforms.uWhite ?? this.character.flame.uWhite;
+    const colors = this.pet ? Object.values(findForm(this.form)?.colors ?? TIERS[run.to].colors) : plan.colors;
+    const middle: Vec = [0, this.bodyHeight * this.holder.scale.y * 0.5, 0];
     if (!run.done) {
       // Se recoge, la energía entra y la silueta queda en blanco.
       white.value = smoothstep(0.08, 0.42, t);
@@ -769,18 +798,20 @@ export class MascotEngine extends Runtime {
       this.shake = Math.max(this.shake, plan.shake * smoothstep(0.1, 0.45, t));
       this.rays.mesh.material.color.set(plan.rays);
       this.rays.mesh.material.opacity = 0.42 * smoothstep(0.1, 0.45, t);
-      if (Math.random() < dt * 40) this.particles.burst({ at: middle, count: 3, colors: plan.colors, speed: 2.2, life: 0.6, size: 0.05, gather: true });
+      if (Math.random() < dt * 40) this.particles.burst({ at: middle, count: 3, colors, speed: 2.2, life: 0.6, size: 0.05, gather: true });
       if (t > 0.48) {
         run.done = true;
         this.applyTier(run.to);
         this.options.onEvolve(run.to);
         this.animator.mood = "idle";
-        this.animator.play(this.reduced ? "wave" : "jump", PRIORITY.transform);
+        // La llama salta; cada mítica se presenta con su propio gesto.
+        if (this.pet) this.present(this.form);
+        else this.animator.play(this.reduced ? "wave" : "jump", PRIORITY.transform);
         this.energy = 1;
         this.shake = plan.shake * 1.6;
-        this.particles.burst({ at: middle, count: 90, colors: plan.colors, speed: 3, spread: 0.4, life: 1.1, size: 0.075 });
-        if (run.to === 3) this.particles.burst({ at: [0, 1.6, 0], count: 70, colors: plan.colors, speed: 1.1, up: 3.4, gravity: 5, life: 1.5, size: 0.085 });
-        if (run.to === 4) for (let i = 0; i < 12; i += 1) this.particles.burst({ at: [Math.cos(i / 1.91) * 1.1, 0.1, Math.sin(i / 1.91) * 1.1], count: 8, colors: plan.colors, speed: 0.2, up: 2.6, life: 1.4, size: 0.06 });
+        this.particles.burst({ at: middle, count: 90, colors, speed: 3, spread: 0.4, life: 1.1, size: 0.075 });
+        if (run.to === 3 && !this.pet) this.particles.burst({ at: [0, 1.6, 0], count: 70, colors: plan.colors, speed: 1.1, up: 3.4, gravity: 5, life: 1.5, size: 0.085 });
+        if (run.to === 4 && !this.pet) for (let i = 0; i < 12; i += 1) this.particles.burst({ at: [Math.cos(i / 1.91) * 1.1, 0.1, Math.sin(i / 1.91) * 1.1], count: 8, colors: plan.colors, speed: 0.2, up: 2.6, life: 1.4, size: 0.06 });
         this.particles.confetti([0, 1.9, 0.2], plan.confetti, PARTY, 3);
       }
       return;
@@ -789,7 +820,7 @@ export class MascotEngine extends Runtime {
     this.rays.mesh.material.opacity = 0.42 * (1 - smoothstep(0.7, 1, t));
     if (t >= 1) {
       this.evolution = null;
-      this.animator.play(plan.after, PRIORITY.transform);
+      if (!this.pet) this.animator.play(plan.after, PRIORITY.transform);
       this.options.onEvolve(null);
     }
   }
@@ -890,10 +921,10 @@ export class MascotEngine extends Runtime {
     this.holder.position.x -= this.scratch.x;
     this.holder.position.y += pivot - this.scratch.y;
     this.holder.position.z -= this.scratch.z;
-    const profile = TIERS[this.tier].scale * body.size;
+    const profile = this.tierScale() * body.size;
     this.holder.scale.set(profile * (1 - p.stretch * 0.55), profile * (1 + p.stretch), profile * (1 - p.stretch * 0.55));
 
-    applyPose(rig, p, { lift, airborne: y > 0.06 });
+    applyPose(rig, p, { lift, airborne: y > 0.06, carrying: Boolean(this.animator.carry?.arm) });
     // Más inclinación hundiría la boca en la masa: no hay cuello que la separe.
     rig.head.rotation.set(clamp(p.headPitch, -0.4, 0.17) - lookY * 0.1, p.headYaw + lookX * 0.24, p.headRoll - swayX * 0.12);
 
@@ -907,7 +938,7 @@ export class MascotEngine extends Runtime {
     if (!this.shift && !this.evolution && this.caster.casting) {
       this.character.flame.uWhite.value = body.white;
       if (this.pet) this.pet.uniforms.uWhite.value = body.white;
-    } else if (this.pet && !this.shift) this.pet.uniforms.uWhite.value = Math.max(0, this.pet.uniforms.uWhite.value - dt * 2.4);
+    } else if (this.pet && !this.shift && !this.evolution) this.pet.uniforms.uWhite.value = Math.max(0, this.pet.uniforms.uWhite.value - dt * 2.4);
     const motion: Motion = { time: frozen ? this.clock * 0.12 : this.clock, dt, swayX, swayZ, lift, power: Math.max(p.power, this.energy * 0.7), visor: p.visor };
     if (this.pet) {
       this.roar = Math.max(0, this.roar - dt);
@@ -940,7 +971,7 @@ export class MascotEngine extends Runtime {
     this.zoom = mix(this.zoom, this.aim.zoom, k);
     // Encuadre: siempre caben los pies, la punta de la llama y las alas, sea vertical u horizontal.
     const power = this.caster.casting;
-    const top = this.bodyHeight * TIERS[this.tier].scale + (power === "vuelo" || power === "renacer" ? 1.05 : power ? 0.5 : 0.42), bottom = -0.34;
+    const top = this.bodyHeight * this.tierScale() + (power === "vuelo" || power === "renacer" ? 1.05 : power ? 0.5 : 0.42) + (this.pet?.hover ?? 0), bottom = -0.34;
     this.wideness = mix(this.wideness, this.form ? 1 : 0, 1 - Math.exp(-dt * 3));
     this.frameTop = this.frameTop === 0 ? top : mix(this.frameTop, top, 1 - Math.exp(-dt * 3));
     const tall = this.frameTop - bottom, wide = mix(2.2, Math.max(2.2, (this.pet?.body.wide ?? 2.2) * 1.12), this.wideness), half = Math.tan((this.camera.fov * Math.PI) / 360);
@@ -981,7 +1012,30 @@ export class MascotEngine extends Runtime {
     this.energy = 1;
     this.animator.mood = "idle";
     this.enter("celebrating");
-    this.party(1);
+    // Cada mítica despierta a su manera; el festejo general no pisa su animación.
+    if (this.pet && !this.reduced) this.reignite();
+    else this.party(1);
+  }
+
+  private reignite() {
+    const { pet } = this;
+    if (!pet) return;
+    pet.reignite();
+    const colors = Object.values(findForm(this.form)?.colors ?? TIERS[this.tier].colors);
+    this.particles.burst({ at: [0, 0.5, 0], count: 50, colors, speed: 1.8, up: 0.8, spread: 0.5, life: 1, size: 0.06 });
+    this.wakeCue = WAKES[pet.species].seconds * 0.66;
+  }
+  /** Segundos que faltan para el momento fuerte de la reactivación: rugido, canto o aullido. */
+  private wakeCue = -1;
+  private stepWake(dt: number) {
+    if (this.wakeCue < 0) return;
+    this.wakeCue -= dt;
+    if (this.wakeCue > 0 || !this.pet) return;
+    this.wakeCue = -1;
+    const { species } = this.pet, colors = Object.values(findForm(species)?.colors ?? TIERS[this.tier].colors);
+    this.sound.play(species === "fenix" ? "wings" : species === "dragon" || species === "leon" ? "roar" : "epic");
+    if (species === "dragon") this.shake = 0.05;
+    this.particles.confetti([0, 1.5, 0.3], 60, colors, 2.8);
   }
 
   private party(power: number) {

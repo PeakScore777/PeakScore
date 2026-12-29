@@ -16,12 +16,13 @@ import type { Trait } from "@/lib/creature/dna";
 import { findForm, formOwned, type FormId } from "@/lib/creature/forms";
 import { ENERGY_LABEL, energyFor } from "@/lib/creature/energy";
 import type { PetVariant } from "@/lib/creature/lineage";
-import { chosenVariant, tailsFor, type Lineup } from "@/lib/creature/variants";
+import { stageName } from "@/lib/creature/stages";
+import { chosenVariant, type Lineup } from "@/lib/creature/variants";
 import { findPower, type PowerId } from "@/lib/creature/powers";
 import { nunito } from "@/lib/fonts/nunito";
 import { OUTFITS, allowedLook, findChest, readyChests, sameLook, wearsAll, type Chest, type Look } from "@/lib/streak/catalog";
-import type { SavedSet, StreakState } from "@/lib/streak/state";
-import { TIERS, tierIndexFor, type StreakPhase } from "@/lib/streak/tiers";
+import { CLOSET_LOCKED, closetLocked, type SavedSet, type StreakState } from "@/lib/streak/state";
+import { TIERS, evolutionOf, type StreakPhase } from "@/lib/streak/tiers";
 import { ChestOpening } from "./ChestOpening";
 import { ChestShelf } from "./ChestShelf";
 import { EvolutionPath } from "./EvolutionPath";
@@ -68,15 +69,15 @@ function WeekStrip({ streak, litToday }: { streak: number; litToday: boolean }) 
 }
 
 /** Avance hacia la siguiente evolución. */
-function RewardBar({ streak }: { streak: number }) {
-  const tier = tierIndexFor(streak), next = TIERS[tier + 1];
-  const progress = next ? (streak - TIERS[tier].from) / (next.from - TIERS[tier].from) : 1;
+function RewardBar({ streak, tier, form }: { streak: number; tier: number; form: FormId | null }) {
+  const next = TIERS[tier + 1];
+  const progress = next ? Math.max(0, streak - TIERS[tier].from) / (next.from - TIERS[tier].from) : 1;
   return (
     <div className={styles.goal}>
       <div className={styles.goalTrack}>
         <div className={styles.goalFill} style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <span>{next ? <>Próxima evolución: <b>{next.name}</b>, en {next.from - streak} {next.from - streak === 1 ? "día" : "días"}</> : <b>Evolución máxima</b>}</span>
+      <span>{next ? <>Próxima evolución: <b>{form ? stageName(form, tier + 1) : next.name}</b>, en {next.from - streak} {next.from - streak === 1 ? "día" : "días"}</> : <b>Evolución máxima</b>}</span>
     </div>
   );
 }
@@ -154,10 +155,10 @@ export function RachaStudio({
   const [render, setRender] = useState<"loading" | "ready" | "failed">("loading");
 
   const days = state.todayStreak;
-  const realTier = tierIndexFor(days);
-  // Hasta que se celebre la transformación se ve la etapa anterior.
-  const waitingTier = Math.min(realTier, state.celebratedTier);
+  const { reached: realTier, shown: waitingTier, pending } = evolutionOf(state);
   const shownTier = preview ?? waitingTier;
+  /** Con una mascota mítica elegida el armario es solo de consulta. */
+  const locked = closetLocked(form);
   const wearable = useMemo(() => allowedLook(trial, state), [trial, state]);
   const dirty = !sameLook(trial, state.look);
   const borrowed = !sameLook(trial, wearable);
@@ -179,7 +180,7 @@ export function RachaStudio({
 
   // La evolución pendiente se reproduce una vez, cuando la llama ya está viva.
   const evolving = useRef(false);
-  const pendingTier = phase === "active" && state.litToday && render !== "loading" && realTier > state.celebratedTier ? realTier : null;
+  const pendingTier = phase === "active" && state.litToday && render !== "loading" ? pending : null;
   useEffect(() => {
     if (pendingTier === null || evolving.current) return;
     evolving.current = true;
@@ -238,12 +239,14 @@ export function RachaStudio({
   }, [onSave, state.best]);
 
   const store = async (patch: StreakPatch) => {
+    if (locked && (patch.look !== undefined || patch.sets !== undefined)) return;
     setError("");
     const problem = await onSave(patch);
     if (problem) setError(problem);
   };
 
   const tryOn = (look: Look) => {
+    if (locked) return;
     setError("");
     setTrial(look);
   };
@@ -256,6 +259,7 @@ export function RachaStudio({
   };
 
   const save = async (look: Look) => {
+    if (locked) return;
     setSaving(true);
     setError("");
     const problem = await onSave({ look });
@@ -275,6 +279,7 @@ export function RachaStudio({
   };
 
   const equipFromChest = (wear: Look) => {
+    if (locked) return;
     const look = { ...state.look, ...wear };
     setChest(null);
     setTrial(look);
@@ -321,7 +326,7 @@ export function RachaStudio({
         <div className={styles.studio} data-phase={phase} data-tier={shownTier}>
           <section className={styles.scene} aria-label="Tu mascota" style={backdrop ? { background: `radial-gradient(circle at 50% 42%, ${backdrop[0]}, ${backdrop[1]})` } : undefined}>
             <StreakMascot
-              ref={mascot} tier={shownTier} form={state.form} variantOf={variantOf} tails={tailsFor(best)} energy={energy} temperament={state.temperament} dark={dark} phase={phase}
+              ref={mascot} tier={shownTier} form={state.form} variantOf={variantOf} energy={energy} temperament={state.temperament} dark={dark} phase={phase}
               onPhase={changePhase} onEvolve={setEvolved} onReady={onReady} onPower={onPower} onForm={onForm}
               look={trial} celebrationMs={celebrationMs} particles={particles} reducedMotion={reducedMotion} paused={chest !== null} sound={sound}
             />
@@ -373,7 +378,7 @@ export function RachaStudio({
                     exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.8 }}
                     transition={reducedMotion ? { duration: 0.15 } : { type: "spring", stiffness: 300, damping: 16 }}
                   >
-                    <span>¡Evolucionó a <b>{TIERS[evolved].name}</b>!</span>
+                    <span>¡Evolucionó a <b>{form ? `${findForm(form)?.name}: ${stageName(form, evolved)}` : TIERS[evolved].name}</b>!</span>
                   </motion.p>
                 )}
                 {toast && evolved === null && (
@@ -397,7 +402,7 @@ export function RachaStudio({
             )}
             {preview !== null && phase === "active" && !(seen && !formOwned(seen, state.best)) && (
               <p className={styles.previewing}>
-                Vista previa de {TIERS[preview].name}
+                Vista previa de {form ? stageName(form, preview) : TIERS[preview].name}
                 <button type="button" onClick={() => showTier(waitingTier)}>Volver a la mía</button>
               </p>
             )}
@@ -406,7 +411,7 @@ export function RachaStudio({
           <section className={styles.card} aria-label="Tu racha">
             <div className={styles.headline} aria-live="polite">
               <h1>
-                {phase === "frozen" ? seen ? `${seen.name}: esperando despertar` : "Tu llama está esperando despertar" : phase === "celebrating" ? "¡Racha encendida!" : "¡Tu llama sigue encendida!"}
+                {phase === "frozen" ? seen ? `${seen.name}: esperando despertar` : "Tu llama está esperando despertar" : phase === "celebrating" ? "¡Racha encendida!" : seen ? "¡Tu racha sigue encendida!" : "¡Tu llama sigue encendida!"}
               </h1>
               <p>
                 {phase === "frozen"
@@ -422,7 +427,7 @@ export function RachaStudio({
               <p className={styles.energy} data-energy={energy} title={ENERGY_LABEL[energy].about}><i />{ENERGY_LABEL[energy].name}</p>
             </div>
             <WeekStrip streak={days} litToday={lit} />
-            <RewardBar streak={state.litToday ? days : days - 1} />
+            <RewardBar streak={state.litToday ? days : days - 1} tier={waitingTier} form={form} />
             <button
               type="button"
               className={styles.cta}
@@ -451,15 +456,21 @@ export function RachaStudio({
               ))}
             </div>
             <div className={styles.panel}>
+              {locked && (tab === "wardrobe" || tab === "outfits") && (
+                <div className={styles.closetLock} role="status">
+                  <p>{CLOSET_LOCKED}</p>
+                  <button type="button" disabled={changing} onClick={() => mascot.current?.transform(null)}>Volver a mi llama</button>
+                </div>
+              )}
               {tab === "wardrobe" && (
                 <Wardrobe
-                  streak={state.litToday ? days : days - 1} progress={state} look={trial} equipped={state.look} onLook={tryOn}
+                  locked={locked} streak={state.litToday ? days : days - 1} progress={state} look={trial} equipped={state.look} onLook={tryOn}
                   onChest={(day) => { const found = findChest(day); if (found && phase !== "frozen") startChest(found); }}
                 />
               )}
               {tab === "outfits" && (
                 <Outfits
-                  tier={shownTier} streak={state.litToday ? days : days - 1} progress={state} look={trial} sets={state.sets}
+                  locked={locked} tier={shownTier} streak={state.litToday ? days : days - 1} progress={state} look={trial} sets={state.sets}
                   onLook={tryOn} onSets={(sets) => void store({ sets })}
                 />
               )}
@@ -468,7 +479,7 @@ export function RachaStudio({
                 <>
                   {phase === "frozen" && <p className={styles.hint}>Despierta la llama para ver cómo se transforma.</p>}
                   <fieldset className={styles.bare} disabled={phase === "frozen"}>
-                    <EvolutionPath current={realTier} shown={shownTier} streak={state.litToday ? days : days - 1} onPick={showTier} />
+                    <EvolutionPath current={realTier} shown={shownTier} streak={state.litToday ? days : days - 1} form={form} variantOf={variantOf} onPick={showTier} />
                   </fieldset>
                   <CharacterSheet tier={realTier} temperament={state.temperament} onTemperament={(temperament) => void store({ temperament })} />
                 </>
@@ -482,13 +493,13 @@ export function RachaStudio({
               )}
               {tab === "studio" && (
                 <PhotoStudio
-                  mascot={mascot} tier={shownTier} form={form} look={trial} name={state.name} since={preview === null ? state.dates[waitingTier] ?? "" : ""}
+                  mascot={mascot} tier={shownTier} form={form} variant={form ? variantOf(form) : null} look={trial} name={state.name} since={preview === null ? state.dates[waitingTier] ?? "" : ""}
                   disabled={phase !== "active" || render !== "ready"} onBackdrop={setBackdrop} onName={(name) => void store({ name })}
                 />
               )}
               {tab === "extra" && extra?.content}
             </div>
-            {dirty && (tab === "wardrobe" || tab === "outfits") && (
+            {!locked && dirty && (tab === "wardrobe" || tab === "outfits") && (
               <div className={styles.equipBar}>
                 {borrowed && <p>Lo que aún no tienes es solo de prueba.</p>}
                 <button type="button" onClick={() => tryOn(state.look)}>Descartar</button>
@@ -502,7 +513,7 @@ export function RachaStudio({
         {chest && (
           <ChestOpening
             key={chest.day} chest={chest} tier={waitingTier} look={state.look} dark={dark} reducedMotion={reducedMotion} supported={render !== "failed"} sound={sound}
-            onClaim={onOpenChest} onEquip={equipFromChest} onClose={() => setChest(null)}
+            canEquip={!locked} pet={state.form ? { species: state.form, variant: chosenVariant(state.form, lineup[state.form], seed, best), stage: waitingTier } : null} onClaim={onOpenChest} onEquip={equipFromChest} onClose={() => setChest(null)}
             next={ready.find((entry) => entry.day !== chest.day) ?? null} onNext={startChest}
           />
         )}

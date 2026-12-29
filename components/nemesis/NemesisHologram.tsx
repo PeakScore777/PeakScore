@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 export type NemesisEmotion = "neutral" | "angry" | "sad" | "remorseful";
 
@@ -11,129 +13,272 @@ type NemesisHologramProps = {
   rotationY?: number;
   emotion?: NemesisEmotion;
   speaking?: boolean;
+  walking?: boolean;
 };
 
-const TORSO_PROFILE = [
-  new THREE.Vector2(0.14, 0.0),
-  new THREE.Vector2(0.23, 0.08),
-  new THREE.Vector2(0.27, 0.24),
-  new THREE.Vector2(0.31, 0.43),
-  new THREE.Vector2(0.39, 0.68),
-  new THREE.Vector2(0.43, 0.86),
-  new THREE.Vector2(0.38, 1.02),
-  new THREE.Vector2(0.25, 1.12),
-  new THREE.Vector2(0.16, 1.16),
-];
+/**
+ * CC0 rigged character and motion pack.
+ * The source is a complete clothed human mesh with a humanoid skeleton,
+ * not procedural body primitives. See docs/NEMESIS_SALA_ROBOTICA_IMPLEMENTACION.md.
+ */
+const NEMESIS_MODEL_URL =
+  "https://cdn.mint.gg/moving-free/v1/b0ozcj0es94hisfh/mint-animated-realistic-female-character.glb";
 
-const PELVIS_PROFILE = [
-  new THREE.Vector2(0.12, 0),
-  new THREE.Vector2(0.22, 0.05),
-  new THREE.Vector2(0.29, 0.17),
-  new THREE.Vector2(0.31, 0.28),
-  new THREE.Vector2(0.25, 0.38),
-];
+type HologramShader = {
+  uniforms: {
+    uNemesisTime?: { value: number };
+    uNemesisColor?: { value: THREE.Color };
+    uNemesisEnergy?: { value: number };
+  };
+};
 
-const VERTEX_SHADER = [
-  "varying vec3 vNormal;",
-  "varying vec3 vViewDirection;",
-  "varying vec3 vWorldPosition;",
-  "varying vec2 vUv;",
-  "void main() {",
-  "  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);",
-  "  vec4 worldPosition = modelMatrix * vec4(position, 1.0);",
-  "  vNormal = normalize(normalMatrix * normal);",
-  "  vViewDirection = normalize(-mvPosition.xyz);",
-  "  vWorldPosition = worldPosition.xyz;",
-  "  vUv = uv;",
-  "  gl_Position = projectionMatrix * mvPosition;",
-  "}",
-].join("\n");
+function createHologramMaterial(source: THREE.MeshStandardMaterial) {
+  const material = source.clone();
+  material.color.set("#80dff1");
+  material.emissive.set("#087895");
+  material.emissiveIntensity = 0.78;
+  material.metalness = 0.22;
+  material.roughness = 0.38;
+  material.transparent = true;
+  material.opacity = 0.72;
+  material.depthWrite = false;
+  material.side = THREE.DoubleSide;
+  material.blending = THREE.NormalBlending;
+  material.toneMapped = true;
 
-const FRAGMENT_SHADER = [
-  "uniform float uTime;",
-  "uniform vec3 uColor;",
-  "uniform float uIntensity;",
-  "varying vec3 vNormal;",
-  "varying vec3 vViewDirection;",
-  "varying vec3 vWorldPosition;",
-  "varying vec2 vUv;",
-  "void main() {",
-  "  vec3 normal = normalize(vNormal);",
-  "  vec3 viewDirection = normalize(vViewDirection);",
-  "  float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 2.0);",
-  "  float scanWave = 0.5 + 0.5 * sin(vWorldPosition.y * 92.0 - uTime * 4.4);",
-  "  float scanLine = smoothstep(0.965, 1.0, scanWave);",
-  "  float signal = 0.96 + 0.04 * sin(uTime * 2.1 + vWorldPosition.y * 7.0);",
-  "  float edge = 0.32 + fresnel * 1.35;",
-  "  vec3 color = uColor * edge * signal + uColor * scanLine * 0.24;",
-  "  float alpha = 0.19 + fresnel * 0.35 + scanLine * 0.055;",
-  "  gl_FragColor = vec4(color * uIntensity, alpha);",
-  "  #include <tonemapping_fragment>",
-  "  #include <colorspace_fragment>",
-  "}",
-].join("\n");
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uNemesisTime = { value: 0 };
+    shader.uniforms.uNemesisColor = { value: new THREE.Color("#67d8f0") };
+    shader.uniforms.uNemesisEnergy = { value: 0.9 };
 
-function HologramEmitter() {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec3 vNemesisViewPosition;",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\nvNemesisViewPosition = -mvPosition.xyz;",
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      [
+        "#include <common>",
+        "varying vec3 vNemesisViewPosition;",
+        "uniform float uNemesisTime;",
+        "uniform vec3 uNemesisColor;",
+        "uniform float uNemesisEnergy;",
+      ].join("\n"),
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      [
+        "float nemesisFacing = abs(dot(normalize(normal), normalize(vNemesisViewPosition)));",
+        "float nemesisFresnel = pow(1.0 - clamp(nemesisFacing, 0.0, 1.0), 2.15);",
+        "float nemesisScan = smoothstep(0.975, 1.0, 0.5 + 0.5 * sin(gl_FragCoord.y * 0.78 - uNemesisTime * 3.2));",
+        "float nemesisSignal = 0.965 + 0.035 * sin(uNemesisTime * 1.8 + gl_FragCoord.y * 0.012);",
+        "outgoingLight = mix(outgoingLight, uNemesisColor * (0.65 + nemesisFresnel * 0.42), 0.68);",
+        "outgoingLight += uNemesisColor * (nemesisFresnel * 0.72 + nemesisScan * 0.07) * uNemesisEnergy;",
+        "outgoingLight *= nemesisSignal;",
+        "diffuseColor.a *= clamp(0.62 + nemesisFresnel * 0.28 + nemesisScan * 0.05, 0.0, 0.92);",
+        "#include <opaque_fragment>",
+      ].join("\n"),
+    );
+
+    material.userData.nemesisShader = shader as HologramShader;
+  };
+
+  material.customProgramCacheKey = () => "peakscore-nemesis-hologram-v2";
+  material.needsUpdate = true;
+  return material;
+}
+
+function ProjectionEmitter() {
   const outerRing = useRef<THREE.Mesh>(null);
   const innerRing = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
     if (outerRing.current) {
-      outerRing.current.rotation.z = time * 0.08;
-      const pulse = 1 + Math.sin(time * 1.4) * 0.018;
-      outerRing.current.scale.setScalar(pulse);
+      outerRing.current.rotation.z = time * 0.075;
+      outerRing.current.scale.setScalar(1 + Math.sin(time * 1.25) * 0.012);
     }
-    if (innerRing.current) innerRing.current.rotation.z = -time * 0.13;
+    if (innerRing.current) innerRing.current.rotation.z = -time * 0.11;
   });
 
   return (
     <group>
-      <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.36, 0.64, 64]} />
-        <meshBasicMaterial color="#42c9ec" transparent opacity={0.32} depthWrite={false} toneMapped={false} />
+      <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.3, 0.62, 64]} />
+        <meshBasicMaterial color="#47c9e8" transparent opacity={0.22} depthWrite={false} toneMapped={false} />
       </mesh>
-      <mesh ref={outerRing} position={[0, 0.052, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.58, 0.012, 8, 96]} />
-        <meshBasicMaterial color="#55d7f4" transparent opacity={0.9} toneMapped={false} />
+      <mesh ref={outerRing} position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.56, 0.009, 8, 96]} />
+        <meshBasicMaterial color="#63dff5" transparent opacity={0.72} toneMapped={false} />
       </mesh>
-      <mesh ref={innerRing} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.39, 0.006, 6, 72]} />
-        <meshBasicMaterial color="#d3a66e" transparent opacity={0.72} toneMapped={false} />
+      <mesh ref={innerRing} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.38, 0.005, 6, 72]} />
+        <meshBasicMaterial color="#d5aa75" transparent opacity={0.55} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 0.55, 0]} color="#35c7ee" intensity={0.85} distance={3.6} decay={2} />
+      <pointLight position={[0, 0.58, 0]} color="#39c7e8" intensity={0.7} distance={3.2} decay={2} />
     </group>
   );
 }
 
-function HologramParticles({ material }: { material: THREE.PointsMaterial }) {
+function HologramParticles() {
   const points = useRef<THREE.Points>(null);
   const geometry = useMemo(() => {
-    const positions = new Float32Array(176 * 3);
-    for (let i = 0; i < 176; i += 1) {
-      const band = i % 22;
-      const row = Math.floor(i / 22);
-      const angle = band * 0.285 + row * 0.19;
-      const radius = 0.31 + (row % 4) * 0.09;
+    const positions = new Float32Array(112 * 3);
+    for (let i = 0; i < 112; i += 1) {
+      const band = i % 16;
+      const row = Math.floor(i / 16);
+      const angle = band * (Math.PI * 2 / 16) + row * 0.21;
+      const radius = 0.27 + (row % 3) * 0.075;
       positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = 0.2 + row * 0.135;
-      positions[i * 3 + 2] = Math.sin(angle) * radius * 0.56;
+      positions[i * 3 + 1] = 0.14 + row * 0.24;
+      positions[i * 3 + 2] = Math.sin(angle) * radius * 0.58;
     }
     const result = new THREE.BufferGeometry();
     result.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     return result;
   }, []);
+  const material = useMemo(() => new THREE.PointsMaterial({
+    color: "#75e4f8",
+    size: 0.018,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  }), []);
 
   useFrame((_, delta) => {
-    if (points.current) points.current.rotation.y += delta * 0.018;
+    if (points.current) points.current.rotation.y += delta * 0.014;
   });
 
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => {
+    geometry.dispose();
+    material.dispose();
+  }, [geometry, material]);
+
+  return <points ref={points} geometry={geometry} material={material} />;
+}
+
+function RealHumanoid({
+  emotion,
+  speaking,
+  walking,
+}: {
+  emotion: NemesisEmotion;
+  speaking: boolean;
+  walking: boolean;
+}) {
+  const gltf = useGLTF(NEMESIS_MODEL_URL);
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
+  const modelRef = useRef<THREE.Group>(null);
+  const targetColor = useMemo(() => {
+    if (emotion === "angry") return new THREE.Color("#ff5148");
+    if (emotion === "sad") return new THREE.Color("#649fbd");
+    if (emotion === "remorseful") return new THREE.Color("#92b7c5");
+    return new THREE.Color("#67d8f0");
+  }, [emotion]);
+  const currentColor = useRef(new THREE.Color("#67d8f0"));
+
+  const model = useMemo(() => {
+    const scene = SkeletonUtils.clone(gltf.scene) as THREE.Group;
+    const bounds = new THREE.Box3().setFromObject(scene);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const targetHeight = 2.04;
+    const scale = targetHeight / Math.max(size.y, 0.001);
+
+    scene.scale.setScalar(scale);
+    scene.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+
+    const materials: THREE.MeshStandardMaterial[] = [];
+    scene.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.frustumCulled = true;
+
+      const sourceMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const hologramMaterials = sourceMaterials.map((sourceMaterial) => {
+        if (sourceMaterial instanceof THREE.MeshStandardMaterial) {
+          const hologramMaterial = createHologramMaterial(sourceMaterial);
+          materials.push(hologramMaterial);
+          return hologramMaterial;
+        }
+        return sourceMaterial.clone();
+      });
+      mesh.material = Array.isArray(mesh.material) ? hologramMaterials : hologramMaterials[0];
+    });
+
+    return { scene, materials };
+  }, [gltf.scene]);
+
+  useEffect(() => {
+    materialsRef.current = model.materials;
+    return () => {
+      model.materials.forEach((material) => material.dispose());
+      materialsRef.current = [];
+    };
+  }, [model]);
+
+  useEffect(() => {
+    const mixer = new THREE.AnimationMixer(model.scene);
+    mixerRef.current = mixer;
+    const preferredClip = walking ? "walk" : "idle-subtle";
+    const clip =
+      gltf.animations.find((animation) => animation.name === preferredClip) ??
+      gltf.animations.find((animation) => /idle/i.test(animation.name)) ??
+      gltf.animations[0];
+
+    if (clip) {
+      const action = mixer.clipAction(clip);
+      action.reset();
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.fadeIn(0.35).play();
+    }
+
+    return () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model.scene);
+      mixerRef.current = null;
+    };
+  }, [gltf.animations, model.scene, walking]);
+
+  useFrame((state, delta) => {
+    const time = state.clock.elapsedTime;
+    mixerRef.current?.update(delta);
+    currentColor.current.lerp(targetColor, 1 - Math.exp(-delta * 2.2));
+
+    for (const material of materialsRef.current) {
+      const shader = material.userData.nemesisShader as HologramShader | undefined;
+      if (!shader?.uniforms) continue;
+      if (shader.uniforms.uNemesisTime) shader.uniforms.uNemesisTime.value = time;
+      if (shader.uniforms.uNemesisColor) shader.uniforms.uNemesisColor.value.copy(currentColor.current);
+      if (shader.uniforms.uNemesisEnergy) {
+        const emotionalEnergy = emotion === "angry" ? 1.35 : emotion === "sad" ? 0.68 : 0.9;
+        shader.uniforms.uNemesisEnergy.value = emotionalEnergy + (speaking ? Math.sin(time * 4.4) * 0.045 : 0);
+      }
+    }
+
+    if (modelRef.current) {
+      const angerTension = emotion === "angry" ? -0.012 : 0;
+      const speakingMotion = speaking ? Math.sin(time * 2.6) * 0.006 : 0;
+      modelRef.current.rotation.z = angerTension + speakingMotion;
+      modelRef.current.position.y = (emotion === "sad" ? -0.018 : 0) + Math.sin(time * 1.1) * 0.008;
+    }
+  });
 
   return (
-    <points ref={points} geometry={geometry}>
-      <primitive object={material} attach="material" />
-    </points>
+    <group ref={modelRef}>
+      <primitive object={model.scene} />
+    </group>
   );
 }
 
@@ -142,295 +287,24 @@ export default function NemesisHologram({
   rotationY = 0.76,
   emotion = "neutral",
   speaking = false,
+  walking = false,
 }: NemesisHologramProps) {
-  const model = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Group>(null);
-  const torso = useRef<THREE.Group>(null);
-  const leftArm = useRef<THREE.Group>(null);
-  const rightArm = useRef<THREE.Group>(null);
-  const mouth = useRef<THREE.Group>(null);
-
-  const hologramMaterial = useMemo(() => new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uColor: { value: new THREE.Color("#45cbed") },
-      uIntensity: { value: 1.0 },
-    },
-    vertexShader: VERTEX_SHADER,
-    fragmentShader: FRAGMENT_SHADER,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-  }), []);
-
-  const particleMaterial = useMemo(() => new THREE.PointsMaterial({
-    color: "#7de7ff",
-    size: 0.026,
-    transparent: true,
-    opacity: 0.5,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-  }), []);
-
-  const mouthCurve = useMemo(() => new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.078, 2.385, 0.205),
-    new THREE.Vector3(-0.035, 2.374, 0.224),
-    new THREE.Vector3(0.035, 2.374, 0.224),
-    new THREE.Vector3(0.078, 2.385, 0.205),
-  ]), []);
-
-  const emotionColor = useMemo(() => {
-    if (emotion === "angry") return new THREE.Color("#ff493f");
-    if (emotion === "sad") return new THREE.Color("#549bc4");
-    if (emotion === "remorseful") return new THREE.Color("#86aebb");
-    return new THREE.Color("#45cbed");
-  }, [emotion]);
-
-  useFrame((state, delta) => {
-    const time = state.clock.elapsedTime;
-
-    hologramMaterial.uniforms.uTime.value = time;
-    const currentColor = hologramMaterial.uniforms.uColor.value as THREE.Color;
-    currentColor.lerp(emotionColor, 1 - Math.exp(-delta * 1.8));
-    hologramMaterial.uniforms.uIntensity.value = emotion === "angry" ? 1.28 : emotion === "sad" ? 0.72 : 1.0;
-
-    if (model.current) {
-      model.current.position.y = Math.sin(time * 1.15) * 0.018;
-    }
-    if (torso.current) {
-      const breath = Math.sin(time * 1.25) * 0.009;
-      torso.current.scale.y = 1 + breath;
-    }
-    if (head.current) {
-      head.current.rotation.y = Math.sin(time * 0.38) * 0.065;
-      head.current.rotation.x = Math.sin(time * 0.57) * 0.018 + (emotion === "sad" ? 0.075 : 0);
-      head.current.rotation.z = Math.sin(time * 0.29) * 0.012;
-    }
-    if (leftArm.current) {
-      leftArm.current.rotation.z = 0.075 + Math.sin(time * 0.7) * 0.018;
-      leftArm.current.rotation.x = Math.sin(time * 0.48) * 0.018;
-    }
-    if (rightArm.current) {
-      rightArm.current.rotation.z = -0.075 - Math.sin(time * 0.66 + 0.8) * 0.018;
-      rightArm.current.rotation.x = -Math.sin(time * 0.45) * 0.016;
-    }
-    if (mouth.current) {
-      const opening = speaking ? 1 + Math.abs(Math.sin(time * 11.5)) * 0.85 : 1;
-      mouth.current.scale.y = opening;
-    }
-  });
-
-  useEffect(() => () => {
-    hologramMaterial.dispose();
-    particleMaterial.dispose();
-  }, [hologramMaterial, particleMaterial]);
-
-  const eyeColor = emotion === "angry" ? "#ff6a50" : "#ffc16b";
-  const facialAccent = emotion === "angry" ? "#ff6a50" : "#8eeaff";
+  const lightColor = emotion === "angry" ? "#ff5148" : emotion === "sad" ? "#609fbe" : "#48cce9";
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <HologramEmitter />
-      <group ref={model} position={[0, 0.07, 0]}>
-        <HologramParticles material={particleMaterial} />
-
-        {/* Legs: smooth capsules with distinct knee and ankle transitions. */}
-        {[-0.19, 0.19].map((x) => (
-          <group key={x} position={[x, 0.99, 0]}>
-            <mesh position={[0, -0.28, 0]} material={hologramMaterial}>
-              <capsuleGeometry args={[0.112, 0.45, 8, 20]} />
-            </mesh>
-            <mesh position={[0, -0.49, 0]}>
-              <sphereGeometry args={[0.105, 20, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[0, -0.72, 0]}>
-              <capsuleGeometry args={[0.078, 0.39, 8, 18]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[0, -0.91, 0.105]} scale={[0.105, 0.065, 0.2]}>
-              <sphereGeometry args={[1, 24, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[0, -0.99, 0.25]} scale={[0.04, 0.018, 0.025]}>
-              <sphereGeometry args={[1, 16, 12]} />
-              <meshBasicMaterial color="#7de7ff" transparent opacity={0.75} toneMapped={false} />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Pelvis and torso are lathed anatomical volumes rather than stacked boxes. */}
-        <group ref={torso}>
-          <mesh position={[0, 0.77, 0]} material={hologramMaterial}>
-            <latheGeometry args={[PELVIS_PROFILE, 40]} />
-          </mesh>
-          <mesh position={[0, 1.02, 0]} material={hologramMaterial}>
-            <latheGeometry args={[TORSO_PROFILE, 48]} />
-          </mesh>
-          <mesh position={[0, 1.73, 0.015]} scale={[0.405, 0.285, 0.235]}>
-            <sphereGeometry args={[1, 32, 24]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <mesh position={[0, 1.42, 0.015]} scale={[0.285, 0.27, 0.19]}>
-            <sphereGeometry args={[1, 28, 20]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-        </group>
-
-        {/* Neck, collar and shoulder structure. */}
-        <mesh position={[0, 2.18, 0]}>
-          <cylinderGeometry args={[0.105, 0.12, 0.26, 24, 1]} />
-          <primitive object={hologramMaterial} attach="material" />
-        </mesh>
-        <mesh position={[0, 2.29, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.14, 0.018, 8, 32]} />
-          <meshBasicMaterial color="#6bdcf7" transparent opacity={0.85} toneMapped={false} />
-        </mesh>
-
-        {/* Arms are separate articulated groups to support future gesture clips. */}
-        <group ref={leftArm} position={[-0.42, 1.94, 0]}>
-          <mesh scale={[1.12, 1, 1]}>
-            <sphereGeometry args={[0.155, 24, 18]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <mesh position={[-0.025, -0.27, 0]}>
-            <capsuleGeometry args={[0.105, 0.42, 8, 18]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <group position={[-0.045, -0.52, 0]}>
-            <mesh>
-              <sphereGeometry args={[0.092, 20, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[-0.012, -0.235, 0]}>
-              <capsuleGeometry args={[0.082, 0.36, 8, 18]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[-0.012, -0.48, 0.025]} scale={[0.085, 0.12, 0.055]}>
-              <sphereGeometry args={[1, 20, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            {[-0.052, -0.017, 0.018, 0.051].map((finger, index) => (
-              <mesh key={index} position={[finger, -0.615, 0.055]} rotation={[0.08, 0, (index - 1.5) * 0.035]}>
-                <capsuleGeometry args={[0.014, 0.095, 5, 10]} />
-                <primitive object={hologramMaterial} attach="material" />
-              </mesh>
-            ))}
-            <mesh position={[0.09, -0.52, 0.055]} rotation={[0, 0, -0.65]}>
-              <capsuleGeometry args={[0.018, 0.095, 5, 10]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-          </group>
-        </group>
-
-        <group ref={rightArm} position={[0.42, 1.94, 0]}>
-          <mesh scale={[1.12, 1, 1]}>
-            <sphereGeometry args={[0.155, 24, 18]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <mesh position={[0.025, -0.27, 0]}>
-            <capsuleGeometry args={[0.105, 0.42, 8, 18]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <group position={[0.045, -0.52, 0]}>
-            <mesh>
-              <sphereGeometry args={[0.092, 20, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[0.012, -0.235, 0]}>
-              <capsuleGeometry args={[0.082, 0.36, 8, 18]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            <mesh position={[0.012, -0.48, 0.025]} scale={[0.085, 0.12, 0.055]}>
-              <sphereGeometry args={[1, 20, 16]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-            {[-0.051, -0.018, 0.018, 0.052].map((finger, index) => (
-              <mesh key={index} position={[finger, -0.615, 0.055]} rotation={[0.08, 0, (index - 1.5) * -0.035]}>
-                <capsuleGeometry args={[0.014, 0.095, 5, 10]} />
-                <primitive object={hologramMaterial} attach="material" />
-              </mesh>
-            ))}
-            <mesh position={[-0.09, -0.52, 0.055]} rotation={[0, 0, 0.65]}>
-              <capsuleGeometry args={[0.018, 0.095, 5, 10]} />
-              <primitive object={hologramMaterial} attach="material" />
-            </mesh>
-          </group>
-        </group>
-
-        {/* Face: smooth cranial volume, jaw, cheek structure and readable amber eyes. */}
-        <group ref={head}>
-          <mesh position={[0, 2.55, 0]} scale={[0.252, 0.34, 0.218]}>
-            <sphereGeometry args={[1, 40, 32]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <mesh position={[0, 2.34, 0.065]} scale={[0.205, 0.145, 0.17]}>
-            <sphereGeometry args={[1, 32, 24]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-
-          {[-1, 1].map((side) => (
-            <group key={side}>
-              <mesh position={[side * 0.242, 2.53, 0]} scale={[0.052, 0.105, 0.07]}>
-                <sphereGeometry args={[1, 20, 16]} />
-                <primitive object={hologramMaterial} attach="material" />
-              </mesh>
-              <mesh position={[side * 0.095, 2.595, 0.185]} scale={[0.066, 0.039, 0.026]}>
-                <sphereGeometry args={[1, 24, 16]} />
-                <meshBasicMaterial color="#09212c" transparent opacity={0.9} />
-              </mesh>
-              <mesh position={[side * 0.095, 2.595, 0.207]} scale={[0.043, 0.026, 0.018]}>
-                <sphereGeometry args={[1, 24, 16]} />
-                <meshBasicMaterial color={eyeColor} toneMapped={false} />
-              </mesh>
-              <mesh position={[side * 0.095, 2.595, 0.221]} scale={[0.012, 0.021, 0.008]}>
-                <sphereGeometry args={[1, 16, 12]} />
-                <meshBasicMaterial color="#111923" toneMapped={false} />
-              </mesh>
-              <mesh position={[side * 0.095, 2.67, 0.169]} rotation={[0, 0, side * -0.11]} scale={[0.075, 0.022, 0.025]}>
-                <capsuleGeometry args={[0.018, 0.08, 5, 12]} />
-                <meshBasicMaterial color={facialAccent} transparent opacity={0.88} toneMapped={false} />
-              </mesh>
-            </group>
-          ))}
-
-          <mesh position={[0, 2.50, 0.208]} scale={[0.035, 0.09, 0.045]}>
-            <sphereGeometry args={[1, 20, 16]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <mesh position={[0, 2.445, 0.229]} scale={[0.048, 0.026, 0.036]}>
-            <sphereGeometry args={[1, 20, 16]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-          <group ref={mouth}>
-            <mesh>
-              <tubeGeometry args={[mouthCurve, 20, 0.008, 8, false]} />
-              <meshBasicMaterial color="#a8efff" transparent opacity={0.9} toneMapped={false} />
-            </mesh>
-          </group>
-          <mesh position={[0, 2.78, -0.025]} scale={[0.17, 0.065, 0.17]}>
-            <sphereGeometry args={[1, 28, 18]} />
-            <primitive object={hologramMaterial} attach="material" />
-          </mesh>
-        </group>
-
-        {/* Thin luminous traces make the projection read as a designed AI signal. */}
-        <mesh position={[-0.27, 1.68, 0.225]} rotation={[0, 0, 0.15]}>
-          <capsuleGeometry args={[0.008, 0.42, 4, 8]} />
-          <meshBasicMaterial color="#68dff8" transparent opacity={0.72} toneMapped={false} />
-        </mesh>
-        <mesh position={[0.27, 1.68, 0.225]} rotation={[0, 0, -0.15]}>
-          <capsuleGeometry args={[0.008, 0.42, 4, 8]} />
-          <meshBasicMaterial color="#68dff8" transparent opacity={0.72} toneMapped={false} />
-        </mesh>
-        <mesh position={[0, 1.32, 0.25]} rotation={[0, 0, Math.PI / 2]}>
-          <torusGeometry args={[0.15, 0.006, 5, 32]} />
-          <meshBasicMaterial color="#70e2fa" transparent opacity={0.8} toneMapped={false} />
-        </mesh>
-      </group>
-      <pointLight position={[0, 1.8, 0.25]} color={emotion === "angry" ? "#ff453b" : "#43c9ed"} intensity={emotion === "angry" ? 1.5 : 0.82} distance={3.2} decay={2} />
+      <ProjectionEmitter />
+      <RealHumanoid emotion={emotion} speaking={speaking} walking={walking} />
+      <HologramParticles />
+      <pointLight
+        position={[0, 1.15, 0.25]}
+        color={lightColor}
+        intensity={emotion === "angry" ? 1.25 : 0.62}
+        distance={3.1}
+        decay={2}
+      />
     </group>
   );
 }
+
+useGLTF.preload(NEMESIS_MODEL_URL);

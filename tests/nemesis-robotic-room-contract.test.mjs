@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const component = readFileSync("components/nemesis/NemesisRoboticRoom.tsx", "utf8");
 const route = readFileSync("app/aprender/sala-ia/page.tsx", "utf8");
 const css = readFileSync("components/nemesis/NemesisRoboticRoom.module.css", "utf8");
+const hologram = readFileSync("components/nemesis/NemesisHologram.tsx", "utf8");
+const nextConfig = readFileSync("next.config.ts", "utf8");
 
 test("la sala usa el motor 3D que ya existe en PeakScore", () => {
   assert.match(component, /@react-three\/fiber/);
@@ -48,15 +50,18 @@ test("la mesa es una plataforma rectangular física, no una retícula circular f
   assert.doesNotMatch(component, /torusGeometry args=\{\[2\.72/);
 });
 
-
-test("Nemesis existe como holograma humanoide procedural integrado en la sala", () => {
-  const hologram = readFileSync("components/nemesis/NemesisHologram.tsx", "utf8");
+test("Nemesis utiliza un humanoide real con esqueleto y animación GLB, no geometría procedural", () => {
   assert.match(component, /NemesisHologram position=/);
-  assert.match(hologram, /type NemesisEmotion/);
-  assert.match(hologram, /latheGeometry/);
-  assert.match(hologram, /capsuleGeometry/);
-  assert.match(hologram, /uTime/);
-  assert.match(hologram, /emotion === "angry"/);
-  assert.match(hologram, /ref={head}/);
+  assert.match(hologram, /useGLTF/);
+  assert.match(hologram, /SkeletonUtils\.clone/);
+  assert.match(hologram, /AnimationMixer/);
+  assert.match(hologram, /idle-subtle/);
+  assert.match(hologram, /preferredClip = walking \? "walk"/);
+  assert.match(hologram, /onBeforeCompile/);
+  assert.match(hologram, /uNemesisColor/);
+  assert.doesNotMatch(hologram, /latheGeometry|capsuleGeometry|TORSO_PROFILE/);
 });
 
+test("la CSP permite cargar el GLB holográfico desde su CDN explícito", () => {
+  assert.match(nextConfig, /https:\/\/cdn\.mint\.gg/);
+});

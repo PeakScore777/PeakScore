@@ -1,66 +1,63 @@
-# Sala robótica 3D — PeakScore
+# Sala robótica 3D y holograma de Nemesis — PeakScore
 
 ## Estado de esta entrega
 
-Primera escena tridimensional navegable de la sala interior. No implementa el personaje Nemesis, el lobby, la campaña, la narración, los debates ni la persistencia narrativa.
+La sala interior es una escena Three.js navegable y ahora incluye un primer holograma humanoide basado en un modelo GLB real, riggeado y animado. No se implementan todavía lobby, campaña, narración, debates ni persistencia narrativa.
 
 ## Ruta de prueba
 
 \`/aprender/sala-ia\`
 
-La ruta requiere una sesión autenticada. No se añade al catálogo ni a la navegación general: es una vista aislada para revisar el entorno.
+La ruta requiere una sesión autenticada. No se añade al catálogo ni a la navegación general.
 
-## Distribución
+## Sala
 
 - Sala compacta de laboratorio industrial.
-- Tablero mural ancho, apagado y completamente vacío. No contiene retícula, gráfica, nodos, diagramas ni texto; queda reservado para integrar el motor de dibujo de OmegaX.
-- Mesa rectangular elevada inspirada en una consola de análisis: chasis metálico mecanizado, patas estructurales, ventilación lateral, cubierta de vidrio oscuro y líneas LED integradas en los bordes.
-- Racks de servidores en ambos laterales.
-- Dos módulos cilíndricos de refrigeración.
-- Consolas auxiliares, canalizaciones, cables y rejillas de suelo.
-- Paneles técnicos laterales que aportan escala y profundidad al muro posterior.
+- Tablero mural ancho, apagado y completamente vacío; está reservado para integrar el motor de dibujo de OmegaX.
+- Mesa rectangular elevada, con chasis metálico, patas estructurales, ventilación lateral, cubierta de vidrio oscuro y líneas LED integradas.
+- Racks de servidores laterales, módulos de refrigeración, consolas, cableado, rejillas de suelo y paneles técnicos.
 
-## Renderizado
+## Nemesis — modelo humanoide
 
-- Three.js 0.185.1 y React Three Fiber 9, dependencias ya presentes.
-- Materiales MeshStandardMaterial y MeshPhysicalMaterial.
-- Textura industrial del suelo generada localmente con CanvasTexture.
-- Tone mapping ACES Filmic y salida sRGB.
-- Luz direccional con shadow maps y fuentes de acento cian/ámbar.
-- Ambiente y niebla ajustados para que se lean paredes, equipos y volúmenes sin perder atmósfera.
-- Partículas discretas y OrbitControls para explorar la habitación.
+Se reemplazó el personaje procedural de cápsulas/esferas por un modelo humanoide completo, vestido y riggeado:
 
-## Controles
+- Modelo: **Realistic Female Character**, de Mint.
+- Archivo animado: GLB con esqueleto humanoide y 16 movimientos.
+- Animaciones utilizadas: \`idle-subtle\` como estado base y \`walk\` cuando se activa la prop \`walking\`.
+- Modelo cargado con \`useGLTF\`; es clonado con \`SkeletonUtils.clone\` para aislar su esqueleto.
+- Altura normalizada aproximadamente a 2,04 m y apoyada en el suelo de la sala.
+- Materiales originales conservados como base y transformados en una proyección holográfica cian.
+- Shader de material añade Fresnel, scanlines y variación temporal.
+- Estados cromáticos: neutral cian, enfado rojo, tristeza azul tenue y remordimiento cian desaturado.
+- El emisor de suelo y las partículas son elementos de proyección, no sustitutos de la anatomía.
 
-- Arrastrar: orbitar cámara.
-- Rueda/pellizco: acercar y alejar.
-- Arrastre secundario: desplazar la vista cuando el dispositivo lo permita.
-- En móvil: gestos táctiles de OrbitControls.
+### Licencia y origen del recurso
 
-## Límites deliberados
+El modelo y el archivo animado se publican en Mint bajo CC0 1.0 Universal; el propio GLB animado declara: \`CC0 1.0. Character: Mint, mint.gg. Motions: Mesh2Motion.\`
 
-- El tablero está vacío: el motor de dibujo de OmegaX aún no está conectado.
-- La cubierta de la mesa también está vacía: no muestra proyecciones ni contenido funcional todavía.
+- Página del modelo y licencia: https://mint.gg/free-3d-models/realistic-female-character
+- GLB animado usado: https://cdn.mint.gg/moving-free/v1/b0ozcj0es94hisfh/mint-animated-realistic-female-character.glb
+- La licencia CC0 permite modificar, utilizar y redistribuir el recurso sin atribución obligatoria. Se conserva esta nota de procedencia para trazabilidad.
+
+**Nota de alojamiento:** el GLB se carga desde el CDN público de Mint, no está copiado dentro del repositorio. La CSP permite únicamente ese host adicional para la descarga del modelo. Si más adelante queremos que la sala funcione sin depender del CDN, habrá que incorporar el binario al repositorio o a un storage propio.
+
+## Límites de esta primera versión
+
+- El modelo tiene un rig corporal de 17 huesos; no dispone de un rig facial completo.
+- Los estados emocionales modifican la proyección y la iluminación; todavía no deforman la expresión facial mediante blendshapes.
+- La prop \`speaking\` añade una variación corporal sutil, pero no es sincronización labial.
+- La prop \`walking\` selecciona el clip \`walk\`; la escena no activa la marcha automáticamente.
+- No hay todavía clips de señalar el tablero, conversar con gestos o caminar hacia la mesa.
 - La iluminación usa luces y sombras en tiempo real; no es un sistema completo de iluminación global.
-- No hay modelo GLB ni personaje.
-- No hay lobby, historia, debates ni migraciones de Supabase.
-- La ruta sigue aislada y no modifica el catálogo Aprender.
+
+## Renderizado y rendimiento
+
+- Three.js 0.185.1, React Three Fiber 9 y Drei 10 ya presentes en el proyecto.
+- Sin dependencias npm nuevas.
+- Una figura de 19.404 triángulos, más los datos del esqueleto y las animaciones.
+- El GLB animado se solicita al entrar a la sala; hay precarga de GLTF y el renderer aplica el perfil adaptativo existente.
+- La CSP añade \`https://cdn.mint.gg\` únicamente a \`connect-src\`.
 
 ## Validación pendiente
 
-La rama incluye pruebas de contrato de estructura, tablero vacío y mesa rectangular. El renderizado visual debe revisarse en Chrome de escritorio y en móvil, además de ejecutar lint/build en el entorno local del proyecto.
-
-
-## Primer holograma de Nemesis
-
-Se incorpora un primer personaje humanoide procedural dentro de la sala:
-- Silueta de cuerpo completo construida con volúmenes suaves, torso/pelvis lathe y extremidades articuladas.
-- Rostro original con ojos ámbar, mandíbula, nariz, orejas y línea de boca.
-- Shader holográfico cian con Fresnel, scanlines y pulso temporal.
-- Animación idle de respiración, mirada y balanceo de brazos.
-- Prop \`emotion\` preparada para neutral, angry, sad y remorseful; el modo angry cambia el color de señal a rojo.
-- Emisor de suelo discreto para anclar visualmente la proyección.
-
-Es una primera versión procedural dentro de Three.js; todavía no es un modelo humanoide esculpido/riggeado profesional ni cuenta con clips de caminar o lip-sync de voz. La boca sólo tiene un movimiento básico cuando se activa \`speaking\`.
-
-La figura se coloca a la izquierda de la mesa, mirando hacia el punto de observación. No se añaden lobby, diálogos, APIs, voz ni persistencia.
+La rama incluye pruebas de contrato para el uso de GLB, esqueleto, AnimationMixer, estados holográficos y CSP. Hace falta ejecutar el test, TypeScript, lint y abrir la escena en Chrome para revisar escala, orientación, transparencia y animación reales.

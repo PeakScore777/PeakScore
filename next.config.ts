@@ -129,6 +129,7 @@ const securityHeaders = [
         "https://challenges.cloudflare.com",
         "https://generativelanguage.googleapis.com",
         "https://cdn.jsdelivr.net",
+        "https://cdn.mint.gg",
         "https://storage.googleapis.com",
         "wss://generativelanguage.googleapis.com",
         ...liveKitConnectOrigins,

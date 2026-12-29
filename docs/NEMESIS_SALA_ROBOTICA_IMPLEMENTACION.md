@@ -61,3 +61,13 @@ El modelo y el archivo animado se publican en Mint bajo CC0 1.0 Universal; el pr
 ## Validación pendiente
 
 La rama incluye pruebas de contrato para el uso de GLB, esqueleto, AnimationMixer, estados holográficos y CSP. Hace falta ejecutar el test, TypeScript, lint y abrir la escena en Chrome para revisar escala, orientación, transparencia y animación reales.
+
+
+## Ajuste de escala, proyección IA y carga de texturas
+
+- Altura de referencia del humanoide: **1,69 m**, normalizada desde su bounding box GLB antes de renderizar.
+- El material reemplaza visualmente la paleta original por una proyección monocromática cian/azul de luz dura.
+- Shader v3: contorno Fresnel más definido, scanlines, microtrama de circuito sobre coordenadas de cámara y pulso de señal.
+- La variante enfadada pasa a rojo intenso; tristeza conserva azul atenuado.
+- CSP: \`img-src\` y \`connect-src\` permiten \`blob:\`. GLTFLoader crea Blob URLs para texturas embebidas y ImageBitmapLoader puede leerlas mediante fetch; permitirlas solo en img-src no cubre ese flujo.
+- Tras cambiar la CSP, hay que reiniciar el servidor Next.js local para que la política nueva se aplique a los documentos.

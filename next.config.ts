@@ -121,6 +121,7 @@ const securityHeaders = [
       [
         "connect-src",
         "'self'",
+        "blob:",
         supabaseOrigin,
         supabaseRealtimeOrigin,
         supabaseStorageOrigin,

@@ -65,3 +65,18 @@ test("Nemesis utiliza un humanoide real con esqueleto y animación GLB, no geome
 test("la CSP permite cargar el GLB holográfico desde su CDN explícito", () => {
   assert.match(nextConfig, /https:\/\/cdn\.mint\.gg/);
 });
+
+
+test("la CSP permite que GLTFLoader/ImageBitmapLoader lea las texturas embebidas como blob URLs", () => {
+  assert.match(nextConfig, /"img-src 'self' data: blob:"/);
+  assert.match(nextConfig, /"connect-src",[\s\S]*?"blob:"/);
+});
+
+test("Nemesis usa altura humana de 1,69 metros y una proyección IA holográfica", () => {
+  assert.match(hologram, /const targetHeight = 1\.69/);
+  assert.match(hologram, /nemesisFresnel/);
+  assert.match(hologram, /nemesisScan/);
+  assert.match(hologram, /nemesisCircuit/);
+  assert.match(hologram, /peakscore-nemesis-hologram-v3/);
+  assert.match(hologram, /uNemesisColor/);
+});

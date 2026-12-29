@@ -34,13 +34,14 @@ type HologramShader = {
 
 function createHologramMaterial(source: THREE.MeshStandardMaterial) {
   const material = source.clone();
-  material.color.set("#80dff1");
-  material.emissive.set("#087895");
-  material.emissiveIntensity = 0.78;
-  material.metalness = 0.22;
-  material.roughness = 0.38;
+  // A single coherent hard-light palette replaces skin/clothing textures visually.
+  material.color.set("#72d9ef");
+  material.emissive.set("#087e9e");
+  material.emissiveIntensity = 1.18;
+  material.metalness = 0.28;
+  material.roughness = 0.2;
   material.transparent = true;
-  material.opacity = 0.72;
+  material.opacity = 0.58;
   material.depthWrite = false;
   material.side = THREE.DoubleSide;
   material.blending = THREE.NormalBlending;
@@ -48,7 +49,7 @@ function createHologramMaterial(source: THREE.MeshStandardMaterial) {
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uNemesisTime = { value: 0 };
-    shader.uniforms.uNemesisColor = { value: new THREE.Color("#67d8f0") };
+    shader.uniforms.uNemesisColor = { value: new THREE.Color("#4ccfea") };
     shader.uniforms.uNemesisEnergy = { value: 0.9 };
 
     shader.vertexShader = shader.vertexShader.replace(
@@ -74,13 +75,17 @@ function createHologramMaterial(source: THREE.MeshStandardMaterial) {
       "#include <opaque_fragment>",
       [
         "float nemesisFacing = abs(dot(normalize(normal), normalize(vNemesisViewPosition)));",
-        "float nemesisFresnel = pow(1.0 - clamp(nemesisFacing, 0.0, 1.0), 2.15);",
-        "float nemesisScan = smoothstep(0.975, 1.0, 0.5 + 0.5 * sin(gl_FragCoord.y * 0.78 - uNemesisTime * 3.2));",
-        "float nemesisSignal = 0.965 + 0.035 * sin(uNemesisTime * 1.8 + gl_FragCoord.y * 0.012);",
-        "outgoingLight = mix(outgoingLight, uNemesisColor * (0.65 + nemesisFresnel * 0.42), 0.68);",
-        "outgoingLight += uNemesisColor * (nemesisFresnel * 0.72 + nemesisScan * 0.07) * uNemesisEnergy;",
+        "float nemesisFresnel = pow(1.0 - clamp(nemesisFacing, 0.0, 1.0), 2.35);",
+        "float nemesisScan = smoothstep(0.965, 1.0, 0.5 + 0.5 * sin(gl_FragCoord.y * 0.92 - uNemesisTime * 3.7));",
+        "float nemesisGridX = smoothstep(0.982, 1.0, 0.5 + 0.5 * sin(vNemesisViewPosition.x * 58.0));",
+        "float nemesisGridY = smoothstep(0.986, 1.0, 0.5 + 0.5 * sin(vNemesisViewPosition.y * 64.0));",
+        "float nemesisCircuit = max(nemesisGridX, nemesisGridY) * 0.12;",
+        "float nemesisSignal = 0.94 + 0.06 * sin(uNemesisTime * 1.65 + gl_FragCoord.y * 0.011);",
+        "float nemesisEnergy = 0.34 + nemesisFresnel * 1.08 + nemesisScan * 0.16 + nemesisCircuit;",
+        "outgoingLight = uNemesisColor * nemesisEnergy * uNemesisEnergy;",
+        "outgoingLight += vec3(0.36, 0.88, 1.0) * (nemesisFresnel * 0.22 + nemesisScan * 0.16);",
         "outgoingLight *= nemesisSignal;",
-        "diffuseColor.a *= clamp(0.62 + nemesisFresnel * 0.28 + nemesisScan * 0.05, 0.0, 0.92);",
+        "diffuseColor.a = clamp(0.31 + nemesisFresnel * 0.34 + nemesisScan * 0.075 + nemesisCircuit * 0.45, 0.0, 0.78);",
         "#include <opaque_fragment>",
       ].join("\n"),
     );
@@ -88,7 +93,7 @@ function createHologramMaterial(source: THREE.MeshStandardMaterial) {
     material.userData.nemesisShader = shader as HologramShader;
   };
 
-  material.customProgramCacheKey = () => "peakscore-nemesis-hologram-v2";
+  material.customProgramCacheKey = () => "peakscore-nemesis-hologram-v3";
   material.needsUpdate = true;
   return material;
 }
@@ -178,7 +183,7 @@ function RealHumanoid({
   const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const modelRef = useRef<THREE.Group>(null);
   const targetColor = useMemo(() => {
-    if (emotion === "angry") return new THREE.Color("#ff5148");
+    if (emotion === "angry") return new THREE.Color("#ff453c");
     if (emotion === "sad") return new THREE.Color("#649fbd");
     if (emotion === "remorseful") return new THREE.Color("#92b7c5");
     return new THREE.Color("#67d8f0");
@@ -190,7 +195,7 @@ function RealHumanoid({
     const bounds = new THREE.Box3().setFromObject(scene);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const targetHeight = 2.04;
+    const targetHeight = 1.69;
     const scale = targetHeight / Math.max(size.y, 0.001);
 
     scene.scale.setScalar(scale);
@@ -289,7 +294,7 @@ export default function NemesisHologram({
   speaking = false,
   walking = false,
 }: NemesisHologramProps) {
-  const lightColor = emotion === "angry" ? "#ff5148" : emotion === "sad" ? "#609fbe" : "#48cce9";
+  const lightColor = emotion === "angry" ? "#ff453c" : emotion === "sad" ? "#599ab9" : "#48cce9";
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>

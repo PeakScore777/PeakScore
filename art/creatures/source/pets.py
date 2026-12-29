@@ -199,12 +199,19 @@ class Pet:
             obj.modifiers.new("Armature", "ARMATURE").object = rig
             objects.append(obj)
             report[name] = sum(len(q) - 2 for q in fs)
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in objects:
-            o.select_set(True)
-        path = OUT / f"{self.asset}_v03.glb"
+        # Tres archivos con el mismo esqueleto: el cuerpo, las piezas de juventud (etapas 0–2) y las de madurez (3–4). Ninguno pasa del límite de peso.
+        staged = [o for o in objects[1:] if "-s" in o.name]
+        adult = [o for o in staged if set(o.name.rsplit("-s", 1)[1]) & {"3", "4"}]
+        for part, chosen in (("", [o for o in objects[1:] if o not in staged]), ("_joven", [o for o in staged if o not in adult]), ("_adulto", adult)):
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in (rig, *chosen):
+                o.select_set(True)
+            self.write(OUT / f"{self.asset}{part}_v04.glb")
+        print(self.asset, "triángulos", sum(report.values()), report, flush=True)
+
+    @staticmethod
+    def write(path):
         bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_materials="NONE", export_skins=True, export_influence_nb=4, export_attributes=False, export_draco_mesh_compression_enable=False)
-        print(self.asset, "triángulos", sum(report.values()), report, f"{path.stat().st_size // 1024} KB", flush=True)
 
 
 def quadruped(pet, s):

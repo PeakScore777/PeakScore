@@ -2,6 +2,10 @@ import { Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry
 
 import { RARITY_ORDER, type Chest, type Look, type WardrobeItem } from "@/lib/streak/catalog";
 import { Animator, PRIORITY } from "./animator";
+import { ChestPet } from "./chest-pet";
+import { carryFor } from "@/lib/creature/grips";
+import type { SpeciesId } from "@/lib/creature/forms";
+import type { PetVariant } from "@/lib/creature/lineage";
 import { glowTexture, Character } from "./character";
 import { ChestModel, CHEST_STYLES } from "./chest-model";
 import { Fireball, Shield, Tornado } from "./effects";
@@ -23,6 +27,8 @@ interface ChestOptions {
   chest: Chest;
   tier: number;
   look: Look;
+  /** Mascota mítica seleccionada: acompaña la apertura en lugar de la llama. */
+  pet?: { species: SpeciesId; variant: PetVariant; stage: number } | null;
   dark: boolean;
   sound: SoundBoard;
   /** Reclama el premio en el servidor. La tapa solo se abre si responde que sí. */
@@ -53,7 +59,8 @@ export class ChestEngine extends Runtime {
   private readonly rays: Rays;
   private readonly rays2: Rays;
   private readonly flash: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  private readonly buddy = new Character();
+  private readonly buddy: Character | null;
+  private readonly petBuddy: ChestPet | null;
   private readonly buddyHolder = new Group();
   private readonly animator = new Animator();
   private readonly items: WardrobeItem[];
@@ -97,12 +104,15 @@ export class ChestEngine extends Runtime {
     this.flash = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: glowTexture() as Texture, color: style.glow, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
     this.flash.renderOrder = 9;
     this.holder.add(this.chest.root);
-    this.buddy.setTier(options.tier);
-    this.buddy.setLook(options.look);
+    this.buddy = options.pet ? null : new Character();
+    this.petBuddy = options.pet ? new ChestPet(options.pet.species, options.pet.variant, options.pet.stage) : null;
+    this.buddy?.setTier(options.tier);
+    this.buddy?.setLook(options.look);
     this.animator.tempo = TIERS[options.tier].tempo;
-    this.buddyHolder.add(this.buddy.root);
+    this.animator.carry = carryFor(options.look.hands);
+    this.buddyHolder.add(this.buddy ? this.buddy.root : this.petBuddy!.root);
     this.buddyHolder.visible = false;
-    this.buddyHolder.scale.setScalar(0.62 * TIERS[options.tier].scale);
+    this.buddyHolder.scale.setScalar(this.petBuddy ? 1 : 0.62 * TIERS[options.tier].scale);
     this.stage.fire.color.set(style.glow);
     this.stage.scene.add(this.ground.root, this.vortex.root, this.meteor.root, this.shell.root, this.holder, this.particles.root, this.rays.mesh, this.rays2.mesh, this.flash, this.buddyHolder);
     this.holder.visible = false;
@@ -149,6 +159,12 @@ export class ChestEngine extends Runtime {
     this.particles.setScale(this.height * Math.min(window.devicePixelRatio || 1, 2) * 1.8);
     // La escena sube un poco para dejar sitio al rótulo y a los botones.
     this.camera.setViewOffset(this.width, this.height, 0, this.height * 0.13, this.width, this.height);
+    this.petBuddy?.layout(this.camera.aspect, this.chestHalf());
+  }
+
+  /** Mitad del ancho del cofre en este momento (se encoge al mostrar el premio). */
+  private chestHalf() {
+    return this.grow * mix(1, 0.76, this.away);
   }
   protected override onQuality() {
     if (this.particles) this.particles.density = [1, 0.6, 0.35][this.quality];
@@ -158,7 +174,8 @@ export class ChestEngine extends Runtime {
     super.dispose();
     this.model?.dispose();
     this.chest.dispose();
-    this.buddy.dispose();
+    this.buddy?.dispose();
+    this.petBuddy?.dispose();
     this.particles.dispose();
     this.ground.dispose();
     for (const effect of [this.vortex, this.meteor, this.shell]) effect.dispose();
@@ -308,9 +325,12 @@ export class ChestEngine extends Runtime {
 
     // La cámara se acerca durante la tensión y retrocede para mostrar la prenda.
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    const need = Math.max(3.55 / 2 / half, 2.55 / 2 / (half * this.camera.aspect));
-    const close = this.moment === "charging" ? 1 - 0.16 * clamp(t / style.charge) : 1;
-    const distance = need * close * (1 - this.punch * 0.07);
+    const wide = Math.max(1.275, this.petBuddy?.spanHalf ?? 0), need = Math.max(3.55 / 2 / half, wide / (half * this.camera.aspect));
+    // Con una mascota al lado el encuadre ya está justo: el acercamiento de la tensión es mínimo para que nada se corte.
+    const close = this.moment === "charging" ? 1 - (this.petBuddy ? 0.03 : 0.16) * clamp(t / style.charge) : 1;
+    // Al mostrar el premio la escena se aleja y sube: la etiqueta de rareza queda por debajo del cofre.
+    this.camera.setViewOffset(this.width, this.height, 0, this.height * mix(0.13, 0.2, this.away), this.width, this.height);
+    const distance = need * mix(1, 1.16, this.away) * close * (1 - this.punch * 0.07);
     this.camera.position.set((Math.random() - 0.5) * shake, 1.7 + (Math.random() - 0.5) * shake, distance);
     this.camera.lookAt(0, mix(0.72, 1.3, this.away), 0);
   }
@@ -432,7 +452,13 @@ export class ChestEngine extends Runtime {
 
   /** La mascota asoma por un lado y celebra contigo. */
   private stepBuddy(dt: number) {
-    const { rig, face, root } = this.buddy;
+    if (this.petBuddy) {
+      this.animator.update(dt);
+      const reaction = this.moment === "charging" || this.moment === "opening" ? "surprised" : this.moment === "ready" ? "curious" : "happy";
+      this.petBuddy.step(dt, this.clock, this.moment, this.time, this.animator.pose, reaction, this.animator.busy, this.animator.blink, this.reduced);
+      return;
+    }
+    const { rig, face, root } = this.buddy!;
     this.animator.update(dt);
     this.arrival += dt;
     // Llega caminando, se queda mirando la cerradura y retrocede un paso cuando el cofre se carga.
@@ -453,7 +479,7 @@ export class ChestEngine extends Runtime {
     rig.head.rotation.set(p.headPitch, p.headYaw, p.headRoll);
     face.set(this.moment === "charging" || this.moment === "opening" ? "surprised" : this.moment === "ready" ? "curious" : this.animator.busy ? "excited" : "happy");
     face.update(dt, -0.7, this.moment === "ready" ? 0 : 0.4, this.animator.blink);
-    this.buddy.update({ time: this.clock, dt, swayX: 0, swayZ: 0, lift: 0, power: p.power, visor: p.visor });
+    this.buddy!.update({ time: this.clock, dt, swayX: 0, swayZ: 0, lift: 0, power: p.power, visor: p.visor });
     root.updateMatrixWorld();
   }
 }

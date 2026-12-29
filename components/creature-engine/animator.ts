@@ -1,6 +1,7 @@
 import { MathUtils } from "three";
 
 import type { CreatureDna } from "@/lib/creature/dna";
+import type { Carry } from "@/lib/creature/grips";
 import type { Expression } from "./face";
 import { clamp, mix, smoothstep } from "./sdf";
 
@@ -135,6 +136,8 @@ export class Animator {
   readonly pose = emptyPose();
   face: Expression = "neutral";
   blink = 0;
+  /** Cómo sostiene la mano derecha lo que lleva; null si va vacía. */
+  carry: Carry | null = null;
   /** Gestos propios de la ropa puesta; se mezclan con los de reposo. */
   special: readonly ActionName[] = [];
   private action: Running | null = null;
@@ -263,6 +266,16 @@ export class Animator {
       if (t >= 1) this.action = null;
     }
 
+    if (this.carry) {
+      // Lo que lleva no se suelta nunca: ni al saltar, ni en el aire, ni con un gesto que use ese brazo.
+      const { arm, fist } = this.carry;
+      p.fistR = fist;
+      if (arm) {
+        p.armRFwd = arm.fwd;
+        p.armR = arm.raise;
+        p.foreR = arm.bend;
+      }
+    }
     if (this.mask) this.face = this.mask;
 
     // Una vuelta completa termina donde empezó: se resta el giro para no desenrollarlo.

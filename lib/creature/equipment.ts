@@ -70,9 +70,6 @@ export function settle(look: Look): Look {
   return next;
 }
 
-/** Accesorio de cabeza que también puede llevar una mascota mítica: coronas, laureles y bandas, nunca cascos ni sombreros. */
-export const petCrown = (look: Look): string | undefined => (look.hat && /^(crown|champion_crown|laurel|fut_band|leaf_crown|ocean_crown)$/.test(look.hat) ? look.hat : undefined);
-
 /* ---------- sinergias ---------- */
 
 export type SynergyId = "salida" | "solar" | "fiesta" | "ruta" | "estadio";

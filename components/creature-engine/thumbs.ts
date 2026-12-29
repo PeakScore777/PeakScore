@@ -85,11 +85,11 @@ export class ThumbnailQueue {
   }
 
   /** Mascota mítica con su variante. Cada especie carga su modelo solo cuando su tarjeta se ve. */
-  pet(target: HTMLCanvasElement, variant: PetVariant, tails: number) {
-    return this.push(target, `pet:${variant.species}:${variant.id}:${tails}`, (studio) => {
+  pet(target: HTMLCanvasElement, variant: PetVariant, stage: number) {
+    return this.push(target, `pet:${variant.species}:${variant.id}:${stage}`, (studio) => {
       studio.hidePerson();
       const pet = new Pet(variant.species, variant), motion = stillMotion();
-      pet.setTails(tails);
+      pet.setStage(stage);
       for (let i = 0; i < 40; i += 1) pet.update(motion, emptyPose(), "happy");
       pet.root.rotation.y = 0.55;
       studio.stage.scene.add(pet.root);

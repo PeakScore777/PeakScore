@@ -7,6 +7,7 @@ import type { NemesisEmotion } from "@/lib/nemesis/types";
 import { QUALITY_PROFILES, type QualityTier } from "@/lib/nemesis/quality";
 import type { SpeechEngine } from "@/lib/nemesis/speech";
 import type { NemesisActor } from "@/lib/nemesis/three/actor";
+import type { NemesisLive } from "@/lib/nemesis/live";
 import { useNemesisActor } from "./useNemesisActor";
 
 /**
@@ -67,7 +68,7 @@ class InkStage {
     actor.setKeyLight(-0.66, 0.56, 0.5);
     this.age = 0;
   }
-  frame(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, raw: number, width: number, height: number, dpr: number, pointer: THREE.Vector2, speech: SpeechEngine) {
+  frame(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, raw: number, width: number, height: number, dpr: number, pointer: THREE.Vector2, speech: SpeechEngine, live: NemesisLive | null) {
     const actor = this.actor;
     if (!actor) return;
     const dt = Math.min(raw, 0.1);
@@ -78,8 +79,11 @@ class InkStage {
     cam.lookAt(0, wide ? 1.49 : 1.41, 0);
     this.look.set(-0.42 + pointer.x * 0.2, 1.58 + pointer.y * 0.1, z);
     actor.setYaw(-0.2);
-    actor.setSpeaking(speech.speaking);
+    actor.setSpeaking(speech.speaking || live?.state === "speaking");
     speech.update(dt, actor.visemes);
+    live?.mouth(actor.visemes);
+    // while the student talks or writes she leans in to listen
+    actor.setInterest(live?.state === "listening" ? 0.8 : 0);
     actor.setReveal(Math.min(1, 0.3 + this.age * 0.55));
     actor.update(dt);
     const u = this.quad.material.uniforms;
@@ -103,7 +107,7 @@ class InkStage {
   }
 }
 
-function Portrait({ emotion, speech, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; tier: QualityTier }) {
+function Portrait({ emotion, speech, live, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; tier: QualityTier }) {
   const { actor } = useNemesisActor();
   const stage = useMemo(() => new InkStage(QUALITY_PROFILES[tier].antialias ? 4 : 0), [tier]);
   useEffect(() => () => stage.dispose(), [stage]);
@@ -114,14 +118,14 @@ function Portrait({ emotion, speech, tier }: { emotion: NemesisEmotion; speech: 
   useEffect(() => {
     actor?.setEmotion(emotion);
   }, [actor, emotion]);
-  useFrame((s, dt) => stage.frame(s.gl, s.camera as THREE.PerspectiveCamera, dt, s.size.width, s.size.height, s.viewport.dpr, s.pointer, speech));
+  useFrame((s, dt) => stage.frame(s.gl, s.camera as THREE.PerspectiveCamera, dt, s.size.width, s.size.height, s.viewport.dpr, s.pointer, speech, live.current));
   return <primitive object={stage.quad} />;
 }
 
-export default function InkPortrait({ emotion, speech, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; tier: QualityTier }) {
+export default function InkPortrait({ emotion, speech, live, tier }: { emotion: NemesisEmotion; speech: SpeechEngine; live: React.RefObject<NemesisLive | null>; tier: QualityTier }) {
   return (
     <Canvas dpr={QUALITY_PROFILES[tier].dpr} camera={{ fov: 24, near: 0.05, far: 10, position: [0, 1.5, 1.4] }} gl={{ alpha: true, antialias: false, powerPreference: "high-performance" }}>
-      <Portrait emotion={emotion} speech={speech} tier={tier} />
+      <Portrait emotion={emotion} speech={speech} live={live} tier={tier} />
     </Canvas>
   );
 }

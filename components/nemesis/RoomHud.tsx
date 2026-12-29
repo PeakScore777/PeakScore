@@ -50,6 +50,7 @@ export function RoomHud(props: {
       <div className={styles.top}>
         <button type="button" className={styles.pause} onClick={() => props.onPause(true)} aria-label="Pausa"><i /><i /></button>
         {hud.chapter ? <span className={styles.chapter}>{hud.chapter}</span> : null}
+        {settings.voice && hud.voice !== "recorded" ? <span className={styles.save}>{hud.voice === "browser" ? "Voz del navegador" : "Sin audio: solo texto"}</span> : null}
         <span className={styles.save}>{props.saveText}</span>
       </div>
       {settings.subtitles && hud.line ? (
@@ -77,7 +78,7 @@ export function RoomHud(props: {
                 <option value="auto">Automática (ahora: {({ ultra: "ultra", high: "alta", medium: "media", low: "baja" } as const)[props.activeTier]})</option>
                 <option value="ultra">Ultra</option><option value="high">Alta</option><option value="medium">Media</option><option value="low">Baja</option>
               </select></label>
-              <label className={styles.check}><input type="checkbox" checked={settings.voice && props.voiceAvailable} disabled={!props.voiceAvailable} onChange={(e) => props.onSettings({ voice: e.target.checked })} />{props.voiceAvailable ? "Voz de Nemesis" : "Voz de Nemesis (este dispositivo no tiene voz en español)"}</label>
+              <label className={styles.check}><input type="checkbox" checked={settings.voice && props.voiceAvailable} disabled={!props.voiceAvailable} onChange={(e) => props.onSettings({ voice: e.target.checked })} />{props.voiceAvailable ? "Voz de Nemesis" : "Voz de Nemesis (no hay ninguna voz disponible)"}</label>
               <label className={styles.check}><input type="checkbox" checked={settings.subtitles} onChange={(e) => props.onSettings({ subtitles: e.target.checked })} />Subtítulos</label>
               <label className={styles.check}><input type="checkbox" checked={settings.assist} onChange={(e) => props.onSettings({ assist: e.target.checked })} />Cámara cinematográfica cuando no te mueves</label>
               {canFull ? <button type="button" className={styles.full} onClick={() => void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>{full ? "Salir de pantalla completa" : "Pantalla completa"}</button> : null}

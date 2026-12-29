@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { NemesisAudio } from "@/lib/nemesis/audio";
-import { getScene, pointTargetAt, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
-import type { DirectorEffect, DirectorPhase, DirectorState, FxId } from "@/lib/nemesis/director";
+import { getScene, pointTargetAt, scenesAfterBeat, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
+import { allPlayedBeats, type DirectorEffect, type DirectorPhase, type DirectorState, type FxId } from "@/lib/nemesis/director";
 import { EMOTION_PROFILES } from "@/lib/nemesis/emotion";
 import { QUALITY_PROFILES, QualityGovernor, type QualityTier } from "@/lib/nemesis/quality";
 import { ANCHORS, BOARD, DOORS, PLAYER, TABLE, blocked, boardToWorld, planPath } from "@/lib/nemesis/room-layout";
-import type { SpeechEngine } from "@/lib/nemesis/speech";
+import type { SpeechEngine, VoiceSource } from "@/lib/nemesis/speech";
 import { STORY_CHAPTERS } from "@/lib/nemesis/story";
 import { BoardRenderer } from "@/lib/nemesis/three/board-renderer";
 import { DirectorRunner } from "@/lib/nemesis/three/bus";
@@ -21,7 +21,7 @@ import { RackLights, RoomModel, type RoomMood } from "./RoomModel";
 import { useNemesisActor } from "./useNemesisActor";
 
 export type InteractId = "door" | "archive";
-export type StageHud = { phase: DirectorPhase; line: string; char: number; chapter: string; prompt: InteractId | null; canSkip: boolean };
+export type StageHud = { phase: DirectorPhase; line: string; chapter: string; voice: VoiceSource; prompt: InteractId | null; canSkip: boolean };
 export type StageInput = { forward: number; strafe: number; run: boolean; jump: boolean; lookX: number; lookY: number };
 export type StageSettings = { sensitivity: number; assist: boolean };
 
@@ -37,6 +37,8 @@ export type RoomStageProps = {
   onHud: (patch: Partial<StageHud>) => void;
   onReady: () => void;
   onFail: (what: "room" | "actor") => void;
+  /** The browser took the graphics context away: the stage has to be built again. */
+  onContextLost: () => void;
   onIntroDone: () => void;
   onBeatDone: (id: string) => void;
   onEmotion: (e: NemesisEmotion) => void;
@@ -51,9 +53,51 @@ const VIEW_SPOT = { x: -2.78, z: -0.35 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/**
+ * Compiles every shader and uploads every texture before the curtain goes up,
+ * in the same kind of target the film chain uses. Without it each material was
+ * compiled the first time it came into view, in the middle of a scene.
+ */
+async function warmUp(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  // the board writes with these faces: without them the first captions came out in Arial
+  await Promise.race([Promise.all(["600 30px Nemesis", "700 30px Nemesis", "400 30px NemesisMono"].map((f) => document.fonts.load(f))), new Promise((done) => window.setTimeout(done, 3000))]).catch(() => undefined);
+  const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const before = gl.getRenderTarget();
+  gl.setRenderTarget(target);
+  const compiled = gl.compileAsync(scene, camera);
+  gl.setRenderTarget(before);
+  await Promise.race([compiled, new Promise((done) => window.setTimeout(done, 9000))]).catch(() => undefined);
+  const seen = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(material) ? material : material ? [material] : []) for (const value of Object.values(m)) {
+      const t = value as THREE.Texture | null;
+      if (t?.isTexture && !(t as unknown as { isRenderTargetTexture?: boolean }).isRenderTargetTexture && t.image) seen.add(t);
+    }
+  });
+  for (const t of seen) gl.initTexture(t);
+  target.dispose();
+}
+
+/** When the browser drops the context (memory, driver, too many tabs) the image goes black for good unless someone reacts. */
+function ContextGuard({ onLost }: { onLost: () => void }) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const lost = (e: Event) => {
+      e.preventDefault();
+      console.warn("[nemesis] contexto WebGL perdido: se reconstruye la sala");
+      onLost();
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    return () => canvas.removeEventListener("webglcontextlost", lost);
+  }, [gl, onLost]);
+  return null;
+}
+
 function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; roomReady: boolean }) {
   const { roomReady, moodRef, tier } = props;
-  const { size, gl } = useThree();
+  const { size, gl, scene, camera } = useThree();
   const { actor, failed } = useNemesisActor();
   const p = useRef(props);
   useEffect(() => {
@@ -63,15 +107,11 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     if (failed) p.current.onFail("actor");
   }, [failed]);
 
-  const quality = QUALITY_PROFILES[tier];
-  const [boardWidth] = useState(quality.boardTexture);
+  const [{ boardTexture: boardWidth, particles }] = useState(QUALITY_PROFILES[tier]);
   const board = useMemo(() => new BoardRenderer(boardWidth), [boardWidth]);
-  const emitter = useMemo(() => new EmitterFx(quality.particles), [quality.particles]);
+  const emitter = useMemo(() => new EmitterFx(particles), [particles]);
   useEffect(() => () => board.dispose(), [board]);
   useEffect(() => () => emitter.dispose(), [emitter]);
-  const glass = useMemo(() => new THREE.MeshBasicMaterial({ map: board.texture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true }), [board]);
-  useEffect(() => () => glass.dispose(), [glass]);
-
   const s = useRef({
     body: new PlayerBody(),
     runner: null as DirectorRunner | null,
@@ -86,7 +126,6 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     fov: 62,
     route: null as Array<{ x: number; z: number }> | null,
     prompt: null as InteractId | null,
-    lastChar: -1,
     lastPen: 0,
     walkStep: 0,
     started: false,
@@ -147,6 +186,15 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
           a.walk(path, yaw, () => st.runner?.send({ type: "ARRIVED", anchor: to as AnchorId }));
           break;
         }
+        case "step": {
+          // never closer than a conversation, never into the furniture
+          const at = a.root.position;
+          const d = Math.hypot(st.body.x - at.x, st.body.z - at.z);
+          const metres = Math.min(e.metres, Math.max(0, d - 1.15));
+          const yaw = a.root.rotation.y;
+          if (!blocked(at.x + Math.sin(yaw) * metres, at.z + Math.cos(yaw) * metres, 0.3)) a.step(metres);
+          break;
+        }
         case "look":
           st.look = e.target;
           break;
@@ -163,25 +211,22 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
           const beat = STORY_CHAPTERS[state.chapterIndex]?.beats.find((b) => b.id === e.beatId);
           const next = getScene(beat?.board) ?? null;
           st.scene = next;
-          board.setScene(next, next && next.clear !== false ? [] : scenesBeforeBeat(e.beatId));
+          board.setScene(next, next && next.clear !== false ? [] : scenesBeforeBeat(e.beatId), scenesAfterBeat(e.beatId, 2));
           onHud({ chapter: `${state.chapterIndex + 1}. ${STORY_CHAPTERS[state.chapterIndex]?.title ?? ""}` });
           break;
         }
         case "speak": {
           const token = e.token;
           a.setSpeaking(true);
-          st.lastChar = -1;
-          onHud({ line: e.beat.text, char: 0, canSkip: true });
+          onHud({ line: e.beat.text, canSkip: true });
+          const all = allPlayedBeats();
+          const here = all.findIndex((b) => b.id === e.beat.id);
+          speech.prepare(all.slice(here + 1, here + 3).map((b) => b.text));
           speech.speak(e.beat.text, {
             ...EMOTION_PROFILES[e.beat.emotion].voice,
-            onProgress: (progress, char) => {
-              st.runner?.send({ type: "SPEECH_PROGRESS", token, progress });
-              if (Math.abs(char - st.lastChar) > 3 || progress === 1) {
-                st.lastChar = char;
-                onHud({ char });
-              }
-            },
+            onProgress: (progress) => st.runner?.send({ type: "SPEECH_PROGRESS", token, progress }),
             onEnd: () => {
+              onHud({ voice: speech.source });
               a.setSpeaking(false);
               st.runner?.send({ type: "SPEECH_END", token });
             },
@@ -220,7 +265,10 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     st.started = true;
     actor.setKeyLight(-0.45, 0.72, 0.52);
     actor.setLookTarget(v.current.look);
-    st.runner = new DirectorRunner(stage);
+    let alive = true;
+    void warmUp(gl, scene, camera).then(() => {
+      if (!alive) return;
+      st.runner = new DirectorRunner(stage);
     const { resume, control, onReady } = p.current;
     if (resume.introDone) {
       st.body.x = VIEW_SPOT.x;
@@ -232,9 +280,13 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
       interact: () => undefined,
       debug: () => ({ state: st.runner?.state, actor, player: st.body, board, stage: st, info: gl.info.render, gl }),
     };
-    onReady();
-    st.runner.send({ type: "START", resume });
-  }, [actor, roomReady, stage, board, gl]);
+      onReady();
+      st.runner.send({ type: "START", resume });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [actor, roomReady, stage, board, gl, scene, camera]);
 
   useEffect(() => {
     s.current.runner?.send({ type: "HOLD", on: props.paused });
@@ -280,7 +332,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
         if (portrait) {
           // a tall screen cannot hold the wall: it follows the pen, and she stays at the edge of the frame
           const pen = boardToWorld(board.pen.x, board.pen.y);
-          k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, 0.22), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
+          k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, board.pen.active ? 0.5 : 0.36), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
           wantFov = 76;
         } else {
           const mid = (left + right) / 2;
@@ -293,11 +345,11 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
         const d = Math.hypot(actor.root.position.x - body.x, actor.root.position.z - body.z);
         wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(1.35 / Math.max(0.8, d))), 24, portrait ? 66 : 58);
       } else {
-        k.focus.lerp(k.point.copy(k.eye).setY(k.eye.y - (actor.walking ? 0.45 : state.phase === "contact" ? 0.36 : 0.16)), 1 - Math.exp(-dt * 3.5));
+        k.focus.lerp(k.point.copy(k.eye).setY(k.eye.y - (actor.walking ? 0.45 : state.phase === "contact" ? 0.3 : state.emotion === "neutral" ? 0.12 : 0.06)), 1 - Math.exp(-dt * 3.5));
         const d = Math.hypot(k.eye.x - body.x, k.eye.z - body.z);
         // the lens closes on her when she speaks to you
-        const span = actor.walking ? 2.5 : state.phase === "contact" ? 1.7 : 1.25;
-        wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(span / 2 / Math.max(0.8, d))), 24, portrait ? 66 : 58);
+        const span = actor.walking ? 2.5 : state.phase === "contact" ? 1.5 : state.emotion === "neutral" ? 1.05 : 0.78; // what hurts is told from closer
+        wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(span / 2 / Math.max(0.8, d))), portrait ? 24 : 16, portrait ? 66 : 58);
       }
       if (idle && !held) {
         body.assist(k.focus.x, k.focus.y, k.focus.z, dt, strength);
@@ -397,6 +449,8 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
       else if (st.look === "away") k.look.lerp(new THREE.Vector3(5.5, 1.5, 1.2), 1 - Math.exp(-dt * 3));
       else if (st.look === "table") k.look.lerp(new THREE.Vector3(0, 1.45, TABLE.centerZ), 1 - Math.exp(-dt * 5));
       else k.look.lerp(k.player, 1 - Math.exp(-dt * 9));
+      // she bends a little over what she has just drawn when it matters to her
+      actor.setInterest(st.look === "table" ? 0.9 : actor.pointAt && state?.emotion !== "neutral" ? 0.45 : 0);
       actor.setVisible(st.visible);
       if (!held) {
         // a turned body follows the player when they walk around her
@@ -429,13 +483,13 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
 
     // ---- board ----
     if (state) {
-      board.update(state.speech, st.time);
+      board.update(state.speech, st.time, gl);
       if (board.pen.active && !held && st.time - st.lastPen > 0.19) {
         st.lastPen = st.time;
         audio.draw();
       }
       const flick = 0.97 + 0.03 * Math.sin(st.time * 47);
-      glass.color.setScalar(1.12 * flick * Math.max(0.3, st.lit));
+      board.setGain(1.12 * flick * Math.max(0.3, st.lit));
     }
 
     // ---- interaction prompt ----
@@ -460,7 +514,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     <>
       <primitive object={emitter.group} />
       {actor ? <primitive object={actor.root} /> : null}
-      <mesh position={[BOARD.centerX, BOARD.centerY, BOARD.z + 0.004]} geometry={boardGeo} material={glass} renderOrder={1} />
+      <mesh position={[BOARD.centerX, BOARD.centerY, BOARD.z + 0.004]} geometry={boardGeo} material={board.material} renderOrder={1} />
     </>
   );
 }
@@ -506,7 +560,11 @@ function Governor({ tier, onTier }: { tier: QualityTier; onTier: (t: QualityTier
   useEffect(() => {
     if (governor.current?.tier !== tier) governor.current = new QualityGovernor(tier, tier);
   }, [tier]);
+  const opened = useRef(0);
   useFrame((_, dt) => {
+    // the first seconds (decoding, first uploads) say nothing about the device
+    opened.current += dt;
+    if (opened.current < 5) return;
     const next = governor.current?.record(dt * 1000, performance.now());
     if (next) onTier(next);
   });
@@ -514,7 +572,7 @@ function Governor({ tier, onTier }: { tier: QualityTier; onTier: (t: QualityTier
 }
 
 export default function RoomStage(props: RoomStageProps) {
-  const q = QUALITY_PROFILES[props.tier];
+  const [q] = useState(QUALITY_PROFILES[props.tier]);
   const moodRef = useRef<RoomMood>({ power: 0, hot: 0, tint: new THREE.Color("#3fd0ee") });
   const [roomReady, setRoomReady] = useState(false);
   const { onFail } = props;
@@ -522,7 +580,8 @@ export default function RoomStage(props: RoomStageProps) {
   const fail = useCallback(() => onFail("room"), [onFail]);
   return (
     <Canvas
-      dpr={q.dpr}
+      dpr={QUALITY_PROFILES[props.tier].dpr}
+      frameloop={props.paused ? "demand" : "always"}
       camera={{ position: [PLAYER.start.x, PLAYER.eyeHeight, PLAYER.start.z], fov: 62, near: 0.06, far: 40 }}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       onCreated={({ gl, scene }) => {
@@ -536,6 +595,7 @@ export default function RoomStage(props: RoomStageProps) {
       <Dust count={q.dust} moodRef={moodRef} />
       <Director {...props} moodRef={moodRef} roomReady={roomReady} />
       <PostFx samples={q.antialias ? 4 : 0} strength={0.34} radius={0.5} threshold={0.8} vignette={0.5} />
+      <ContextGuard onLost={props.onContextLost} />
       <Governor tier={props.tier} onTier={props.onTier} />
     </Canvas>
   );

@@ -4,25 +4,27 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-/** Film finish: vignette, a breath of lens fringe, grain. Shared by the lobby and the room. */
+/** Film finish in the same pass that converts to the screen: tone mapping, vignette, a breath of lens fringe, grain. */
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uFade: { value: 0 }, uVignette: { value: 0.55 } },
+  name: "NemesisFinish",
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.55 }, toneMappingExposure: { value: 1 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uFade, uVignette; varying vec2 vUv;
+    #include <tonemapping_pars_fragment>
+    uniform sampler2D tDiffuse; uniform float uTime, uVignette; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5; float r2 = dot(d, d);
       vec2 off = d * r2 * 0.010;
       vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
       c *= 1.0 - uVignette * smoothstep(0.12, 0.62, r2 * 1.35);
       c += (h(gl_FragCoord.xy) - 0.5) * 0.022;
-      gl_FragColor = vec4(c * (1.0 - uFade), 1.0);
+      gl_FragColor = vec4(c, 1.0);
     }`,
 };
 
@@ -34,7 +36,8 @@ class FilmChain {
     this.composer = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }));
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.grade.material.toneMapped = false; // it does its own
+    this.grade.uniforms.toneMappingExposure.value = gl.toneMappingExposure;
     this.composer.addPass(this.grade);
   }
   resize(width: number, height: number, dpr: number) {

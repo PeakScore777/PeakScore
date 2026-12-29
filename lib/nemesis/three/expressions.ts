@@ -5,9 +5,9 @@ export type FacePose = Record<string, number>;
 const both = (name: string, v: number): FacePose => ({ [`${name}Left`]: v, [`${name}Right`]: v });
 
 export const FACE: Record<NemesisEmotion, FacePose> = {
-  neutral: { ...both("browDown", 0.22), ...both("eyeSquint", 0.18), ...both("mouthPress", 0.22), ...both("mouthFrown", 0.08), browOuterUpRight: 0.1 },
-  angry: { ...both("browDown", 1), ...both("noseSneer", 0.6), ...both("eyeSquint", 0.55), ...both("mouthFrown", 0.26), ...both("mouthPress", 0.75), ...both("mouthStretch", 0.18), ...both("cheekSquint", 0.45), jawForward: 0.5, mouthRollUpper: 0.18 },
-  sad: { browInnerUp: 1, ...both("mouthFrown", 0.72), ...both("eyeSquint", 0.28), ...both("eyeBlink", 0.2), mouthShrugLower: 0.42, ...both("mouthPress", 0.15) },
+  neutral: { ...both("browDown", 0.1), ...both("eyeSquint", 0.34), ...both("eyeBlink", 0.07), ...both("mouthPress", 0.1), browOuterUpRight: 0.12, mouthSmileRight: 0.05 },
+  angry: { ...both("browDown", 1), ...both("noseSneer", 0.6), ...both("eyeSquint", 0.55), ...both("mouthFrown", 0.14), ...both("mouthPress", 0.5), ...both("mouthStretch", 0.08), ...both("cheekSquint", 0.45), jawForward: 0.12, mouthRollUpper: 0.1 },
+  sad: { browInnerUp: 1, ...both("mouthFrown", 0.2), ...both("eyeSquint", 0.18), ...both("eyeBlink", 0.14), mouthShrugLower: 0.08, ...both("mouthPress", 0.15) },
   remorse: { browInnerUp: 0.72, ...both("browDown", 0.18), ...both("eyeBlink", 0.3), ...both("mouthPress", 0.45), ...both("mouthFrown", 0.4), mouthRollLower: 0.25 },
   vengeance: { ...both("browDown", 1), ...both("eyeWide", 0.35), noseSneerLeft: 0.35, noseSneerRight: 0.6, mouthSmileLeft: 0.5, mouthDimpleLeft: 0.45, cheekSquintLeft: 0.4, ...both("mouthPress", 0.3), jawForward: 0.3 },
 };

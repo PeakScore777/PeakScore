@@ -18,8 +18,8 @@
 .top { position: absolute; top: max(18px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); left: max(24px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 16px; font-size: 19px; }
 .pause { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; width: 44px; height: 44px; border: 0; background: rgb(0 0 0 / 0.42); cursor: pointer; }
 .pause i { width: 4px; height: 16px; background: #eef3f4; }
-.chapter { padding: 3px 10px; background: rgb(0 0 0 / 0.42); font-weight: 600; }
-.save { margin-left: auto; padding: 3px 10px; background: rgb(0 0 0 / 0.42); color: #b7c1c5; }
+.chapter { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 3px 10px; background: rgb(0 0 0 / 0.42); font-weight: 600; }
+.save { margin-left: auto; white-space: nowrap; padding: 3px 10px; background: rgb(0 0 0 / 0.42); color: #b7c1c5; }
 .subtitle { position: absolute; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px); left: 50%; width: min(880px, 84vw); margin: 0; transform: translateX(-50%); font-size: clamp(22px, 2.9vh, 31px); line-height: 1.32; text-align: center; text-wrap: balance; }
 .subtitle span { padding: 2px 10px; background: rgb(0 0 0 / 0.62); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .bottom { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); left: max(24px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 48px; }
@@ -46,7 +46,7 @@
 @media (max-width: 700px) {
   .stick:not([data-live="true"]) { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 0px); }
   .hint { width: 74vw; white-space: normal; text-align: center; }
-  .subtitle { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 176px); width: 90vw; font-size: 20px; }
+  .subtitle { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 120px); width: 90vw; font-size: 20px; }
   .save { font-size: 16px; }
   .settings label { grid-template-columns: 1fr; gap: 6px; }
 }

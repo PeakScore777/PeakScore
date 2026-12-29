@@ -14,7 +14,7 @@ const BASE = "/nemesis/character/";
 const WALK_CLIP = "walk-formal";
 const WALK_SPEED = 0.79;
 
-export type NemesisAssets = { gltf: GLTF; textures: Record<"skin" | "eye" | "hair" | "teeth", THREE.Texture> };
+export type NemesisAssets = { gltf: GLTF; textures: Record<"skin" | "teeth", THREE.Texture> };
 let cache: Promise<NemesisAssets> | null = null;
 
 /** One flat grey pixel: if a texture fails the character still renders, the room never goes black. */
@@ -40,8 +40,8 @@ export function loadNemesis(): Promise<NemesisAssets> {
         return flat();
       }
     };
-    const [gltf, skin, eye, hair, teeth] = await Promise.all([loader.loadAsync(`${BASE}nemesis.glb`), tex("skin"), tex("eye"), tex("hair"), tex("teeth")]);
-    return { gltf, textures: { skin, eye, hair, teeth } };
+    const [gltf, skin, teeth] = await Promise.all([loader.loadAsync(`${BASE}nemesis.glb`), tex("skin"), tex("teeth")]);
+    return { gltf, textures: { skin, teeth } };
   })().catch((error) => {
     cache = null;
     throw error;
@@ -55,6 +55,26 @@ const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (
 const toColor = (target: THREE.Color, c: RGB) => target.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
 
 type Overlay = { clip: string; weight: number; speed: number; loop: boolean };
+/** What the body says before the voice does. lean: towards the player; still: how much of the idle movement is left; tempo: of the idle. */
+const STANCE: Record<NemesisEmotion, { lean: number; still: number; tempo: number; chin: number; roll: number; shoulders: number }> = {
+  neutral: { lean: 0, still: 0.85, tempo: 0.62, chin: 0, roll: 0, shoulders: 0 },
+  angry: { lean: 0.085, still: 1.15, tempo: 0.95, chin: 0.07, roll: 0, shoulders: 0.05 },
+  sad: { lean: 0.03, still: 0.5, tempo: 0.42, chin: 0.05, roll: 0.035, shoulders: -0.05 },
+  remorse: { lean: -0.02, still: 0.3, tempo: 0.36, chin: 0.04, roll: 0.06, shoulders: -0.04 },
+  // the calmest of all, which is what makes it worse
+  vengeance: { lean: 0.045, still: 0.12, tempo: 0.3, chin: 0.09, roll: -0.07, shoulders: 0.02 },
+};
+/** The vowels, built with the jaw and the lips of the face: the packed vowel shapes crease the upper lip. Little mouth: at full weight they look shouted. */
+const VOWELS: Record<string, FacePose> = {
+  viseme_aa: { jawOpen: 0.3, mouthLowerDownLeft: 0.12, mouthLowerDownRight: 0.12 },
+  viseme_E: { jawOpen: 0.15, mouthStretchLeft: 0.24, mouthStretchRight: 0.24, mouthLowerDownLeft: 0.26, mouthLowerDownRight: 0.26 },
+  viseme_I: { jawOpen: 0.08, mouthStretchLeft: 0.34, mouthStretchRight: 0.34, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2 },
+  viseme_O: { jawOpen: 0.15, mouthFunnel: 0.5 },
+  viseme_U: { jawOpen: 0.07, mouthPucker: 0.56 },
+};
+/** Three standing takes: every few seconds the weight goes from one to another. */
+const STANDS = ["idle-subtle", "idle-a", "idle-listening"] as const;
+
 /** Upper-body motion capture per gesture; the rest is solved on the skeleton (pointing, hand on the chest, fists). */
 const GESTURE_CLIP: Partial<Record<GestureId, Overlay>> = {
   explain: { clip: "idle-talking", weight: 0.85, speed: 0.8, loop: true },
@@ -90,6 +110,7 @@ export class NemesisActor {
   private readonly curlAxis: Record<string, THREE.Vector3> = {};
   private readonly faces: THREE.SkinnedMesh[] = [];
   private readonly face: Record<string, number> = {};
+  private readonly vowel: Record<string, number> = {};
   private readonly materials: THREE.ShaderMaterial[] = [];
   private readonly actions: Record<string, THREE.AnimationAction> = {};
   private readonly overlays: Record<string, THREE.AnimationAction> = {};
@@ -116,13 +137,22 @@ export class NemesisActor {
   private lastPos = new THREE.Vector3();
   private lastYaw = 0;
   private readonly pointTarget = new THREE.Vector3();
+  private readonly stance = { ...STANCE.neutral };
+  private readonly stand = [1, 0, 0];
+  private standing = 0;
+  private nextStand = 7;
+  private stepLeft = 0;
+  private press = 0;
+  private interest = 0;
+  /** 0..1: how much of the matter under the projection is seen. */
+  solid = 0.24;
 
   constructor(assets: NemesisAssets) {
     this.model = SkeletonUtils.clone(assets.gltf.scene) as THREE.Group;
     this.root.add(this.model);
     this.root.name = "nemesis";
     this.model.updateMatrixWorld(true);
-    const map: Partial<Record<HologramPart, THREE.Texture>> = { skin: assets.textures.skin, eyes: assets.textures.eye, hair: assets.textures.hair, teeth: assets.textures.teeth };
+    const map: Partial<Record<HologramPart, THREE.Texture>> = { skin: assets.textures.skin, teeth: assets.textures.teeth };
     this.model.traverse((o) => {
       if ((o as THREE.Bone).isBone) {
         this.bones[o.name] = o as THREE.Bone;
@@ -134,7 +164,7 @@ export class NemesisActor {
       // GLTFLoader renames a mesh that shares its name with a bone ("Head" -> "Head_1"): the material name is the safe key
       const source = (mesh.material as THREE.Material).name.replace("nemesis_", "") as HologramPart;
       const part: HologramPart = source === ("head" as string) ? "skin" : source;
-      const material = createHologramMaterial(part, this.uniforms, map[part] ?? null, part === "suit");
+      const material = createHologramMaterial(part, this.uniforms, map[part] ?? null, part === "suit" || part === "hair");
       if (mesh.isSkinnedMesh) {
         // the packed positions are quantized: this matrix brings them back to metres in the rest pose
         const m = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.bones[0].matrixWorld, mesh.skeleton.boneInverses[0]).multiply(mesh.bindMatrix);
@@ -157,13 +187,12 @@ export class NemesisActor {
       const upper = new THREE.AnimationClip(`${clip.name}#upper`, clip.duration, clip.tracks.filter((t) => UPPER.test(t.name.split(".")[0])));
       this.overlays[clip.name] = this.mixer.clipAction(upper);
     }
-    for (const name of ["idle-subtle", WALK_CLIP, "tired-hunched"]) {
+    for (const name of [...STANDS, WALK_CLIP, "tired-hunched"]) {
       const a = this.actions[name];
       if (!a) continue;
       a.play();
       a.setEffectiveWeight(name === "idle-subtle" ? 1 : 0);
     }
-    if (this.actions["idle-subtle"]) this.actions["idle-subtle"].timeScale = 0.62;
     this.tail = [new THREE.Vector2(), new THREE.Vector2()];
   }
 
@@ -256,7 +285,16 @@ export class NemesisActor {
     this.finalYaw = null;
     cb?.();
   }
+  /** One or two steps towards the player or away from them, always facing them. Metres; negative = back. */
+  step(metres: number) {
+    if (!this.path.length) this.stepLeft = metres;
+  }
+  /** 0..1: she leans in to look at something closely. */
+  setInterest(v: number) {
+    this.interest = v;
+  }
   stop() {
+    this.stepLeft = 0;
     this.path = [];
     this.onArrive = null;
     this.finalYaw = null;
@@ -278,7 +316,20 @@ export class NemesisActor {
     this.stepUniforms();
     const tired = this.emotion === "sad" || this.emotion === "remorse" ? 0.1 : 0;
     this.pose = damp(this.pose, tired, 1.6, dt);
-    this.actions["idle-subtle"]?.setEffectiveWeight(Math.max(0.001, 1 - this.walkBlend) * (1 - this.pose));
+    const want = STANCE[this.emotion];
+    for (const k of Object.keys(want) as Array<keyof typeof want>) this.stance[k] = damp(this.stance[k], want[k], 1.5, dt);
+    this.nextStand -= dt * (0.4 + this.stance.still);
+    if (this.nextStand <= 0) {
+      this.standing = (this.standing + 1 + Math.floor(Math.random() * 2)) % STANDS.length;
+      this.nextStand = 5 + Math.random() * 8;
+    }
+    STANDS.forEach((name, i) => {
+      this.stand[i] = damp(this.stand[i], i === this.standing ? 1 : 0, 1.1, dt);
+      const a = this.actions[name];
+      if (!a) return;
+      a.timeScale = this.stance.tempo;
+      a.setEffectiveWeight(Math.max(0.001, 1 - this.walkBlend) * (1 - this.pose) * this.stand[i]);
+    });
     this.actions["tired-hunched"]?.setEffectiveWeight((1 - this.walkBlend) * this.pose);
     this.actions[WALK_CLIP]?.setEffectiveWeight(this.walkBlend);
     // three only rewrites a bone when its clip value changes: give it back the clean pose, or the corrections pile up
@@ -318,6 +369,14 @@ export class NemesisActor {
         r.position.z += (dz / dist) * step;
       }
       this.walkBlend = damp(this.walkBlend, last && dist < 0.22 ? 0.45 : 1, 5, dt);
+    } else if (Math.abs(this.stepLeft) > 0.01) {
+      const dir = Math.sign(this.stepLeft);
+      this.walkBlend = damp(this.walkBlend, Math.abs(this.stepLeft) < 0.12 ? 0.35 : 0.8, 6, dt);
+      speed = dir * WALK_SPEED * 0.7 * this.walkBlend;
+      const go = dir * Math.min(Math.abs(this.stepLeft), Math.abs(speed) * dt);
+      r.position.x += Math.sin(r.rotation.y) * go;
+      r.position.z += Math.cos(r.rotation.y) * go;
+      this.stepLeft -= go;
     } else {
       this.walkBlend = damp(this.walkBlend, 0, 5.5, dt);
       if (this.finalYaw !== null) {
@@ -325,7 +384,7 @@ export class NemesisActor {
       } else if (this.onArrive) this.finish();
     }
     const walk = this.actions[WALK_CLIP];
-    if (walk) walk.timeScale = Math.max(0.55, speed / (WALK_SPEED * Math.max(this.walkBlend, 0.3))) * (NEMESIS_HEIGHT / 1.775) ** -1;
+    if (walk) walk.timeScale = (speed < 0 ? Math.min(-0.45, speed / (WALK_SPEED * Math.max(this.walkBlend, 0.3))) : Math.max(0.55, speed / (WALK_SPEED * Math.max(this.walkBlend, 0.3)))) * (NEMESIS_HEIGHT / 1.775) ** -1;
   }
 
   private stepUniforms() {
@@ -351,6 +410,10 @@ export class NemesisActor {
       toColor(this.hot, EMOTION_PROFILES[this.fury].body);
     }
     u.uSpread.value = e.redSpread;
+    u.uSolid.value = this.solid;
+    // the pupil closes with anger and opens with what hurts; and it is never quite still
+    const pupil = this.emotion === "angry" || this.emotion === "vengeance" ? 0.12 : this.emotion === "neutral" ? 0.45 : 0.8;
+    u.uPupil.value += (pupil + Math.sin(this.time * 1.9) * 0.04 + Math.sin(this.time * 5.3) * 0.02 - u.uPupil.value) * 0.05;
     u.uEnergy.value = e.energy;
     u.uEyeIntensity.value = e.eyeIntensity;
     u.uDesat.value = e.desaturation;
@@ -377,10 +440,17 @@ export class NemesisActor {
   private solveBody(dt: number) {
     const e = this.emotionState;
     const breath = Math.sin(this.time * (1.15 + e.tension * 0.9));
-    const amp = 0.012 + e.tension * 0.01;
-    this.twist("Spine1", -breath * amp + e.headDrop * 0.28, Math.sin(this.time * 0.31) * 0.02, Math.sin(this.time * 0.23) * 0.012);
+    const amp = (0.012 + e.tension * 0.01) * (0.55 + 0.45 * this.stance.still);
+    const st = this.stance;
+    // speaking moves the trunk: she presses on the words instead of nodding at random
+    let voice = 0;
+    for (const w of Object.values(this.visemes)) voice = Math.max(voice, w ?? 0);
+    this.press = damp(this.press, this.speaking ? voice : 0, 3.2, dt);
+    const lean = (st.lean + this.interest * 0.14 + this.press * 0.022 * (0.4 + st.still)) * (1 - this.walkBlend);
+    this.twist("Spine", lean * 0.6, 0, st.roll * 0.25);
+    this.twist("Spine1", -breath * amp + e.headDrop * 0.28 + lean * 0.4, Math.sin(this.time * 0.31) * 0.022 * st.still, Math.sin(this.time * 0.23) * 0.014 * st.still);
     this.twist("Spine2", -breath * amp * 0.8 - e.tension * 0.035 + e.headDrop * 0.25, 0, 0);
-    const lift = breath * 0.012 + e.tension * 0.07;
+    const lift = breath * 0.012 + e.tension * 0.07 + st.shoulders;
     this.twist("LeftShoulder", 0, 0, lift);
     this.twist("RightShoulder", 0, 0, -lift);
     this.fist = damp(this.fist, this.gesture === "clench" ? 1 : Math.max(0, e.tension - 0.55) * 1.4, 4, dt);
@@ -415,11 +485,11 @@ export class NemesisActor {
     haveYaw = Math.atan2(Math.sin(haveYaw), Math.cos(haveYaw));
     const havePitch = -Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
     const hy = THREE.MathUtils.clamp(yaw * 0.86, -1.05, 1.05) - haveYaw;
-    const hp = THREE.MathUtils.clamp(pitch * 0.8, -0.5, 0.5) - havePitch + e.headDrop;
+    const hp = THREE.MathUtils.clamp(pitch * 0.8, -0.5, 0.5) - havePitch + e.headDrop + this.stance.chin;
     const rate = 3.4 + e.tension * 2.5;
     this.head.x = damp(this.head.x, hy + Math.sin(this.time * 0.47) * 0.025, rate, dt);
     this.head.y = damp(this.head.y, hp + Math.sin(this.time * 0.61 + 1) * 0.014 + (this.speaking ? Math.sin(this.time * 3.1) * 0.018 + Math.sin(this.time * 1.7) * 0.02 : 0), rate, dt);
-    const roll = Math.sin(this.time * 0.29) * 0.02 + (this.emotion === "remorse" ? 0.06 : this.emotion === "vengeance" ? -0.07 : 0);
+    const roll = Math.sin(this.time * 0.29) * 0.02 * this.stance.still + this.stance.roll;
     this.twist("Spine2", 0, this.head.x * 0.14, 0);
     this.twist("Neck", this.head.y * 0.35, this.head.x * 0.32, roll * 0.4);
     this.twist("Head", this.head.y * 0.65, this.head.x * 0.54, roll);
@@ -427,9 +497,10 @@ export class NemesisActor {
     // the eyes finish the job (and get there first)
     this.nextSaccade -= dt;
     if (this.nextSaccade <= 0) {
-      const wide = this.lookAt ? 0.045 : 0.12;
+      // micro-adjustments: small and frequent when she studies you, wide and rare when she is somewhere else
+      const wide = this.lookAt ? 0.05 * (0.35 + this.stance.still) : 0.12;
       this.saccade.set((Math.random() - 0.5) * wide, (Math.random() - 0.5) * wide * 0.6);
-      this.nextSaccade = 0.5 + Math.random() * 1.9;
+      this.nextSaccade = (0.35 + Math.random() * 1.7) / (0.35 + this.stance.still);
     }
     const f2 = this.v3.set(0, 0, 1).applyQuaternion(this.bones.Head.getWorldQuaternion(this.q1));
     let ry = this.root.rotation.y + yaw - Math.atan2(f2.x, f2.z);
@@ -522,12 +593,19 @@ export class NemesisActor {
     for (const k of Object.keys(goal)) if (k.startsWith("mouth") || k.startsWith("jaw")) goal[k] *= 1 - open * 0.55;
     const keys = new Set([...Object.keys(this.face), ...Object.keys(goal)]);
     for (const k of keys) if (!k.startsWith("viseme") && !k.startsWith("eyeLook")) this.face[k] = damp(this.face[k] ?? 0, goal[k] ?? 0, 4.5, dt);
-    for (const [k, v] of Object.entries(this.visemes)) this.face[k] = damp(this.face[k] ?? 0, (v ?? 0) * 0.92, 26, dt);
+    const force = this.emotion === "angry" ? 1.12 : this.emotion === "neutral" ? 1 : 0.86;
+    const vowels: Record<string, number> = {};
+    for (const [k, v] of Object.entries(this.visemes)) {
+      const shape = VOWELS[k];
+      if (shape) for (const m in shape) vowels[m] = Math.min(1, (vowels[m] ?? 0) + shape[m] * (v ?? 0) * force);
+      else this.face[k] = damp(this.face[k] ?? 0, (v ?? 0) * 0.8 * force, 26, dt);
+    }
+    for (const k of new Set([...Object.keys(this.vowel), ...Object.keys(vowels)])) this.vowel[k] = damp(this.vowel[k] ?? 0, vowels[k] ?? 0, 26, dt);
     // blink
     this.nextBlink -= dt;
     if (this.nextBlink <= 0) {
       this.blink = 1;
-      this.nextBlink = Math.random() < 0.16 ? 0.28 : 2.2 + Math.random() * 3.8;
+      this.nextBlink = Math.random() < 0.16 ? 0.28 : (this.emotion === "vengeance" ? 6 : this.emotion === "sad" ? 1.6 : 2.2) + Math.random() * 3.8;
     }
     this.blink = Math.max(0, this.blink - dt / 0.19);
     const lid = Math.sin(Math.min(1, this.blink) * Math.PI);
@@ -546,7 +624,7 @@ export class NemesisActor {
       const inf = mesh.morphTargetInfluences;
       if (!dict || !inf) continue;
       for (const k in dict) {
-        let v = this.face[k] ?? 0;
+        let v = (this.face[k] ?? 0) + (this.vowel[k] ?? 0);
         if (k === "eyeBlinkLeft" || k === "eyeBlinkRight") v = Math.max(v, lid);
         inf[dict[k]] = THREE.MathUtils.clamp(v, 0, 1);
       }

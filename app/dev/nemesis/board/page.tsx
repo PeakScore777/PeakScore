@@ -19,11 +19,14 @@ export default function BoardBench() {
         if (!scene) continue;
         const b = new BoardRenderer(1600);
         b.setScene(scene, scene.clear !== false ? [] : scenesBeforeBeat(beat.id));
-        b.canvas.style.cssText = "width:100%;display:block";
-        el.appendChild(b.canvas);
         list.push(b);
       }
-      window.setTimeout(() => list.forEach((b) => b.update(at, 0)), 1800);
+      window.setTimeout(() => list.forEach((b) => {
+        b.update(at, 0);
+        const sheet = b.snapshot();
+        sheet.style.cssText = "width:100%;display:block";
+        el.appendChild(sheet);
+      }), 2500);
     });
     return () => {
       list.forEach((b) => b.dispose());

@@ -18,9 +18,17 @@ mkdirSync(outDir, { recursive: true });
 
 // ---- textures: separate files (no blob: URLs from embedded images) --------------------
 const mp = await io.read(mpfbPath);
-const T = { young_lightskinned: ["skin", 2048], brown_eye: ["eye", 512], ponytail01: ["hair", 1024], teeth: ["teeth", 256] };
+const T = { young_lightskinned: ["skin", 2048], teeth: ["teeth", 256] }; // eyes and hair are drawn by the shader
 for (const t of mp.getRoot().listTextures()) for (const [k, [n, size]] of Object.entries(T)) if (t.getName().startsWith(k)) {
-  await sharp(Buffer.from(t.getImage())).resize(size, size, { fit: "inside" }).webp({ quality: 84, alphaQuality: 90 }).toFile(`${outDir}/${n}.webp`);
+  const image = sharp(Buffer.from(t.getImage())).resize(size, size, { fit: "inside" });
+  if (n !== "skin") await image.webp({ quality: 84 }).toFile(`${outDir}/${n}.webp`);
+  else {
+    // only the head and the inside of the mouth are ever seen: the rest of the body is left out of the published file
+    const keep = Buffer.from(`<svg width="${size}" height="${size}"><path fill="#fff" d="M${size * 0.63} ${size * 0.17}h${size}v${size * 0.69}h-${size}z"/><path fill="#fff" d="M0 ${size * 0.35}h${size * 0.16}v${size * 0.12}h-${size * 0.16}z"/></svg>`);
+    const flat = await sharp({ create: { width: size, height: size, channels: 3, background: "#c49a80" } }).png().toBuffer();
+    const head = await image.ensureAlpha().composite([{ input: keep, blend: "dest-in" }]).png().toBuffer();
+    await sharp(flat).composite([{ input: head }]).webp({ quality: 88 }).toFile(`${outDir}/skin.webp`);
+  }
 }
 
 const doc = await io.read(charPath);
@@ -28,8 +36,9 @@ const root = doc.getRoot();
 const buffer = root.listBuffers()[0];
 
 // ---- geometry budget ------------------------------------------------------------------
-const RATIO = { Brows: 0.35, Lashes: 0.25, Hair: 0.45, Suit: 0.8, Teeth: 0.35 };
+const RATIO = { Lashes: 0.25, Suit: 0.62, Teeth: 0.35 };
 for (const node of root.listNodes()) {
+  if (node.getName() === "Brows") { node.dispose(); continue; } // painted by the skin shader, hair by hair
   const r = RATIO[node.getName()];
   if (!node.getMesh()) continue;
   for (const p of node.getMesh().listPrimitives()) {

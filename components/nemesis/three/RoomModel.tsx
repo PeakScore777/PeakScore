@@ -86,6 +86,8 @@ function applyMood(mats: RoomMaterials, { power, hot, tint }: RoomMood) {
 export function RoomModel({ moodRef, quality, onReady, onFail }: { moodRef: React.RefObject<RoomMood>; quality: QualityProfile; onReady: () => void; onFail: () => void }) {
   const { gl } = useThree();
   const [scene, setScene] = useState<THREE.Group | null>(null);
+  // the textures are chosen when the room opens: a change of quality while playing never reloads it
+  const [{ tier, anisotropy }] = useState(quality);
   const matsRef = useRef<RoomMaterials>({ lit: [], lamps: [], env: null });
 
   useEffect(() => {
@@ -102,7 +104,7 @@ export function RoomModel({ moodRef, quality, onReady, onFail }: { moodRef: Reac
     void (async () => {
       const [gltf, light, env] = await Promise.all([
         new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}room.glb`),
-        texture(`${BASE}light-${quality.tier === "low" ? "1k" : "2k"}.webp`),
+        texture(`${BASE}light-${tier === "low" ? "1k" : "2k"}.webp`),
         texture(`${BASE}env.webp`),
       ]);
       if (!alive) return;
@@ -125,8 +127,8 @@ export function RoomModel({ moodRef, quality, onReady, onFail }: { moodRef: Reac
         env.dispose();
         trash.push(target);
       }
-      const g = grain(quality.tier === "low" ? 256 : 512);
-      g.rough.anisotropy = g.tone.anisotropy = quality.anisotropy;
+      const g = grain(tier === "low" ? 256 : 512);
+      g.rough.anisotropy = g.tone.anisotropy = anisotropy;
       trash.push(g.rough, g.tone);
       const lit: RoomMaterials["lit"] = [];
       const lamps: RoomMaterials["lamps"] = [];
@@ -174,7 +176,7 @@ export function RoomModel({ moodRef, quality, onReady, onFail }: { moodRef: Reac
       alive = false;
       trash.forEach((t) => t.dispose());
     };
-  }, [gl, quality.tier, quality.anisotropy, onReady, onFail]);
+  }, [gl, tier, anisotropy, onReady, onFail]);
 
   useFrame(() => applyMood(matsRef.current, moodRef.current));
   return scene ? <primitive object={scene} /> : null;

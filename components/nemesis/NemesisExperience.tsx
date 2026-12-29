@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NemesisAudio } from "@/lib/nemesis/audio";
 import { completeBeat, createCampaign, markIntroDone, setEmotion } from "@/lib/nemesis/campaign";
 import { CampaignStore, type FetchLike, type SaveStatus } from "@/lib/nemesis/persistence";
-import { chooseTier, type QualityTier } from "@/lib/nemesis/quality";
+import { chooseTier, lowerTier, type QualityTier } from "@/lib/nemesis/quality";
+import { RecordedVoice } from "@/lib/nemesis/recorded";
 import { SpeechEngine } from "@/lib/nemesis/speech";
 import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
 import Lobby from "./Lobby";
@@ -20,7 +21,7 @@ const Debate = dynamic(() => import("./Debate"), { ssr: false });
 type Screen = "lobby" | "room" | "debate";
 const SETTINGS_KEY = "peakscore:nemesis:settings:v1";
 const DEFAULTS: RoomSettings = { sensitivity: 1, volume: 0.5, voice: true, assist: true, subtitles: true, tier: "auto" };
-const HUD: StageHud = { phase: "idle", line: "", char: 0, chapter: "", prompt: null, canSkip: false };
+const HUD: StageHud = { phase: "idle", line: "", chapter: "", voice: "recorded", prompt: null, canSkip: false };
 const SAVE: Record<SaveStatus, string> = { idle: "", saving: "Guardando…", saved: "Guardado", "local-only": "Guardado en este dispositivo", offline: "Sin conexión, guardado aquí", error: "No se pudo guardar" };
 
 function detectTier(): QualityTier {
@@ -62,7 +63,8 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
     } catch {
       storage = null;
     }
-    const next = { audio: new NemesisAudio(), speech: new SpeechEngine(), store: new CampaignStore(userId, storage, request), fetch: request };
+    const audio = new NemesisAudio();
+    const next = { audio, speech: new SpeechEngine("voice", window.speechSynthesis ?? null, new RecordedVoice(audio.voiceOutput)), store: new CampaignStore(userId, storage, request), fetch: request };
     let alive = true;
     let saved: Partial<RoomSettings> = {};
     try {
@@ -87,6 +89,10 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
     const voices = window.setInterval(() => setVoiceAvailable(next.speech.available), 1200);
     const online = () => next.store.retryNow();
     const hide = () => void next.store.flush();
+    // browsers only allow sound after a gesture: any of them will do, on any screen
+    const unlock = () => next.audio.unlock();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
     window.addEventListener("online", online);
     window.addEventListener("pagehide", hide);
     const overflow = document.body.style.overflow;
@@ -96,6 +102,8 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
       off();
       window.clearTimeout(boot);
       window.clearInterval(voices);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
       window.removeEventListener("online", online);
       window.removeEventListener("pagehide", hide);
       document.body.style.overflow = overflow;
@@ -148,7 +156,7 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
 
   const tier: QualityTier = settings.tier === "auto" ? (auto ?? "medium") : settings.tier;
   if (!kit || !auto) return <main className={styles.screen}><p className={styles.loading}>Cargando…</p></main>;
-  if (screen === "debate" && campaign) return <Debate campaign={campaign} tier={tier} speech={kit.speech} fetchImpl={kit.fetch} onChange={update} onExit={() => lobby()} saveText={SAVE[status]} />;
+  if (screen === "debate" && campaign) return <Debate campaign={campaign} tier={tier} speech={kit.speech} audio={kit.audio} fetchImpl={kit.fetch} onChange={update} onExit={() => lobby()} saveText={SAVE[status]} />;
   if (screen === "room" && campaign)
     return (
       <Room
@@ -187,7 +195,10 @@ function Room(props: {
 }) {
   const { campaign, kit, tier, touch, settings, change, onExit, onArchive, onEnd } = props;
   // the stage starts from the save once; afterwards the director owns the position
-  const [resume] = useState(() => ({ introDone: campaign.introDone, chapterIndex: campaign.chapterIndex, beatIndex: campaign.beatIndex, emotion: campaign.emotion }));
+  const place = (c: CampaignState) => ({ introDone: c.introDone, chapterIndex: c.chapterIndex, beatIndex: c.beatIndex, emotion: c.emotion });
+  // take: a new number builds the stage again from the last scene that was saved
+  const [stage, setStage] = useState(() => ({ take: 0, resume: place(campaign) }));
+  const [recovering, setRecovering] = useState(false);
   const [hud, setHud] = useState<StageHud>(HUD);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<"room" | "actor" | null>(null);
@@ -300,7 +311,23 @@ function Room(props: {
   }, [paused, kit, interact]);
 
   const patch = useCallback((p: Partial<StageHud>) => setHud((h) => ({ ...h, ...p })), []);
-  const onReady = useCallback(() => setReady(true), []);
+  const onReady = useCallback(() => {
+    setReady(true);
+    setRecovering(false);
+  }, []);
+  const latest = useRef(campaign);
+  useEffect(() => {
+    latest.current = campaign;
+  }, [campaign]);
+  const { onTier } = props;
+  const onContextLost = useCallback(() => {
+    kit.speech.cancel();
+    kit.audio.stopRoom();
+    setRecovering(true);
+    setHud(HUD);
+    onTier(lowerTier(tier));
+    window.setTimeout(() => setStage((s) => ({ take: s.take + 1, resume: place(latest.current) })), 700);
+  }, [kit, onTier, tier]);
   const onIntroDone = useCallback(() => change(markIntroDone), [change]);
   const onBeatDone = useCallback((id: string) => change((c) => completeBeat(c, id)), [change]);
   const onEmotion = useCallback((e: NemesisEmotion) => change((c) => (c.emotion === e ? c : setEmotion(c, e))), [change]);
@@ -308,13 +335,14 @@ function Room(props: {
   const stageSettings = useMemo(() => ({ sensitivity: settings.sensitivity, assist: settings.assist }), [settings.sensitivity, settings.assist]);
 
   return (
-    <main className={styles.screen} data-ready={ready} data-leaving={leaving}>
+    <main className={styles.screen} data-ready={ready && !recovering} data-leaving={leaving}>
       <div className={styles.canvas} ref={host}>
         {failed ? null : (
           <RoomStage
+            key={stage.take}
             tier={tier}
             onTier={props.onTier}
-            resume={resume}
+            resume={stage.resume}
             paused={paused}
             settings={stageSettings}
             input={input}
@@ -323,6 +351,7 @@ function Room(props: {
             onHud={patch}
             onReady={onReady}
             onFail={setFailed}
+            onContextLost={onContextLost}
             onIntroDone={onIntroDone}
             onBeatDone={onBeatDone}
             onEmotion={onEmotion}
@@ -331,7 +360,7 @@ function Room(props: {
           />
         )}
       </div>
-      <p className={styles.loading} aria-live="polite">Abriendo el laboratorio…</p>
+      <p className={styles.loading} aria-live="polite" data-recovering={recovering}>{recovering ? "Recuperando la imagen. Tu progreso está a salvo." : "Abriendo el laboratorio…"}</p>
       {failed ? (
         <div className={styles.error} role="alert">
           <p>No se pudo cargar {failed === "room" ? "la sala" : "a Nemesis"}. Revisa tu conexión. Tu progreso está guardado.</p>

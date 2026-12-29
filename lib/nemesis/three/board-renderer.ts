@@ -2,125 +2,309 @@ import * as THREE from "three";
 import { BOARD_H, BOARD_W, opProgress, type BoardColor, type BoardOp, type BoardScene } from "../board-script";
 
 /**
- * The wall board. The drawing lives INSIDE the scene: a canvas that is the
- * emissive texture of the glass, so it takes perspective, bloom and distance
- * like everything else in the room. Strokes advance with the voice.
+ * The wall board, in three layers put together on the GPU:
+ *
+ *  - the plate (full illustration): its own texture, uploaded once and revealed
+ *    by the shader in bands of hatching. Drawing it costs nothing per frame.
+ *  - the ink (strokes, captions, bars): a canvas. What is finished stays
+ *    painted; only the rectangle under the pen is redrawn and sent to the GPU.
+ *  - the pen: a light computed by the shader.
+ *
+ * The first version sent the whole canvas on every stroke: up to 26 MB each
+ * time, which was the main cause of the stutter in the room.
  */
 const COLOR: Record<BoardColor, string> = { cyan: "#5fdcf5", amber: "#ffab45", red: "#ff5143", white: "#eef7f9", dim: "#3f7e90" };
+/** Strokes advance this many times per second; the reveal of the plate and the pen run at full frame rate. */
+const INK_HZ = 15;
+const DIM = 0.62;
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
 };
 
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Everything an operation can touch, in board units, with room for its stroke. */
+export function opBox(op: BoardOp): Box {
+  const pad = (x0: number, y0: number, x1: number, y1: number, m: number): Box => ({ x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m });
+  switch (op.t) {
+    case "path": {
+      const xs = op.pts.map((p) => p[0]);
+      const ys = op.pts.map((p) => p[1]);
+      return pad(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 14);
+    }
+    case "arrow":
+      return pad(Math.min(op.from[0], op.to[0]), Math.min(op.from[1], op.to[1]), Math.max(op.from[0], op.to[0]), Math.max(op.from[1], op.to[1]), 22);
+    case "ellipse":
+      return pad(op.cx - op.rx, op.cy - op.ry, op.cx + op.rx, op.cy + op.ry, 14);
+    case "label": {
+      const size = (op.size ?? 26) * 1.28;
+      const w = op.text.length * size * 0.72;
+      const x = op.anchor === "middle" ? op.x - w / 2 : op.anchor === "end" ? op.x - w : op.x;
+      return pad(x, op.y - size * 1.2, x + w, op.y + size * 0.5, 14);
+    }
+    case "type": {
+      const size = (op.size ?? 30) * 1.12;
+      return pad(op.x, op.y - size, op.x + Math.max(...op.lines.map((l) => l.length)) * size * 0.56 + size, op.y + (op.lines.length - 1) * size * 1.5 + size * 0.5, 12);
+    }
+    case "stamp": {
+      const size = (op.size ?? 44) * 1.2 * 1.8;
+      const w = op.text.length * size * 0.72 + 60;
+      return pad(op.x - w / 2, op.y - size - w * 0.06, op.x + w / 2, op.y + size * 0.6 + w * 0.06, 10);
+    }
+    default:
+      return pad(op.x, op.y, op.x + op.w, op.y + op.h, 14);
+  }
+}
+
+const GLASS = {
+  vertexShader: "varying vec2 vB; void main(){ vB = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tPlate, tInk; uniform float uPlate, uDim, uGain, uTime; uniform vec4 uPen; varying vec2 vB;
+    void main(){
+      vec2 u = vec2(vB.x * ${BOARD_W}.0, vB.y * ${BOARD_H}.0);
+      // the plate appears the way it would be sketched: slanted bands of hatching that grow until they touch
+      float slant = ${BOARD_H}.0 * 0.55, n = ceil((${BOARD_W}.0 + slant) / 34.0);
+      float k = (u.x + vB.y * slant) / 34.0;
+      float local = clamp(uPlate * 1.9 - floor(k) / n * 0.9, 0.0, 1.0);
+      float grown = local * 1.05, aa = max(fwidth(k), 0.001);
+      float shown = step(0.001, local) * (local >= 1.0 ? 1.0 : smoothstep(grown + aa, grown - aa, fract(k)) * step(vB.y, local * 1.8));
+      vec3 plate = texture2D(tPlate, vB).rgb * shown * uDim;
+      // four taps: the ink has no mipmaps because it changes all the time
+      vec2 dx = dFdx(vB) * 0.25, dy = dFdy(vB) * 0.25;
+      vec4 ink = vec4(0.0);
+      vec4 t = texture2D(tInk, vB + dx + dy); ink += vec4(t.rgb * t.a, t.a);
+      t = texture2D(tInk, vB - dx + dy); ink += vec4(t.rgb * t.a, t.a);
+      t = texture2D(tInk, vB + dx - dy); ink += vec4(t.rgb * t.a, t.a);
+      t = texture2D(tInk, vB - dx - dy); ink += vec4(t.rgb * t.a, t.a);
+      ink *= 0.25;
+      vec3 c = plate * (1.0 - ink.a) + ink.rgb;
+      float d = distance(u, uPen.xy);
+      c += uPen.z * (vec3(1.0) * smoothstep(7.0, 0.0, d) + vec3(0.25, 0.75, 1.0) * 0.7 * exp(-d * d / 260.0));
+      c *= 0.94 + 0.06 * sin(u.y * 2.1 - uTime * 3.0);
+      gl_FragColor = vec4(c * uGain, 1.0);
+    }`,
+};
+
+function blackPixel(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
 export class BoardRenderer {
+  /** The ink layer alone. */
   readonly canvas: HTMLCanvasElement;
-  readonly texture: THREE.CanvasTexture;
+  readonly material: THREE.ShaderMaterial;
+  /** Megabytes sent to the GPU since the board exists, for the profiler. */
+  uploaded = 0;
+  private readonly ink: THREE.DataTexture;
+  private readonly none = blackPixel();
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly base: HTMLCanvasElement;
-  private readonly baseCtx: CanvasRenderingContext2D;
+  /** Finished operations: what stays under the one being drawn. */
+  private readonly done: HTMLCanvasElement;
+  private readonly doneCtx: CanvasRenderingContext2D;
   private readonly k: number;
-  private images = new Map<string, HTMLImageElement | null>();
+  private plates = new Map<string, { image: HTMLImageElement; texture: THREE.Texture | null }>();
+  private fresh: THREE.Texture[] = [];
   private scene: BoardScene | null = null;
-  private progress = 0;
-  private lastKey = "";
-  private under: BoardScene[] = [];
+  private settled = new Set<BoardOp>();
+  private dirty: Box | null = null;
+  private lastPaint = -1;
+  private lastSpeech = -1;
+  private plate: { src: string; op: BoardOp | null } | null = null;
   /** Where the pen is, in board units: Nemesis points here and the glass sparks here. */
   readonly pen = { x: BOARD_W / 2, y: BOARD_H / 2, active: false };
 
   constructor(width: number) {
     this.k = width / BOARD_W;
-    this.canvas = document.createElement("canvas");
-    this.canvas.width = width;
-    this.canvas.height = Math.round(BOARD_H * this.k);
-    this.base = document.createElement("canvas");
-    this.base.width = this.canvas.width;
-    this.base.height = this.canvas.height;
-    const ctx = this.canvas.getContext("2d");
-    const baseCtx = this.base.getContext("2d");
-    if (!ctx || !baseCtx) throw new Error("canvas 2d no disponible");
-    this.ctx = ctx;
-    this.baseCtx = baseCtx;
-    this.texture = new THREE.CanvasTexture(this.canvas);
-    this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 8;
-    this.texture.generateMipmaps = true;
-    this.texture.minFilter = THREE.LinearMipmapLinearFilter;
-    this.blank();
+    const make = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = Math.round(BOARD_H * this.k);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("canvas 2d no disponible");
+      return { canvas, ctx };
+    };
+    const live = make();
+    const done = make();
+    this.canvas = live.canvas;
+    this.ctx = live.ctx;
+    this.done = done.canvas;
+    this.doneCtx = done.ctx;
+    this.ink = new THREE.DataTexture(new Uint8Array(width * this.canvas.height * 4), width, this.canvas.height);
+    this.ink.colorSpace = THREE.SRGBColorSpace;
+    this.ink.minFilter = this.ink.magFilter = THREE.LinearFilter;
+    this.ink.needsUpdate = true;
+    this.material = new THREE.ShaderMaterial({
+      ...GLASS,
+      uniforms: { tPlate: { value: this.none }, tInk: { value: this.ink }, uPlate: { value: 0 }, uDim: { value: 1 }, uGain: { value: 1 }, uTime: { value: 0 }, uPen: { value: new THREE.Vector4() } },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
   }
 
   /** The board starts off and completely empty. */
   blank() {
-    this.scene = null;
-    this.under = [];
-    this.baseCtx.clearRect(0, 0, this.base.width, this.base.height);
-    this.ctx.fillStyle = "#000";
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    this.pen.active = false;
-    this.lastKey = "";
-    this.texture.needsUpdate = true;
+    this.setScene(null, []);
   }
 
+  /** Decodes the illustrations of the scenes that come next, so that none of them is decoded while she talks. */
   preload(scenes: BoardScene[]) {
-    for (const s of scenes) for (const op of s.ops) if (op.t === "image" && !this.images.has(op.src)) {
-      this.images.set(op.src, null);
-      const img = new Image();
-      img.onload = () => {
-        this.images.set(op.src, img);
-        this.repaintBase();
-        this.lastKey = "";
-      };
-      img.onerror = () => console.warn(`[nemesis] ilustración no disponible: ${op.src}`);
-      img.src = op.src;
+    for (const s of scenes) for (const op of s.ops) if (op.t === "image" && !this.plates.has(op.src)) {
+      const image = new Image();
+      const entry = { image, texture: null as THREE.Texture | null };
+      this.plates.set(op.src, entry);
+      image.src = op.src;
+      image.decode().then(() => {
+        const texture = new THREE.Texture(image);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false;
+        texture.anisotropy = 4;
+        texture.needsUpdate = true;
+        entry.texture = texture;
+        this.fresh.push(texture);
+      }).catch(() => console.warn(`[nemesis] ilustración no disponible: ${op.src}`));
     }
   }
 
-  /** `under`: what was already on the wall when this scene starts. */
-  setScene(scene: BoardScene | null, under: BoardScene[]) {
-    this.under = under;
+  /** Frees the plates that are no longer on the wall nor coming next. */
+  private forget(keep: BoardScene[]) {
+    const wanted = new Set(keep.flatMap((s) => s.ops).flatMap((op) => (op.t === "image" ? [op.src] : [])));
+    for (const [src, entry] of this.plates) if (!wanted.has(src)) {
+      entry.texture?.dispose();
+      this.plates.delete(src);
+    }
+  }
+
+  /** `under`: what was already on the wall when this scene starts. `next`: the scenes to have ready. */
+  setScene(scene: BoardScene | null, under: BoardScene[], next: BoardScene[] = []) {
     this.scene = scene;
-    this.progress = 0;
-    this.lastKey = "";
-    this.preload([...under, ...(scene ? [scene] : [])]);
-    this.repaintBase();
-  }
-
-  private repaintBase() {
-    const c = this.baseCtx;
+    this.settled.clear();
+    this.lastSpeech = -1;
+    this.lastPaint = -1;
+    this.pen.active = false;
+    const wall = [...under, ...(scene ? [scene] : [])];
+    this.preload([...wall, ...next]);
+    this.forget([...wall, ...next]);
+    this.plate = null;
+    for (const s of wall) for (const op of s.ops) if (op.t === "image") this.plate = { src: op.src, op: s === scene ? op : null };
+    const c = this.doneCtx;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.base.width, this.base.height);
+    c.clearRect(0, 0, this.done.width, this.done.height);
     c.setTransform(this.k, 0, 0, this.k, 0, 0);
-    for (const s of this.under) for (const op of s.ops) this.op(c, op, 1, 0.62);
+    for (const s of under) for (const op of s.ops) this.op(c, op, 1, DIM);
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.drawImage(this.done, 0, 0);
+    this.dirty = { x0: 0, y0: 0, x1: BOARD_W, y1: BOARD_H };
   }
 
-  /** Paints the state at `speech` (0..1). Cheap when nothing moved. */
-  update(speech: number, time: number) {
-    if (!this.scene && !this.under.length) return;
-    this.progress = speech;
-    const key = `${this.scene?.id ?? ""}|${Math.round(speech * 400)}`;
-    if (key === this.lastKey) return;
-    this.lastKey = key;
+  private touch(b: Box) {
+    this.dirty = this.dirty ? { x0: Math.min(this.dirty.x0, b.x0), y0: Math.min(this.dirty.y0, b.y0), x1: Math.max(this.dirty.x1, b.x1), y1: Math.max(this.dirty.y1, b.y1) } : { ...b };
+  }
+
+  setGain(value: number) {
+    this.material.uniforms.uGain.value = value;
+  }
+
+  /** Paints the state at `speech` (0..1) and sends to the GPU only what changed. */
+  update(speech: number, time: number, gl?: THREE.WebGLRenderer) {
+    const u = this.material.uniforms;
+    u.uTime.value = time;
+    const plate = this.plate ? this.plates.get(this.plate.src) : null;
+    u.tPlate.value = plate?.texture ?? this.none;
+    const shown = this.plate?.op ? opProgress(this.plate.op, speech) : this.plate ? 1 : 0;
+    u.uPlate.value = shown;
+    u.uDim.value = this.plate?.op ? 1 : DIM;
+    const moved = speech !== this.lastSpeech;
+    if (moved && (speech >= 1 || time - this.lastPaint >= 1 / INK_HZ || time < this.lastPaint)) {
+      this.lastSpeech = speech;
+      this.lastPaint = time;
+      this.paint(speech);
+    }
+    if (this.plate?.op && shown > 0 && shown < 1) Object.assign(this.pen, { x: BOARD_W * Math.min(1, shown * 1.05), y: BOARD_H * (0.5 + 0.38 * Math.sin(shown * 46)), active: true });
+    const pen = u.uPen.value as THREE.Vector4;
+    pen.set(this.pen.x, this.pen.y, this.pen.active ? 1 : pen.z * 0.8, 0);
+    if (gl) this.flush(gl);
+  }
+
+  private paint(speech: number) {
+    this.pen.active = false;
+    if (!this.scene) return;
+    const active: Array<{ op: BoardOp; p: number }> = [];
+    let area: Box | null = null;
+    const grow = (b: Box) => (area = area ? { x0: Math.min(area.x0, b.x0), y0: Math.min(area.y0, b.y0), x1: Math.max(area.x1, b.x1), y1: Math.max(area.y1, b.y1) } : { ...b });
+    const unsettled = this.scene.ops.filter((op) => op.t !== "image" && !this.settled.has(op));
+    let blocked = false;
+    for (const op of unsettled) {
+      const p = opProgress(op, speech);
+      if (p <= 0) continue;
+      grow(opBox(op));
+      // an operation is only finished for good when everything started before it is too: the order of the layers holds
+      if (p >= 1 && !blocked) {
+        this.doneCtx.setTransform(this.k, 0, 0, this.k, 0, 0);
+        this.op(this.doneCtx, op, 1, 1);
+        this.settled.add(op);
+      } else {
+        blocked = true;
+        active.push({ op, p });
+      }
+    }
+    if (!area) return;
+    const b = area as Box;
+    const x = Math.max(0, Math.floor(b.x0 * this.k));
+    const y = Math.max(0, Math.floor(b.y0 * this.k));
+    const w = Math.min(this.canvas.width, Math.ceil(b.x1 * this.k)) - x;
+    const h = Math.min(this.canvas.height, Math.ceil(b.y1 * this.k)) - y;
+    if (w <= 0 || h <= 0) return;
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = "#000";
-    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    c.drawImage(this.base, 0, 0);
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    c.clearRect(x, y, w, h);
+    c.drawImage(this.done, x, y, w, h, x, y, w, h);
     c.setTransform(this.k, 0, 0, this.k, 0, 0);
-    this.pen.active = false;
-    if (this.scene) for (const op of this.scene.ops) {
-      const p = opProgress(op, this.progress);
-      if (p > 0) this.op(c, op, p, 1);
-    }
-    if (this.pen.active) {
-      const g = c.createRadialGradient(this.pen.x, this.pen.y, 0, this.pen.x, this.pen.y, 26);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.25, "rgba(150,235,255,.55)");
-      g.addColorStop(1, "rgba(80,200,240,0)");
-      c.fillStyle = g;
-      c.fillRect(this.pen.x - 26, this.pen.y - 26, 52, 52);
-    }
-    void time;
-    this.texture.needsUpdate = true;
+    for (const { op, p } of active) this.op(c, op, p, 1);
+    c.restore();
+    this.touch(b);
+  }
+
+  private flush(gl: THREE.WebGLRenderer) {
+    // one plate per frame, while nobody is looking at it yet
+    const plate = this.fresh.shift();
+    if (plate) gl.initTexture(plate);
+    if (!this.dirty) return;
+    const x = Math.max(0, Math.floor(this.dirty.x0 * this.k));
+    const y = Math.max(0, Math.floor(this.dirty.y0 * this.k));
+    const w = Math.min(this.canvas.width, Math.ceil(this.dirty.x1 * this.k)) - x;
+    const h = Math.min(this.canvas.height, Math.ceil(this.dirty.y1 * this.k)) - y;
+    this.dirty = null;
+    if (w <= 0 || h <= 0) return;
+    const data = this.ctx.getImageData(x, y, w, h);
+    const patch = new THREE.DataTexture(data.data, w, h);
+    gl.copyTextureToTexture(patch, this.ink, null, new THREE.Vector2(x, y));
+    this.uploaded += (w * h * 4) / 1e6;
+  }
+
+  /** Plate and ink together in a 2D canvas, for the bench. */
+  snapshot(): HTMLCanvasElement {
+    const out = document.createElement("canvas");
+    out.width = this.canvas.width;
+    out.height = this.canvas.height;
+    const c = out.getContext("2d") as CanvasRenderingContext2D;
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, out.width, out.height);
+    const plate = this.plate ? this.plates.get(this.plate.src) : null;
+    c.globalAlpha = this.plate?.op ? 1 : DIM;
+    if (plate?.texture) c.drawImage(plate.image, 0, 0, out.width, out.height);
+    c.globalAlpha = 1;
+    c.drawImage(this.canvas, 0, 0);
+    return out;
   }
 
   private stroke(c: CanvasRenderingContext2D, pts: Array<[number, number]>, p: number, closed: boolean, width: number, seed: number) {
@@ -229,32 +413,8 @@ export class BoardRenderer {
         }
         break;
       }
-      case "image": {
-        const img = this.images.get(op.src);
-        if (!img) break;
-        // revealed the way it would be sketched: diagonal bands of hatching that grow until they touch
-        c.globalAlpha = dimming * (op.opacity ?? 1);
-        c.beginPath();
-        const band = 34;
-        const slant = op.h * 0.55;
-        const count = Math.ceil((op.w + slant) / band);
-        for (let i = 0; i < count; i += 1) {
-          const local = Math.max(0, Math.min(1, p * 1.9 - (i / count) * 0.9));
-          if (local <= 0) continue;
-          const x = op.x - slant + i * band;
-          const grow = band * Math.min(1, local * 1.02) + 0.8;
-          const len = op.h * Math.min(1, local * 1.8);
-          c.moveTo(x + slant, op.y);
-          c.lineTo(x + slant + grow, op.y);
-          c.lineTo(x + slant + grow - (slant * len) / op.h, op.y + len);
-          c.lineTo(x + slant - (slant * len) / op.h, op.y + len);
-          c.closePath();
-        }
-        c.clip();
-        c.drawImage(img, op.x, op.y, op.w, op.h);
-        if (p < 1) Object.assign(this.pen, { x: op.x + op.w * Math.min(1, p * 1.05), y: op.y + op.h * (0.5 + 0.38 * Math.sin(p * 46)), active: true });
-        break;
-      }
+      case "image":
+        break; // the plate is a layer of its own
       case "bars": {
         const n = op.values.length;
         const gap = 18;
@@ -282,6 +442,9 @@ export class BoardRenderer {
           const part = text.slice(0, Math.max(0, chars));
           chars -= text.length;
           if (!part) return;
+          c.fillStyle = "rgba(0,0,0,.78)";
+          c.fillRect(op.x - 10, op.y + i * size * 1.5 - size * 1.0, c.measureText(part).width + 20, size * 1.42);
+          c.fillStyle = color;
           c.fillText(part, op.x, op.y + i * size * 1.5);
           if (p < 1 && part.length < text.length) {
             const w = c.measureText(part).width;
@@ -314,6 +477,9 @@ export class BoardRenderer {
   }
 
   dispose() {
-    this.texture.dispose();
+    for (const p of this.plates.values()) p.texture?.dispose();
+    this.ink.dispose();
+    this.none.dispose();
+    this.material.dispose();
   }
 }

@@ -1,6 +1,9 @@
 /**
  * Graphics quality. One look, scaled: the profiles change resolution, shadows,
  * particles and light count, never the art direction.
+ *
+ * Everything that has to be loaded (textures, particle buffers, samples) is
+ * decided when a scene opens. While playing, only the resolution moves.
  */
 export type QualityTier = "ultra" | "high" | "medium" | "low";
 
@@ -17,7 +20,7 @@ export type QualityProfile = {
   /** Dynamic point lights allowed in the room (the rest are emissive meshes). */
   maxPointLights: number;
   /** Canvas texture size of the wall board. */
-  boardTexture: 1024 | 2048 | 4096;
+  boardTexture: 1024 | 2048;
   /** Anisotropy for the floor texture. */
   anisotropy: 1 | 4 | 8;
   /** Target frame time in ms the governor tries to keep. */
@@ -25,9 +28,9 @@ export type QualityProfile = {
 };
 
 export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
-  ultra: { tier: "ultra", dpr: [1, 2], shadows: true, shadowMapSize: 2048, antialias: true, particles: 220, dust: 520, maxPointLights: 6, boardTexture: 4096, anisotropy: 8, targetFrameMs: 16.7 },
-  high: { tier: "high", dpr: [1, 1.5], shadows: true, shadowMapSize: 1024, antialias: true, particles: 160, dust: 360, maxPointLights: 5, boardTexture: 2048, anisotropy: 8, targetFrameMs: 16.7 },
-  medium: { tier: "medium", dpr: [1, 1.25], shadows: true, shadowMapSize: 1024, antialias: true, particles: 100, dust: 200, maxPointLights: 4, boardTexture: 2048, anisotropy: 4, targetFrameMs: 20 },
+  ultra: { tier: "ultra", dpr: [1, 1.5], shadows: true, shadowMapSize: 2048, antialias: true, particles: 220, dust: 520, maxPointLights: 6, boardTexture: 2048, anisotropy: 8, targetFrameMs: 16.7 },
+  high: { tier: "high", dpr: [1, 1.25], shadows: true, shadowMapSize: 1024, antialias: true, particles: 160, dust: 360, maxPointLights: 5, boardTexture: 2048, anisotropy: 8, targetFrameMs: 16.7 },
+  medium: { tier: "medium", dpr: [1, 1.1], shadows: true, shadowMapSize: 1024, antialias: true, particles: 100, dust: 200, maxPointLights: 4, boardTexture: 2048, anisotropy: 4, targetFrameMs: 20 },
   low: { tier: "low", dpr: [0.75, 1], shadows: false, shadowMapSize: 512, antialias: false, particles: 48, dust: 80, maxPointLights: 3, boardTexture: 1024, anisotropy: 1, targetFrameMs: 33.3 },
 };
 

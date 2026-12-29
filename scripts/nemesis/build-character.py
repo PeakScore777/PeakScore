@@ -1,20 +1,23 @@
 """
-Builds the NEMESIS character (run: python3 build-character.py <mpfb.glb> <out.glb> [preview_dir]).
+Builds the NEMESIS character (run: python3 build-character.py <mpfb.glb> <out.glb> [preview_dir], with MPFB_DATA pointing at mpfb2/src/mpfb/data).
 
 Source: mpfb.glb from met4citizen/TalkingHead, made with MPFB / MakeHuman, CC0.
 Kept: the head with its 66 facial morphs, hands, eyes, teeth, hair, skeleton.
-Replaced: the casual clothes, by an original sealed suit modelled here.
+Replaced: the casual clothes, by an original sealed suit modelled here over the full anatomy (anatomy.py).
 
 The suit stores in COLOR_0 what the hologram shader needs:
   R  signed distance to the closest plate outline (0.5 = outline, >0.5 inside, 1 unit = 8 cm)
   G  plate id / 8       B  1 = suit, 0 = skin
 """
-import bpy, bmesh, sys, math
+import bpy, bmesh, sys, math, os
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import anatomy
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+MH = os.environ["MPFB_DATA"]  # git clone https://github.com/makehumancommunity/mpfb2 (assets CC0)
 PREV = sys.argv[3] if len(sys.argv) > 3 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -36,17 +39,7 @@ def dup(o, name):
     if c.data.shape_keys: c.shape_key_clear()
     return c
 
-# ---- 1. closed volume from clothes + limbs + neck ------------------------------------
-src = [dup(clothes, "v_clothes"), dup(human, "v_body")]
-for o in src:
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    if o.name == "v_body":  # drop the head: only neck, arms and feet feed the suit
-        cut = B["Head"].z - 0.012
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > cut and abs(v.co.x) < .2], context="VERTS")
-    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    bm.to_mesh(o.data); bm.free()
+# ---- 1. the body: real anatomy (see anatomy.py) --------------------------------------
 weights_src = [dup(clothes, "w_clothes"), dup(human, "w_body")]
 def join(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
@@ -54,73 +47,66 @@ def join(objs, name):
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
     objs[0].name = name; return objs[0]
 wsrc = join(weights_src, "w_src")
-suit = join(src, "Suit")
-for m in list(suit.modifiers): suit.modifiers.remove(m)
-# hands stay out: the original hands (as gloves) are better than remeshed fingers
-bm = bmesh.new(); bm.from_mesh(suit.data)
 def side_bone(n, x): return B[("Left" if x > 0 else "Right") + n]
 def arm_t(p, a="ForeArm", b="Hand"):
     A, C = side_bone(a, p.x), side_bone(b, p.x); d = C - A
     return (p - A).dot(d) / d.length_squared
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs(v.co.x) > .33 and arm_t(v.co) > 1.02], context="VERTS")
-bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-bm.to_mesh(suit.data); bm.free()
-activate(suit)
-suit.data.materials.clear()
 def mod(o, t, **k):
     m = o.modifiers.new(t, t)
     for a, v in k.items(): setattr(m, a, v)
     activate(o); bpy.ops.object.modifier_apply(modifier=m.name)
-mod(suit, "REMESH", mode="VOXEL", voxel_size=.0062, adaptivity=0)
-# melt hems, pockets, toes: strong volume-preserving smoothing, stronger on the shirt hem and the feet
-vg = suit.vertex_groups.new(name="melt")
-for v in suit.data.vertices:
-    z = v.co.z; w = .55
-    if .84 < z < 1.12 and abs(v.co.x) < .25: w = 1
-    if z < .16: w = 1
-    if z > 1.36 and abs(v.co.x) < .12: w = .4
-    vg.add([v.index], w, "REPLACE")
-mod(suit, "LAPLACIANSMOOTH", iterations=14, lambda_factor=1.6, lambda_border=0, vertex_group="melt", use_volume_preserve=True)
-mod(suit, "SMOOTH", factor=.5, iterations=10, vertex_group="melt")
-mod(suit, "REMESH", mode="VOXEL", voxel_size=.0088, adaptivity=0)
-mod(suit, "SMOOTH", factor=.5, iterations=5)
-me = suit.data
-print("suit verts", len(me.vertices))
-def reshape(v):
-    """athletic proportions: narrower waist, slimmer limbs, longer boots"""
-    g = lambda c, w: math.exp(-((v.z - c) / w) ** 2)
-    out = Vector(v)
-    if abs(v.x) < .22 or v.z < .95:
-        if v.z > .8:
-            k = 1 - .13 * g(1.04, .085) - .07 * g(.92, .08)
-            out.x *= k; out.y = -.02 + (v.y + .02) * (1 - .10 * g(1.02, .10) - .06 * g(.9, .09))
-        elif v.z > .09:
-            A, C = (side_bone("UpLeg", v.x), side_bone("Leg", v.x)) if v.z > B["LeftLeg"].z else (side_bone("Leg", v.x), side_bone("Foot", v.x))
-            t = (v.z - A.z) / (C.z - A.z); q = A.lerp(C, t); f = .88 * min(1, 1) + .09 * max(0, (v.z - .70) / .10)
-            out.x = q.x + (v.x - q.x) * f; out.y = q.y + (v.y - q.y) * f
-    elif abs(v.x) > .23:
-        t = arm_t(v, "Arm", "ForeArm")
-        A, C = (side_bone("Arm", v.x), side_bone("ForeArm", v.x)) if t < 1 else (side_bone("ForeArm", v.x), side_bone("Hand", v.x))
-        if t >= 1: t = arm_t(v)
-        q = A.lerp(C, t); out = q + (v - q) * (1 - .17 * min(1, max(0, (abs(v.x) - .20) / .06)))
-    # shoulders: a slimmer deltoid that falls instead of a pad
-    J = B[("Left" if v.x > 0 else "Right") + "Arm"]; w = min(1, max(0, (abs(v.x) - .095) / .07)) * min(1, max(0, (v.z - 1.27) / .06))
-    if w > 0: out = out.lerp(J + (out - J) * .80 + Vector((0, 0, -.006)), w * w * (3 - 2 * w))
-    return out
-for v in me.vertices:
-    v.co = reshape(v.co)
-    if 1.13 < v.co.z < 1.40 and abs(v.co.x) < .19:   # rigid, flat breastplate
-        lim = -.068 - .020 * math.exp(-((v.co.z - 1.30) / .09) ** 2) + .9 * max(0, abs(v.co.x) - .06) ** 1.6
-        k = min(1, (v.co.z - 1.13) / .03) * min(1, (1.40 - v.co.z) / .10)
-        if v.co.y < lim: v.co.y += (lim - v.co.y) * .0 * k
-me.update()
-bm = bmesh.new(); bm.from_mesh(me)   # the neck of the suit ends inside the collar
-bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.488), plane_no=(0, -.25, 1), clear_outer=True)
+hv = np.array([(human.matrix_world @ v.co)[:] for v in human.data.vertices]); huv = np.zeros((len(hv), 2))
+for lp in human.data.loops: huv[lp.vertex_index] = human.data.uv_layers[0].data[lp.index].uv
+verts, quads, report = anatomy.build(MH, hv, huv); print("anatomy", report, "neck", [(round(z0, 2), round(float(np.abs(verts[(np.abs(verts[:, 2] - z0) < .008) & (np.abs(verts[:, 0]) < .2), 0]).max()), 3)) for z0 in (1.42, 1.44, 1.46, 1.48, 1.5, 1.52)])
+me = bpy.data.meshes.new("Suit"); me.from_pydata(verts.tolist(), [], quads); suit = bpy.data.objects.new("Suit", me); bpy.context.scene.collection.objects.link(suit)
+bm = bmesh.new(); bm.from_mesh(me)
+# hands and head stay out: the originals keep their fingers and their expressions
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if (abs(v.co.x) > .33 and arm_t(v.co) > 1.03) or (v.co.z > 1.57 and abs(v.co.x) < .2)], context="VERTS")
+def relax(where, n):
+    """a second skin: what a suit would hide is smoothed, with a soft edge"""
+    vs = [(v, where(v.co)) for v in bm.verts]; vs = [(v, k) for v, k in vs if k > 0 and not v.is_boundary]
+    for _ in range(n):
+        new = [(v, v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges), .5 * k)) for v, k in vs]
+        for v, c in new: v.co = c
+ball = lambda c, x0, y0, z0, r: max(0, min(1, 1.6 * (1 - Vector((abs(c.x) - x0, c.y - y0, c.z - z0)).length / r)))
+tip = min((v for v in bm.verts if 1.15 < v.co.z < 1.35 and .04 < v.co.x < .14), key=lambda v: v.co.y).co.copy(); print("tip", tip[:])
+relax(lambda c: 1.0, 1)
+relax(lambda c: ball(c, tip.x, tip.y, tip.z, .040), 160)                        # chest
+relax(lambda c: ball(c, 0, -.12, 1.03, .050), 90)                              # navel
+relax(lambda c: max(0, min(1, 1.5 * (1 - math.hypot(c.x / .075, (c.z - .845) / .085)))), 34)   # groin and the fold behind
+relax(lambda c: max(0, min(1, 1.5 * (1 - math.hypot((abs(c.x) - .150) / .06, (c.z - .955) / .09)))), 22)   # the step of the hip bone
+for sgn in (1, -1):                                                            # toes into a boot: the skin goes to the hull of the foot
+    fv = [v for v in bm.verts if v.co.z < .11 and v.co.x * sgn > 0 and v.co.y < -.02]
+    hull = bmesh.new()
+    for v in fv: hull.verts.new(v.co)
+    bmesh.ops.convex_hull(hull, input=hull.verts[:]); tree = BVHTree.FromBMesh(hull)
+    for v in fv:
+        k = max(0, min(1, (-.03 - v.co.y) / .05)) * max(0, min(1, (.10 - v.co.z) / .03)); hit, n_, _i, _d = tree.find_nearest(v.co)
+        if hit: v.co = v.co.lerp(hit, k)
+    hull.free()
+relax(lambda c: max(0, min(1, (.10 - c.z) / .03)) * max(0, min(1, (-.04 - c.y) / .04)), 14)
 for v in bm.verts:
-    if v.co.z > 1.40 and abs(v.co.x) < .10:
-        d = Vector((v.co.x, v.co.y - B["Neck"].y, 0)); v.co += d.normalized() * .0042 * min(1, (v.co.z - 1.40) / .03)
-bm.to_mesh(me); bm.free(); me.update()
+    if v.co.z < .022: v.co.z = .002 + v.co.z * .25                              # a flat sole
+    k = max(0, 1 - abs(v.co.z - 1.055) / .11); k = k * k * (3 - 2 * k)
+    if abs(v.co.x) < .2: v.co.x *= 1 - .075 * k                                 # a waist, not a corset
+bm.to_mesh(me); bm.free()
+mod(suit, "SUBSURF", levels=1, subdivision_type="CATMULL_CLARK")
+bm = bmesh.new(); bm.from_mesh(suit.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bm.to_mesh(suit.data); bm.free()
+mod(suit, "REMESH", mode="VOXEL", voxel_size=.0070, adaptivity=0)                # an even skin: every plate line gets the same detail
+me = suit.data
+bm = bmesh.new(); bm.from_mesh(me)
+relax(lambda c: 1.0, 3)
+relax(lambda c: ball(c, tip.x, tip.y, tip.z, .034), 40)
+relax(lambda c: ball(c, 0, -.12, 1.03, .040), 40)
+relax(lambda c: max(0, min(1, (.09 - c.z) / .03)) * max(0, min(1, (-.05 - c.y) / .04)), 40)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs(v.co.x) > .33 and arm_t(v.co) > 1.02], context="VERTS")
+# the neck of the suit ends under the jaw
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.524), plane_no=(0, -.25, 1), clear_outer=True)
+for v in bm.verts:
+    if v.co.z > 1.47 and abs(v.co.x) < .10:
+        d = Vector((v.co.x, v.co.y - B["Neck"].y, 0)); v.co += d.normalized() * .0032 * min(1, (v.co.z - 1.47) / .03)
+bmesh.ops.triangulate(bm, faces=bm.faces[:]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(me); bm.free(); me.update(); print("suit verts", len(me.vertices), "top", max(v.co.z for v in me.vertices))
 
 # ---- 2. plates: a signed distance per vertex, then relief ------------------------------
 co = np.array([v.co[:] for v in me.vertices]); no = np.array([v.normal[:] for v in me.vertices])
@@ -149,10 +135,10 @@ for k in range(3):                                                   # three gil
     S = np.where(fr & (z > .95), np.minimum(S, np.abs(z - zc) * .9 - h), S)
 flank = np.sqrt(((ax - .150) / .054) ** 2 + ((z - 1.055) / .125) ** 2 + (y / .075) ** 2 * .6)
 S = np.where((z > .9) & (ax < .2), np.minimum(S, (flank - 1) * .036), S)                       # the waist
-S = np.where(ax < .12, np.minimum(S, 1.418 - z + .30 * np.maximum(0, ax - .045)), S)            # the neck is core
+S = np.minimum(S, 1.462 - z + .30 * np.maximum(0, ax - .045) + 1.7 * np.maximum(0, ax - .080))            # the neck is core
 hipline = .905 + .42 * ax + .9 * np.maximum(0, ax - .08) ** 2
 S = np.where((z < 1.0) & (ax < .2), np.minimum(S, np.abs(z - hipline) - .0042), S)
-P.append((2, 0, np.where((z > .86) & (ax < .225), S, -1)))
+P.append((2, 0, np.where((z > .86) & (ax < .24), S, -1)))
 def around(a, b, side):
     """angle around a limb: 0 = front, positive to the outside"""
     out = np.zeros(len(co))
@@ -163,7 +149,14 @@ def around(a, b, side):
 sd_ = lambda sg_: "Left" if sg_ > 0 else "Right"
 wrap = lambda a: np.abs((a + math.pi) % (2 * math.pi) - math.pi)
 aU, aF = around("Arm", "ForeArm", sd_), around("ForeArm", "Hand", sd_)
-isarm = (ax > .20) & (z > .75)
+def off(a, b):
+    """distance to the axis of a bone"""
+    out = np.zeros(len(co))
+    for sgn in (1, -1):
+        m_ = np.sign(x) == sgn; A, C = np.array(B[("Left" if sgn > 0 else "Right") + a]), np.array(B[("Left" if sgn > 0 else "Right") + b]); u = (C - A) / np.linalg.norm(C - A); q_ = co[m_] - A; out[m_] = np.linalg.norm(q_ - np.clip(q_ @ u, 0, np.linalg.norm(C - A))[:, None] * u, axis=1)
+    return out
+def near(a): return np.minimum(np.linalg.norm(co - np.array(B["Left" + a]), axis=1), np.linalg.norm(co - np.array(B["Right" + a]), axis=1))
+isarm = (ax > .20) & (z > .75) & (np.minimum(off("Arm", "ForeArm"), off("ForeArm", "Hand")) < .085)
 t1 = np.clip(arm_p[:, 0], 0, 1); t2 = np.clip(arm_p[:, 1], 0, 1); low = arm_p[:, 0] > 1
 strip = np.where(low, wrap(aF - (.9 - 1.9 * t2)), wrap(aU - (2.2 - 1.3 * t1)))
 P.append((1, 0, np.where(isarm, np.minimum((strip - .48 - .30 * np.sin(np.where(low, t2, t1) * math.pi)) * .040, np.abs(arm_p[:, 1] - .955) * FA - .006), -1)))
@@ -172,10 +165,12 @@ leg = (z < .90) & (ax < .3); aT, aS = around("UpLeg", "Leg", sd_), around("Leg",
 tk = np.clip((hip.z - z) / (hip.z - knee.z), 0, 1); ts = np.clip((knee.z - z) / (knee.z - foot.z), 0, 1); shin = z < knee.z
 strip = np.where(shin, wrap(aS - (.9 + 1.5 * ts)), wrap(aT - (2.1 - 1.2 * tk)))
 P.append((3, 0, np.where(leg & (z < hipline), np.minimum(np.minimum((strip - .52 - .36 * np.sin(np.where(shin, ts, tk) * math.pi)) * .062, np.abs(z - foot.z - .045 - .10 * y) - .004), np.abs(z - hipline) - .0042), -1)))
+seam = np.minimum.reduce([np.abs(near("Arm") - .092) - .0030, np.abs(near("ForeArm") - .056) - .0026, np.abs(near("Leg") - .074) - .0030])   # shoulder, elbow and knee turn on their own rings
 sd = np.full(len(co), -1.0); pid = np.zeros(len(co)); push = np.zeros(len(co))
 for i, h, d in P:
     take = d > sd; sd[take] = d[take]; pid[take] = i
     t = np.clip((d + .005) / .012, 0, 1); push = np.maximum(push, .0011 * t * t * (3 - 2 * t))   # a millimetre: a second skin
+sd = np.minimum(sd, seam); push = np.minimum(push, .0011 * sm((seam + .005) / .012))
 new = co + no * push[:, None]
 me.vertices.foreach_set("co", new.ravel()); me.update()
 
@@ -239,7 +234,7 @@ def sculpt(co, brows=False):
     ax_ = ax_ * (1 - .17 * soft((.024 - ax_) / .012) * soft((-.146 - y_) / .008) * np.exp(-((z_ - 1.614) / .014) ** 2)) # nose
     y_ = y_ + .0016 * np.exp(-((z_ - 1.668) / .008) ** 2) * soft((.05 - ax_) / .03) * soft((-.135 - y_) / .01)         # a softer brow ridge
     crown = soft((z_ - 1.655) / .09)                                                                                     # the skull: longer at the back, a clean arc
-    y_ = y_ + soft((z_ - 1.585) / .075) * .030 * soft((y_ + .07) / .10) + crown * .004; z_ = z_ - .007 * soft((z_ - 1.70) / .07) * soft((y_ + .13) / .08); ax_ = ax_ * (1 + .045 * crown)
+    y_ = y_ + soft((z_ - 1.585) / .075) * .009 * soft((y_ + .07) / .10) + crown * .004; z_ = z_ + .010 * soft((z_ - 1.69) / .07) * soft((y_ + .06) / .10); ax_ = ax_ * (1 + .045 * crown)
     nk_ = soft((1.545 - z_) / .03); ax_ = ax_ * (1 - .07 * nk_)
     if brows: z_ = 1.6672 + (z_ - 1.6661) * .70 + .0022 * soft((ax_ - .022) / .025)
     return np.stack([sg * ax_, y_, z_], 1)

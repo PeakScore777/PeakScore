@@ -31,6 +31,19 @@ async function line(text: string, emotion: NemesisEmotion) {
   return { seconds: track[0] / speed, pcm, mouth: (t: number, out: NemesisActor["visemes"]) => { const l = level(t); sampleRecorded(track, t * speed, l, out); return l; } };
 }
 
+/** Neutral opaque clay: the anatomy without any effect to hide behind. */
+function clay(scene: THREE.Scene, actor: NemesisActor) {
+  const grey = new THREE.MeshStandardMaterial({ color: "#a9a9ab", roughness: 0.62 });
+  actor.root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = grey;
+  });
+  const key = new THREE.DirectionalLight("#ffffff", 2.6);
+  key.position.set(-2, 3, 2.4);
+  const back = new THREE.DirectionalLight("#cfe0ff", 1.5);
+  back.position.set(2.5, 2.2, -2.5);
+  scene.add(key, back, new THREE.HemisphereLight("#dfe6ee", "#55585c", 0.9));
+}
+
 export default function ActorBench() {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,7 +71,7 @@ export default function ActorBench() {
         renderer.render(scene, camera);
       };
       step(0.5);
-      Object.assign(window, { __nemesis: { actor, scene, camera, renderer, step, line, THREE } });
+      Object.assign(window, { __nemesis: { actor, scene, camera, renderer, step, line, clay: () => actor && clay(scene, actor), THREE } });
     });
     return () => {
       alive = false;

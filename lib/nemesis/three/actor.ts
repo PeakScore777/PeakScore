@@ -63,12 +63,12 @@ type Foot = { x: number; z: number; fx: number; fz: number; t: number };
 type Overlay = { clip: string; weight: number; speed: number; loop: boolean };
 /** What the body says before the voice does. lean: towards the player; still: how much of the idle movement is left; tempo: of the idle. */
 const STANCE: Record<NemesisEmotion, { lean: number; still: number; tempo: number; chin: number; roll: number; shoulders: number }> = {
-  neutral: { lean: 0, still: 0.85, tempo: 0.62, chin: 0, roll: 0, shoulders: 0 },
-  angry: { lean: 0.085, still: 1.15, tempo: 0.95, chin: 0.07, roll: 0, shoulders: 0.05 },
+  neutral: { lean: -0.075, still: 0.85, tempo: 0.62, chin: 0, roll: 0, shoulders: 0 },
+  angry: { lean: 0.02, still: 1.15, tempo: 0.95, chin: 0.07, roll: 0, shoulders: 0.05 },
   sad: { lean: 0.03, still: 0.5, tempo: 0.42, chin: 0.05, roll: 0.035, shoulders: -0.05 },
   remorse: { lean: -0.02, still: 0.3, tempo: 0.36, chin: 0.04, roll: 0.06, shoulders: -0.04 },
   // the calmest of all, which is what makes it worse
-  vengeance: { lean: 0.045, still: 0.12, tempo: 0.3, chin: 0.09, roll: -0.07, shoulders: 0.02 },
+  vengeance: { lean: -0.02, still: 0.12, tempo: 0.3, chin: 0.09, roll: -0.07, shoulders: 0.02 },
 };
 /** The vowels, built with the jaw and the lips of the face: the packed vowel shapes crease the upper lip. Little mouth: at full weight they look shouted. */
 const VOWELS: Record<string, FacePose> = {
@@ -150,6 +150,9 @@ export class NemesisActor {
   private relax = 1;
   private behind = 0;
   private tilt = 0;
+  /** Metres the hips are raised over the take, to stand on straight legs. */
+  private tall = 0;
+  private readonly hipClean = new THREE.Vector3();
   private listening = 0;
   private wantListening = false;
   private readonly feet: Record<"Left" | "Right", Foot | null> = { Left: null, Right: null };
@@ -185,8 +188,7 @@ export class NemesisActor {
       this.materials.push(material);
       if (mesh.morphTargetDictionary) this.faces.push(mesh);
     });
-    // narrower shoulders than the source skeleton: the clavicles are shortened, and every take follows
-    for (const n of ["LeftArm", "RightArm"]) this.bones[n]?.position.multiplyScalar(0.88);
+    this.hipClean.copy(this.bones.Hips.position);
     // real height 1.69 m, feet on the floor
     const headTop = 1.775;
     this.model.scale.setScalar(NEMESIS_HEIGHT / headTop);
@@ -347,8 +349,10 @@ export class NemesisActor {
     this.actions[WALK_CLIP]?.setEffectiveWeight(this.walkBlend);
     // three only rewrites a bone when its clip value changes: give it back the clean pose, or the corrections pile up
     for (const n in this.bones) this.bones[n].quaternion.copy(this.clean[n]);
+    this.bones.Hips.position.copy(this.hipClean);
     this.mixer.update(dt);
     for (const n in this.bones) this.clean[n].copy(this.bones[n].quaternion);
+    this.hipClean.copy(this.bones.Hips.position);
     this.root.updateMatrixWorld(true);
     this.listening = damp(this.listening, this.wantListening && !this.speaking ? 1 : 0, 3, dt);
     this.solveBody(dt);
@@ -617,12 +621,44 @@ export class NemesisActor {
       return;
     }
     const hold = 1 - this.walkBlend / 0.06;
+    // the takes stand with bent knees and feet apart, like someone about to run: she stands tall
+    const hips = this.bones.Hips;
+    const centre = hips.getWorldPosition(this.hipP).clone();
+    let room = 0.11;
+    const wide = 0.5;
+    const deep = 0.3;
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
+    /** The foot of the take, brought under the hips: across and along the body. */
+    const under = (a: THREE.Vector3, y: number) => {
+      const dx = a.x - centre.x;
+      const dz = a.z - centre.z;
+      const along = dx * front.x + dz * front.z;
+      return a.set(centre.x + (dx - along * front.x) * wide + along * front.x * deep, y, centre.z + (dz - along * front.z) * wide + along * front.z * deep);
+    };
+    for (const S of ["Left", "Right"] as const) {
+      const h = this.bones[`${S}UpLeg`].getWorldPosition(this.hipP);
+      const k = this.bones[`${S}Leg`].getWorldPosition(this.kneeP);
+      const a = this.bones[`${S}Foot`].getWorldPosition(this.ankP);
+      const reach = (h.distanceTo(k) + k.distanceTo(a)) * (this.pose > 0.05 ? 0.975 : 0.988);
+      const sunk = Math.max(0, this.root.position.y + 0.012 - (this.bones[`${S}ToeBase`]?.getWorldPosition(this.poleP).y ?? 1));
+      const drop = h.y - a.y - sunk;
+      under(a, a.y);
+      const flat = Math.hypot(a.x - h.x, a.z - h.z);
+      room = Math.min(room, Math.sqrt(Math.max(0, reach * reach - flat * flat)) - drop);
+    }
+    this.tall = damp(this.tall, Math.max(0, room) * hold, 4, dt);
+    if (hips.parent && this.tall > 0.0005) {
+      hips.position.copy(hips.parent.worldToLocal(centre.clone().setY(centre.y + this.tall)));
+      hips.updateMatrixWorld(true);
+    }
     for (const S of ["Left", "Right"] as const) {
       const up = this.bones[`${S}UpLeg`];
       const low = this.bones[`${S}Leg`];
       const foot = this.bones[`${S}Foot`];
       if (!up || !low || !foot?.parent) return;
       const a = foot.getWorldPosition(this.ankP);
+      const shin = low.getWorldPosition(this.kneeP).distanceTo(a);
+      under(a, a.y - this.tall);
       const f = (this.feet[S] ??= { x: a.x, z: a.z, fx: a.x, fz: a.z, t: 1 });
       const other = this.feet[S === "Left" ? "Right" : "Left"];
       if (f.t >= 1 && Math.hypot(a.x - f.x, a.z - f.z) > 0.075 && (!other || other.t >= 1)) {
@@ -631,7 +667,7 @@ export class NemesisActor {
         f.t = 0;
       }
       // some takes sink the toes: the ground is the ground
-      const toe = this.bones[`${S}ToeBase`]?.getWorldPosition(this.poleP).y ?? 0;
+      const toe = (this.bones[`${S}ToeBase`]?.getWorldPosition(this.poleP).y ?? 0) - this.tall;
       let lift = Math.max(0, this.root.position.y + 0.012 - toe);
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / 0.42);
@@ -644,12 +680,14 @@ export class NemesisActor {
       const h = up.getWorldPosition(this.hipP);
       const k = low.getWorldPosition(this.kneeP);
       const la = h.distanceTo(k);
-      const lb = k.distanceTo(a);
+      const lb = shin;
       const dir = goal.clone().sub(h);
       const d = Math.min(dir.length(), (la + lb) * 0.999);
       dir.normalize();
       // the knee keeps pointing where the take had it
       const pole = this.poleP.copy(k).sub(h);
+      pole.addScaledVector(dir, -pole.dot(dir));
+      pole.normalize().addScaledVector(front, 1.6); // mostly forward: knees never bow out
       pole.addScaledVector(dir, -pole.dot(dir));
       if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(this.q2));
       pole.normalize();

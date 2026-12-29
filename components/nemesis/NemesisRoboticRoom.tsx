@@ -560,7 +560,7 @@ function DustParticles() {
   );
 }
 
-function RoomScene() {
+function RoomScene({ shadowsEnabled }: { shadowsEnabled: boolean }) {
   const floorTexture = useMemo(() => createFloorTexture(), []);
   const boardTexture = useMemo(() => createWallDisplayTexture(), []);
 
@@ -579,9 +579,9 @@ function RoomScene() {
         position={[-5, 10, 5]}
         intensity={2.1}
         color="#c4e5f1"
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        castShadow={shadowsEnabled}
+        shadow-mapSize-width={shadowsEnabled ? 1024 : 512}
+        shadow-mapSize-height={shadowsEnabled ? 1024 : 512}
         shadow-camera-left={-12}
         shadow-camera-right={12}
         shadow-camera-top={12}
@@ -675,7 +675,20 @@ class RoomErrorBoundary extends Component<
   }
 }
 
+function getRoomGraphicsProfile() {
+  if (typeof navigator === "undefined") {
+    return { shadows: false, maxDpr: 1 };
+  }
+  const hardware = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const cores = hardware.hardwareConcurrency || 4;
+  const memory = hardware.deviceMemory ?? (cores <= 4 ? 4 : 8);
+  const lowPower = cores <= 4 || memory <= 4 || hardware.connection?.saveData === true;
+  const highPower = cores >= 8 && memory >= 8 && !lowPower;
+  return { shadows: !lowPower, maxDpr: highPower ? 1.35 : 1 };
+}
+
 export default function NemesisRoboticRoom() {
+  const graphics = getRoomGraphicsProfile();
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     const previousOverscroll = document.documentElement.style.overscrollBehavior;
@@ -692,24 +705,24 @@ export default function NemesisRoboticRoom() {
       <div className={styles.viewport}>
         <RoomErrorBoundary>
           <Canvas
-            shadows
-            dpr={[1, 1.35]}
+            shadows={graphics.shadows}
+            dpr={[1, graphics.maxDpr]}
             camera={{ position: [10.5, 6.8, 11.5], fov: 43, near: 0.1, far: 60 }}
             gl={{
               antialias: true,
               alpha: false,
               powerPreference: "high-performance",
-              toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.12,
             }}
             onCreated={({ gl }) => {
               gl.outputColorSpace = THREE.SRGBColorSpace;
-              gl.shadowMap.enabled = true;
+              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMappingExposure = 1.12;
+              gl.shadowMap.enabled = graphics.shadows;
               gl.shadowMap.type = THREE.PCFSoftShadowMap;
             }}
           >
             <Suspense fallback={null}>
-              <RoomScene />
+              <RoomScene shadowsEnabled={graphics.shadows} />
             </Suspense>
           </Canvas>
         </RoomErrorBoundary>

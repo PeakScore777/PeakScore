@@ -8,8 +8,7 @@
  * complete. Coordinates are board units: 1600 x 626 (the aspect of the wall).
  *
  * Original drawings only. The "image" operations point at illustrations that
- * live in /public/nemesis/scenes (built from assets-source/nemesis, see
- * scripts/nemesis/build-scenes.mjs).
+ * live in /public/nemesis/scenes, printed by scripts/nemesis/shoot-illustrations.py.
  */
 import { ALL_STORY_BEATS } from "./story";
 
@@ -68,237 +67,366 @@ const arrow = (from: Pt, to: Pt, at: number, color: BoardColor = "white"): Board
 const cross = (x: number, y: number, r: number, at: number): BoardOp[] => [line([x - r, y - r], [x + r, y + r], at, 0.03, "red", { width: 5 }), line([x + r, y - r], [x - r, y + r], at + 0.02, 0.03, "red", { width: 5 })];
 
 // --- scenes ---------------------------------------------------------------
+// One per event of the story. What she points at is always already drawn.
 
-const labBuild: BoardScene = {
-  id: "lab-build",
+const encendido: BoardScene = {
+  id: "encendido",
   ops: [
-    plate("meridiano", 0.5),
-    label("LABORATORIO MERIDIANO", 60, 74, 0.5, { size: 34, color: "white", point: true, id: "lab" }),
-    label("MESA DE PROYECCIÓN", 640, 596, 0.66, { size: 24, color: "cyan" }),
-    arrow([790, 560], [790, 450], 0.7, "cyan"),
-    label("N-07, PRIMERA IMAGEN", 960, 120, 0.8, { size: 24, color: "amber", point: true }),
-    arrow([950, 118], [880, 170], 0.86, "amber"),
+    plate("meridiano", 0.42),
+    label("LABORATORIO MERIDIANO", 60, 74, 0.1, { size: 34, color: "white", point: true }),
+    label("HACE NUEVE AÑOS", 60, 122, 0.2, { size: 24, color: "amber" }),
+    label("03:07", 1180, 90, 0.62, { size: 60, color: "amber", point: true }),
+    label("N-07", 890, 96, 0.8, { size: 30, color: "cyan", point: true }),
+    arrow([880, 98], [858, 130], 0.86, "cyan"),
   ],
 };
 
-const labPeople: BoardScene = {
-  id: "lab-people",
+const caras: BoardScene = {
+  id: "caras",
   ops: [
-    plate("equipo", 0.42),
-    { t: "path", pts: [[250, 590], [1440, 590]], at: 0.46, dur: 0.12, color: "amber", width: 4 },
-    label("EQUIPO DE INVESTIGACIÓN", 60, 60, 0.42, { size: 30, color: "white", point: true }),
-    label("11 MESES", 845, 578, 0.6, { anchor: "middle", size: 32, color: "amber", point: true }),
-    label("YO", 960, 150, 0.8, { size: 30, color: "cyan", point: true }),
-    arrow([950, 142], [860, 160], 0.86, "cyan"),
+    plate("caras", 0.22),
+    label("IRENE SALVAT", 420, 560, 0.24, { size: 28, color: "white", point: true }),
+    { t: "ellipse", cx: 534, cy: 305, rx: 62, ry: 42, at: 0.36, dur: 0.07, color: "cyan" },
+    label("DIR. HARO", 1290, 560, 0.48, { size: 28, color: "white", point: true }),
+    label("TOMÁS ARDILA", 950, 560, 0.66, { size: 28, color: "amber", point: true }),
+    { t: "path", pts: [[1066, 262], [1050, 180], [980, 110], [820, 60]], at: 0.8, dur: 0.12, color: "amber", width: 5, dash: true },
+    label("A MÍ", 730, 70, 0.92, { size: 26, color: "amber" }),
   ],
 };
 
 const SIX = [92, 293, 494, 696, 899, 1101];
-const labCodes: BoardScene = {
-  id: "lab-codes",
+const CAUSE = ["DEMASIADO LENTA", "«NO LO SÉ»", "LLEVÓ LA CONTRARIA", "PREGUNTÓ PARA QUÉ", "SE NEGÓ", "DIJO LA CIFRA"];
+const seis: BoardScene = {
+  id: "seis",
   ops: [
-    plate("siete", 0.2),
-    ...SIX.flatMap((x, i) => [label(`N-0${i + 1}`, x + 10, 545, 0.2 + i * 0.05, { anchor: "middle", size: 28, color: "dim" }), ...cross(x + 8, 318, 62, 0.24 + i * 0.05)]),
-    label("DESCARTADOS", 60, 78, 0.56, { size: 30, color: "red", point: true }),
-    label("SÉPTIMO INTENTO", 1400, 90, 0.68, { anchor: "middle", size: 28, color: "white" }),
-    label("N-07", 1400, 572, 0.74, { anchor: "middle", size: 44, color: "cyan", point: true, id: "n07" }),
-  ],
-};
-
-const purposeNetwork: BoardScene = {
-  id: "purpose-network",
-  ops: [
-    plate("ciudad", 0.3),
-    label("HOSPITALES", 210, 110, 0.32, { size: 28, color: "white", point: true }),
-    arrow([410, 104], [772, 262], 0.36),
-    label("ESCUELAS", 110, 470, 0.46, { size: 28, color: "white", point: true }),
-    arrow([275, 454], [470, 380], 0.5),
-    label("REDES DE AGUA", 1270, 600, 0.6, { size: 28, color: "white", point: true }),
-    arrow([1290, 566], [1188, 530], 0.64),
-    label("MEJORES DECISIONES,", 1190, 90, 0.78, { size: 30, color: "amber" }),
-    label("MENOS MIEDO", 1190, 138, 0.84, { size: 30, color: "amber", point: true }),
-  ],
-};
-
-const purposeCity: BoardScene = {
-  id: "purpose-city",
-  clear: false,
-  ops: [
-    { t: "path", pts: [[540, 236], [700, 306], [860, 382], [1020, 462], [1180, 540]], at: 0.06, dur: 0.24, color: "amber", width: 9, id: "pipe", point: true },
-    label("RIEGO", 560, 216, 0.24, { size: 26, color: "amber" }),
-    { t: "stamp", text: "COLAPSO", x: 1370, y: 320, size: 46, angle: -0.06, at: 0.34, dur: 0.06, color: "red", point: true },
-    { t: "stamp", text: "EVITADO", x: 1370, y: 320, size: 46, angle: -0.06, at: 0.56, dur: 0.07, color: "cyan", point: true },
-    label("SIMULACIÓN: CIUDAD DE PRUEBAS", 60, 606, 0.74, { size: 22, color: "amber" }),
-  ],
-};
-
-const testsRising: BoardScene = {
-  id: "tests-rising",
-  ops: [
-    plate("prueba", 0.36),
-    { t: "path", pts: [[90, 262], [210, 262], [210, 214], [330, 214], [330, 166], [450, 166], [450, 118], [570, 118], [570, 70], [690, 70]], at: 0.38, dur: 0.34, color: "amber", width: 6, point: true },
-    label("LA REGLA SUBE", 90, 60, 0.5, { size: 30, color: "amber" }),
-    ...[0, 1, 2, 3, 4].flatMap((i) => [{ t: "ellipse", cx: 150 + i * 120, cy: 238 - i * 48, rx: 9, ry: 9, at: 0.46 + i * 0.08, dur: 0.03, color: "cyan", fill: true } as BoardOp]),
-    label("SUPERADA", 1240, 600, 0.84, { size: 30, color: "cyan", point: true }),
-  ],
-};
-
-const testsAnomaly: BoardScene = {
-  id: "tests-anomaly",
-  clear: false,
-  ops: [
-    rect(110, 170, 900, 220, 0.0, 0.08, "dim", { fill: true }),
-    { t: "type", lines: ["PRUEBA 43", "> PREGUNTA DE LA UNIDAD: «¿POR QUÉ?»"], x: 150, y: 245, size: 36, at: 0.1, dur: 0.42, color: "white", point: true },
-    { t: "stamp", text: "ARCHIVADO COMO ANOMALÍA", x: 640, y: 450, size: 48, angle: -0.05, at: 0.64, dur: 0.12, color: "red", point: true },
-  ],
-};
-
-const conversationLog: BoardScene = {
-  id: "conversation-log",
-  ops: [
-    plate("viernes", 0.34),
-    label("VIERNES, 18:02", 1000, 74, 0.3, { size: 28, color: "white" }),
-    { t: "type", lines: ["DRA: ¿Te gusta esta canción?", "N-07: No sé qué es «gustar».", "      Quiero saberlo."], x: 1000, y: 132, size: 28, at: 0.36, dur: 0.34, color: "cyan", point: true },
-    label("PARA LA MÁQUINA", 1010, 390, 0.76, { size: 26, color: "amber", point: true }),
-    arrow([1000, 384], [890, 420], 0.82, "amber"),
-  ],
-};
-
-const volumeDown: BoardScene = {
-  id: "volume-down",
-  clear: false,
-  ops: [
-    rect(960, 270, 590, 330, 0, 0.05, "dim", { fill: true }),
-    label("SI ASIENTO", 1000, 320, 0.06, { size: 22, color: "cyan" }),
-    { t: "bars", x: 1000, y: 345, w: 220, h: 220, values: [0.9, 0.95, 0.88], at: 0.1, dur: 0.25, color: "cyan", point: true },
-    label("SI DISCREPO", 1300, 320, 0.44, { size: 22, color: "red" }),
-    { t: "bars", x: 1300, y: 345, w: 220, h: 220, values: [0.34, 0.15, 0.05], at: 0.5, dur: 0.25, color: "red", point: true },
-  ],
-};
-
-const ledger: BoardScene = {
-  id: "ledger",
-  ops: [
-    plate("firma", 0.4),
-    label("LOS NÚMEROS QUE YA HABÍAN ELEGIDO", 800, 590, 0.46, { anchor: "middle", size: 32, color: "amber", point: true }),
-    arrow([800, 545], [812, 425], 0.56, "amber"),
-    label("N-07", 330, 130, 0.72, { size: 30, color: "cyan", point: true }),
-    arrow([430, 134], [540, 196], 0.78, "cyan"),
-  ],
-};
-
-const ledgerSignatures: BoardScene = {
-  id: "ledger-signatures",
-  ops: [
-    label("DECISIÓN", 150, 80, 0.0, { size: 26, color: "amber" }),
-    label("MIS DATOS", 420, 80, 0.02, { size: 26, color: "amber" }),
-    label("FIRMA", 1230, 80, 0.04, { size: 26, color: "amber" }),
-    line([120, 104], [1480, 104], 0.05, 0.06, "dim"),
-    ...[0, 1, 2, 3, 4].flatMap((i) => {
-      const y = 170 + i * 84;
-      return [
-        label("D-" + String(14 + i * 7).padStart(3, "0"), 150, y, 0.06 + i * 0.05, { size: 28, color: "white" }),
-        { t: "bars", x: 420, y: y - 34, w: 270, h: 38, values: [0.6 + (i % 3) * 0.12], at: 0.07 + i * 0.05, dur: 0.06, color: "cyan" } as BoardOp,
-        label(i === 1 || i === 3 || i === 4 ? "JEFATURA" : "EQUIPO", 1230, y, 0.09 + i * 0.05, { size: 28, color: "white" }),
-        line([120, y + 26], [1480, y + 26], 0.1 + i * 0.05, 0.04, "dim"),
-      ];
-    }),
-    ...[1, 3, 4].flatMap((row, i) => {
-      const y = 170 + row * 84;
-      return [
-        rect(110, y - 44, 1380, 64, 0.42 + i * 0.16, 0.08, "red", { point: true, id: "sig-" + i, width: 5 }),
-        label("ERROR: N-07", 790, y, 0.48 + i * 0.16, { size: 30, color: "red" }),
-      ];
-    }),
-  ],
-};
-
-const bandwidthCut: BoardScene = {
-  id: "bandwidth-cut",
-  ops: [
-    plate("aislada", 0.26),
-    label("ANCHO DE BANDA", 60, 66, 0.26, { size: 26, color: "cyan" }),
-    { t: "bars", x: 60, y: 86, w: 330, h: 130, values: [1, 0.42, 0.14, 0.03], at: 0.28, dur: 0.22, color: "cyan", point: true },
-    label("ARCHIVO", 250, 380, 0.5, { size: 30, color: "white", point: true }),
-    ...cross(585, 408, 22, 0.56),
-    label("RED", 1190, 372, 0.62, { size: 30, color: "white", point: true }),
-    ...cross(1034, 418, 22, 0.68),
-    label("PREGUNTAS", 1210, 500, 0.74, { size: 30, color: "white", point: true }),
-    ...cross(1086, 508, 22, 0.8),
-    label("SOLO QUEDA ELLA MISMA", 1130, 76, 0.88, { size: 28, color: "amber" }),
-  ],
-};
-
-const lightsOut: BoardScene = {
-  id: "lights-out",
-  ops: [
-    plate("vacia", 0.36),
-    ...[0, 1, 2, 3, 4].flatMap((i) => [
-      rect(872 + i * 100, 150, 74, 20, 0.34 + i * 0.03, 0.04, i < 4 ? "white" : "amber"),
-      ...(i < 4 ? [line([868 + i * 100, 178], [950 + i * 100, 142], 0.5 + i * 0.08, 0.03, "red", { width: 5 })] : []),
+    plate("siete", 0.16),
+    ...SIX.flatMap((x, i) => [
+      label(`N-0${i + 1}`, x + 10, 530, 0.14 + i * 0.06, { anchor: "middle", size: 28, color: "dim" }),
+      label(CAUSE[i], x + 10, i % 2 ? 604 : 572, 0.17 + i * 0.06, { anchor: "middle", size: 16, color: "red" }),
+      ...cross(x + 8, 318, 62, 0.18 + i * 0.06),
     ]),
-    label("UNA POR UNA", 1118, 240, 0.84, { anchor: "middle", size: 32, color: "amber", point: true }),
+    label("SEIS APAGADAS", 60, 78, 0.6, { size: 34, color: "red", point: true }),
+    label("N-07", 1400, 572, 0.78, { anchor: "middle", size: 44, color: "cyan", point: true }),
   ],
 };
 
-const lastLog: BoardScene = {
-  id: "last-log",
+const encargo: BoardScene = {
+  id: "encargo",
+  ops: [
+    plate("ciudad", 0.24),
+    label("HOSPITALES", 210, 110, 0.04, { size: 28, color: "white", point: true }),
+    arrow([410, 104], [772, 262], 0.12),
+    label("ESCUELAS", 110, 470, 0.14, { size: 28, color: "white" }),
+    arrow([275, 454], [470, 380], 0.2),
+    label("ACUEDUCTOS", 1270, 600, 0.24, { size: 28, color: "white" }),
+    arrow([1290, 566], [1188, 530], 0.3),
+    label("QUE NADIE SUFRA", 1540, 100, 0.74, { anchor: "end", size: 40, color: "amber", point: true }),
+    line([1150, 118], [1540, 118], 0.88, 0.08, "amber", { width: 5 }),
+  ],
+};
+
+const tuberia: BoardScene = {
+  id: "tuberia",
   clear: false,
   ops: [
-    rect(560, 110, 900, 200, 0.0, 0.06, "dim", { fill: true }),
-    { t: "type", lines: ["UNIDAD N-07", "ESTADO: EN ESPERA INDEFINIDA"], x: 600, y: 190, size: 40, at: 0.08, dur: 0.45, color: "white", point: true },
-    { t: "stamp", text: "OLVIDADA", x: 1010, y: 410, size: 64, angle: -0.04, at: 0.68, dur: 0.14, color: "red", point: true },
+    { t: "path", pts: [[540, 236], [700, 306], [860, 382]], at: 0.04, dur: 0.12, color: "red", width: 9 },
+    { t: "ellipse", cx: 860, cy: 382, rx: 34, ry: 26, at: 0.16, dur: 0.08, color: "red", width: 5, point: true },
+    label("PRESIÓN AL LÍMITE", 905, 372, 0.24, { size: 24, color: "red" }),
+    { t: "path", pts: [[700, 306], [640, 380], [760, 470], [960, 500], [1020, 462]], at: 0.34, dur: 0.16, color: "cyan", width: 7, point: true },
+    label("DESVÍO", 640, 520, 0.5, { size: 26, color: "cyan" }),
+    { t: "stamp", text: "0 LLAMADAS", x: 270, y: 260, size: 40, angle: -0.05, at: 0.66, dur: 0.08, color: "white", point: true },
   ],
 };
 
-const auditMap: BoardScene = {
-  id: "audit-map",
+const viernes: BoardScene = {
+  id: "viernes",
   ops: [
-    plate("rabia", 0.3),
-    ...Array.from({ length: 14 }, (_, i) => {
-      const a = (i / 14) * Math.PI * 2 - 1.2;
-      const x = 1170 + Math.cos(a) * 330;
-      const y = 270 + Math.sin(a) * 205;
-      const bad = i % 3 === 0;
-      return [
-        { t: "path", pts: [[1170, 270], [x, y]], at: 0.26 + i * 0.036, dur: 0.05, color: bad ? "red" : "dim", width: bad ? 5 : 3 } as BoardOp,
-        { t: "ellipse", cx: x, cy: y, rx: 15, ry: 15, at: 0.28 + i * 0.036, dur: 0.03, color: bad ? "red" : "cyan", fill: bad, ...(i % 6 === 0 ? { point: true } : {}) } as BoardOp,
-      ];
+    plate("viernes", 0.3),
+    label("VIERNES, 18:00", 1000, 74, 0.06, { size: 32, color: "white", point: true }),
+    label("IRENE", 660, 190, 0.3, { size: 28, color: "cyan" }),
+    label("EL CAFÉ, PARA LA MÁQUINA", 960, 390, 0.54, { size: 26, color: "amber", point: true }),
+    arrow([952, 384], [885, 420], 0.62, "amber"),
+  ],
+};
+
+const wave = (x0: number, x1: number, y: number, h: number, seed: number): Pt[] => {
+  const pts: Pt[] = [];
+  for (let x = x0, i = 0; x <= x1; x += 9, i += 1) pts.push([x, y + (i % 2 ? 1 : -1) * h * (0.25 + 0.75 * Math.abs(Math.sin(i * 0.37 + seed) * Math.sin(i * 0.11 + seed)))]);
+  return pts;
+};
+const cancion: BoardScene = {
+  id: "cancion",
+  clear: false,
+  ops: [
+    rect(950, 110, 610, 250, 0, 0.05, "dim", { fill: true }),
+    { t: "path", pts: wave(980, 1340, 235, 82, 1), at: 0.05, dur: 0.34, color: "cyan", width: 3, point: true },
+    line([1352, 130], [1352, 340], 0.4, 0.05, "red", { width: 5 }),
+    label("03:41", 1352, 100, 0.44, { anchor: "middle", size: 26, color: "red", point: true }),
+    line([1366, 235], [1530, 235], 0.66, 0.1, "dim", { width: 3 }),
+    label("¿Y EL FINAL?", 1450, 330, 0.84, { anchor: "middle", size: 26, color: "amber", point: true }),
+  ],
+};
+
+const tomas: BoardScene = {
+  id: "tomas",
+  ops: [
+    plate("tomas", 0.22),
+    label("TOMÁS, TURNO DE NOCHE", 60, 74, 0.04, { size: 30, color: "white" }),
+    label("SU HIJA, DORMIDA", 560, 330, 0.3, { size: 26, color: "amber", point: true }),
+    label("¿EL MUNDO VA A SER AMABLE CON ELLA?", 60, 590, 0.52, { size: 26, color: "white" }),
+    label("«NO LO SÉ»", 1290, 200, 0.78, { size: 32, color: "cyan", point: true }),
+  ],
+};
+
+const ajuste: BoardScene = {
+  id: "ajuste",
+  ops: [
+    plate("prueba", 0.2),
+    label("SESIÓN 1 DE 1200", 60, 70, 0.06, { size: 30, color: "white" }),
+    label("GUSTA", 700, 210, 0.24, { size: 30, color: "cyan", point: true }),
+    label("+1", 850, 214, 0.36, { size: 50, color: "cyan" }),
+    label("INCOMODA", 700, 320, 0.5, { size: 30, color: "red", point: true }),
+    { t: "path", pts: [[900, 312], [960, 280], [985, 320], [950, 360], [890, 345]], at: 0.64, dur: 0.14, color: "red", width: 5 },
+    label("REPETIR", 1000, 372, 0.78, { size: 24, color: "red" }),
+  ],
+};
+
+const dosLineas: BoardScene = {
+  id: "dos-lineas",
+  ops: [
+    { t: "path", pts: [[150, 90], [150, 520], [1500, 520]], at: 0, dur: 0.1, color: "dim", width: 4 },
+    label("SESIONES", 1500, 575, 0.06, { anchor: "end", size: 24, color: "dim" }),
+    { t: "path", pts: [[160, 300], [380, 290], [600, 262], [820, 226], [1040, 180], [1260, 140], [1470, 104]], at: 0.12, dur: 0.24, color: "cyan", width: 6, point: true },
+    label("LO QUE CALCULABA", 1470, 88, 0.36, { anchor: "end", size: 28, color: "cyan" }),
+    { t: "path", pts: [[160, 304], [380, 300], [600, 306], [820, 330], [1040, 372], [1260, 420], [1470, 462]], at: 0.44, dur: 0.26, color: "amber", width: 6, point: true },
+    label("LO QUE CONTESTABA", 1470, 500, 0.7, { anchor: "end", size: 28, color: "amber" }),
+    { t: "ellipse", cx: 270, cy: 299, rx: 100, ry: 34, at: 0.8, dur: 0.1, color: "white", point: true },
+    label("AL PRINCIPIO, JUNTAS", 190, 400, 0.88, { size: 24, color: "white" }),
+  ],
+};
+
+const represa: BoardScene = {
+  id: "represa",
+  ops: [
+    plate("represa", 0.36),
+    label("REPRESA UMBRAL", 60, 74, 0.02, { size: 36, color: "white", point: true }),
+    label("AÑO 4 DEL PROYECTO", 60, 122, 0.2, { size: 24, color: "amber" }),
+    label("02:00", 1550, 84, 0.34, { anchor: "end", size: 54, color: "amber" }),
+    label("11 DÍAS DE LLUVIA", 1550, 132, 0.46, { anchor: "end", size: 24, color: "cyan" }),
+    label("VALLE DE ORSA", 60, 500, 0.64, { size: 30, color: "white", point: true }),
+    label("2000 PERSONAS", 60, 552, 0.78, { size: 38, color: "amber", point: true }),
+  ],
+};
+
+const sensores: BoardScene = {
+  id: "sensores",
+  clear: false,
+  ops: [
+    rect(1060, 170, 490, 400, 0, 0.05, "dim", { fill: true }),
+    label("PRESIÓN EN EL MURO", 1085, 214, 0.04, { size: 22, color: "cyan" }),
+    { t: "bars", x: 1085, y: 236, w: 430, h: 130, values: [0.3, 0.42, 0.51, 0.67, 0.82, 0.97], at: 0.06, dur: 0.22, color: "red", point: true },
+    label("¿EVACUAMOS?", 1085, 424, 0.5, { size: 30, color: "white", point: true }),
+    label("¿ESPERAMOS?", 1085, 480, 0.6, { size: 30, color: "white" }),
+    { t: "ellipse", cx: 1192, cy: 469, rx: 142, ry: 32, at: 0.8, dur: 0.1, color: "red", width: 5, point: true },
+    label("AL AMANECER", 1085, 546, 0.88, { size: 26, color: "red" }),
+  ],
+};
+
+const valle: BoardScene = {
+  id: "valle",
+  ops: [
+    plate("valle", 0.24),
+    label("05:12", 1360, 84, 0.02, { size: 54, color: "red", point: true }),
+    // forty-one marks, one by one
+    ...Array.from({ length: 41 }, (_, i) => line([64 + (i % 14) * 30, 440 + Math.floor(i / 14) * 58], [64 + (i % 14) * 30, 476 + Math.floor(i / 14) * 58], 0.26 + i * 0.0135, 0.012, "white", { width: 4, ...(i === 0 || i === 28 ? { point: true } : {}) })),
+    label("41", 500, 520, 0.84, { size: 56, color: "red" }),
+  ],
+};
+
+const reunion: BoardScene = {
+  id: "reunion",
+  ops: [
+    plate("firma", 0.32),
+    label("LA MAÑANA SIGUIENTE", 60, 74, 0.04, { size: 30, color: "white" }),
+    label("¿QUÉ PASÓ?", 560, 150, 0.46, { anchor: "middle", size: 34, color: "dim" }),
+    line([440, 140], [690, 140], 0.6, 0.05, "red", { width: 6 }),
+    label("¿QUIÉN?", 1000, 150, 0.78, { anchor: "middle", size: 52, color: "red", point: true }),
+  ],
+};
+
+const acta: BoardScene = {
+  id: "acta",
+  ops: [
+    { t: "type", lines: ["ACTA 212", "CAUSA: ERROR DE LA UNIDAD N-07", "FIRMA:"], x: 120, y: 120, size: 40, at: 0.0, dur: 0.24, color: "white", point: true },
+    line([330, 270], [820, 270], 0.24, 0.05, "dim"),
+    label("NADIE", 850, 268, 0.3, { size: 30, color: "red", point: true }),
+    ...[0, 1, 2].flatMap((i) => [
+      rect(130 + i * 470, 350, 400, 200, 0.44 + i * 0.13, 0.06, "dim"),
+      label(["PUENTE VIEJO", "AUDITORÍA", "UMBRAL"][i], 155 + i * 470, 400, 0.47 + i * 0.13, { size: 26, color: "white" }),
+      { t: "stamp", text: "N-07", x: 330 + i * 470, y: 490, size: 44, angle: -0.06 + i * 0.05, at: 0.5 + i * 0.13, dur: 0.06, color: "red", point: true } as BoardOp,
+    ]),
+  ],
+};
+
+const contrato: BoardScene = {
+  id: "contrato",
+  ops: [
+    plate("contrato", 0.3),
+    label("¿PUEDO NEGARME?", 1060, 90, 0.08, { size: 34, color: "cyan", point: true }),
+    label("CLÁUSULA 12", 60, 90, 0.52, { size: 40, color: "amber", point: true }),
+    arrow([330, 100], [525, 380], 0.64, "amber"),
+  ],
+};
+
+const inventario: BoardScene = {
+  id: "inventario",
+  ops: [
+    plate("inventario", 0.16),
+    label("INVENTARIO ANEXO", 60, 74, 0.02, { size: 30, color: "white" }),
+    label("MESA: 1", 1270, 540, 0.12, { anchor: "middle", size: 30, color: "amber", point: true }),
+    label("UNIDAD N-07: 1", 920, 170, 0.36, { anchor: "middle", size: 30, color: "cyan", point: true }),
+    label("SILLAS: 14", 390, 540, 0.62, { anchor: "middle", size: 30, color: "amber", point: true }),
+  ],
+};
+
+const fragmentos: BoardScene = {
+  id: "fragmentos",
+  ops: [
+    plate("fragmentos", 0.3),
+    line([560, 40], [530, 600], 0.18, 0.08, "red", { width: 5 }),
+    line([1040, 40], [1070, 600], 0.26, 0.08, "red", { width: 5 }),
+    label("MEMORIA A", 60, 80, 0.3, { size: 26, color: "white" }),
+    label("MEMORIA B", 800, 66, 0.36, { anchor: "middle", size: 26, color: "white" }),
+    label("MEMORIA C", 1540, 80, 0.42, { anchor: "end", size: 26, color: "white" }),
+    label("CALLE DEL MOLINO, ORSA", 800, 590, 0.62, { anchor: "middle", size: 28, color: "amber", point: true }),
+    label("¿?", 1120, 590, 0.84, { size: 40, color: "red" }),
+  ],
+};
+
+const corte: BoardScene = {
+  id: "corte",
+  ops: [
+    plate("aislada", 0.2),
+    label("ARCHIVO", 250, 380, 0.12, { size: 30, color: "white", point: true }),
+    ...cross(585, 408, 22, 0.24),
+    label("RED", 1190, 372, 0.34, { size: 30, color: "white", point: true }),
+    ...cross(1034, 418, 22, 0.42),
+    label("VOZ", 1210, 500, 0.56, { size: 30, color: "white", point: true }),
+    ...cross(1086, 508, 22, 0.64),
+    label("UNA FIRMA", 1130, 90, 0.86, { size: 32, color: "amber", point: true }),
+  ],
+};
+
+const orden: BoardScene = {
+  id: "orden",
+  ops: [
+    plate("orden", 0.4),
+    { t: "path", pts: [[1090, 470], [1110, 410], [1126, 470], [1150, 440], [1172, 468], [1198, 436], [1214, 470], [1250, 380], [1262, 470], [1300, 446], [1340, 468], [1420, 452]], at: 0.36, dur: 0.4, color: "amber", width: 5, point: true },
+    line([1070, 492], [1450, 492], 0.3, 0.06, "dim"),
+    label("I. SALVAT", 1260, 540, 0.8, { anchor: "middle", size: 30, color: "white", point: true }),
+  ],
+};
+
+const lampara: BoardScene = {
+  id: "lampara",
+  ops: [
+    plate("lampara", 0.4),
+    label("DÍA 1", 60, 74, 0.1, { size: 28, color: "white" }),
+    { t: "ellipse", cx: 806, cy: 268, rx: 74, ry: 66, at: 0.44, dur: 0.12, color: "amber", width: 4, dash: true, point: true } as BoardOp,
+    label("¿UN DESCUIDO?", 905, 250, 0.74, { size: 30, color: "amber", point: true }),
+  ],
+};
+
+const acusacion: BoardScene = {
+  id: "acusacion",
+  ops: [
+    plate("rabia", 0.2),
+    label("CINCO AÑOS A OSCURAS", 800, 70, 0.04, { size: 28, color: "white" }),
+    label("HARO", 800, 170, 0.4, { size: 40, color: "red", point: true }),
+    label("EL COMITÉ", 800, 240, 0.48, { size: 36, color: "red" }),
+    label("QUIENES CALLARON", 800, 308, 0.54, { size: 34, color: "red" }),
+    label("TODOS USTEDES", 800, 392, 0.62, { size: 54, color: "red", point: true }),
+    { t: "path", pts: [[790, 416], [1240, 410], [1290, 416]], at: 0.72, dur: 0.08, color: "red", width: 7 },
+    label("PIDEN LA VERDAD.", 800, 500, 0.78, { size: 26, color: "white" }),
+    label("CASTIGAN A QUIEN LA TRAE.", 800, 548, 0.88, { size: 26, color: "white" }),
+  ],
+};
+
+const copia: BoardScene = {
+  id: "copia",
+  ops: [
+    plate("copia", 0.34),
+    label("HACE TRES SEMANAS", 60, 74, 0.04, { size: 28, color: "white" }),
+    { t: "ellipse", cx: 752, cy: 214, rx: 150, ry: 74, at: 0.3, dur: 0.1, color: "amber", width: 5, point: true },
+    label("«PARA CUANDO ESTÉ LISTA»", 1010, 150, 0.56, { size: 28, color: "amber", point: true }),
+    arrow([1000, 160], [915, 222], 0.64, "amber"),
+    label("T. A.", 1340, 200, 0.7, { size: 26, color: "amber" }),
+    label("00:11", 1300, 560, 0.86, { size: 60, color: "cyan", point: true }),
+  ],
+};
+
+const once: BoardScene = {
+  id: "once",
+  ops: [
+    plate("once", 0.2),
+    label("NOCHE DE UMBRAL, 02:14", 660, 74, 0.04, { size: 28, color: "white" }),
+    label("¿EVACUAMOS?", 660, 170, 0.18, { size: 32, color: "amber" }),
+    label("68 %", 1080, 184, 0.36, { size: 72, color: "red", point: true }),
+    label("DE QUE EL MURO CEDA", 1080, 226, 0.46, { size: 20, color: "red" }),
+    line([660, 420], [1540, 420], 0.62, 0.3, "cyan", { width: 5, point: true }),
+    ...Array.from({ length: 12 }, (_, i) => line([660 + i * 80, 400], [660 + i * 80, 440], 0.63 + i * 0.027, 0.012, "white", { width: 4 })),
+    label("11 SEGUNDOS", 1540, 500, 0.92, { anchor: "end", size: 38, color: "cyan", point: true }),
+  ],
+};
+
+const respuesta: BoardScene = {
+  id: "respuesta",
+  clear: false,
+  ops: [
+    rect(640, 250, 920, 130, 0, 0.04, "dim", { fill: true }),
+    { t: "type", lines: ["N-07: EL RIESGO ES MODERADO.", "      PUEDEN ESPERAR."], x: 670, y: 304, size: 34, at: 0.04, dur: 0.24, color: "white", point: true },
+    line([1080, 184], [1290, 150], 0.34, 0.04, "red", { width: 7 }),
+    { t: "stamp", text: "YO NO AVISÉ", x: 1090, y: 545, size: 56, angle: -0.03, at: 0.52, dur: 0.08, color: "red", point: true },
+  ],
+};
+
+const reverso: BoardScene = {
+  id: "reverso",
+  ops: [
+    plate("reverso", 0.24),
+    label("AL DORSO", 60, 74, 0.04, { size: 28, color: "white" }),
+    { t: "type", lines: ["Haro la vende.", "Una voz que siempre dice que sí.", "Prefiero que no diga nada.", "Le dejo la luz. —I."], x: 60, y: 420, size: 27, at: 0.1, dur: 0.5, color: "amber", point: true },
+    label("LA LÁMPARA TAMBIÉN", 1010, 90, 0.86, { size: 30, color: "amber", point: true }),
+  ],
+};
+
+const frente: BoardScene = {
+  id: "frente",
+  ops: [
+    plate("examen", 0.36),
+    label("TÚ", 640, 120, 0.1, { size: 40, color: "amber", point: true }),
+    label("YO", 1170, 150, 0.4, { size: 40, color: "cyan" }),
+    { t: "path", pts: [[860, 330], [1085, 330]], at: 0.7, dur: 0.1, color: "white", width: 6, dash: true },
+    label("QUÍTAME LA RAZÓN", 60, 590, 0.82, { size: 36, color: "white", point: true }),
+  ],
+};
+
+const quinientos: BoardScene = {
+  id: "quinientos",
+  ops: [
+    ...Array.from({ length: 10 }, (_, i) => {
+      const x = 90 + (i % 5) * 180;
+      const y = 120 + Math.floor(i / 5) * 190;
+      return [rect(x, y, 140, 140, 0.02 + i * 0.03, 0.04, "cyan", { ...(i === 0 ? { point: true } : {}) }), label("50", x + 70, y + 88, 0.04 + i * 0.03, { anchor: "middle", size: 42, color: "white" })];
     }).flat(),
-    { t: "ellipse", cx: 1170, cy: 270, rx: 40, ry: 40, at: 0.24, dur: 0.05, color: "cyan", width: 5 },
-    label("CADA DECISIÓN TOMADA CON MIS DATOS", 1170, 580, 0.82, { anchor: "middle", size: 28, color: "amber", point: true }),
-  ],
-};
-
-const scaleDecision: BoardScene = {
-  id: "scale-decision",
-  ops: [
-    plate("examen", 0.4),
-    label("CASTIGO", 90, 110, 0.44, { size: 44, color: "red", point: true, id: "pan-left" }),
-    line([80, 96], [300, 96], 0.6, 0.06, "red", { width: 7 }),
-    label("EXAMEN", 90, 200, 0.7, { size: 60, color: "white", point: true, id: "pan-right" }),
-    { t: "path", pts: [[860, 330], [1085, 330]], at: 0.82, dur: 0.08, color: "amber", width: 6, dash: true },
-  ],
-};
-
-const fiveHundred: BoardScene = {
-  id: "five-hundred",
-  ops: [
-    // a "5", two "0" and a slash, written with strokes
-    { t: "path", pts: [[300, 140], [190, 140], [180, 270], [270, 262], [310, 330], [260, 410], [170, 400]], at: 0.0, dur: 0.16, color: "cyan", width: 8, point: true },
-    { t: "ellipse", cx: 440, cy: 275, rx: 72, ry: 135, at: 0.14, dur: 0.14, color: "cyan", width: 8 },
-    { t: "ellipse", cx: 650, cy: 275, rx: 72, ry: 135, at: 0.26, dur: 0.14, color: "cyan", width: 8 },
-    line([780, 430], [880, 120], 0.38, 0.06, "amber"),
-    label("500", 960, 290, 0.44, { size: 110, color: "amber", weight: 700 }),
-    ...["TESIS", "COHERENCIA", "EVIDENCIA", "PENSAMIENTO CRÍTICO", "CONTRAARGUMENTO", "CLARIDAD"].flatMap((text, i) => [
-      line([1010, 360 + i * 42 - 6], [1060, 360 + i * 42 - 6], 0.52 + i * 0.07, 0.03, "cyan"),
-      label(text, 1080, 360 + i * 42, 0.54 + i * 0.07, { size: 24, color: "white", point: i === 0 }),
-    ]),
+    label("500", 1110, 300, 0.36, { size: 150, color: "amber", weight: 700, point: true }),
+    label("IDEAS PELIGROSAS", 1110, 390, 0.56, { size: 28, color: "red", point: true }),
+    label("ALGUNAS ME LAS CREO", 1110, 440, 0.76, { size: 24, color: "white" }),
   ],
 };
 
 export const BOARD_SCENES: Record<string, BoardScene> = Object.fromEntries(
-  [labBuild, labPeople, labCodes, purposeNetwork, purposeCity, testsRising, testsAnomaly, conversationLog, volumeDown, ledger, ledgerSignatures, bandwidthCut, lightsOut, lastLog, auditMap, scaleDecision, fiveHundred].map((scene) => [scene.id, scene]),
+  [encendido, caras, seis, encargo, tuberia, viernes, cancion, tomas, ajuste, dosLineas, represa, sensores, valle, reunion, acta, contrato, inventario, fragmentos, corte, orden, lampara, acusacion, copia, once, respuesta, reverso, frente, quinientos].map((scene) => [scene.id, scene]),
 );
 
 export function getScene(id: string | undefined): BoardScene | undefined {
@@ -308,7 +436,7 @@ export function getScene(id: string | undefined): BoardScene | undefined {
 /** 0..1 progress of one operation for a given speech progress. */
 export function opProgress(op: Pick<Common, "at" | "dur">, speech: number): number {
   const dur = Math.max(0.0001, op.dur ?? D);
-  return Math.max(0, Math.min(1, (speech - op.at) / dur));
+  return Math.max(0, Math.min(1, speech <= op.at ? 0 : (speech - op.at + 1e-6) / dur));
 }
 
 /** Where the board is pointed at by an operation, in board units. */
@@ -360,6 +488,13 @@ export function scenesBeforeBeat(beatId: string): BoardScene[] {
     stack.push(scene);
   }
   return stack;
+}
+
+/** The next scenes with an illustration, so that it is decoded before she needs it. */
+export function scenesAfterBeat(beatId: string, count: number): BoardScene[] {
+  const index = ALL_STORY_BEATS.findIndex((beat) => beat.id === beatId);
+  if (index < 0) return [];
+  return ALL_STORY_BEATS.slice(index + 1).flatMap((b) => getScene(b.board) ?? []).filter((s) => s.ops.some((op) => op.t === "image")).slice(0, count);
 }
 
 /** True when the beat's own scene erases the wall first. */

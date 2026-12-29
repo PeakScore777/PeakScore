@@ -70,6 +70,7 @@ export type DirectorEffect =
   | { k: "actor"; mode: "hidden" | "table" | "floor" }
   | { k: "place"; at: AnchorId }
   | { k: "move"; to: AnchorId }
+  | { k: "step"; metres: number }
   | { k: "look"; target: LookTarget }
   | { k: "gesture"; id: GestureId }
   | { k: "emotion"; value: NemesisEmotion }
@@ -174,6 +175,7 @@ function startSpeech(d: Draft, beat: StoryBeat): void {
   s.status = "speaking";
   s.token += 1;
   s.speech = 0;
+  if (beat.step) d.effects.push({ k: "step", metres: beat.step });
   d.effects.push({ k: "speak", beat, token: s.token });
 }
 

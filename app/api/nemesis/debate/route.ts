@@ -103,6 +103,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         source: "model",
+        thesis: fallback.thesis,
         counter: parsed.counter ?? fallback.counter,
         evidenceRequest: parsed.evidenceRequest ?? fallback.evidenceRequest,
         line: parsed.line,

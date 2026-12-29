@@ -7,7 +7,7 @@
  * local copy is the truth until a later sync succeeds. A campaign is never
  * reset automatically; only an explicit "new campaign" replaces it.
  */
-import { isValidCampaign, mergeCampaigns } from "./campaign";
+import { isValidCampaign, mergeCampaigns, normalizeCampaign } from "./campaign";
 import type { CampaignState } from "./types";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "local-only" | "offline" | "error";
@@ -27,7 +27,7 @@ export function loadLocal(storage: StorageLike | null, userId: string): Campaign
       const raw = storage.getItem(key);
       if (!raw) continue;
       const parsed: unknown = JSON.parse(raw);
-      if (isValidCampaign(parsed)) return parsed;
+      if (isValidCampaign(parsed)) return normalizeCampaign(parsed);
     } catch {
       /* try the backup copy */
     }
@@ -72,7 +72,7 @@ export async function fetchRemote(fetchImpl: FetchLike): Promise<RemoteResult> {
     if (!response.ok) return { ok: false, reason: "unavailable" };
     const body = (await response.json()) as { item: { data: unknown } | null };
     if (!body.item) return { ok: true, state: null };
-    return { ok: true, state: isValidCampaign(body.item.data) ? body.item.data : null };
+    return { ok: true, state: isValidCampaign(body.item.data) ? normalizeCampaign(body.item.data) : null };
   } catch {
     return { ok: false, reason: "network" };
   }

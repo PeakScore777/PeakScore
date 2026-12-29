@@ -50,6 +50,8 @@ export type StoryBeat = {
   /** Id of the board sequence drawn while this line is spoken (board-script.ts). */
   board?: string;
   /** Hold still and silent for this long (ms) before the line: the pauses a person leaves. */
+  /** Metres towards the player (positive) or away from them (negative), when the line starts. */
+  step?: number;
   pauseBeforeMs?: number;
   pauseAfterMs?: number;
   /** Autosave after this beat finishes (a safe point). */
@@ -65,9 +67,9 @@ export type StoryChapter = {
   beats: StoryBeat[];
 };
 
-export type ChallengeArea = "sociales" | "lectura" | "etica" | "historia" | "ciencias";
+export type ChallengeArea = "sociales" | "lectura" | "etica" | "historia" | "ciencias" | "datos" | "matematicas";
 
-export type RubricKey = "thesis" | "coherence" | "evidence" | "criticalThinking" | "counterargument" | "clarity";
+export type RubricKey = "thesis" | "coherence" | "evidence" | "criticalThinking" | "counterargument" | "uncertainty" | "clarity";
 
 export const RUBRIC_KEYS: readonly RubricKey[] = [
   "thesis",
@@ -75,6 +77,7 @@ export const RUBRIC_KEYS: readonly RubricKey[] = [
   "evidence",
   "criticalThinking",
   "counterargument",
+  "uncertainty",
   "clarity",
 ];
 
@@ -102,6 +105,17 @@ export const CHALLENGE_STAGES: readonly ChallengeStage[] = [
   "verdict",
 ];
 
+/** A flaw planted in the provocation. Seeing it is what the debate is about. */
+export type Trap = {
+  id: string;
+  /** Name shown to the student once the debate is over. */
+  name: string;
+  /** Ways of pointing at it, without accents. Each entry is one idea: every word group inside must appear ("a+b"). */
+  seen: string[];
+  /** What Nemesis answers when the student did not see it. */
+  counter: string;
+};
+
 export type Challenge = {
   id: string;
   area: ChallengeArea;
@@ -114,11 +128,14 @@ export type Challenge = {
   provocation: string;
   /** The position the student must defend or take apart. */
   position: string;
+  /** Figures the student has to read, if any. */
+  data?: { caption: string; headers: string[]; rows: string[][] };
+  traps: Trap[];
   /** What a good answer touches; used by the local evaluator and as a hint for the model. */
   anchors: string[];
   /** Real, checkable facts only. Each carries where it can be checked. */
   facts: Array<{ claim: string; source: string }>;
-  /** A prepared counter-line when no model is reachable. */
+  /** For an answer that saw every trap: the hardest objection that remains. */
   fallbackCounter: string;
   fallbackEvidence: string;
 };
@@ -134,6 +151,8 @@ export type ChallengeRecord = {
   stage: ChallengeStage;
   attempts: ChallengeAttempt[];
   counter?: string;
+  /** The thesis Nemesis understood, quoted from the student's own words. */
+  thesis?: string;
   evidenceRequest?: string;
   /** Final points once the verdict is given. */
   points?: number;

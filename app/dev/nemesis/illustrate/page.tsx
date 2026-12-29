@@ -18,21 +18,31 @@ import { NemesisActor, loadNemesis, type NemesisAssets } from "@/lib/nemesis/thr
 import type { GestureId, NemesisEmotion } from "@/lib/nemesis/types";
 
 type Human = { x: number; z: number; yaw: number; clip: string; t: number; s?: number; hair?: boolean };
-type Ai = { x: number; y?: number; z: number; yaw: number; emotion?: NemesisEmotion; gesture?: GestureId; reveal?: number; look?: [number, number, number]; dim?: boolean };
+type Ai = { x: number; y?: number; z: number; yaw: number; emotion?: NemesisEmotion; gesture?: GestureId; reveal?: number; look?: [number, number, number]; dim?: boolean; dissolve?: number };
 type Shot = { cam: [number, number, number]; to: [number, number, number]; fov: number; power: number; room?: boolean; humans?: Human[]; ai?: Ai[]; lights: Array<{ p: [number, number, number]; i: number; c?: string }>; props?: string; gain?: number };
 
 const PI = Math.PI;
 const SHOTS: Record<string, Shot> = {
   meridiano: { cam: [-2.6, 2.1, 5.6], to: [0.1, 1.35, -1.4], fov: 34, power: 1, humans: [{ x: -1.9, z: 0.75, yaw: 2.6, clip: "idle-listening", t: 0.6 }, { x: 2.35, z: -0.2, yaw: -1.4, clip: "idle-talking", t: 1.2, s: 1.05, hair: false }, { x: 0.9, z: 0.95, yaw: 3.0, clip: "idle-foldarms", t: 0.3, s: 1.03, hair: false }, { x: -2.45, z: -1.3, yaw: 1.5, clip: "interact", t: 1, s: 0.97 }], ai: [{ x: 0, y: 1.41, z: -0.9, yaw: -0.3, reveal: 0.72 }], lights: [{ p: [0, 2.4, -0.9], i: 26, c: "#9fe9ff" }, { p: [-3, 3.6, 3.5], i: 20 }] },
-  equipo: { cam: [0.2, 1.75, 4.5], to: [0, 2.05, -0.9], fov: 33, power: 0.8, humans: [{ x: -1.55, z: 1.0, yaw: 2.75, clip: "idle-foldarms", t: 0.4, s: 1.03, hair: false }, { x: -0.72, z: 0.8, yaw: 2.95, clip: "idle-listening", t: 0.8 }, { x: 0.85, z: 0.85, yaw: 3.3, clip: "idle-talking", t: 2.1, s: 0.98 }, { x: 1.7, z: 1.0, yaw: 3.5, clip: "idle-subtle", t: 0.8, s: 1.06, hair: false }], ai: [{ x: 0, y: 1.41, z: -0.9, yaw: 0, reveal: 0.93, look: [0, 1.6, 3] }], lights: [{ p: [0, 2.5, -0.5], i: 34, c: "#9fe9ff" }, { p: [0, 3.6, 3], i: 5 }] },
   siete: { cam: [-0.1, 1.45, 8.2], to: [-0.05, 0.92, 0], fov: 22.5, power: 0, room: false, ai: [-3.3, -2.2, -1.1, 0, 1.1, 2.2].map((x) => ({ x: x - 0.6, z: -0.6, yaw: 0, emotion: "remorse" as const, gesture: "none" as const, dim: true, look: [x - 0.6, 0.2, 3] as [number, number, number] })).concat([{ x: 3.0, z: 0.3, yaw: -0.35, emotion: "neutral" as never, gesture: "none" as never, dim: false, look: [0.4, 1.4, 5.4] }]), lights: [], props: "pods" },
   ciudad: { cam: [15, 13, 17], to: [0, 0.6, 0.6], fov: 26, power: 0, room: false, lights: [{ p: [-10, 14, 6], i: 900 }, { p: [9, 6, -12], i: 260, c: "#8fe4ff" }], props: "city", gain: 1.1 },
   prueba: { cam: [-1.4, 1.5, 4.3], to: [0.5, 1.22, 0], fov: 33, power: 0.25, humans: [{ x: -2.0, z: 1.9, yaw: 2.55, clip: "idle-foldarms", t: 0.5, s: 1.04, hair: false }, { x: -1.1, z: 2.25, yaw: 2.85, clip: "interact", t: 1.1 }], ai: [{ x: 1.35, z: 0.9, yaw: -0.6, look: [-1.4, 1.5, 3] }], lights: [{ p: [1.3, 3.4, 1.6], i: 46 }, { p: [-3, 3, 0], i: 12, c: "#9fe9ff" }], props: "rings" },
   viernes: { cam: [-3.3, 1.45, 3.6], to: [-4.55, 1.3, 0], fov: 36, power: 0.6, humans: [{ x: -5.0, z: 0.75, yaw: -1.2, clip: "idle-talking", t: 0.9 }], lights: [{ p: [-4.2, 2.9, 1.9], i: 22 }, { p: [-5.4, 1.9, -0.6], i: 9, c: "#7fe6ff" }], props: "mug" },
   firma: { cam: [-0.5, 2.15, -2.6], to: [0.25, 1.36, 0.6], fov: 40, power: 0.75, humans: [{ x: -1.5, z: 0.75, yaw: 2.6, clip: "insult", t: 1.1, s: 1.04, hair: false }, { x: -0.45, z: 0.7, yaw: 3.1, clip: "idle-talking", t: 0.5 }, { x: 0.65, z: 0.72, yaw: 3.3, clip: "idle-foldarms", t: 0.6, s: 1.05, hair: false }, { x: 1.6, z: 0.75, yaw: 3.7, clip: "confused", t: 1.2 }], ai: [{ x: 2.35, z: 2.6, yaw: -2.6, emotion: "sad", look: [0, 1.2, 0.4] }], lights: [{ p: [0, 3.0, -0.6], i: 30 }], props: "papers" },
   aislada: { cam: [0.2, 2.9, 5.1], to: [0, 0.85, 0], fov: 25, power: 0, room: false, ai: [{ x: 0, z: 0, yaw: 0.35, emotion: "sad", look: [0.6, 0.1, 1.4] }], lights: [{ p: [0, 4.2, 0.4], i: 40 }], props: "cables" },
-  vacia: { cam: [3.9, 1.6, 4.7], to: [-1.4, 1.35, -2.6], fov: 42, power: 0.16, lights: [{ p: [0.2, 2.6, 6.2], i: 22, c: "#ffd9a8" }], props: "door" },
   rabia: { cam: [0.1, 1.5, 1.42], to: [0.42, 1.5, 0], fov: 25, power: 0, room: false, ai: [{ x: 0, z: 0, yaw: 0.05, emotion: "angry", look: [0.1, 1.55, 2] }], lights: [] },
+  caras: { cam: [0.1, 1.72, -1.05], to: [0, 1.52, 1.0], fov: 38, power: 0.55, humans: [{ x: -1.25, z: 0.85, yaw: 2.75, clip: "idle-foldarms", t: 0.4, s: 1.05, hair: false }, { x: -0.42, z: 0.62, yaw: 3.0, clip: "idle-listening", t: 0.8 }, { x: 0.52, z: 0.66, yaw: 3.25, clip: "idle-subtle", t: 0.8, s: 1.02, hair: false }, { x: 1.4, z: 0.9, yaw: 3.65, clip: "idle-talking", t: 1.4, s: 0.97 }], lights: [{ p: [0, 2.0, -0.8], i: 20, c: "#bfeeff" }, { p: [-2, 3.2, 1.6], i: 8 }] },
+  tomas: { cam: [0.2, 1.62, 3.5], to: [0.15, 1.42, 0.9], fov: 27, power: 0.3, humans: [{ x: -0.62, z: 1.05, yaw: 1.35, clip: "interact", t: 0.9, s: 1.02, hair: false }], ai: [{ x: 0.95, z: 0.95, yaw: -1.35, look: [-0.25, 1.25, 1.1] }], lights: [{ p: [-0.2, 2.9, 2.2], i: 20 }, { p: [0.1, 1.4, 1.2], i: 3, c: "#ffb56a" }], props: "phone" },
+  represa: { cam: [1.6, 9.2, 13.5], to: [0.1, 0.7, -1.7], fov: 27, power: 0, room: false, lights: [{ p: [-8, 12, 8], i: 620 }, { p: [6, 5, -9], i: 260, c: "#8fe4ff" }], props: "dam", gain: 1.05 },
+  valle: { cam: [1.6, 9.2, 13.5], to: [0.1, 0.7, -1.7], fov: 27, power: 0, room: false, lights: [{ p: [-8, 12, 8], i: 520 }, { p: [6, 5, -9], i: 300, c: "#8fe4ff" }], props: "flood", gain: 1.05 },
+  contrato: { cam: [-0.3, 1.6, 3.7], to: [0.1, 1.38, 0.6], fov: 29, power: 0.5, humans: [{ x: -0.95, z: 0.95, yaw: 1.5, clip: "idle-talking", t: 1.7, s: 1.05, hair: false }], ai: [{ x: 1.15, z: 0.8, yaw: -1.4, emotion: "sad", look: [-0.5, 1.2, 1.0] }], lights: [{ p: [-0.4, 3.0, 2.4], i: 28 }], props: "sheet" },
+  inventario: { cam: [0.4, 2.0, 9.2], to: [0.2, 0.95, 0], fov: 23, power: 0, room: false, ai: [{ x: 0.9, z: 0.5, yaw: -0.15, emotion: "sad", look: [0.6, 0.9, 5] }], lights: [{ p: [-3, 6, 6], i: 190 }, { p: [4, 4, -3], i: 60, c: "#8fe4ff" }], props: "chairs" },
+  fragmentos: { cam: [0.0, 1.5, 3.6], to: [0.0, 1.38, 0], fov: 26, power: 0, room: false, ai: [{ x: -1.35, z: -0.3, yaw: 0.35, emotion: "sad", dissolve: 0.3, look: [-0.6, 1.0, 3] }, { x: 0, z: 0, yaw: 0, emotion: "sad", dissolve: 0.13, look: [0, 1.0, 3] }, { x: 1.35, z: -0.3, yaw: -0.35, emotion: "sad", dissolve: 0.42, look: [0.6, 1.0, 3] }], lights: [] },
+  orden: { cam: [-2.2, 1.62, 2.7], to: [-0.5, 1.28, 0.5], fov: 32, power: 0.2, humans: [{ x: -0.55, z: 0.75, yaw: 3.0, clip: "interact", t: 1.0 }], lights: [{ p: [-0.9, 2.4, -0.4], i: 15, c: "#ffd2a0" }, { p: [-3, 2.8, 2.2], i: 9 }], props: "order" },
+  lampara: { cam: [3.9, 1.6, 4.7], to: [-0.9, 1.3, -1.9], fov: 42, power: 0.05, lights: [{ p: [0.6, 1.95, -0.35], i: 9, c: "#ffb56a" }], props: "lamp" },
+  copia: { cam: [0.5, 0.55, 1.5], to: [0, 0.42, 0], fov: 34, power: 0, room: false, lights: [{ p: [-0.8, 1.6, 1.6], i: 9 }, { p: [1.2, 0.7, 0.6], i: 2.4, c: "#ffb56a" }], props: "stash" },
+  once: { cam: [-0.75, 1.52, 1.25], to: [0.52, 1.49, 0], fov: 25, power: 0, room: false, ai: [{ x: 0, z: 0, yaw: -0.55, emotion: "remorse", look: [-0.9, 1.45, 1.2] }], lights: [] },
+  reverso: { cam: [2.5, 1.5, 3.5], to: [-0.2, 1.36, -0.1], fov: 36, power: 0.05, humans: [{ x: 1.15, z: 0.85, yaw: -2.5, clip: "interact", t: 0.7 }], lights: [{ p: [0.6, 1.95, -0.1], i: 8, c: "#ffb56a" }, { p: [3, 3, 2], i: 4 }], props: "lamp" },
   examen: { cam: [-3.1, 1.45, 3.7], to: [0.1, 1.25, -0.2], fov: 32, power: 0.12, humans: [{ x: -1.05, z: 1.05, yaw: 1.9, clip: "idle-subtle", t: 0.5 }], ai: [{ x: 1.55, z: 0.75, yaw: -1.45, gesture: "arms-crossed", look: [-1.05, 1.5, 1.05] }], lights: [{ p: [-0.6, 3.9, 1.6], i: 36 }, { p: [2.4, 2.4, -0.5], i: 10, c: "#7fe6ff" }] },
 };
 
@@ -131,7 +141,96 @@ function props(kind: string | undefined, clips: THREE.AnimationClip[]): THREE.Gr
     const floor = new THREE.Mesh(new THREE.CircleGeometry(4.4, 80), dark);
     floor.rotation.x = -PI / 2;
     g.add(floor);
-  } else if (kind === "door") box(0, 1.55, 6.44, 0.5, 3.05, 0.02, glow("#ffc58a"));
+  } else if (kind === "phone") {
+    box(0.05, 1.31, 1.13, 0.012, 0.15, 0.078, glow("#ffd9a8")).rotation.z = 0.5;
+  } else if (kind === "sheet") {
+    box(-0.52, 1.24, 1.08, 0.012, 0.31, 0.22, new THREE.MeshStandardMaterial({ color: "#e8eef0", emissive: "#8a969c", emissiveIntensity: 0.4 })).rotation.z = 0.28;
+  } else if (kind === "order" || kind === "lamp") {
+    if (kind === "order") box(-0.6, 1.412, 0.28, 0.24, 0.004, 0.33, new THREE.MeshStandardMaterial({ color: "#eef3f4", emissive: "#a8b4ba", emissiveIntensity: 0.5 })).rotation.y = 0.1;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 24), new THREE.MeshStandardMaterial({ color: "#ff9a4a", emissive: "#ff7a20", emissiveIntensity: 0.9 }));
+    m.position.set(kind === "order" ? -1.05 : 0.25, 1.46, 0.1);
+    g.add(m);
+    if (kind === "lamp") {
+      box(0.6, 1.42, -0.2, 0.2, 0.03, 0.2, dark);
+      tube([[0.6, 1.43, -0.2], [0.6, 1.72, -0.24], [0.6, 1.9, -0.14], [0.6, 1.9, 0.0]], 0.012, mat);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 28, 1, true), new THREE.MeshStandardMaterial({ color: "#ffb56a", emissive: "#ff9a3a", emissiveIntensity: 1.2, side: THREE.DoubleSide }));
+      shade.position.set(0.6, 1.86, 0.03);
+      g.add(shade);
+    }
+  } else if (kind === "chairs") {
+    for (let i = 0; i < 14; i += 1) {
+      const x = -4.1 + (i % 7) * 0.62;
+      const z = i < 7 ? -1.0 : 0.15;
+      box(x, 0.46, z, 0.42, 0.05, 0.42);
+      box(x, 0.78, z - 0.19, 0.4, 0.5, 0.04);
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(x + a * 0.18, 0.22, z + b * 0.18, 0.03, 0.44, 0.03, dark);
+    }
+    box(3.1, 0.42, -0.3, 2.2, 0.84, 1.1, dark);
+    box(3.1, 0.88, -0.3, 2.4, 0.09, 1.3);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.012, 8, 64), glow("#c8f6ff"));
+    ring.rotation.x = PI / 2;
+    ring.position.set(3.1, 0.94, -0.3);
+    g.add(ring);
+  } else if (kind === "stash") {
+    for (const [y, r, m] of [[0.78, 0.13, mat], [0.4, 0.17, mat], [0.08, 0.1, dark]] as const) {
+      tube([[-2, y, -0.1], [0, y, -0.1], [2, y, -0.1]], r, m);
+      for (const x of [-0.75, 0.62]) {
+        const c = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.022, 10, 40), dark);
+        c.rotation.y = PI / 2;
+        c.position.set(x, y, -0.1);
+        g.add(c);
+      }
+    }
+    box(0, 0.5, -0.55, 4.4, 2, 0.05, dark);
+    // the copy, taped to the back of the pipe, with its label
+    const d = box(-0.05, 0.585, 0.055, 0.26, 0.05, 0.13, new THREE.MeshStandardMaterial({ color: "#ff9a4a", emissive: "#ff7a20", emissiveIntensity: 0.55 }));
+    d.rotation.x = 0.55;
+    for (const x of [-0.15, 0.05]) box(x, 0.575, 0.04, 0.03, 0.075, 0.17, new THREE.MeshStandardMaterial({ color: "#dfe7ea" })).rotation.x = 0.55;
+    box(0.045, 0.612, 0.072, 0.012, 0.012, 0.012, glow("#ffffff"));
+  } else if (kind === "dam" || kind === "flood") {
+    const broken = kind === "flood";
+    let s = 5;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    // two hillsides cut in terraces
+    const height = (x: number, z: number) => Math.max(0, Math.abs(x) - 2.2 - 0.25 * Math.sin(z * 0.9)) ** 1.25 * 0.95;
+    const land = new THREE.PlaneGeometry(22, 20, 88, 80);
+    land.rotateX(-PI / 2);
+    const pos = land.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) pos.setY(i, Math.round(height(pos.getX(i), pos.getZ(i)) * 3.2) / 3.2);
+    land.computeVertexNormals();
+    g.add(new THREE.Mesh(land, new THREE.MeshStandardMaterial({ color: "#59656b", roughness: 0.9, flatShading: true })));
+    // the wall: an arch in segments, with its sensors on the crest
+    for (let i = -9; i <= 9; i += 1) {
+      if (broken && i > -3 && i < 4) continue;
+      const a = i * 0.085;
+      const h = broken && (i === -3 || i === 4) ? 1.5 : 2.9;
+      const b = box(Math.sin(a) * 5.6, h / 2, -8.1 + Math.cos(a) * 5.6 - 0.5, 0.5, h, 0.42);
+      b.rotation.y = a;
+      if (!broken && i % 3 === 0) box(Math.sin(a) * 5.6, 3.0, -8.1 + Math.cos(a) * 5.6 - 0.5, 0.1, 0.16, 0.1, glow("#ffb56a"));
+    }
+    const water = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 7), new THREE.MeshStandardMaterial({ color: "#4fd2ee", emissive: "#1c7f97", emissiveIntensity: 0.6 }));
+    water.position.set(0, broken ? 1.0 : 2.5, -6.7);
+    g.add(water);
+    for (let i = 0; i < 74; i += 1) {
+      const x = (r() - 0.5) * 6.4;
+      const z = -0.6 + r() * 8.4;
+      if (Math.abs(x) < 0.45) continue;
+      const y = Math.round(height(x, z) * 3.2) / 3.2;
+      const under = broken && y < 0.45;
+      const b = box(x, y + (under ? 0.02 : 0.16), z, 0.3, 0.32, 0.26, mat);
+      b.rotation.y = r() * 0.6;
+      if (under) b.rotation.z = (r() - 0.5) * 1.4;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.16, 4), under ? dark : mat);
+      roof.position.set(x, y + (under ? 0.24 : 0.4), z);
+      roof.rotation.y = PI / 4 + b.rotation.y;
+      g.add(roof);
+      if (!broken && r() > 0.72) box(x, y + 0.17, z + 0.135, 0.08, 0.09, 0.02, glow("#ffc58a"));
+    }
+    tube(broken ? [[0.2, 1.2, -4.2], [0.1, 0.5, -2.2], [-0.2, 0.3, 0], [0.3, 0.3, 3], [0, 0.3, 7]] : [[0, 0.05, -2.2], [-0.2, 0.05, 0], [0.3, 0.05, 3], [0, 0.05, 7]], broken ? 1.0 : 0.13, new THREE.MeshStandardMaterial({ color: "#7be6fb", emissive: "#2aa7c2", emissiveIntensity: broken ? 0.55 : 0.9 }));
+    if (broken) g.children[g.children.length - 1].scale.set(1.7, 0.36, 1);
+    const rain = glow("#5fb9cf");
+    for (let i = 0; i < 150; i += 1) box((r() - 0.5) * 15, r() * 7, -5 + r() * 14, 0.008, 0.3 + r() * 0.35, 0.008, rain).rotation.z = 0.12;
+  }
   return g;
 }
 
@@ -159,6 +258,9 @@ function Studio({ shot, assets, researcher }: { shot: Shot; assets: NemesisAsset
       if (a.look) n.setLookTarget(new THREE.Vector3(...a.look));
       for (let t = 0; t < 4; t += 1 / 30) n.update(1 / 30);
       if (a.reveal) n.setReveal(a.reveal);
+      if (a.dissolve) n.setDissolve(a.dissolve);
+      n.solid = 0;
+      n.uniforms.uSolid.value = 0;
       n.uniforms.uEnergy.value = a.dim ? 0.10 : 1.15;
       g.add(n.root);
       return n;

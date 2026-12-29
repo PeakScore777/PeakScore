@@ -3,7 +3,7 @@ python3 shoot-illustrations.py <mpfb.glb> <out dir> [base url] [shot ...]"""
 import sys
 from playwright.sync_api import sync_playwright
 glb, out, base = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "http://localhost:3100")
-shots = sys.argv[4:] or "meridiano equipo siete ciudad prueba viernes firma aislada vacia rabia examen".split()
+shots = sys.argv[4:] or "meridiano caras siete ciudad viernes tomas prueba represa valle firma contrato inventario fragmentos aislada orden lampara rabia copia once reverso examen".split()
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     pg = b.new_page(viewport={"width": 1600, "height": 626})

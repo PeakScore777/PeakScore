@@ -3,7 +3,7 @@
  * merged between devices and restored exactly. All transitions are pure.
  */
 import { CHALLENGES, orderChallenges, maxPointsFor } from "./challenges";
-import { STORY_CHAPTERS, beatAt, nextBeatPosition } from "./story";
+import { FINAL_RECORD, STORY_CHAPTERS, beatAt, nextBeatPosition } from "./story";
 import {
   CAMPAIGN_MAX_SCORE,
   type CampaignState,
@@ -143,13 +143,17 @@ export function isCampaignComplete(state: CampaignState): boolean {
   return state.challengeOrder.every((id) => Boolean(state.challenges[id]?.completedAt));
 }
 
-/** Records the player can read in ARCHIVOS / REGISTROS: those of chapters heard in full. */
-export function unlockedRecords(state: Pick<CampaignState, "chaptersDone">) {
-  return STORY_CHAPTERS.filter((chapter) => state.chaptersDone.includes(chapter.id)).map((chapter) => ({
+/** Records the player can read: those of the chapters heard in full, and the sealed one once every debate is over. */
+export function unlockedRecords(state: Pick<CampaignState, "chaptersDone"> & Partial<Pick<CampaignState, "challengeOrder" | "challenges">>) {
+  const list = STORY_CHAPTERS.filter((chapter) => state.chaptersDone.includes(chapter.id)).map((chapter) => ({
     chapterId: chapter.id as ChapterId,
     ...chapter.record,
     chapterTitle: chapter.title,
   }));
+  if (state.challengeOrder?.length && state.challenges && state.challengeOrder.every((id) => Boolean(state.challenges?.[id]?.completedAt))) {
+    list.push({ chapterId: "chosen" as ChapterId, ...FINAL_RECORD, chapterTitle: "La pregunta" });
+  }
+  return list;
 }
 
 export function lockedRecordCount(state: Pick<CampaignState, "chaptersDone">): number {
@@ -180,6 +184,25 @@ export function mergeCampaigns(a: CampaignState | null, b: CampaignState | null)
   const progress = (s: CampaignState) => s.seenBeats.length + Object.values(s.challenges).filter((c) => c.completedAt).length * 100;
   if (progress(a) !== progress(b)) return progress(a) > progress(b) ? a : b;
   return a.seq >= b.seq ? a : b;
+}
+
+/**
+ * A save made with an earlier edition of the story or of the debates still
+ * opens: finished debates keep their points, retired ones give way to the new,
+ * and a scene that no longer exists becomes the last one of its chapter.
+ */
+export function normalizeCampaign(state: CampaignState): CampaignState {
+  const known = new Set(orderChallenges());
+  const finished = state.challengeOrder.filter((id) => state.challenges[id]?.completedAt);
+  const kept = finished.filter((id) => known.has(id) || finished.length <= CHALLENGES.length);
+  const pending = orderChallenges().filter((id) => !kept.includes(id));
+  const challengeOrder = [...kept, ...pending].slice(0, CHALLENGES.length);
+  const challenges = Object.fromEntries(Object.entries(state.challenges).filter(([id, c]) => challengeOrder.includes(id) && (known.has(id) || c.completedAt)));
+  const chapterIndex = Math.min(state.chapterIndex, STORY_CHAPTERS.length - 1);
+  const next = { ...state, chapterIndex, beatIndex: Math.min(state.beatIndex, STORY_CHAPTERS[chapterIndex].beats.length - 1), challengeOrder, challenges };
+  next.currentChallenge = state.phase === "challenges" ? firstOpenChallenge(next) : null;
+  next.score = recomputeScore(next);
+  return JSON.stringify(next) === JSON.stringify(state) ? state : next;
 }
 
 export function isValidCampaign(value: unknown): value is CampaignState {

@@ -5,15 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BookOpen,
   Bug,
   ChevronDown,
-  ClipboardCheck,
   LogOut,
   Menu,
   NotebookPen,
   ShieldCheck,
-  Trophy,
   Upload,
   UserRound,
   X,
@@ -57,6 +54,8 @@ type NavigationItem = {
 const THEME_STORAGE_KEY = "peakscore-theme";
 
 function discardNavbarDiagnostic(_message: string, _details?: unknown) {
+  void _message;
+  void _details;
   // Backend diagnostics stay out of the browser console and visible UI.
 }
 
@@ -1018,7 +1017,9 @@ export default function GlobalNavbar() {
                           : "border-slate-200"
                       }`}
                     >
-                      <div
+                      <Link
+                        href="/perfil/racha"
+                        aria-label={`Tu racha: ${profile.streak} ${profile.streak === 1 ? "día" : "días"}`}
                         className={`flex min-w-0 items-center gap-2 border-r px-3 py-3 ${
                           isDark
                             ? "border-white/10"
@@ -1056,7 +1057,7 @@ export default function GlobalNavbar() {
                             Días de racha
                           </p>
                         </div>
-                      </div>
+                      </Link>
 
                       <div className="flex min-w-0 items-center gap-2 px-3 py-3">
                         <div className="relative h-9 w-9 shrink-0">

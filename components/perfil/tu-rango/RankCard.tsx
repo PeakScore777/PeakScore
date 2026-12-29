@@ -1,13 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Press_Start_2P } from "next/font/google";
-
-const pixelFont = Press_Start_2P({
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
+import { pixelFont } from "@/lib/fonts/pixel";
 
 export type RankCardData = {
   id: string;

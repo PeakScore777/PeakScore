@@ -51,7 +51,7 @@ test("la mesa es una plataforma rectangular física, no una retícula circular f
 
 test("Nemesis existe como holograma humanoide procedural integrado en la sala", () => {
   const hologram = readFileSync("components/nemesis/NemesisHologram.tsx", "utf8");
-  assert.match(room, /NemesisHologram position=/);
+  assert.match(component, /NemesisHologram position=/);
   assert.match(hologram, /type NemesisEmotion/);
   assert.match(hologram, /latheGeometry/);
   assert.match(hologram, /capsuleGeometry/);

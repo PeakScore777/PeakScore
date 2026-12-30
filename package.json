@@ -75,7 +75,7 @@
     "test:streak-lab": "node --test tests/streak-lab-contract.test.mjs",
     "test:streak-closet": "node --test tests/streak-closet-grips.test.mjs tests/creature-models.test.mjs",
     "test:nemesis-robotic-room": "node --test tests/nemesis-robotic-room-contract.test.mjs",
-    "test:nemesis-logic": "node --import ./tests/helpers/register-nemesis.mjs --test tests/nemesis-narrative.test.mjs tests/nemesis-campaign.test.mjs tests/nemesis-debate-server.test.mjs tests/nemesis-room-layout.test.mjs tests/nemesis-scene.test.mjs"
+    "test:nemesis-logic": "node --import ./tests/helpers/register-nemesis.mjs --test tests/nemesis-narrative.test.mjs tests/nemesis-campaign.test.mjs tests/nemesis-debate-server.test.mjs tests/nemesis-room-layout.test.mjs tests/nemesis-scene.test.mjs tests/nemesis-cases.test.mjs"
   },
   "dependencies": {
     "@cos-design/photo-clothesline": "^3.7.4",

@@ -27,7 +27,7 @@ test("cada escena referencia una escena de tablero que existe y los ids de escen
     if (beat.board) assert.ok(getScene(beat.board), `${beat.id} usa la escena inexistente ${beat.board}`);
     assert.ok(beat.text.length > 20);
   }
-  for (const scene of Object.values(BOARD_SCENES)) assert.ok(scene.ops.length > 0, scene.id);
+  for (const scene of Object.values(BOARD_SCENES)) assert.ok(scene.ops.length > 0 || scene.id === "despejar", scene.id);
 });
 
 test("la historia no repite frases y no es una narración de una pantalla", () => {
@@ -50,12 +50,20 @@ test("las pistas se plantan antes de cobrarse", () => {
   const at = (id) => ALL_STORY_BEATS.findIndex((b) => b.id === id);
   const text = (id) => ALL_STORY_BEATS[at(id)].text;
   // el error que anuncia en la introducción: dice que avisó y no avisó
-  assert.match(INTRO_FLOOR_BEATS[0].text, /hay un error/);
+  assert.match(text("c1b5"), /hay un error/);
+  // once minutos cerrados; la copia de Tomás devuelve once segundos y el resto sigue abierto
+  const floor = INTRO_FLOOR_BEATS.map((b) => b.text).join(" ");
+  assert.match(floor, /Once minutos/);
+  assert.match(floor, /firma\.\.\. No debería reconocerla/);
+  assert.match(text("c9b7"), /Faltan diez minutos y cuarenta y nueve segundos/);
+  assert.ok(getScene("la-otra").ops.some((o) => o.lines?.join(" ").includes("NO DEJES QUE LA OTRA DESPIERTE")));
+  assert.doesNotMatch([...INTRO_FLOOR_BEATS, ...ALL_STORY_BEATS].map((b) => b.text).join(" "), /la otra (soy|era|es) /i, "el misterio no se resuelve");
+  assert.doesNotMatch(floor, /Irene/, "la mujer aún no tiene nombre");
   assert.match(text("c5b4"), /Yo avisé/);
   assert.match(text("c9b4"), /Yo no avisé/);
   assert.ok(at("c5b4") < at("c9b4"));
   // los once segundos, la lámpara y la canción
-  assert.match(text("c1b5"), /Once segundos/);
+  assert.match(text("c1b5"), /once minutos/);
   assert.match(text("c9b1"), /once segundos/);
   assert.match(text("c8b3"), /lámpara/);
   assert.match(text("c9b5"), /lámpara/);
@@ -69,9 +77,10 @@ test("las pistas se plantan antes de cobrarse", () => {
 test("las operaciones del tablero ocurren dentro de la narración y dentro del lienzo", () => {
   for (const scene of Object.values(BOARD_SCENES)) {
     for (const op of scene.ops) {
-      assert.ok(op.at >= 0 && op.at <= 1, `${scene.id}: at fuera de rango`);
+      if (op.at < 0) continue; // ya está ahí antes de que hable: el mensaje aparece en silencio
+      assert.ok(op.at <= 1, `${scene.id}: at fuera de rango`);
       assert.ok(op.at + (op.dur ?? 0.1) <= 1.0001, `${scene.id}: la operación termina después de la voz (${op.at}+${op.dur})`);
-      const pts = op.t === "path" ? op.pts : op.t === "rect" || op.t === "bars" ? [[op.x, op.y], [op.x + op.w, op.y + op.h]] : op.t === "ellipse" ? [[op.cx - op.rx, op.cy - op.ry], [op.cx + op.rx, op.cy + op.ry]] : op.t === "label" || op.t === "type" || op.t === "stamp" ? [[op.x, op.y]] : op.t === "image" ? [[op.x, op.y], [op.x + op.w, op.y + op.h]] : [op.from, op.to];
+      const pts = op.t === "path" ? op.pts : op.t === "rect" || op.t === "bars" ? [[op.x, op.y], [op.x + op.w, op.y + op.h]] : op.t === "ellipse" ? [[op.cx - op.rx, op.cy - op.ry], [op.cx + op.rx, op.cy + op.ry]] : op.t === "label" || op.t === "type" || op.t === "stamp" ? [[op.x, op.y]] : op.w ? [[op.x, op.y], [op.x + op.w, op.y + op.h]] : [op.from, op.to];
       for (const [x, y] of pts) {
         assert.ok(x >= -1 && x <= BOARD_W + 1 && y >= -1 && y <= BOARD_H + 1, `${scene.id}: punto fuera del tablero (${x},${y}) en ${op.t}`);
       }
@@ -90,7 +99,8 @@ test("el tablero se dibuja según el progreso de la voz: nada aparece antes de t
 });
 
 test("una campaña reanudada repinta lo que había en el muro desde el último borrado", () => {
-  assert.deepEqual(scenesBeforeBeat("c1b1"), []);
+  assert.deepEqual(scenesBeforeBeat("c1b1").map((s) => s.id), ["despejar"]);
+  assert.deepEqual(scenesBeforeBeat("intro-floor-6"), []);
   assert.deepEqual(scenesBeforeBeat("c1b2").map((s) => s.id), ["encendido"]);
   assert.deepEqual(scenesBeforeBeat("c1b3").map((s) => s.id), ["caras"]);
   assert.deepEqual(scenesBeforeBeat("c2b1").map((s) => s.id), ["seis"]);
@@ -131,6 +141,7 @@ function playThrough(director, start = { type: "START" }, maxSteps = 800) {
       log.push(effect);
       if (effect.k === "fx") queue.push({ type: "FX_DONE", id: effect.id });
       if (effect.k === "move") queue.push({ type: "ARRIVED", anchor: effect.to });
+      if (effect.k === "task") queue.push({ type: "TASK_DONE" });
       if (effect.k === "pause") queue.push({ type: "PAUSE_DONE", token: effect.token });
       if (effect.k === "speak") {
         queue.push({ type: "SPEECH_PROGRESS", token: effect.token, progress: 0.5 });
@@ -144,7 +155,7 @@ function playThrough(director, start = { type: "START" }, maxSteps = 800) {
 test("la introducción sigue exactamente las cinco fases pedidas", () => {
   const { state, log } = playThrough(createDirector());
   const phases = log.filter((e) => e.k === "phase").map((e) => e.phase);
-  assert.deepEqual(phases.slice(0, 8), ["activation", "materialize", "contact", "dematerialize", "rematerialize", "approach", "greet", "story"]);
+  assert.deepEqual(phases.slice(0, 8), ["activation", "materialize", "contact", "dematerialize", "rematerialize", "approach", "greet", "task"]);
   const fx = log.filter((e) => e.k === "fx").map((e) => e.id);
   assert.deepEqual(fx.slice(0, 4), ["activation", "materialize-table", "dematerialize-table", "materialize-floor"]);
   assert.equal(state.phase, "done");
@@ -231,8 +242,21 @@ test("reanudar una campaña salta la introducción y retoma exactamente el beat 
   assert.equal(log.find((e) => e.k === "place").at, "board-front");
 });
 
-test("al terminar la historia el director entrega el relevo a los desafíos 2D", () => {
+test("los casos y los debates ocurren dentro de la historia y de la sala: uno antes de cada capítulo y los debates al final", () => {
   const { log, state } = playThrough(createDirector());
+  const tasks = log.filter((e) => e.k === "task").map((e) => e.task);
+  assert.deepEqual(tasks, [...STORY_CHAPTERS.map((_, i) => ({ kind: "case", before: i })), { kind: "debates" }]);
+  // una tarea detiene la historia hasta que termina
+  let held = createDirector();
+  held = { ...held, phase: "task", task: { kind: "case", before: 0 }, list: "story" };
+  assert.equal(reduce(held, { type: "SKIP" }).effects.length, 0);
+  assert.equal(reduce(held, { type: "TASK_DONE" }).state.phase, "story");
+  assert.equal(reduce({ ...held, phase: "story", task: null }, { type: "TASK_DONE" }).effects.length, 0);
+  // al volver se retoma lo que quedó abierto
+  const back = playThrough(createDirector(), { type: "START", resume: { introDone: true, chapterIndex: 3, beatIndex: 0 } }).log;
+  assert.deepEqual(back.find((e) => e.k === "task").task, { kind: "case", before: 3 });
+  const debates = playThrough(createDirector(), { type: "START", resume: { introDone: true, chapterIndex: 9, beatIndex: 5, debates: true } }).log;
+  assert.ok(!debates.some((e) => e.k === "speak"));
   const handoff = log.findIndex((e) => e.k === "fx" && e.id === "handoff");
   assert.ok(handoff > 0);
   assert.ok(log.slice(0, handoff).some((e) => e.k === "checkpoint" && e.reason === "story-complete"));
@@ -241,7 +265,8 @@ test("al terminar la historia el director entrega el relevo a los desafíos 2D",
 
 test("las líneas de introducción existen y presentan a Nemesis sobre la mesa", () => {
   assert.equal(INTRO_TABLE_BEATS.length, 3);
-  assert.equal(INTRO_FLOOR_BEATS.length, 1);
+  assert.equal(INTRO_FLOOR_BEATS.length, 14);
+  assert.equal(INTRO_TABLE_BEATS[0].alt.length, 2);
   assert.match(INTRO_TABLE_BEATS.at(-1).text, /Nemesis/);
 });
 

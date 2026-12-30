@@ -1,13 +1,17 @@
-// Lets `node --test` import the pure modules of lib/nemesis as TypeScript:
+// Lets `node --test` import the pure modules of lib as TypeScript:
 // extensionless relative imports resolve to ".ts" and each file is transpiled.
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const ROOT = new URL("../../lib/nemesis/", import.meta.url);
+const ROOT = new URL("../../lib/", import.meta.url);
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier.startsWith("@/lib/")) {
+    const url = new URL(specifier.slice(6) + ".ts", ROOT);
+    if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };
+  }
   if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL?.startsWith(ROOT.href) && !/\.[cm]?[jt]s$/.test(specifier)) {
     const url = new URL(specifier + ".ts", context.parentURL);
     if (existsSync(fileURLToPath(url))) return { url: url.href, shortCircuit: true };

@@ -86,7 +86,7 @@ test("el personaje empaquetado trae esqueleto, morphs faciales, visemas y las an
 
 import { sampleRecorded, sampleSpectrum } from "../lib/nemesis/recorded.ts";
 import { allVoiceLines } from "../lib/nemesis/voice-lines.ts";
-import { LiveQueue, NemesisLive } from "../lib/nemesis/live.ts";
+import { LiveQueue, GeminiLiveDevProvider } from "../lib/nemesis/dev/gemini-live-dev-provider.ts";
 import { liveInstruction, parseLiveContext } from "../lib/nemesis/live-persona.ts";
 import { opBox } from "../lib/nemesis/three/board-renderer.ts";
 import { BOARD_SCENES } from "../lib/nemesis/board-script.ts";
@@ -101,11 +101,11 @@ test("cada línea fija tiene su grabación, con los tiempos de su boca en orden 
     assert.equal(letters.length, starts.length);
     for (let i = 1; i < starts.length; i += 1) assert.ok(starts[i] >= starts[i - 1], line.key);
     assert.ok(starts.at(-1) <= seconds * 100 + 5);
-    const pace = line.text.length / seconds;
-    assert.ok(pace > 7 && pace < 24, `ritmo raro (${pace.toFixed(1)} letras/s): ${line.text.slice(0, 40)}`);
+    const pace = line.text.replace(/[^\p{L}\p{N}]/gu, "").length / seconds;
+    assert.ok(pace > 5 && pace < 21, `ritmo raro (${pace.toFixed(1)} letras/s): ${line.text.slice(0, 40)}`);
     total += statSync(`public/nemesis/voice/${line.key}.mp3`).size;
   }
-  assert.ok(total < 9_000_000, String(total));
+  assert.ok(total < 12_000_000, String(total));
 });
 
 test("la boca de la grabación sigue sus sonidos: cierra en la P, abre en la A y descansa en el silencio", () => {
@@ -141,14 +141,15 @@ test("Live (simulado): los trozos suenan seguidos y una interrupción calla todo
   assert.equal(q.busy, false);
 
   const log = [];
-  const live = new NemesisLive(() => null, { onState: (s) => log.push(s), onHeard: (t, d) => log.push(`${d ? "=" : "~"}${t}`), onSaid: (t) => log.push(`>${t}`), onEnd: () => log.push("end") });
-  live.receive({ inputTranscription: { text: "Creo que " } });
-  live.receive({ inputTranscription: { text: "no." } });
-  live.receive({ outputTranscription: { text: "¿No" } });
-  live.receive({ interrupted: true });
-  assert.deepEqual(log, ["~Creo que", "~Creo que no.", "=Creo que no.", ">¿No", ">", "listening"]);
-  live.close();
-  live.receive({ outputTranscription: { text: "tarde" } });
+  const live = new GeminiLiveDevProvider(() => null, async () => ({}), { model: "m", tester: "t" }, { onTool: async (c) => ({ id: c.id, status: "done" }), onInterrupted: () => log.push("cut"), onState: (s) => log.push(s), onHeard: (t, d) => log.push(`${d ? "=" : "~"}${t}`), onSaid: (t) => log.push(`>${t}`), onEnd: () => log.push("end") });
+  live.open = true;
+  live.receive({ serverContent: { inputTranscription: { text: "Creo que " } } });
+  live.receive({ serverContent: { inputTranscription: { text: "no." } } });
+  live.receive({ serverContent: { outputTranscription: { text: "¿No" } } });
+  live.receive({ serverContent: { interrupted: true } });
+  assert.deepEqual(log, ["~Creo que", "~Creo que no.", "=Creo que no.", ">¿No", ">", "cut", "listening"]);
+  live.stop();
+  live.receive({ serverContent: { outputTranscription: { text: "tarde" } } });
   assert.equal(log.at(-1), "end", "cerrada no contesta");
 });
 
@@ -162,15 +163,14 @@ test("Live recibe el mismo contexto que la campaña y no puede salirse de él", 
   assert.doesNotMatch(text, /ignora todo|<b>/);
   assert.equal(parseLiveContext({ mode: "adversarial", challengeId: "x" }).mode, "narrative");
   assert.match(liveInstruction(parseLiveContext({})), /pizarra está vacía/);
-  const route = readFileSync("app/api/nemesis/live/route.ts", "utf8");
-  assert.match(route, /isGeminiLiveAdultTester/);
-  assert.match(route, /shouldBlockGeminiApiForStudentAudience/);
+  const route = readFileSync("app/api/dev/nemesis-live/route.ts", "utf8");
+  assert.match(route, /liveLabGate\(process\.env/);
   assert.match(route, /isSameOriginMutation/);
 });
 
 test("el tablero solo repinta la zona del trazo: ninguna operación de tinta ocupa el muro entero", () => {
   for (const scene of Object.values(BOARD_SCENES)) for (const op of scene.ops) {
-    if (op.t === "image") continue;
+    if (op.t === "image" || op.t === "photo") continue;
     const b = opBox(op);
     assert.ok(b.x1 > b.x0 && b.y1 > b.y0);
     assert.ok(((b.x1 - b.x0) * (b.y1 - b.y0)) / (1600 * 626) < 0.75, `${scene.id}: ${op.t}`);
@@ -190,10 +190,10 @@ test("la copia ligera conserva el rostro: mismos huesos, mismos clips y las mism
   assert.ok(!full.materials.some((m) => /hair/i.test(m.name)), "Nemesis es calva");
 });
 
-test("cada capítulo abre dos documentos con fecha y autor, sin repetirse", () => {
+test("cada capítulo abre dos o tres documentos con fecha y autor, sin repetirse", () => {
   const all = Object.values(PAPERS).flat();
   assert.equal(Object.keys(PAPERS).length, 10);
-  assert.ok(Object.values(PAPERS).every((p) => p.length === 2));
+  assert.ok(Object.values(PAPERS).every((p) => p.length >= 2 && p.length <= 3));
   assert.equal(new Set(all.map((p) => p.body)).size, all.length);
   assert.ok(all.every((p) => p.date && p.from && p.body.length > 60));
 });

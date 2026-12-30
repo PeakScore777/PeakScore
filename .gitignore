@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+omegax-voces/
+
+# taller 3D
+scripts/arte3d/__pycache__/
+
+# Originales del modelo de imágenes (pesan mucho; la clase usa las capas WebP)
+/ilustraciones-originales/
+/.omegax-ilustraciones/

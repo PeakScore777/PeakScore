@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { ART_HERO_SIZE, detectArtTemplate, pngSize } from "@/lib/ai/omegax-art-direction";
 import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { isHistoryScene, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
 import path from "node:path";
 import { CloudflareWorkersAIError, generateCloudflareIllustrationBrief, generateWithCloudflareImage, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import {
@@ -65,6 +67,12 @@ async function loadReferenceBytes(refs: ArtReference[]) {
 }
 
 type GeneratedIllustration = Awaited<ReturnType<typeof generateWithCloudflareImage>>;
+
+/** On the owner's machine a painted history scene is kept on disk: Bolívar crossing the Andes is painted once, not every time the server restarts. */
+const KEPT = path.join(process.cwd(), ".omegax-ilustraciones");
+const keptFile = (key: string) => path.join(KEPT, createHash("sha256").update(key).digest("hex").slice(0, 32) + ".json");
+async function readKept(key: string): Promise<GeneratedIllustration | null> { if (process.env.NODE_ENV === "production") return null; try { return JSON.parse(await readFile(keptFile(key), "utf8")) as GeneratedIllustration; } catch { return null; } }
+async function keep(key: string, made: GeneratedIllustration) { if (process.env.NODE_ENV === "production") return; try { await mkdir(KEPT, { recursive: true }); await writeFile(keptFile(key), JSON.stringify(made)); } catch { /* only a saving */ } }
 
 /** Recently generated illustrations, newest last (bounded: ~60 PNGs of ~300 KB). */
 const illustrationCache = new Map<string, GeneratedIllustration>();
@@ -215,14 +223,22 @@ export async function POST(request: Request) {
     // OMEGAX_HERO_IMAGES=0 turns it off. Never above what the API documents, never stretched.
     const heroTemplate = fast && assistantName === "OmegaX" && process.env.OMEGAX_HERO_IMAGES !== "0"
       && ["historical-scene", "ecosystem"].includes(detectArtTemplate(brief.scene));
-    const size = heroTemplate ? { width: ART_HERO_SIZE.width, height: ART_HERO_SIZE.height } : { width: 1024, height: 768 };
+    const history = fast && assistantName === "OmegaX" && brief.mode !== "specimen" && isHistoryScene(brief.scene), people = history ? personajesEn(brief.scene) : [];
+    // History is painted by the finer model at just under one megapixel (its price jumps after it).
+    const size = history ? { width: 1152, height: 864 } : heroTemplate ? { width: ART_HERO_SIZE.width, height: ART_HERO_SIZE.height } : { width: 1024, height: 768 };
     const cacheKey = (fast ? `class-${size.width}x${size.height}|` : "default|") + prompt;
     const briefMs = usedBrief ? Date.now() - briefStarted : 0;
     let cacheUse: "hit" | "shared" | "miss" = "miss";
     // References: only the registry's reviewed, licensed files, each with a purpose (none are registered yet).
     const loadedReferences = await loadReferenceBytes(referencesFor(brief.scene));
     const generateStarted = Date.now();
-    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences }), (use) => { cacheUse = use; });
+    const generated = await cachedIllustration(cacheKey, async () => {
+      const kept = await readKept(cacheKey); if (kept) return kept;
+      const paint = (model?: "klein9b") => generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences, model });
+      // The finer model costs about thirteen times more: when the day's free budget has no room for it, the light one paints the scene.
+      const made = !history ? await paint() : await paint("klein9b").catch((error: unknown) => { if (error instanceof CloudflareWorkersAIError && (error.code === "DAILY_BUDGET_EXCEEDED" || error.kind === "MODEL_NOT_FOUND" || error.kind === "PAID_PLAN_REQUIRED")) return paint(); throw error; });
+      if (history) await keep(cacheKey, made); return made;
+    }, (use) => { cacheUse = use; });
     const generateMs = Date.now() - generateStarted;
     // Stage timings (no prompt, no student data): brief, generation, cache.
     console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse });
@@ -245,6 +261,7 @@ export async function POST(request: Request) {
       mimeType,
       caption: "Apoyo visual generado para " + subject + ": " + topic + ". Úsalo junto con la explicación escrita y verifica las etiquetas o datos importantes.",
       labels,
+      ...(people.length ? { note: personajesCredit(people) } : {}),
       model: generated.model,
       dimensions: { width: header.width, height: header.height },
       timings: { briefMs, generateMs, cache: cacheUse },

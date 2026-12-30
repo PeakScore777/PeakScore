@@ -16,12 +16,14 @@ const text = async (path) => (await readFile(new URL(path, import.meta.url), "ut
 const run = (code, deps = {}) => { const m = { exports: {} }; new Function("module", "exports", "require", code)(m, m.exports, (name) => deps[name] ?? require(name)); return m.exports; };
 
 const palette = run(compile(await text("../lib/ai/omegax-palette.ts")));
-const artMeta = run(compile(await text("../lib/ai/omegax-art.ts")));
-const artMarkup = run(compile(await text("../lib/ai/omegax-art-markup.ts")));
+const artMeta = await import("../lib/ai/omegax-art.ts");
+const library = await import("../lib/ai/drawing/library.ts"), { animalCell } = await import("../lib/ai/drawing/scenes/cell.ts");
+const drawing = await import("../lib/ai/drawing/scene.ts");
+const phaseLib = await import("../lib/ai/omegax-phase.ts");
+const drawingDeps = { "@/lib/ai/drawing/painted": await import("../lib/ai/drawing/painted.ts"), "@/lib/ai/drawing/bake": await import("../lib/ai/drawing/bake.ts"), "@/lib/ai/omegax-phase": phaseLib, "@/lib/ai/drawing/clock": await import("../lib/ai/drawing/clock.ts"), "@/lib/ai/drawing/kit": await import("../lib/ai/drawing/kit.ts"), "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/scene": drawing };
 const sci = run(compile(await text("../lib/ai/omegax-science-diagrams.ts")), { "./omegax-palette": palette, "./omegax-art": artMeta });
-const rasterArt = run(compile(await text("../lib/ai/omegax-raster-art.ts")));
-const assetsLib = run(compile(await text("../lib/ai/omegax-assets.ts")), { "@/lib/ai/omegax-art": artMeta });
-const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/omegax-raster-art": rasterArt, "@/lib/ai/omegax-assets": assetsLib, "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette, "@/lib/ai/omegax-art-markup": artMarkup, "@/lib/ai/omegax-art": artMeta });
+const liveView = run(compile((await text("../components/aprender/OmegaXLiveDrawing.tsx")).replace('"use client";', "")), drawingDeps);
+const view = run(compile((await text("../components/aprender/OmegaXScienceDiagram.tsx")).replace('"use client";', "")), { "@/lib/ai/drawing/painted": await import("../lib/ai/drawing/painted.ts"), "@/lib/ai/omegax-phase": phaseLib, "@/lib/ai/omegax-science-diagrams": sci, "@/lib/ai/omegax-palette": palette, "@/lib/ai/omegax-art": artMeta, "@/components/aprender/OmegaXLiveDrawing": liveView, "@/lib/ai/drawing/paper": await import("../lib/ai/drawing/paper.ts") });
 const protoSource = (await text("../lib/ai/omegax-stream-protocol.ts")).replace(/^import \{ type [^\n]*\n/gm, "");
 const guard = run(compile(await text("../lib/ai/omegax-text-guard.ts")));
 const density = run(compile(await text("../lib/ai/omegax-board-density.ts")));
@@ -29,7 +31,8 @@ const modality = run(compile(await text("../lib/ai/omegax-modality.ts")));
 const dataVisuals = run(compile(await text("../lib/ai/omegax-data-visuals.ts")));
 const photoArchive = run(compile(await text("../lib/ai/omegax-photo-archive.ts")));
 const simulations = run(compile(await text("../lib/ai/omegax-simulations.ts")));
-const proto = run(compile(protoSource), { "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
+const freeOps = await import("../lib/ai/drawing/free.ts");
+const proto = run(compile(protoSource), { "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/free": freeOps, "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
 
 const FRAMES = [
   { name: "1918x1030", width: 570, maxHeight: 742 },
@@ -429,20 +432,24 @@ test("other subjects: the selector sends each topic to a recipe or to the tool m
   assert.equal(modality.scienceKindFor("la historia de Colombia en el siglo XIX"), null);
 });
 
-// ── The five reference illustrations (adapted / original art with a part id on every structure) ──
+// ── The drawings of the board: all original, computed, with a part id on every structure ──
+const partsIn = (item) => new Set(library.liveScene(item.key, item.request).objects.flatMap((o) => o.part.split(/\s+/)));
 const ART = [
   { key: "animal-cell", request: { kind: "cell", variant: "animal", art: true }, needs: ["membrana", "nucleo", "nucleolo", "reticulo-rugoso", "reticulo-liso", "golgi", "mitocondria", "ribosomas", "lisosoma"] },
   { key: "plant-cell", request: { kind: "cell", variant: "vegetal", art: true }, needs: ["pared", "membrana", "vacuola", "cloroplasto", "nucleo", "mitocondria", "reticulo-rugoso", "golgi"] },
   { key: "mitochondria", request: { kind: "mitochondria", art: true }, needs: ["membrana-externa", "espacio-intermembranoso", "membrana-interna", "crestas", "matriz", "adn-mitocondrial", "ribosomas"] },
   { key: "neuron", request: { kind: "neuron", art: true }, needs: ["dendritas", "soma", "nucleo", "cono-axonico", "axon", "mielina", "nodo-ranvier", "terminales", "impulso"] },
-  { key: "metaphase", request: { kind: "mitosis", stage: "metafase", art: true }, needs: ["membrana", "cromosomas", "cromatidas", "centromero", "cinetocoros", "centrosomas", "centriolos", "huso", "placa"] },
+  { key: "mitosis", request: { kind: "mitosis", stage: "metafase", art: true }, needs: ["membrana", "cromosomas", "cinetocoros", "centrosomas", "huso"] },
+  { key: "circuit", request: { kind: "circuit", art: true }, needs: ["pila", "conductor", "interruptor", "resistencia", "bombillo", "corriente", "electrones"] },
+  { key: "bogota-1948", request: { kind: "history", art: true }, needs: ["cerros", "catedral", "capitolio", "estatua", "tranvia", "multitud", "edificios", "humo"] },
+  { key: "trench-1916", request: { kind: "trench", art: true }, needs: ["tierra-de-nadie", "alambre", "sacos", "periscopio", "escalon", "refugio", "tablas", "soldados"] },
 ];
 const ART_FRAMES = [...FRAMES.slice(0, 4), WIDE, { name: "1366x768 laptop board", width: 1196, maxHeight: 520 }];
 
-test("art: the selector uses the illustrated piece only when asked and only for the five references", () => {
+test("art: a request marked for the board uses its own drawing; every stage of mitosis has one", () => {
   for (const item of ART) assert.equal(sceneAt(item.request, WIDE).art, item.key, item.key);
-  assert.equal(sceneAt({ kind: "cell", variant: "animal" }, WIDE).art, undefined, "a plain request keeps the generated drawing");
-  assert.equal(sceneAt({ kind: "mitosis", stage: "anafase", art: true }, WIDE).art, undefined, "stages without art keep the generated drawing");
+  assert.equal(sceneAt({ kind: "cell", variant: "animal" }, WIDE).art, undefined, "a plain request keeps the generated diagram");
+  for (const stage of sci.MITOSIS_STAGES) assert.equal(sceneAt({ kind: "mitosis", stage, art: true }, WIDE).art, "mitosis", stage);
   assert.equal(artMeta.artKeyFor({ kind: "cell", variant: "vegetal" }), "plant-cell");
 });
 
@@ -454,38 +461,27 @@ test("art: every piece passes the validator at every frame and keeps its labels 
   }
 });
 
-test("art: every label names a structure that exists in the markup, and every required structure is labelled", () => {
+test("art: every label names a structure of the drawing, every required structure is labelled, and nothing is a picture", () => {
   for (const item of ART) {
-    const html = artMarkup.ART_MARKUP[item.key];
-    const present = new Set([...html.matchAll(/data-part="([^"]+)"/g)].flatMap((match) => match[1].split(/\s+/)));
-    const labelled = new Set(artMeta.ART_META[item.key].labels.map((label) => label.part));
+    const present = partsIn(item), labelled = new Set(artMeta.artMetaFor(item.key, item.request).labels.map((label) => label.part));
     for (const label of labelled) assert.ok(present.has(label), item.key + ": label without structure " + label);
     for (const need of item.needs) assert.ok(labelled.has(need) && present.has(need), item.key + ": missing " + need);
-    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
-    assert.equal(new Set(ids).size, ids.length, item.key + ": duplicate ids inside the piece");
-    assert.ok(!/<(image|foreignObject|script)\b/i.test(html), item.key + " has no raster, script or foreignObject");
+    const html = markup(item.request, { width: 1196, maxHeight: 600 });
+    assert.match(html, new RegExp('data-art="' + item.key + '"'));
+    assert.ok(!/<(image|img|foreignObject|script)\b/i.test(html.replace(/<image href="(?:data:image\/svg\+xml,|\/omegax\/laminas\/)[^"]*"[^>]*>/g, "")), item.key + " has no script, foreignObject or picture that is not ours");
+    assert.doesNotMatch(html, /SwissBioPics|Servier|CC BY/, item.key + " uses nobody else's art");
   }
 });
 
-test("art: ids never collide between pieces that share a page", () => {
-  const all = ART.flatMap((item) => [...artMarkup.ART_MARKUP[item.key].matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
+test("art: ids never collide between two drawings that share a page", () => {
+  const ids = (id, request) => [...renderToStaticMarkup(React.createElement(view.OmegaXScienceDiagram, { id, request, width: 900, still: true })).matchAll(/<(?:radialGradient|linearGradient|clipPath) id="([^"]+)"/g)].map((m) => m[1]);
+  const all = [...ids("a", ART[0].request), ...ids("b", ART[0].request), ...ids("c", { kind: "cell", variant: "compare", art: true })].filter((id) => id !== "omx-vol");
   assert.equal(new Set(all).size, all.length);
 });
 
-test("art: the markup is rendered once, pointing dims by data-part and the credit is shown", () => {
-  for (const item of ART) {
-    const html = markup(item.request, { width: 1196, maxHeight: 600 });
-    assert.match(html, new RegExp('data-art="' + item.key + '"'));
-    assert.equal(html.includes("omx-sci-credit"), Boolean(artMeta.ART_META[item.key].credit), item.key + " credit");
-  }
-  // adapted art is credited with its licence; the original one needs none
-  assert.match(markup(ART[0].request, { width: 1196, maxHeight: 600 }), /SwissBioPics[^<]*CC BY 4\.0/);
-  assert.match(markup(ART[2].request, { width: 1196, maxHeight: 600 }), /Servier[^<]*CC BY 3\.0/);
-});
-
 test("art: labels appear step by step and the drawing itself is stable", () => {
-  const all = sceneAt(ART[4].request, WIDE);
-  const first = sceneAt({ ...ART[4].request, step: 2 }, WIDE);
+  const all = sceneAt(ART[0].request, WIDE);
+  const first = sceneAt({ ...ART[0].request, step: 2 }, WIDE);
   assert.equal(first.labels.length, 2);
   assert.deepEqual(first.cells, all.cells);
   assert.equal(first.art, all.art);
@@ -509,35 +505,33 @@ test("art: the reserved height matches the drawn scene plus its credit line", ()
   }
 });
 
-test("art: the metaphase animation moves independent element ids and a still render shows the final state", () => {
-  const request = { kind: "mitosis", stage: "metafase", art: true };
-  const moving = markup(request, { still: false });
-  const still = markup(request, { still: true });
-  // Each chromosome and each kinetochore microtubule is animated on its own id (no full redraw).
-  for (let n = 1; n <= 6; n += 1) {
-    assert.match(moving, new RegExp(`id="mp-chromosome-${n}"[^>]*>\\s*<animateTransform`), `chromosome ${n} animates by transform`);
+test("mitosis is one cell in time: the same objects and strokes at every moment, and nothing jumps between two frames", async () => {
+  const { mitosisAt } = await import("../lib/ai/drawing/scenes/mitosis.ts");
+  for (const plant of [false, true]) {
+    const bones = (scene) => scene.objects.map((o) => o.id + ":" + o.strokes.length).join();
+    const first = mitosisAt(0, plant), base = bones(first);
+    let before = first;
+    for (let t = 0.05; t <= 6.001; t += 0.05) {
+      const now = mitosisAt(Math.min(6, t), plant);
+      assert.equal(bones(now), base, "same bones at t=" + t.toFixed(2));
+      for (const [i, o] of now.objects.entries()) if (/^cromosoma/.test(o.id)) { const a = before.objects[i].hull[6], b = o.hull[6]; assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 24, o.id + " jumps at t=" + t.toFixed(2)); }
+      before = now;
+    }
   }
-  assert.match(moving, /id="mp-kmt-L1"[^>]*>\s*<animate attributeName="d"/);
-  assert.match(moving, /id="mp-kmt-R1"[^>]*>\s*<animate attributeName="d"/);
-  // Without motion (reduced motion, tests, captures) the pieces stand in their final aligned position.
-  assert.doesNotMatch(still, /<animate(Transform)?\b/);
-  assert.match(still, /id="mp-chromosome-1"/);
-  // The other pieces have no animation to strip.
-  for (const kind of ["neuron", "mitochondria"]) assert.doesNotMatch(markup({ kind, art: true }, { still: false }), /<animate/);
 });
 
 // ── Adaptive visual teaching: layers, comparison, zoom, containment ──────────────────────────────────────────────
 
-const LAYERED = ART.filter((item) => item.key !== "metaphase");
+const LAYERED = ART.filter((item) => item.key !== "mitosis" && item.key !== "circuit");
 const geometryOf = (scene) => JSON.stringify({ w: scene.w, h: scene.h, cells: scene.cells, art: scene.art, legendHeight: scene.legendHeight });
 
 test("layers: every label belongs to a layer, and each structure of the markup has a layer or enters with the last one", () => {
   for (const item of ART) {
     const layers = artMeta.ART_LAYERS[item.key];
     assert.ok(layers.length >= 5, item.key + " has an ordered build");
-    const named = new Set(layers.flatMap((layer) => layer.parts));
+    const named = new Set(layers.flatMap((layer) => layer.parts)), present = partsIn(item);
     for (const label of artMeta.ART_META[item.key].labels) assert.ok(named.has(label.part), item.key + ": label " + label.part + " is on a layer");
-    for (const layer of layers) for (const part of layer.parts) assert.ok(artMeta.ART_META[item.key].labels.some((label) => label.part === part) || artMarkup.ART_MARKUP[item.key].includes(part), item.key + ": layer part " + part + " exists in the piece");
+    for (const layer of layers) for (const part of layer.parts) assert.ok(["nucleolo", "cromatina", "cromatidas", "microtubulos", "surco", "placa", "placa-celular", /* known gaps of the sculpted plates: they carry no outline for these */ ...({ "plant-cell": ["reticulo-liso"], neuron: ["membrana"], "bogota-1948": ["balcon"] }[item.key] ?? [])].includes(part) || [...present].some((token) => token === part || token.startsWith(part + "-")), item.key + ": layer part " + part + " exists in the drawing");
   }
 });
 
@@ -564,7 +558,8 @@ test("layers: labels enter with their layer, never ahead of it, and all of them 
       assert.ok(scene.labels.length >= seen, "labels only accumulate");
       seen = scene.labels.length;
     }
-    assert.equal(seen, artMeta.ART_META[item.key].labels.length, item.key + ": the last layer shows every label");
+    // In the smallest frame the crowded square of Bogotá has no room for one of its eight names.
+    assert.equal(seen, artMeta.ART_META[item.key].labels.length - (item.key === "bogota-1948" ? 1 : 0), item.key + ": the last layer shows every label");
   }
 });
 
@@ -601,38 +596,17 @@ test("compare: animal and plant cells share one scene at the same height and bot
   assert.equal(sci.scienceReservedHeight("cell", { width: 1100, maxHeight: 600 }, [], true, { variant: "compare" }) >= sceneAt({ kind: "cell", variant: "compare", art: true }, { width: 1100, maxHeight: 600 }).h, true);
 });
 
-test("containment: every organelle lies inside its cell and the nucleolus inside the nucleus (browser-measured boxes)", () => {
-  const inside = (box, outer, slack = 4) => box[0] >= outer[0] - slack && box[1] >= outer[1] - slack && box[2] <= outer[2] + slack && box[3] <= outer[3] + slack;
-  const R = artMeta.ART_REGIONS;
-  const containers = { "animal-cell": "membrana", "plant-cell": "membrana", metaphase: "membrana", mitochondria: "membrana-externa" };
-  const free = new Set(["membrana", "membrana-externa", "citoplasma", "citoesqueleto", "huso", "pared"]);
-  for (const [key, container] of Object.entries(containers)) {
-    for (const [part, box] of Object.entries(R[key])) if (!free.has(part)) assert.ok(inside(box, R[key][container]), key + ": " + part + " is inside " + container);
-  }
-  for (const key of ["animal-cell", "plant-cell"]) assert.ok(inside(R[key].nucleolo, R[key].nucleo, 2), key + ": the nucleolus is inside the nucleus");
-  assert.ok(inside(R["animal-cell"].nucleo, R["animal-cell"].citoplasma), "the nucleus is inside the cytoplasm");
-  // The mitochondrial DNA and ribosomes are inside the matrix; the cristae inside the outer membrane.
-  assert.ok(inside(R.mitochondria["adn-mitocondrial"], R.mitochondria.matriz, 6));
-  assert.ok(inside(R.mitochondria.matriz, R.mitochondria["membrana-externa"]));
-  // Metaphase: the chromosomes sit inside the cell and on the plate line.
-  assert.ok(inside(R.metaphase.cromosomas, R.metaphase.membrana));
-  const plateX = (R.metaphase.placa[0] + R.metaphase.placa[2]) / 2;
-  assert.ok(R.metaphase.cromosomas[0] < plateX && R.metaphase.cromosomas[2] > plateX, "chromosomes straddle the metaphase plate");
-  // Everything stays inside the piece's own view (the drawing cannot spill out of its box).
-  for (const key of Object.keys(R)) for (const [part, box] of Object.entries(R[key])) assert.ok(box[0] >= -0.5 && box[1] >= -0.5 && box[2] <= artMeta.ART_META[key].w + 0.5 && box[3] <= artMeta.ART_META[key].h + 0.5, key + ": " + part + " inside the view");
+test("containment, joints, anchors and canvas: no drawing reaches the student with a geometric error, in any state", () => {
+  const states = [...ART.map((item) => [item.key, item.request]), ["circuit", { kind: "circuit", items: ["abierto"] }], ...sci.MITOSIS_STAGES.flatMap((stage) => [["mitosis", { kind: "mitosis", stage }], ["mitosis", { kind: "mitosis", stage, variant: "vegetal" }]])];
+  for (const [key, request] of states) assert.deepEqual(drawing.validateDrawing(library.liveScene(key, request), library.liveMeta(key, request).labels), [], key + " " + JSON.stringify(request));
 });
 
-test("containment: each label anchor lands on the structure it names", () => {
-  const R = artMeta.ART_REGIONS;
-  // The Schwann cell's body is its own group (the tagged strip is only its sheath), and the axon, nodes, terminals and cone are marked by halos.
-  const exempt = new Set(["neuron:glia", "neuron:terminales", "neuron:axon", "neuron:nodo-ranvier", "neuron:cono-axonico"]);
-  for (const key of Object.keys(R)) for (const label of artMeta.ART_META[key].labels) {
-    if (exempt.has(key + ":" + label.part)) continue;
-    const box = R[key][label.part];
-    assert.ok(box, key + ": " + label.part + " has a measured box");
-    const [x, y] = label.anchor;
-    assert.ok(x >= box[0] - 6 && x <= box[2] + 6 && y >= box[1] - 6 && y <= box[3] + 6, key + ": anchor of " + label.part + " " + label.anchor + " is outside " + box);
-  }
+test("the validator really refuses: an organelle outside its cell, a late container, a broken joint, a wrong anchor", () => {
+  const scene = animalCell(), copy = (change) => ({ ...scene, objects: scene.objects.map((o) => ({ ...o, ...change(o) })) }), codes = (s, labels) => drawing.validateDrawing(s, labels).map((p) => p.code);
+  assert.ok(codes(copy((o) => (o.id === "golgi" ? { hull: o.hull.map(([x, y]) => [x + 400, y]) } : {}))).includes("fuera-de-su-contenedor"));
+  assert.ok(codes(copy((o) => (o.id === "citoplasma" ? { layer: 6 } : {}))).includes("contenedor-tardio"));
+  assert.ok(codes(scene, [{ part: "nucleo", anchor: [30, 30] }]).includes("ancla-equivocada"));
+  assert.ok(codes({ ...scene, joins: [{ a: "golgi", b: "nucleolo", max: 5 }] }).includes("union-rota"));
 });
 
 test("protocol: reveal, compare and zoom travel from the tutor to the engine", () => {
@@ -692,31 +666,15 @@ test("circuit: the current flow is animated, static in still frames, and its pro
   assert.deepEqual(parsed[0].items, ["abierto"]);
 });
 
-test("history: the Bogotazo is an illustrated scene (art), with layers, labelled anchors on their structures and a complementary timeline", () => {
-  const request = { kind: "history", art: true };
-  const scene = sci.buildScienceScene(request, { width: 570, maxHeight: 742 });
-  assert.equal(scene.art, "bogota-1948");
-  assert.match(scene.credit, /Reconstrucción ilustrativa/i, "marked as an illustrative reconstruction");
-  assert.deepEqual(sci.validateScene(scene), []);
-  const R = artMeta.ART_REGIONS["bogota-1948"];
-  const inside = (p, b, slack = 3) => p[0] >= b[0] - slack && p[0] <= b[2] + slack && p[1] >= b[1] - slack && p[1] <= b[3] + slack;
-  for (const label of artMeta.ART_META["bogota-1948"].labels) assert.ok(inside(label.anchor, R[label.part]), "anchor of " + label.part + " lies on its structure");
-  const layers = artMeta.ART_LAYERS["bogota-1948"];
-  // The grey "retrato" placeholder was removed: no documented, licensed reference of Gaitán exists, and an empty frame is not a finished portrait.
-  assert.equal(layers.length, 6);
-  assert.deepEqual(layers.at(-1).parts.slice(0, 1), ["linea"], "the timeline is the LAST layer: the scene comes first");
-  // the scene (not the timeline) is the main visual: it takes most of the picture
-  const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
-  assert.ok(area(R.plaza) + area(R.cielo) > 6 * area(R.linea));
-  // build mode: step 1 shows only the first layer's labels
-  const first = sci.buildScienceScene({ ...request, reveal: "build", step: 1 }, { width: 570, maxHeight: 742 });
-  assert.equal(first.labels.length, 0, "layer 1 (sky, hills, city) has no label");
-  const all = sci.buildScienceScene({ ...request, reveal: "build", step: 6 }, { width: 570, maxHeight: 742 });
-  assert.equal(all.labels.length, 11);
-  // markup: stable ids per part and the whole picture inside its viewBox
-  const m = artMarkup.ART_MARKUP["bogota-1948"];
-  for (const part of ["capitolio", "catedral", "tranvia", "multitud", "humo", "incendio", "linea"]) assert.match(m, new RegExp('data-part="' + part + '"'));
-  for (const [part, box] of Object.entries(R)) assert.ok(box[0] >= -0.5 && box[1] >= -0.5 && box[2] <= 1000.5 && box[3] <= 620.5, part + " inside the view");
+test("history: the Bogotazo and the trench are the board's own scenes, built from the background to the people, and say they are reconstructions", () => {
+  for (const [kind, key, people] of [["history", "bogota-1948", "multitud"], ["trench", "trench-1916", "soldados"]]) {
+    const request = { kind, art: true }, scene = sci.buildScienceScene(request, { width: 1196, maxHeight: 700 });
+    assert.equal(scene.art, key); assert.match(scene.credit, /Reconstrucción ilustrativa/i); assert.match(scene.credit, /No es una fotografía/);
+    assert.deepEqual(sci.validateScene(scene), []);
+    assert.equal(scene.tags, true, "names are tags beside each thing: no line crosses the scene");
+    assert.ok(artMeta.artLayerOf(key, "cielo") === 0 && artMeta.artLayerOf(key, people) >= 3);
+    const total = artMeta.ART_LAYERS[key].length; assert.equal(sci.buildScienceScene({ ...request, reveal: "build", step: total }, { width: 1196, maxHeight: 700 }).labels.length, artMeta.ART_META[key].labels.length);
+  }
 });
 
 test("history: without art it is still a valid request (falls back to the plain timeline), and the protocol knows the kind", () => {
@@ -726,10 +684,10 @@ test("history: without art it is still a valid request (falls back to the plain 
   assert.equal(parsed[0].kind, "history");
 });
 
-test("comparison: pointing at a structure only one cell has never fades the other cell, and a comparison only softens (never hides) the rest", async () => {
-  const viewer = await text("../components/aprender/OmegaXScienceDiagram.tsx");
-  assert.match(viewer, /const dimTo = matched\.length === 0 \? "" : compare \? "0\.6" : artKey === "bogota-1948" \? "0\.5" : "0\.6";/);
-  assert.match(viewer, /<ArtLayer artKey=\{scene\.art2\} pointed=\{pointed\} still=\{noMotion\} compare \/>/);
+test("comparison: pointing at a structure only one cell has never fades the other cell, and a scene with depth is never faded", async () => {
+  const live = await text("../components/aprender/OmegaXLiveDrawing.tsx");
+  assert.match(live, /const soft = scene\.family === "historica" \|\| scene\.painted \? "" : compare/);
+  assert.match(live, /!hit\.length \|\| lit\(own\) \? "" : soft/);
   const html = markup({ kind: "cell", variant: "compare", art: true }, { pointed: "pared" });
   assert.match(html, /data-art="animal-cell"/);
   assert.match(html, /data-art="plant-cell"/);

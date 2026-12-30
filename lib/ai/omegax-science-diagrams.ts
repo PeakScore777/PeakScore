@@ -22,7 +22,8 @@
  * the membrane pinches, the cell plate grows.
  */
 import { OMEGAX_PALETTE } from "./omegax-palette";
-import { ART_META, ART_LAYERS, artKeyFor, artLayerOf, type ArtKey, type ArtReveal } from "./omegax-art";
+import { artKeyFor, artLayerOf, artLayersFor, artMetaFor, type ArtKey, type ArtMeta, type ArtReveal } from "./omegax-art";
+import type { DrawOp } from "./drawing/free";
 
 export type SciRole = "membrane" | "cytoplasm" | "nucleus" | "envelope" | "nucleolus" | "dna" | "kinetochore" | "spindle" | "centrosome" | "plate" | "wall"
   | "chromatid" | "centriole" | "base" | "basepair" | "lipid" | "protein" | "neuron" | "myelin" | "mitochondria" | "er" | "golgi" | "lysosome" | "vacuole" | "chloroplast" | "ribosome" | "gloss";
@@ -75,10 +76,20 @@ export type SciScene = {
   art?: ArtKey;
   /** A second piece in `cells[1]` (comparison: both drawn at the same height, each keeping its own proportions). */
   art2?: ArtKey;
+  /** What was asked of `art` and `art2` (stage, variant, state, the tutor's own strokes): size and labels depend on it. */
+  /** Window of the drawing that is framed (tall screens crop a wide scene). */
+  view?: [number, number, number, number];
+  artRequest?: ScienceRequest;
   /** How the piece enters: layers of the build order up to `layerStep` (build: the rest is absent; layers: the rest is ghosted). */
   reveal?: ArtReveal;
   layerStep?: number;
   credit?: string;
+  /** A picture with depth carries its names as small paper tags beside each thing, not on lines that would cross the scene. */
+  tags?: boolean;
+  /** The list below says only the names, in two columns: with the explanations it would not fit under the drawing. */
+  brief?: boolean;
+  /** A phone lying down: the numbered names go beside the drawing, from this x, instead of under it. */
+  aside?: number;
   /** Height of the legend list (HTML, below the SVG); 0 in inline mode. */
   legendHeight: number;
 };
@@ -93,15 +104,17 @@ export const OVERVIEW_GROUPS = [
   { title: "Citocinesis: citoplasma", stages: ["citocinesis"] },
 ] as const;
 export type MitosisStage = typeof MITOSIS_STAGES[number];
-export const SCIENCE_KINDS = ["mitosis", "mitosis-overview", "cell", "nucleus", "mitochondria", "dna", "chromosome", "neuron", "membrane", "circuit", "wave", "atom", "molecule", "vector", "pythagoras", "timeline", "argument", "history"] as const;
+export const SCIENCE_KINDS = ["mitosis", "mitosis-overview", "cell", "nucleus", "mitochondria", "dna", "chromosome", "neuron", "membrane", "circuit", "wave", "atom", "molecule", "vector", "pythagoras", "timeline", "argument", "history", "trench", "scene", "drawing"] as const;
 export type ScienceKind = typeof SCIENCE_KINDS[number];
 
 /** Absolute text sizes in px: never scaled with the drawing. */
 export const LABEL_FONT = 16;
 export const TITLE_FONT = 22;
+/** Names on the paper tags of a scene. */
+export const TAG_FONT = 14;
 const CHAR = LABEL_FONT * 0.54;
 const LINE = LABEL_FONT * 1.2;
-const LABEL_CHARS = 12;
+const LABEL_CHARS = 13;
 const LABEL_BOX = Math.ceil(LABEL_CHARS * CHAR);
 const LEAD = 16;
 const GUTTER = LABEL_BOX + LEAD + 6;
@@ -518,8 +531,20 @@ export function wrapLabel(text: string, limit = LABEL_CHARS): string[] {
  */
 export function placeLabels(scene: SciScene): PlacedLabel[] {
   const cell = scene.cells[0];
-  const left = GUTTER - LEAD;
-  const right = scene.w - GUTTER + LEAD;
+  if (scene.tags) {
+    const meta = sceneArt(scene), x0 = cell.ox + 4, x1 = cell.ox + meta.w * cell.s - 4, y0 = cell.oy + 4, y1 = cell.oy + meta.h * cell.s - 4, out: PlacedLabel[] = [];
+    for (const label of scene.labels) {
+      const anchorPx: [number, number] = [f(cell.ox + label.anchor[0] * cell.s), f(cell.oy + label.anchor[1] * cell.s)], width = label.text.length * TAG_FONT * 0.56 + 14, height = 22, x = Math.min(Math.max(anchorPx[0] - width / 2, x0), x1 - width);
+      // Above the thing if there is room, below if not, and never over another tag.
+      const spots = [anchorPx[1] - height - 12, anchorPx[1] + 12, anchorPx[1] - height - 42, anchorPx[1] + 42, anchorPx[1] - height - 72, anchorPx[1] - height - 102, anchorPx[1] + 72, anchorPx[1] - height - 132], clear = (y: number) => y >= y0 && y + height <= y1 && out.every((o) => o.x > x + width + 4 || o.x + o.width < x - 4 || o.y > y + height + 4 || o.y + o.height < y - 4), y = spots.find(clear) ?? Math.min(Math.max(spots[0], y0), y1 - height);
+      out.push({ ...label, lines: [label.text], x: f(x), y: f(y), width, height, anchorPx, leaderTo: [f(Math.min(Math.max(anchorPx[0], x + 8), x + width - 8)), f(y < anchorPx[1] ? y + height : y)] });
+    }
+    return out;
+  }
+  // Beside an illustration the names stand next to it, not at the far edge of the board: short leaders are read at a glance.
+  const edge = scene.art ? [cell.ox, cell.ox + sceneArt(scene).w * cell.s] : null;
+  const left = edge ? Math.max(GUTTER - LEAD, edge[0] - 30) : GUTTER - LEAD;
+  const right = edge ? Math.min(scene.w - GUTTER + LEAD, edge[1] + 30) : scene.w - GUTTER + LEAD;
   const placed: PlacedLabel[] = scene.labels.map((label) => {
     const lines = wrapLabel(label.text);
     const width = Math.max(...lines.map((line) => line.length)) * CHAR;
@@ -530,7 +555,7 @@ export function placeLabels(scene: SciScene): PlacedLabel[] {
   for (const side of ["left", "right"] as const) {
     const column = placed.filter((item) => item.side === side).sort((a, b) => a.anchorPx[1] - b.anchorPx[1] || a.anchorPx[0] - b.anchorPx[0]);
     const stack = () => {
-      for (const item of column) item.y = Math.min(Math.max(item.anchorPx[1] - item.height / 2, TITLE_H), scene.h - item.height - 2);
+      for (const item of column) item.y = Math.min(Math.max(item.anchorPx[1] - item.height / 2, scene.art ? cell.oy - 6 : TITLE_H), scene.h - item.height - 2);
       for (let index = 1; index < column.length; index += 1) column[index].y = Math.max(column[index].y, column[index - 1].y + column[index - 1].height + 6);
       // A column pushed past the bottom is pulled back up as a block.
       for (let index = column.length - 1; index >= 0; index -= 1) {
@@ -560,16 +585,19 @@ export function placeLabels(scene: SciScene): PlacedLabel[] {
 export function compactLegend(scene: SciScene): Array<{ number: number; part: string; text: string; anchorPx: [number, number]; marker: [number, number] }> {
   const cell = scene.cells[0];
   const items = scene.labels.map((label) => ({ label, anchorPx: [f(cell.ox + label.anchor[0] * cell.s), f(cell.oy + label.anchor[1] * cell.s)] as [number, number] }))
-    .sort((a, b) => a.anchorPx[1] - b.anchorPx[1] || a.anchorPx[0] - b.anchorPx[0]);
+    // Names that already come numbered (a chain of facts) keep their order; the rest are read from top to bottom.
+    .sort((a, b) => (/^\d+ /.test(a.label.text) ? 0 : a.anchorPx[1] - b.anchorPx[1] || a.anchorPx[0] - b.anchorPx[0]));
   const markers: Array<[number, number]> = [];
   return items.map(({ label, anchorPx }, index) => {
     // The number sits beside its dot, toward its side, and steps away from any marker already there.
     let x = anchorPx[0] + (label.side === "left" ? -(MARKER_R * 2 + 4) : MARKER_R * 2 + 4);
     let y = anchorPx[1];
-    for (let guard = 0; guard < 6 && markers.some((m) => Math.hypot(m[0] - x, m[1] - y) < MARKER_R * 2 + 4); guard += 1) y += MARKER_R * 2 + 4;
     x = Math.min(Math.max(x, MARKER_R + 2), scene.w - MARKER_R - 2);
+    // The nearest free height, up or down, always on the canvas.
+    const step = MARKER_R * 2 + 4, free = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => anchorPx[1] + k * step).find((at) => at >= MARKER_R && at <= scene.h - MARKER_R && !markers.some((m) => Math.hypot(m[0] - x, m[1] - at) < step));
+    y = free ?? Math.min(Math.max(y, MARKER_R), scene.h - MARKER_R);
     markers.push([x, y]);
-    return { number: index + 1, part: label.part, text: label.long ?? label.text, anchorPx, marker: [f(x), f(y)] as [number, number] };
+    return { number: index + 1, part: label.part, text: (label.long ?? label.text).replace(/^\d+ (?=[A-ZÁÉÍÓÚ])/, ""), anchorPx, marker: [f(x), f(y)] as [number, number] };
   });
 }
 export const MARKER_RADIUS = MARKER_R;
@@ -578,12 +606,12 @@ export const MARKER_RADIUS = MARKER_R;
 /** What stays on the drawing and what the stage adds or takes away. The board shows it above the cell, with the cycle. */
 export const MITOSIS_CHANGE: Record<MitosisStage, { keeps: string; change: string; plant?: string }> = {
   interfase: { keeps: "", change: "La célula crece y copia su ADN (fase S). Todavía no hay mitosis: el núcleo está entero y el ADN, sin condensar.", plant: "La célula crece y copia su ADN (fase S). Todavía no hay mitosis." },
-  profase: { keeps: "membrana y núcleo.", change: "la cromatina se condensa en 6 cromosomas de dos cromátidas y los centrosomas se separan.", plant: "la cromatina se condensa en 6 cromosomas de dos cromátidas; no hay centrosomas." },
+  profase: { keeps: "la envoltura nuclear.", change: "la cromatina se condensa en 6 cromosomas de dos cromátidas, el nucléolo desaparece y los centrosomas se separan.", plant: "la cromatina se condensa en 6 cromosomas de dos cromátidas y el nucléolo desaparece; no hay centrosomas." },
   prometafase: { keeps: "los 6 cromosomas.", change: "la envoltura nuclear se rompe y los microtúbulos se unen a los cinetocoros." },
   metafase: { keeps: "cromosomas, cinetocoros y huso.", change: "los 6 cromosomas se alinean en el ecuador, cada uno unido a los dos polos." },
   anafase: { keeps: "huso y cinetocoros.", change: "las cromátidas hermanas se separan: 6 cromosomas viajan a cada polo." },
-  telofase: { keeps: "un juego de 6 en cada polo.", change: "se forma un núcleo en cada polo y el ADN se descondensa. El huso desaparece.", plant: "se forma un núcleo en cada polo y llegan vesículas al centro." },
-  citocinesis: { keeps: "los dos núcleos hijos.", change: "un surco estrangula la membrana y divide el citoplasma. Ya no es mitosis.", plant: "las vesículas se fusionan en una placa que crece del centro a los bordes. Ya no es mitosis." },
+  telofase: { keeps: "un juego de 6 en cada polo.", change: "se forma un núcleo en cada polo y el huso se deshace. El surco que asoma es la citocinesis que empieza.", plant: "se forma un núcleo en cada polo y llegan vesículas al centro." },
+  citocinesis: { keeps: "los dos núcleos hijos.", change: "un surco estrangula la membrana y divide el citoplasma. La mitosis, que reparte el núcleo, ya terminó.", plant: "las vesículas se fusionan en una placa que crece del centro a los bordes. La mitosis, que reparte el núcleo, ya terminó." },
 };
 /** Height kept above the cell for the cycle strip and its two lines. */
 export const cycleHeight = (width: number) => (width < 700 ? 112 : width < 1000 ? 84 : 62);
@@ -602,10 +630,12 @@ function stageBox(build: Build): [number, number, number, number] {
 /** Rows of the legend once wrapped to the width of the column (18 px text, about 9 px per character). */
 function legendHeightFor(labels: readonly SciLabel[], width: number, columns = 1): number {
   if (!labels.length) return 0;
-  const perLine = Math.max(14, Math.floor((width / columns - 44) / 9));
+  // Two columns are the short names of an art piece: the class's letter measures 7.3 px per character there (measured in the browser), and
+  // guessing 9 left a third of a phone page empty under the drawing.
+  const perLine = Math.max(14, columns > 1 ? Math.floor((width / columns - 42) / 7.3) : Math.floor((width - 44) / 9));
   const rows = labels.reduce((total, label) => total + Math.ceil((label.long ?? label.text).length / perLine), 0);
   // Two columns balance to half the rows (plus the one that does not split evenly).
-  const shown = columns > 1 ? Math.ceil(rows / columns) + 1 : rows;
+  const shown = columns > 1 ? Math.ceil(rows / columns) + (rows > labels.length ? 1 : 0) : rows;
   return shown * 23 + Math.ceil(labels.length / columns) * 3 + 12;
 }
 /** An art piece beside a wide column keeps its legend in two columns, so the painting gets the height. */
@@ -624,18 +654,19 @@ export function mitosisScene(stage: MitosisStage, variant: "animal" | "vegetal" 
 }
 
 /** One build placed in a frame as large as the frame allows (`universe`: the box every state of this diagram fits in). */
-function composeStage(build: Build, universe: [number, number, number, number], title: string, frame: SciFrame, inlineMin = 1.1, legendColumns = 1, inlineRatio = 1.7): SciScene {
+function composeStage(build: Build, universe: [number, number, number, number], title: string, frame: SciFrame, inlineMin = 1.1, legendColumns = 1, inlineRatio = 1.7, columnsFrom = ART_LEGEND_TWO_COLUMNS_FROM): SciScene {
   const box = stageBox(build);
   const maxHeight = frame.maxHeight ?? Infinity;
   const uw = universe[2] - universe[0];
   const uh = universe[3] - universe[1];
   const fit = (side: number, legend: number) => Math.min((frame.width - side) / uw, (maxHeight - TITLE_H - legend - PAD * 2) / uh, MAX_SCALE);
   const inline = { mode: "inline" as const, legend: 0, s: frame.width >= INLINE_MIN_WIDTH ? fit(GUTTER * 2, 0) : 0 };
-  const legend = legendHeightFor(build.labels, frame.width, frame.width >= ART_LEGEND_TWO_COLUMNS_FROM ? legendColumns : 1);
+  const legend = legendHeightFor(build.labels, frame.width, frame.width >= columnsFrom ? legendColumns : 1);
   const numbered = { mode: "legend" as const, legend, s: fit(PAD * 2, legend) };
   // Labels beside the drawing only while the drawing stays large: below ~1.1x it is too small to read, so a numbered legend (a bigger drawing) wins.
   const pick = inline.s >= inlineMin && inline.s * inlineRatio >= numbered.s ? inline : numbered;
-  const s = Math.max(0.3, Math.floor(pick.s * 100) / 100);
+  // The drawings of the library are drawn in large units: on a phone they are a fifth of their size, never wider than the screen.
+  const s = Math.max(uw > 700 ? 0.12 : 0.3, Math.floor(pick.s * 1000) / 1000);
   const ox = f(frame.width / 2 - ((box[0] + box[2]) / 2) * s);
   const slotH = uh * s;
   const oy = f(TITLE_H + PAD + slotH / 2 - ((box[1] + box[3]) / 2) * s);
@@ -1301,6 +1332,8 @@ const cross = (p: [number, number], q: [number, number], r: [number, number], t:
   return side(p, q, r) * side(p, q, t) < 0 && side(r, t, p) * side(r, t, q) < 0;
 };
 
+/** Size, title and labels of the drawing in a cell of the scene. */
+export const sceneArt = (scene: SciScene, index = 0): ArtMeta => { const meta = artMetaFor((index ? scene.art2 : scene.art)!, index ? undefined : scene.artRequest); return scene.view && !index ? { ...meta, w: scene.view[2], h: scene.view[3] } : meta; };
 export function validateScene(scene: SciScene): SciProblem[] {
   const problems: SciProblem[] = [];
   const ids = new Set<string>();
@@ -1327,7 +1360,7 @@ export function validateScene(scene: SciScene): SciProblem[] {
   if (!scene.art) for (const label of scene.labels) if (!parts.has(label.part)) problems.push({ code: "label-target", detail: label.part });
   const cell = scene.cells[0];
   // An illustrated piece occupies the box its markup declares; its own parts are checked against the markup in the tests.
-  const drawing = scene.art ? ([cell.ox, cell.oy, cell.ox + ART_META[scene.art].w * cell.s, cell.oy + ART_META[scene.art].h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.map((item) => shapePxBox(scene, item)));
+  const drawing = scene.art ? ([cell.ox, cell.oy, cell.ox + sceneArt(scene).w * cell.s, cell.oy + sceneArt(scene).h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.map((item) => shapePxBox(scene, item)));
 
   // Each pointer must land ON the structure it names (box of that part, a few px of tolerance).
   for (const label of scene.labels) {
@@ -1339,10 +1372,10 @@ export function validateScene(scene: SciScene): SciProblem[] {
 
   if (scene.mode === "inline") {
     const placed = placeLabels(scene);
-    const boxes = placed.map((item) => ({ item, box: [item.side === "left" ? item.x - item.width : item.x, item.y, item.side === "left" ? item.x : item.x + item.width, item.y + item.height] as [number, number, number, number] }));
+    const boxes = placed.map((item) => ({ item, box: scene.tags ? [item.x, item.y, item.x + item.width, item.y + item.height] as [number, number, number, number] : [item.side === "left" ? item.x - item.width : item.x, item.y, item.side === "left" ? item.x : item.x + item.width, item.y + item.height] as [number, number, number, number] }));
     for (const { item, box } of boxes) {
       if (box[0] < 0 || box[2] > scene.w || box[1] < 0 || box[3] > scene.h) problems.push({ code: "label-off-canvas", detail: item.text });
-      if (overlap(box, drawing, -4)) problems.push({ code: "label-on-drawing", detail: item.text });
+      if (!scene.tags && overlap(box, drawing, -4)) problems.push({ code: "label-on-drawing", detail: item.text });
     }
     for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) if (overlap(boxes[i].box, boxes[j].box)) problems.push({ code: "label-overlap", detail: boxes[i].item.text + " / " + boxes[j].item.text });
     // Leader lines never cross each other.
@@ -1362,7 +1395,7 @@ export function validateScene(scene: SciScene): SciProblem[] {
   // The overview: cells apart from each other, captions inside the canvas and clear of the drawings.
   if (scene.cells.length > 1) {
     const artOf = (index: number) => (index === 0 ? scene.art : scene.art2);
-    const cellBoxes = scene.cells.map((cell, index) => artOf(index) ? ([cell.ox, cell.oy, cell.ox + ART_META[artOf(index)!].w * cell.s, cell.oy + ART_META[artOf(index)!].h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.filter((item) => (item.cell ?? 0) === index).map((item) => shapePxBox(scene, item))));
+    const cellBoxes = scene.cells.map((cell, index) => artOf(index) ? ([cell.ox, cell.oy, cell.ox + sceneArt(scene, index).w * cell.s, cell.oy + sceneArt(scene, index).h * cell.s] as [number, number, number, number]) : unionBox(scene.shapes.filter((item) => (item.cell ?? 0) === index).map((item) => shapePxBox(scene, item))));
     for (let i = 0; i < cellBoxes.length; i += 1) for (let j = i + 1; j < cellBoxes.length; j += 1) if (overlap(cellBoxes[i], cellBoxes[j], -12)) problems.push({ code: "cells-too-close", detail: i + 1 + " / " + (j + 1) });
     const captionBox = (c: { text: string; x: number; y: number }): [number, number, number, number] => [c.x - c.text.length * CHAR / 2, c.y - LABEL_FONT, c.x + c.text.length * CHAR / 2, c.y + 5];
     for (const c of scene.captions) {
@@ -1384,10 +1417,13 @@ export function validateScene(scene: SciScene): SciProblem[] {
 }
 
 // ── registry ────────────────────────────────────────────────────────────────
-export type ScienceRequest = { kind: ScienceKind; stage?: MitosisStage; variant?: "animal" | "vegetal" | "compare"; step?: number; /** Short phrases from the tutor for the recipes built on the topic's own content (timeline, argument). */ items?: string[]; /** Draw the illustrated piece when there is one for this request (the board sets it; plain requests keep the generated drawing). */ art?: boolean; /** With art: how the piece teaches (see ArtReveal); with variant "compare" on kind cell, both cells side by side. */ reveal?: ArtReveal };
+export type ScienceRequest = { kind: ScienceKind; stage?: MitosisStage; variant?: "animal" | "vegetal" | "compare"; step?: number; /** Short phrases from the tutor for the recipes built on the topic's own content (timeline, argument). */ items?: string[]; /** Draw the illustrated piece when there is one for this request (the board sets it; plain requests keep the generated drawing). */ art?: boolean; /** The tutor's own strokes (kind drawing, or over any drawing) and their title. */ ops?: DrawOp[]; title?: string; /** With art: how the piece teaches (see ArtReveal); with variant "compare" on kind cell, both cells side by side. */ reveal?: ArtReveal };
 const RECIPES: Record<ScienceKind, (request: ScienceRequest, frame: SciFrame) => SciScene> = {
   // The illustrated scene is the board's `art`; without it a history request falls back to the plain timeline.
   history: (request, frame) => structureScene("timeline", frame, request.items),
+  scene: (request, frame) => structureScene("timeline", frame, request.items),
+  trench: (request, frame) => structureScene("timeline", frame, request.items),
+  drawing: (request, frame) => structureScene("timeline", frame, request.items),
   mitosis: (request, frame) => mitosisScene(request.stage ?? "interfase", request.variant === "vegetal" ? "vegetal" : undefined, frame),
   "mitosis-overview": (_request, frame) => mitosisOverviewScene(frame),
   cell: (request, frame) => cellScene(request.variant === "vegetal" ? "vegetal" : "animal", frame),
@@ -1408,21 +1444,58 @@ const RECIPES: Record<ScienceKind, (request: ScienceRequest, frame: SciFrame) =>
 };
 /** The scene for a request and a frame, with only the parts up to `step` (progressive drawing). */
 /** The illustrated piece in a frame: the drawing as large as the frame allows, labels beside it (or a numbered legend on a narrow screen). */
-export function artScene(key: ArtKey, frame: SciFrame): SciScene {
-  const meta = ART_META[key];
-  // Labels go to the side their anchor is on; the busier side hands one over.
-  const centre = meta.w / 2;
-  const labels: SciLabel[] = meta.labels.map((item, index) => ({ part: item.part, text: item.text, long: item.long, anchor: item.anchor, side: item.side ?? (item.anchor[0] < centre ? "left" : "right"), step: index + 1 }));
-  const count = (side: "left" | "right") => labels.filter((label) => label.side === side).length;
-  while (!meta.labels.some((item) => item.side) && Math.abs(count("left") - count("right")) > 2) {
-    const from = count("left") > count("right") ? "left" : "right";
-    const edge = labels.filter((label) => label.side === from).sort((a, b) => (from === "left" ? b.anchor[0] - a.anchor[0] : a.anchor[0] - b.anchor[0]))[0];
-    edge.side = from === "left" ? "right" : "left";
-  }
+/** On a tall screen a wide scene is framed 4:3 over its centre of interest: bigger people and buildings instead of an empty half screen. */
+const TALL_VIEW: Partial<Record<ArtKey, number>> = { "bogota-1948": 60, "trench-1916": 150, "sarajevo-1914": 300, "dominoes-1914": 210, "trench-section": 300, "gaitan-1948": 120, "septima-1948": 170, "bogota-after-1948": 150 };
+/** Scenes with depth: names are tags beside each thing and the picture takes the whole slot. */
+const TAGGED: ReadonlySet<ArtKey> = new Set(Object.keys(TALL_VIEW) as ArtKey[]);
+export function artScene(key: ArtKey, frame: SciFrame, request?: ScienceRequest): SciScene {
+  const full = artMetaFor(key, request), x0 = TALL_VIEW[key];
+  const view: [number, number, number, number] | undefined = x0 !== undefined && frame.maxHeight && frame.maxHeight >= frame.width * 0.75 + CREDIT_H ? [x0, 0, Math.round(full.h * 4 / 3), full.h]
+    // The dividing cell never reaches the ends of its canvas: on a narrow screen that margin is size.
+    : key === "mitosis" && frame.width < 900 ? [74, 0, 952, full.h] : undefined;
+  const meta: ArtMeta = view ? { ...full, w: view[2], labels: full.labels.filter((l) => l.anchor[0] > view[0] + 14 && l.anchor[0] < view[0] + view[2] - 14).map((l) => ({ ...l, anchor: [l.anchor[0] - view[0], l.anchor[1]] as [number, number] })) } : full;
+  const toLabels = (from: ArtMeta): SciLabel[] => {
+    // Labels go to the side their anchor is on; the busier side hands one over.
+    const centre = meta.w / 2;
+    const labels: SciLabel[] = from.labels.map((item, index) => ({ part: item.part, text: item.text, long: item.long, anchor: item.anchor, side: item.side ?? (item.anchor[0] < centre ? "left" : "right"), step: index + 1 }));
+    const count = (side: "left" | "right") => labels.filter((label) => label.side === side).length;
+    while (!from.labels.some((item) => item.side) && Math.abs(count("left") - count("right")) > 2) {
+      const busy = count("left") > count("right") ? "left" : "right";
+      const edge = labels.filter((label) => label.side === busy).sort((a, b) => (busy === "left" ? b.anchor[0] - a.anchor[0] : a.anchor[0] - b.anchor[0]))[0];
+      edge.side = busy === "left" ? "right" : "left";
+    }
+    return labels;
+  };
+  const labels = toLabels(meta);
+  // A drawing that changes in time is composed for its fullest moment: the cell never changes size between two stages.
+  const others = key === "mitosis" ? MITOSIS_STAGES.map((stage) => toLabels(artMetaFor(key, { kind: "mitosis", stage, variant: request?.variant }))) : key === "circuit" ? [toLabels(artMetaFor(key, { kind: "circuit" }))] : [];
+  const weight = (list: SciLabel[]) => legendHeightFor(list, frame.width, frame.width >= ART_LEGEND_TWO_COLUMNS_FROM ? 2 : 1);
+  const fullest = [labels, ...others].sort((a, b) => weight(b) - weight(a) || b.length - a.length)[0];
   const placeholder: SciShape = { kind: "path", id: "arte", part: "arte", role: "gloss", step: 1, d: "M 0 0", box: [0, 0, meta.w, meta.h] };
   const room: SciFrame = meta.credit && frame.maxHeight ? { ...frame, maxHeight: frame.maxHeight - CREDIT_H } : frame;
-  const scene = composeStage({ shapes: [placeholder], labels }, [0, 0, meta.w, meta.h], meta.title, room, 340 / meta.w, 2, 1.2);
-  return { ...scene, shapes: [], art: key, credit: meta.credit ?? undefined, steps: labels.length };
+  const tagged = TAGGED.has(key), untitled = key !== "circuit" && key !== "drawing", lift = TITLE_H - 4;
+  // The heading of the board already says what it is (and the strip, the stage of a mitosis): that line is given to the drawing. A circuit
+  // keeps its title because it states whether there is current.
+  // A scene needs no title over it (its name goes with the credit) and no gutters: all of the slot is picture.
+  const wide: SciFrame = untitled ? { width: room.width, ...(room.maxHeight ? { maxHeight: room.maxHeight + lift } : {}) } : room;
+  let scene = composeStage({ shapes: [placeholder], labels: fullest }, [0, 0, meta.w, meta.h], meta.title, wide, 340 / meta.w, 2, 1.2);
+  let brief = false;
+  if (scene.mode === "legend" && scene.h + scene.legendHeight > (wide.maxHeight ?? Infinity) - 4 || (scene.mode === "legend" && meta.w * scene.cells[0].s < frame.width * 0.8)) {
+    brief = true;
+    const short = (list: SciLabel[]) => list.map((label) => ({ ...label, long: label.text }));
+    scene = composeStage({ shapes: [placeholder], labels: short(fullest) }, [0, 0, meta.w, meta.h], meta.title, wide, 340 / meta.w, 2, 1.2, 0);
+    labels.forEach((label) => { label.long = label.text; });
+  }
+  if (untitled) {
+    const free = Math.floor(Math.min((frame.width - 4) / meta.w, ((wide.maxHeight ?? Infinity) - TITLE_H - PAD * 2) / meta.h, MAX_SCALE) * 100) / 100;
+    if (tagged && meta.w * free >= 560) scene = { ...scene, mode: "inline", tags: true, legendHeight: 0, cells: [{ ox: f((frame.width - meta.w * free) / 2), oy: TITLE_H + PAD, s: free }], h: Math.ceil(TITLE_H + PAD * 2 + meta.h * free) };
+    scene = { ...scene, h: scene.h - lift, cells: scene.cells.map((cell) => ({ ...cell, oy: cell.oy - lift })) };
+  }
+  if (frame.maxHeight && frame.maxHeight < 340 && frame.width >= 520 && scene.mode === "legend") {
+    const k = Math.min((frame.maxHeight - 10 - (meta.credit ? CREDIT_H : 0)) / meta.h, frame.width * 0.6 / meta.w); labels.forEach((label) => { label.long = label.text; });
+    scene = { ...scene, legendHeight: 0, cells: [{ ox: 34, oy: 4, s: Math.floor(k * 1000) / 1000 }], h: Math.ceil(meta.h * k + 8), aside: Math.round(34 + meta.w * k + 40) };
+  }
+  return { ...scene, ...(brief && scene.mode === "legend" ? { brief } : {}), labels, shapes: [], art: key, ...(view ? { view } : {}), artRequest: request, credit: meta.credit ? meta.credit : undefined, steps: Math.max(1, labels.length) };
 }
 
 /**
@@ -1432,7 +1505,7 @@ export function artScene(key: ArtKey, frame: SciFrame): SciScene {
 export const ART_COMPARE_SIDE_FROM = 520;
 export function artCompareScene(frame: SciFrame): SciScene {
   const keys = ["animal-cell", "plant-cell"] as const;
-  const metas = keys.map((key) => ART_META[key]);
+  const metas = keys.map((key) => artMetaFor(key));
   const distinct = ["Sin pared · con lisosomas", "Pared · vacuola · cloroplastos"];
   const side = frame.width >= ART_COMPARE_SIDE_FROM;
   const GAP = side ? 20 : 12;
@@ -1456,14 +1529,17 @@ export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { w
   if (request.art && request.kind === "cell" && request.variant === "compare") return artCompareScene(frame);
   const artKey = request.art ? artKeyFor(request) : undefined;
   if (artKey) {
-    const art = artScene(artKey, frame);
-    const layers = ART_LAYERS[artKey].length;
-    if (request.reveal) {
+    const art = artScene(artKey, frame, request);
+    const layers = artLayersFor(artKey, request).length;
+    // A circuit and a free drawing are always built: their steps are layers.
+    const reveal = request.reveal ?? (artKey === "circuit" || artKey === "drawing" ? "build" : undefined);
+    if (reveal) {
       // Layered teaching: a label enters with the layer of its structure, and the picture keeps its place and size.
       const layerStep = Math.max(1, Math.min(layers, request.step ?? layers));
-      return { ...art, reveal: request.reveal, layerStep, labels: art.labels.filter((label) => artLayerOf(artKey, label.part) < layerStep), steps: layers };
+      return { ...art, reveal, layerStep, labels: art.labels.filter((label) => artLayerOf(artKey, label.part, request) < layerStep), steps: layers };
     }
-    const upTo = request.step ?? art.steps;
+    // A scene is shown whole: all its names are there from the start (step counts names only in a diagram).
+    const upTo = art.credit ? art.steps : request.step ?? art.steps;
     return { ...art, labels: art.labels.filter((label) => label.step <= upTo) };
   }
   const scene = RECIPES[request.kind](request, frame);
@@ -1474,15 +1550,15 @@ export function buildScienceScene(request: ScienceRequest, frame: SciFrame = { w
  * The height to reserve on the board for a diagram: the tallest scene it may
  * show (a stage change never makes the slot grow after the student saw it).
  */
-export function scienceReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: { stage?: string; variant?: string }): number {
+export function scienceReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: Omit<ScienceRequest, "kind" | "stage" | "variant"> & { stage?: string; variant?: string }): number {
   // The cycle strip of a mitosis stage takes its own room above the cell.
   if (kind === "mitosis") { const strip = cycleHeight(frame.width); return strip + sceneReservedHeight(kind, { ...frame, ...(frame.maxHeight ? { maxHeight: frame.maxHeight - strip } : {}) }, items, art, request); }
   return sceneReservedHeight(kind, frame, items, art, request);
 }
-function sceneReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: { stage?: string; variant?: string }): number {
+function sceneReservedHeight(kind: ScienceKind, frame: SciFrame, items: readonly string[] = [], art?: boolean, request?: Omit<ScienceRequest, "kind" | "stage" | "variant"> & { stage?: string; variant?: string }): number {
   const artKey = art ? artKeyFor({ kind, ...request }) : undefined;
   if (artKey && request?.variant === "compare") return Math.ceil(artCompareScene(frame).h + CREDIT_H);
-  if (artKey) { const scene = artScene(artKey, frame); return Math.ceil(scene.h + scene.legendHeight + (scene.credit ? CREDIT_H : 0)); }
+  if (artKey) { const scene = artScene(artKey, frame, { ...request, kind } as ScienceRequest); return Math.ceil(scene.h + scene.legendHeight + (scene.credit ? CREDIT_H : 0)); }
   if (kind in STRUCTURES) { const scene = structureScene(kind as StructureKind, frame, items); return Math.ceil(scene.h + scene.legendHeight); }
   const heights = kind === "mitosis-overview"
     ? [mitosisOverviewScene(frame)].map((scene) => scene.h)

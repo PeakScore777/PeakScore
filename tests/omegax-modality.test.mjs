@@ -79,7 +79,11 @@ test("strategy: the six things a student can ask of the board map to one intent 
 
 // ── The planner is the authority: the model asks, the plan decides ──
 test("the plan fixes the strategy of each class: cell, construction, comparison, DNA, mitosis, circuit and Bogotazo", () => {
-  assert.equal(planVisualStrategy({ topic: "La célula animal" }).strategy, "complete-guided");
+  // A cell is built from its parts while it is explained; with solid knowledge, or if he asks for it whole, it is drawn complete first. A neuron is drawn complete.
+  assert.equal(planVisualStrategy({ topic: "La célula animal" }).strategy, "progressive-build");
+  assert.equal(planVisualStrategy({ topic: "La célula animal", prior: "solido" }).strategy, "complete-guided");
+  assert.equal(planVisualStrategy({ topic: "La célula animal", request: "muéstrame la célula completa" }).strategy, "complete-guided");
+  assert.equal(planVisualStrategy({ topic: "La neurona" }).strategy, "complete-guided");
   assert.equal(planVisualStrategy({ topic: "Construimos una célula" }).strategy, "progressive-build");
   assert.equal(planVisualStrategy({ topic: "Construimos una célula" }).action.reveal, "build");
   assert.equal(planVisualStrategy({ topic: "Célula animal frente a vegetal" }).strategy, "compare");
@@ -115,8 +119,8 @@ test("the strategy decides reveal and variant; a progressive build never jumps a
   assert.equal(enforceVisualPlan(build, { a: "science", id: "c", kind: "cell", reveal: "build", step: 6 }, state).action.step, 2);
   assert.equal(enforceVisualPlan(build, { a: "science", id: "c", kind: "cell", reveal: "build", step: 3 }, state).action.step, 3);
   // a complete-guided class never hides layers
-  const whole = planVisualStrategy({ topic: "La célula animal" });
-  assert.equal(enforceVisualPlan(whole, { a: "science", id: "w", kind: "cell", reveal: "build", step: 1 }, createPlanEnforcementState()).action.reveal, undefined);
+  const whole = planVisualStrategy({ topic: "La neurona" });
+  assert.equal(enforceVisualPlan(whole, { a: "science", id: "w", kind: "neuron", reveal: "build", step: 1 }, createPlanEnforcementState()).action.reveal, undefined);
   // a comparison is always the compare scene
   const compare = planVisualStrategy({ topic: "Célula animal frente a vegetal" });
   assert.equal(enforceVisualPlan(compare, { a: "science", id: "k", kind: "cell", variant: "animal", step: 5 }, createPlanEnforcementState()).action.variant, "compare");

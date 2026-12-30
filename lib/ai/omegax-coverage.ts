@@ -1,7 +1,6 @@
 import { CURRICULUM, type CurriculumUnit } from "@/lib/ai/omegax-curriculum";
 import { scienceKindFor, type ScienceKindName } from "@/lib/ai/omegax-modality";
 import { artKeyFor, type ArtKey } from "@/lib/ai/omegax-art";
-import { RASTER_ART } from "@/lib/ai/omegax-raster-art";
 import { planResource, type SaberSubject } from "@/lib/ai/omegax-resource-plan";
 
 /**
@@ -54,8 +53,7 @@ export function coverageOf(subject: SaberSubject, hint: string, family: string, 
   if (resource.engine === "diagram") return row("diagrama", "Diagrama de relaciones con texto real; no hay ilustración ni animación propias.", { animated: false });
   if (resource.engine === "sketch") return row("diagrama", "Figura con formas y medidas exactas (sketch); sin construcción animada.");
   const key = kind ? artKeyFor({ kind, variant: /vegetal/i.test(topic) ? "vegetal" : "animal", stage: /metafase/i.test(topic) ? "metafase" : undefined }) : undefined;
-  if (key && key !== "bogota-1948") return row("curada", "Ilustración con procedencia y licencia (omegax-assets).", { asset: key, animated: key === "metaphase", needsArt: false });
-  if (kind === "history") return row(RASTER_ART["bogota-1948"] ? "curada" : "generada", "Escena generada en clase con anotaciones vectoriales; respaldo esquemático declarado. Falta una ilustración curada.", { asset: "bogota-1948", needsArt: !RASTER_ART["bogota-1948"] });
+  if (key) return row("curada", "Ilustración original de OmegaX, dibujada trazo a trazo en la pizarra (lib/ai/drawing).", { asset: key, animated: key === "mitosis" || key === "circuit", needsArt: false });
   if (kind && EXACT.has(kind)) return row("calculada", "Diagrama preciso construido por código.", { animated: ANIMATED.has(kind) });
   if (kind) return row("esquema", "Esquema procedural: reconocible pero no es una ilustración pintada.", { animated: ANIMATED.has(kind), needsArt: true });
   if (resource.engine === "runtime-image") return row("generada", "Imagen generada en la clase (no curada ni revisada por tema).", { needsArt: true });

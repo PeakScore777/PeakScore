@@ -9,6 +9,11 @@
 /* Make Tailwind dark: utilities follow PeakScore user theme, never OS preference. */
 @custom-variant dark (&:where(:root[data-theme="dark"], :root[data-theme="dark"] *));
 
+/* The hand of the board travels with the app: before, every computer used whichever it had. Kalam and Caveat Brush, SIL Open Font License. */
+@font-face { font-family: "Omx Kalam"; font-weight: 400; font-display: swap; src: url("/fonts/omegax/kalam-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Omx Kalam"; font-weight: 700; font-display: swap; src: url("/fonts/omegax/kalam-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Omx Brush"; font-weight: 400 700; font-display: swap; src: url("/fonts/omegax/caveat-brush-latin-400-normal.woff2") format("woff2"); }
+
 :root {
   color-scheme: light;
 
@@ -18,7 +23,8 @@
   --font-press-start: "Lucida Console", "Courier New", monospace;
   --font-silkscreen: "Lucida Console", "Courier New", monospace;
   --font-handwriting: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
-  --font-omx-hand: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  --font-omx-hand: "Omx Kalam", "Segoe Print", "Bradley Hand", cursive;
+  --font-omx-brush: "Omx Brush", "Omx Kalam", "Segoe Print", cursive;
   --font-name-classic: Arial, Helvetica, sans-serif;
   --font-name-tempo: Georgia, "Times New Roman", serif;
   --font-name-sakura: "Comic Sans MS", "Segoe Print", cursive;
@@ -15763,7 +15769,8 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-box-yellow { background-color: var(--omx-gold-fill); }
 .omx-box-pink { background-color: var(--omx-coral-fill); }
 .omx-mark { background-image: linear-gradient(var(--omx-gold-fill), var(--omx-gold-fill)); }
-.omx-sci-wrap { width: 100%; }
+.omx-sci-wrap { width: 100%; position: relative; }
+.omx-sci-legend[data-aside] { position: absolute; top: 2px; margin: 0; font-size: 16px; }
 .omx-sci-legend { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-family: var(--font-omx-hand, "Caveat", system-ui, sans-serif); font-size: 18px; line-height: 1.25; color: var(--omx-ink, #2b2a33); }
 .omx-sci-legend[data-cols="2"] { display: block; column-count: 2; column-gap: 28px; }
 .omx-sci-legend[data-cols="2"] li { break-inside: avoid; margin-bottom: 3px; }
@@ -15814,7 +15821,8 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-sci-wrap[data-paused="true"] svg * { animation-play-state: paused !important; }
 
 /* Page indicator + overview map of the OmegaX board. */
-.omx-pager { position: absolute; left: 14px; bottom: 112px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 253, 248, 0.94); border: 1px solid #e4dfd2; box-shadow: 0 2px 10px rgba(43, 42, 51, 0.12); font: 600 14px/1 system-ui, sans-serif; color: #2b2a33; }
+/* In the free corner at the top on every screen: at the bottom it took a whole strip away from the drawings. */
+.omx-pager { position: absolute; left: 14px; top: 12px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 253, 248, 0.94); border: 1px solid #e4dfd2; box-shadow: 0 2px 10px rgba(43, 42, 51, 0.12); font: 600 14px/1 system-ui, sans-serif; color: #2b2a33; }
 .omx-pager-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #cfc9b8; background: #fff; font-size: 20px; line-height: 1; }
 .omx-pager-btn:disabled { opacity: 0.35; }
 .omx-pager-label { min-width: 104px; text-align: center; }
@@ -15822,15 +15830,30 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 
 .omx-history-wrap { position: relative; display: inline-flex; }
 .omx-history-btn { width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; }
-.omx-history { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; margin: 0; padding: 6px; list-style: none; width: min(420px, 86vw); max-height: 50vh; overflow: auto; background: #fffdf8; border: 1px solid #cfc9b8; border-radius: 12px; box-shadow: 0 8px 24px rgba(43, 42, 51, 0.16); }
+.omx-history { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; margin: 0; padding: 6px; list-style: none; width: min(420px, 86vw); max-height: 50vh; overflow: auto; background: #fffdf8; border: 1px solid #cfc9b8; border-radius: 12px; box-shadow: 0 8px 24px rgba(43, 42, 51, 0.16); }
 .omx-history button { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; width: 100%; text-align: left; padding: 8px; border-radius: 8px; background: transparent; color: #1d1d1b; font-size: 15px; line-height: 1.35; }
 .omx-history button:hover { background: #f4f1ea; }
 .omx-history button b { grid-row: span 2; color: #b7791f; }
 .omx-history button em { font-style: normal; font-size: 13px; color: #6b665a; }
 
 /* Credit line under an adapted illustration (licence: CC BY). Black, small, never hidden. */
-.omx-sci-credit { margin: 4px 2px 0; font-size: 11.5px; line-height: 1.3; color: #1d1b16; opacity: 0.75; }
-.omx-art [data-part] { transition: opacity 300ms ease; }
+.omx-sci-credit { text-align: center; margin: 4px 2px 0; font-size: 11.5px; line-height: 1.3; color: #1d1b16; opacity: 0.75; }
+/* The hand of the tutor (components/aprender/OmegaXLiveDrawing.tsx): the ring that marks what is named, and what flows. */
+.omx-live-ring { fill: none; stroke-linecap: round; stroke-dasharray: 1; animation: omx-sci-grow 620ms ease-out both; }
+@keyframes omx-live-forward { to { stroke-dashoffset: -27; } }
+@keyframes omx-live-back { to { stroke-dashoffset: 30.1; } }
+/* Fire is never still: each tongue stretches and bends from its base; sparks rise and go out. */
+@keyframes omx-live-flame { 0%, 100% { transform: scale(1, 1) skewX(0deg); } 25% { transform: scale(0.94, 1.1) skewX(-4deg); } 55% { transform: scale(1.05, 0.9) skewX(3deg); } 80% { transform: scale(0.97, 1.05) skewX(-2deg); } }
+@keyframes omx-live-ember { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(16px, -46px) scale(0); } }
+.omx-live-flow-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: omx-live-flame 1.15s ease-in-out infinite; }
+.omx-live-flow-flame:nth-of-type(3n) { animation-duration: 0.9s; animation-delay: -0.4s; } .omx-live-flow-flame:nth-of-type(3n + 1) { animation-duration: 1.4s; animation-delay: -0.8s; }
+.omx-live-flow-ember { transform-box: fill-box; transform-origin: center; animation: omx-live-ember 2.4s ease-out infinite; } .omx-live-flow-ember:nth-of-type(2n) { animation-duration: 3.1s; animation-delay: -1.3s; }
+.omx-live[data-live-paused="true"] :is(.omx-live-flow-flame, .omx-live-flow-ember) { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .omx-live-flow-flame, .omx-live-flow-ember { animation: none; } }
+.omx-live-flow-conventional { animation: omx-live-forward 0.9s linear infinite; }
+.omx-live-flow-electrons { animation: omx-live-back 1.5s linear infinite; }
+.omx-live[data-live-paused="true"] .omx-live-flow-conventional, .omx-live[data-live-paused="true"] .omx-live-flow-electrons { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .omx-live-flow-conventional, .omx-live-flow-electrons, .omx-live-ring { animation: none; } }
 
 .omx-sci-zoomcap { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #1a1a1a; text-align: center; }
 
@@ -15898,6 +15921,16 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-map-periods button { border: 1px solid #8b8779; background: #fffef8; color: #2b2b2b; border-radius: 6px; padding: 7px 11px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 .omx-map-periods button[aria-pressed="true"] { background: #2b2b2b; color: #fffef8; border-color: #2b2b2b; }
 .omx-map-periods button:focus-visible { outline: 3px solid #2f7fb8; outline-offset: 2px; }
+/* A map is drawn too: the coast and the borders from west to east, then the colour of each side, then fronts and names. The geography never changes, only when its line appears. */
+.omx-map-land { stroke-dasharray: 1; fill-opacity: 0; stroke-dashoffset: 1; animation: omx-draw 1100ms ease-out forwards, omx-map-wash 700ms ease-out forwards; transition: fill 800ms ease; }
+@keyframes omx-map-wash { to { fill-opacity: 1; } }
+.omx-map-front { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 1500ms ease-in-out 1500ms forwards; }
+.omx-map-river { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 1300ms ease-out 1200ms forwards; }
+.omx-map-name { animation: omx-sci-in 500ms ease-out 1300ms both; }
+.omx-map-name.is-late { animation-delay: 2300ms; }
+/* The student is talking or typing: every hand on the board stops where it is. */
+[data-frozen="true"] :is(.omx-map-view, .omx-precise) * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .omx-map-land, .omx-map-front, .omx-map-river, .omx-map-name { animation: none; stroke-dashoffset: 0; fill-opacity: 1; transition: none; } }
 .omx-map-wrap { width: 100%; font-family: var(--font-omx-read, system-ui, sans-serif); }
 .omx-map-periods button { font-family: inherit; }
 .omx-map-key li i.is-front { height: 0; border: 0; border-top: 3px dashed #a32020; }
@@ -15932,13 +15965,11 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-map-key .omx-map-marks { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 14px; }
 
 /* Enlargement of a structure: the whole piece on the left, the enlarged region on the right. */
-.omx-sci-duo { display: flex; align-items: center; gap: 22px; }
-.omx-sci-duo > .omx-sci { flex: 0 1 46%; width: 46%; min-width: 0; }
-.omx-sci-inset { flex: 1 1 54%; min-width: 0; width: 54%; height: auto; border: 3px solid #d9534a; border-radius: 6px; background: #fffef8; }
-@media (max-width: 700px) { .omx-sci-duo { flex-direction: column; gap: 10px; } .omx-sci-duo > .omx-sci { width: 62%; flex: none; } .omx-sci-inset { width: 100%; flex: none; } }
 
 .omx-annotated-credit { display: block; font: 13px/1.35 var(--font-omx-read, system-ui, sans-serif); color: #5d5a52; }
 /* Where the stage is in the cell cycle, what stays and what changes: the theory moves with the drawing. */
+/* Between two phases neither tab claims to be the current one: the one that is left keeps its outline and the next is announced. */
+.omx-cycle li[data-from="true"] { box-shadow: inset 0 0 0 2px #7b8fd0; } .omx-cycle li[data-towards="true"] { outline: 2px dashed #d63f31; outline-offset: -2px; }
 .omx-cycle { box-sizing: border-box; overflow: hidden; font-family: var(--font-omx-read, system-ui, sans-serif); color: #2b2b2b; display: grid; gap: 6px; align-content: start; }
 .omx-cycle ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 3px; font-size: 14px; }
 .omx-cycle li { flex: 1 1 auto; padding: 3px 8px; text-align: center; border: 1px solid #b9b3a4; background: #fffef8; color: #5d5a52; }
@@ -15953,7 +15984,9 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 /* Phone: the pager sits in the free corner at the top and the spoken line above the buttons, so nothing covers anything. */
 @media (max-width: 767px) {
   .omx-subtitle { bottom: 80px; }
-  .omx-pager { top: 12px; bottom: auto; max-width: calc(100vw - 132px); }
+  .omx-pager { max-width: calc(100vw - 132px); }
+  /* The board's own drawing uses the margins of the column too: on a phone every pixel of width is size. */
+  .omx-science-item[data-art="true"] { margin-inline: -14px; width: calc(100% + 28px); max-width: none; }
   /* The overview does not fit beside the exit button: arrows and page number are enough here. */
   .omx-pager .omx-minimap { display: none; }
 }
@@ -15995,8 +16028,57 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-sim:not(.is-wide) .omx-sim-foot button { flex: none; font-size: 14px; padding: 0 13px; }
 @media (max-width: 560px) {
   /* The graph, its formulas and its key points fit one phone page; the table of values only repeats them. */
-  .omx-plot-layout:not(.is-wide) .omx-plot-values { display: none; }
+  .omx-plot-layout:not(.is-wide) .omx-plot-values, .omx-plot-layout:not(.is-wide) .omx-plot-notes { display: none; } /* the notes repeat the table of key points, and the teacher says them */
   .omx-modal.omx-resume { padding: 28px 22px 24px; }
   .omx-resume h2 { font-size: 23px; }
   .omx-resume .omx-modal-actions { flex-direction: column-reverse; gap: 10px; }
+}
+/* The name of what is enlarged lies on the drawing: it takes no room, so nothing below moves when the camera goes in or out. */
+.omx-sci-wrap .omx-sci-zoomcap { position: relative; z-index: 2; width: max-content; max-width: 94%; margin: -40px auto 6px; padding: 5px 12px; border-radius: 8px; background: rgba(255, 253, 246, 0.94); border: 1px solid #d9d2c0; line-height: 22px; }
+
+/* ══ OmegaX, editorial notebook: brush for titles, hand for notes, paper underneath ══ */
+.omx-board { background-color: #fffdf8; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .47 0 0 0 0 .33 0 0 0 .55 -.235'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23p)' opacity='.2'/%3E%3C/svg%3E"); background-size: 420px 420px; background-attachment: local; }
+.omx-board .omx-title, .omx-board .omx-style-heading .omx-write { font-family: var(--font-omx-brush); font-weight: 400; letter-spacing: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 100' preserveAspectRatio='none'%3E%3Cpath d='M4 6 L18 6 L32 7 L46 6 L60 5 L74 7 L88 11 L102 10 L116 10 L130 6 L144 8 L158 7 L172 6 L186 6 L200 6 L214 11 L228 10 L242 10 L256 10 L270 6 L284 7 L298 9 L312 9 L326 10 L340 10 L354 6 L368 9 L382 9 L396 8 L410 6 L424 8 L438 6 L452 11 L466 10 L480 8 L494 7 L508 10 L522 8 L536 10 L550 10 L564 8 L578 7 L592 9 L600 12 L599 21 L597 30 L587 39 L594 48 L595 57 L598 66 L584 75 L593 84 L592 91 L578 89 L564 90 L550 94 L536 88 L522 88 L508 92 L494 90 L480 92 L466 91 L452 90 L438 95 L424 89 L410 91 L396 89 L382 92 L368 90 L354 90 L340 93 L326 90 L312 92 L298 94 L284 89 L270 88 L256 90 L242 93 L228 92 L214 90 L200 90 L186 89 L172 91 L158 88 L144 93 L130 94 L116 95 L102 93 L88 95 L74 88 L60 90 L46 95 L32 93 L18 91 L4 95 L9 88 L11 79 L4 70 L3 61 L6 52 L2 43 L5 34 L13 25 L5 16Z' fill='%23ffd95a'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M151 24 q150 0.6 217 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M41 40 q150 -0.8 266 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M25 58 q150 -1.2 244 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M58 76 q150 -2.5 269 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M433 28 q27 1.2 55 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.48'/%3E%3Cpath d='M43 33 q49 1.1 99 0' stroke='%23fffdf8' stroke-width='1.9' stroke-opacity='0.66'/%3E%3Cpath d='M462 18 q30 1.5 60 0' stroke='%23fffdf8' stroke-width='1.8' stroke-opacity='0.75'/%3E%3Cpath d='M26 39 q44 0.2 88 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.58'/%3E%3Cpath d='M389 42 q42 1.5 84 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.80'/%3E%3Cpath d='M53 41 q45 -1.2 90 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.51'/%3E%3Cpath d='M442 81 q33 0.7 67 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.79'/%3E%3Cpath d='M9 55 q27 -0.7 54 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.65'/%3E%3Cpath d='M483 19 q45 1.6 90 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.49'/%3E%3Cpath d='M55 35 q38 1.1 77 0' stroke='%23fffdf8' stroke-width='2.1' stroke-opacity='0.76'/%3E%3Cpath d='M460 67 q46 -0.1 92 0' stroke='%23fffdf8' stroke-width='2.0' stroke-opacity='0.71'/%3E%3Cpath d='M17 57 q62 0.1 124 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.43'/%3E%3Cpath d='M451 38 q27 -1.9 54 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.46'/%3E%3Cpath d='M17 21 q60 -1.9 120 0' stroke='%23fffdf8' stroke-width='2.1' stroke-opacity='0.61'/%3E%3Cpath d='M500 65 q62 0.4 124 0' stroke='%23fffdf8' stroke-width='1.3' stroke-opacity='0.40'/%3E%3Cpath d='M59 34 q26 -0.0 51 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.45'/%3E%3C/g%3E%3C/svg%3E") 0 50% / 100% 100% no-repeat; padding: .02em .42em .08em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.omx-board .omx-title { font-size: clamp(34px, 3.5vw, 58px); line-height: 1.22; }
+.omx-board .omx-title::before, .omx-board .omx-title::after { display: none; }
+.omx-board .omx-style-heading .omx-write { display: inline; font-size: clamp(26px, 2.35vw, 40px); line-height: 1.3; }
+.omx-board :is(.omx-style-text, .omx-style-blue, .omx-style-green, .omx-style-list, .omx-style-trick, .omx-style-warn, .omx-style-key) .omx-write { font-family: var(--font-omx-hand); font-size: clamp(18px, 1.5vw, 25px); line-height: 1.4; letter-spacing: 0; }
+/* The texts to analyse and the questions of the exam keep the reading face: they are read letter by letter. */
+.omx-sci .omx-sci-label text, .omx-sci-legend, .omx-cycle p { font-family: var(--font-omx-hand); }
+.omx-sci-credit { font-family: var(--font-omx-hand); }
+
+/* ── The teacher ── */
+.omx-tutor { position: absolute; z-index: 4; left: 164px; bottom: 0; width: 152px; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; transition: transform 260ms cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 100%; }
+.omx-tutor:hover { transform: scale(1.05); } .omx-tutor:focus-visible { outline: 3px solid #2b6cb0; outline-offset: -3px; border-radius: 18px; }
+.omx-tutor[data-feeling="celebrando"], .omx-tutor[data-feeling="riendo"] { transform: scale(1.12); }
+.omx-tutor-art { display: block; width: 100%; height: auto; overflow: hidden; }
+@media (min-width: 1600px) { .omx-tutor { width: 250px; left: auto; right: 176px; } }
+@media (max-width: 1099px) { .omx-tutor { width: 136px; } .omx-subtitle { width: min(380px, 44vw); left: 58%; } }
+@media (min-width: 1100px) and (max-width: 1279px) { .omx-tutor { width: 124px; } }
+@media (max-height: 520px) and (min-width: 600px) { .omx-tutor { left: 156px; width: 92px; } .omx-subtitle { width: min(460px, 52vw); bottom: 14px; font-size: 14px; } }
+@media (max-width: 767px) { .omx-tutor { left: 50%; width: 100px; margin-left: -44px; } .omx-tutor:hover, .omx-tutor[data-feeling] { transform: none; } .omx-subtitle { left: 50%; width: 92vw; bottom: 110px; } }
+@media (prefers-reduced-motion: reduce) { .omx-tutor { transition: none; } }
+
+/* ── Choosing ── */
+.omx-picker-over { position: absolute; inset: 0; z-index: 30; display: grid; background: #fffdf8; }
+.omx-picker { position: relative; margin: auto; width: min(1080px, 100%); max-height: 100%; overflow: auto; padding: 18px 22px; text-align: center; color: #231a20; font-family: var(--font-omx-hand); }
+.omx-picker h2 { margin: 0 0 18px; font: 400 clamp(30px, 4vw, 52px)/1.2 var(--font-omx-brush); } .omx-picker h2 span { padding: .02em .5em .08em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 100' preserveAspectRatio='none'%3E%3Cpath d='M4 8 L18 6 L32 11 L46 7 L60 10 L74 10 L88 7 L102 5 L116 10 L130 10 L144 7 L158 11 L172 7 L186 9 L200 8 L214 9 L228 11 L242 9 L256 11 L270 8 L284 6 L298 8 L312 7 L326 6 L340 9 L354 7 L368 10 L382 7 L396 11 L410 5 L424 6 L438 9 L452 6 L466 6 L480 10 L494 9 L508 8 L522 8 L536 7 L550 7 L564 6 L578 6 L592 10 L589 12 L586 21 L589 30 L586 39 L596 48 L592 57 L596 66 L594 75 L588 84 L592 88 L578 88 L564 94 L550 92 L536 94 L522 93 L508 92 L494 95 L480 92 L466 91 L452 92 L438 91 L424 90 L410 92 L396 95 L382 90 L368 91 L354 92 L340 93 L326 92 L312 90 L298 95 L284 89 L270 94 L256 93 L242 94 L228 89 L214 93 L200 94 L186 90 L172 91 L158 89 L144 94 L130 92 L116 92 L102 93 L88 89 L74 91 L60 94 L46 89 L32 89 L18 95 L4 93 L14 88 L1 79 L13 70 L14 61 L2 52 L7 43 L12 34 L3 25 L11 16Z' fill='%23ffd95a'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M214 24 q150 -1.0 222 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M291 40 q150 0.5 213 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M263 58 q150 0.7 245 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M176 76 q150 2.6 252 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M517 81 q65 0.7 130 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.58'/%3E%3Cpath d='M25 54 q36 -0.8 73 0' stroke='%23fffdf8' stroke-width='1.7' stroke-opacity='0.41'/%3E%3Cpath d='M427 83 q43 1.2 87 0' stroke='%23fffdf8' stroke-width='1.9' stroke-opacity='0.77'/%3E%3Cpath d='M25 63 q50 -1.7 100 0' stroke='%23fffdf8' stroke-width='1.2' stroke-opacity='0.43'/%3E%3Cpath d='M468 53 q61 -1.5 123 0' stroke='%23fffdf8' stroke-width='2.2' stroke-opacity='0.62'/%3E%3Cpath d='M40 75 q61 0.4 121 0' stroke='%23fffdf8' stroke-width='2.2' stroke-opacity='0.47'/%3E%3Cpath d='M441 22 q37 -1.9 74 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.47'/%3E%3Cpath d='M50 84 q54 -1.1 107 0' stroke='%23fffdf8' stroke-width='1.9' stroke-opacity='0.41'/%3E%3Cpath d='M442 34 q55 -2.0 110 0' stroke='%23fffdf8' stroke-width='1.3' stroke-opacity='0.83'/%3E%3Cpath d='M5 29 q36 1.6 72 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.69'/%3E%3Cpath d='M424 33 q51 0.1 102 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.80'/%3E%3Cpath d='M46 24 q47 1.5 95 0' stroke='%23fffdf8' stroke-width='2.1' stroke-opacity='0.73'/%3E%3Cpath d='M419 78 q41 -0.2 83 0' stroke='%23fffdf8' stroke-width='1.3' stroke-opacity='0.53'/%3E%3Cpath d='M32 22 q40 0.9 80 0' stroke='%23fffdf8' stroke-width='1.3' stroke-opacity='0.80'/%3E%3Cpath d='M511 64 q46 1.5 93 0' stroke='%23fffdf8' stroke-width='1.5' stroke-opacity='0.58'/%3E%3Cpath d='M10 63 q27 0.7 55 0' stroke='%23fffdf8' stroke-width='2.6' stroke-opacity='0.53'/%3E%3C/g%3E%3C/svg%3E") 0 50% / 100% 100% no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.omx-picker-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.omx-picker-card { display: flex; flex-direction: column; align-items: center; }
+.omx-picker-stage { width: min(clamp(200px, 32vh, 300px), 90%); border-bottom: 3px solid #231a20; border-radius: 46% 54% 0 0 / 30% 26% 0 0; background: #cfe3ea; overflow: hidden; line-height: 0; } .is-abril .omx-picker-stage { background: #f6d9c4; border-radius: 54% 46% 0 0 / 26% 30% 0 0; }
+.omx-picker-card.is-current .omx-picker-stage { box-shadow: 0 0 0 4px #ffd95a; }
+.omx-picker h3 { margin: 10px 0 0; font: 400 38px/1 var(--font-omx-brush); } .omx-picker-role { margin: 4px 0 0; font-size: 18px; font-weight: 700; } .omx-picker-line { margin: 6px 0 14px; min-height: 2.7em; max-width: 34ch; font-size: 18px; line-height: 1.35; }
+.omx-picker-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: auto; }
+.omx-picker-actions button { min-height: 46px; padding: 0 20px; border: 2px solid #231a20; border-radius: 12px; background: #fffdf8; font: 700 17px/1 var(--font-omx-hand); color: #231a20; } .omx-picker-actions .is-main { background: #231a20; color: #fffdf8; } .omx-picker-actions button:hover { background: #ffd95a; color: #231a20; } .omx-picker-actions button:disabled { opacity: .55; }
+.omx-picker-voices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 14px; padding: 0; border: 0; } .omx-picker-voices legend { float: left; width: 100%; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+.omx-picker-voices label { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1.5px solid #b9ada2; border-radius: 999px; font-size: 15px; cursor: pointer; } .omx-picker-voices label.is-on { border-color: #231a20; background: #ffd95a; font-weight: 700; } .omx-picker-voices input { position: absolute; opacity: 0; pointer-events: none; } .omx-picker-voices label:focus-within { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+.omx-picker-mine { padding: 0 4px; font: inherit; font-weight: 700; text-decoration: underline; } .omx-myvoice { margin: 12px auto 0; max-width: 640px; padding: 16px; border-top: 2px solid #231a20; font-size: 17px; line-height: 1.4; } .omx-myvoice blockquote { margin: 8px 0 14px; font-size: 19px; font-weight: 700; } .omx-myvoice p { margin: 10px 0 0; } .omx-myvoice-ok { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; text-align: left; } .omx-myvoice-ok input { width: 22px; height: 22px; flex: none; }
+.omx-picker-foot { margin: 18px 0 0; font-size: 16px; } .omx-picker-close { position: absolute; right: 12px; top: 8px; width: 44px; height: 44px; font-size: 30px; line-height: 1; }
+@media (max-width: 767px) { .omx-picker { padding: 40px 12px 18px; } .omx-picker-cards { gap: 10px; } .omx-picker-stage { width: 100%; } .omx-picker h3 { font-size: 30px; } .omx-picker-role { font-size: 15px; } .omx-picker-line { font-size: 15px; } .omx-picker-actions { flex-direction: column; width: 100%; } .omx-picker-actions button { font-size: 15px; padding: 0 8px; } }
+
+/* A painted scene dissolves into the paper of the board: never a rectangle pasted on it. */
+.omx-annotated.is-scene .omx-annotated-picture {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
 }

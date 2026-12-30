@@ -1,0 +1,31 @@
+import { dab } from "../atmosphere";
+import { darker, dense, ellipse, lighter, poly, ribbon, smooth, type Pt } from "../kit";
+import type { Pen } from "../scene";
+
+/** The editorial hand: a contour with weight, a wash under it and people big enough to have a back, a hat and a gesture. */
+export const INK = "#1d161b";
+/** A stroke that swells and thins like a brush pen. */
+export const nib = (pen: Pen, pts: readonly Pt[], w: number, c = INK, o = 1, lo = 0.2) => pen.fill(smooth(ribbon(dense(pts, 5), (t) => w * (lo + (1 - lo) * Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), true), true, 0.8), c, o);
+/** A closed form: shadowed contour thicker below, flat colour. */
+export const form = (pen: Pen, pts: readonly Pt[], c: string, w = 3, k = 0.9) => { const d = smooth(pts, true, k); return pen.line(d, w * 1.9, INK).fill(d, c); };
+export const block = (pen: Pen, pts: readonly Pt[], c: string, w = 2) => { const d = poly(pts); return pen.line(d, w * 1.7, INK).fill(d, c); };
+export type Back = { coat: string; hat: "felt" | "cap" | "straw" | "none" | "shawl"; hatColor: string; arm?: "fist" | "hat" | "none"; side?: 1 | -1; skin?: string; hair?: string };
+/** A person of the foreground seen from behind, waist up. `k`: height of the head and shoulders in px. */
+export function back(pen: Pen, x: number, y: number, k: number, o: Back) {
+  const s = o.side ?? 1, skin = o.skin ?? "#a8744f", hair = o.hair ?? "#231a1d", P = (u: number, v: number): Pt => [x + u * k * s, y - v * k], w = Math.max(1.6, k * 0.014), dark = darker(o.coat, 0.38);
+  if (o.arm === "fist" || o.arm === "hat") {
+    const sleeve = ribbon(dense([P(0.4, 0.62), P(0.62, 0.98), P(0.55, 1.42)], 5), (t) => k * (0.25 - t * 0.1), false); form(pen, sleeve, o.coat, w); nib(pen, [P(0.5, 0.78), P(0.6, 1.0), P(0.58, 1.2)], w * 1.8, INK, 0.7); form(pen, [P(0.475, 1.4), P(0.63, 1.42), P(0.62, 1.48), P(0.48, 1.47)], "#efe6d4", w * 0.8, 0.4);
+    if (o.arm === "hat") form(pen, [P(0.3, 1.66), P(0.5, 1.78), P(0.8, 1.74), P(0.86, 1.64), P(0.6, 1.6)], o.hatColor, w);
+    const Q = (u: number, v: number) => P(0.555 + (u - 0.555) * 0.78, 1.47 + (v - 1.47) * 0.86); form(pen, [Q(0.48, 1.46), Q(0.455, 1.55), Q(0.462, 1.67), Q(0.52, 1.715), Q(0.6, 1.71), Q(0.655, 1.66), Q(0.655, 1.55), Q(0.635, 1.46)], skin, w, 0.8); form(pen, [Q(0.465, 1.53), Q(0.425, 1.57), Q(0.44, 1.64), Q(0.49, 1.63)], skin, w * 0.8); pen.fill(smooth([Q(0.47, 1.5), Q(0.5, 1.58), Q(0.62, 1.57), Q(0.65, 1.5), Q(0.63, 1.46), Q(0.48, 1.46)], true, 0.8), darker(skin, 0.34), 0.5); for (const q of [0.512, 0.56, 0.608]) nib(pen, [Q(q, 1.705), Q(q + 0.004, 1.65), Q(q + 0.002, 1.6)], w * 1.0, INK, 0.75);
+  }
+  const body = [P(-0.6, -0.15), P(-0.57, 0.42), P(-0.42, 0.74), P(-0.16, 0.88), P(0.16, 0.88), P(0.43, 0.73), P(0.57, 0.4), P(0.6, -0.15)]; form(pen, body, o.coat, w, 0.8);
+  pen.within(smooth(body, true, 0.8), () => { dab(pen, "tinta", ...P(-0.42, 0.2), k * 0.34, k * 0.6, 0.5); dab(pen, "claro", ...P(0.3, 0.62), k * 0.3, k * 0.16, 0.12); pen.fill(smooth([P(-0.6, 0.1), P(-0.4, 0.5), P(-0.3, 0.1), P(-0.34, -0.15), P(-0.6, -0.15)], true, 0.8), dark, 0.6); });
+  nib(pen, [P(0, 0.83), P(0.015, 0.45), P(-0.01, 0.0)], w * 1.6, INK, 0.75); nib(pen, [P(-0.38, 0.62), P(-0.33, 0.35), P(-0.4, 0.05)], w * 2, INK, 0.7); nib(pen, [P(0.4, 0.6), P(0.35, 0.36), P(0.42, 0.06)], w * 2, INK, 0.7); nib(pen, [P(-0.2, 0.3), P(-0.1, 0.24), P(-0.16, 0.12)], w * 1.3, INK, 0.5); nib(pen, [P(0.44, 0.7), P(0.54, 0.45), P(0.57, 0.16)], w * 1.8, lighter(o.coat, 0.5), 0.8);
+  form(pen, [P(-0.105, 0.84), P(-0.1, 1.06), P(0.1, 1.06), P(0.105, 0.84)], skin, w * 0.8, 0.4); form(pen, [P(-0.2, 0.86), P(-0.1, 0.94), P(0.1, 0.94), P(0.2, 0.86), P(0.1, 0.83), P(-0.1, 0.83)], darker(o.coat, 0.16), w * 0.8, 0.6);
+  for (const e of [-1, 1]) form(pen, [P(0.145 * e, 1.18), P(0.195 * e, 1.19), P(0.185 * e, 1.08), P(0.15 * e, 1.07)], skin, w * 0.7);
+  form(pen, [P(-0.165, 1.12), P(-0.16, 1.3), P(-0.09, 1.41), P(0.09, 1.41), P(0.16, 1.3), P(0.165, 1.12), P(0.09, 0.99), P(-0.09, 0.99)], hair, w); nib(pen, [P(0.07, 1.36), P(0.13, 1.24), P(0.12, 1.1)], w * 1.3, "#6a5560", 0.8);
+  if (o.hat === "felt" || o.hat === "straw") { form(pen, [P(-0.35, 1.2), P(-0.2, 1.27), P(0.2, 1.27), P(0.36, 1.21), P(0.18, 1.165), P(-0.18, 1.165)], darker(o.hatColor, 0.14), w); const crown = [P(-0.2, 1.25), P(-0.19, 1.45), P(-0.08, 1.54), P(0, 1.495), P(0.08, 1.54), P(0.19, 1.45), P(0.2, 1.25)]; form(pen, crown, o.hatColor, w, 0.7); pen.fill(poly([P(-0.2, 1.255), P(0.2, 1.255), P(0.197, 1.325), P(-0.197, 1.325)]), INK, 0.88); nib(pen, [P(0.09, 1.52), P(0.17, 1.44), P(0.18, 1.35)], w * 1.8, lighter(o.hatColor, 0.45), 0.85); nib(pen, [P(-0.02, 1.49), P(-0.03, 1.42), P(-0.01, 1.35)], w * 1.4, INK, 0.7); }
+  if (o.hat === "cap") { form(pen, [P(-0.21, 1.22), P(-0.23, 1.36), P(-0.09, 1.47), P(0.1, 1.46), P(0.23, 1.35), P(0.21, 1.22), P(0, 1.19)], o.hatColor, w); nib(pen, [P(0, 1.46), P(0.01, 1.32), P(0, 1.21)], w * 1.3, INK, 0.7); }
+  if (o.hat === "shawl") { form(pen, [P(0, 1.45), P(-0.16, 1.37), P(-0.2, 1.14), P(-0.22, 0.98), P(-0.46, 0.78), P(-0.58, 0.42), P(-0.4, 0.3), P(-0.1, 0.14), P(0.16, 0.18), P(0.42, 0.32), P(0.58, 0.44), P(0.46, 0.78), P(0.22, 0.98), P(0.2, 1.14), P(0.16, 1.37)], o.hatColor, w); for (const [a, b, c, d] of [[-0.1, 1.04, -0.36, 0.5], [0.0, 1.0, 0.02, 0.32], [0.11, 1.04, 0.36, 0.5]]) nib(pen, [P(a, b), P((a + c) / 2 + 0.02, (b + d) / 2), P(c, d)], w * 1.7, INK, 0.6); nib(pen, [P(0.1, 1.42), P(0.18, 1.2), P(0.2, 1.0)], w * 1.7, lighter(o.hatColor, 0.45), 0.7); }
+}
+export const wheel = (pen: Pen, x: number, y: number, r: number, spokes: number, c: string, sq = 1) => { const e = (q: number) => smooth(ellipse(x, y, r * q * sq, r * q, 0, 26)); pen.line(e(1), r * 0.2, INK).line(e(1), r * 0.11, "#6d6660").line(e(0.83), r * 0.09, c).line(e(0.83), 1.4, INK); for (let i = 0; i < spokes; i += 1) { const a = i / spokes * Math.PI * 2; pen.line(poly([[x + Math.cos(a) * r * 0.14 * sq, y + Math.sin(a) * r * 0.14], [x + Math.cos(a) * r * 0.8 * sq, y + Math.sin(a) * r * 0.8]], false), r * 0.075, INK).line(poly([[x + Math.cos(a) * r * 0.14 * sq, y + Math.sin(a) * r * 0.14], [x + Math.cos(a) * r * 0.8 * sq, y + Math.sin(a) * r * 0.8]], false), r * 0.04, c); } pen.line(e(0.17), 3, INK).fill(e(0.17), "#c9a24a"); };

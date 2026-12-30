@@ -6,6 +6,8 @@
  * page plays progressively while the rest of the sentence is still arriving.
  */
 
+import { noteWasRead, voiceTurns } from "@/lib/ai/omegax-delivery";
+import { myVoiceSample } from "@/lib/ai/omegax-my-voice";
 import type { OmegaXAudioStream } from "@/components/aprender/omegax-pcm-player";
 import { audioKey, createSegmentLedger, createVoiceTrace, fingerprint, newVoiceId, pcmIsSilent, type VoiceIds } from "@/lib/ai/omegax-voice-trace";
 
@@ -51,7 +53,7 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
     this.onCancel?.();
   }
 
-  constructor(readonly text: string) {
+  constructor(readonly text: string, /** How it is said (never read) and the sentence before it. */ readonly how: { note?: string; before?: string } = {}) {
     this.firstChunk = new Promise((resolve) => { this.resolveFirst = resolve; });
     this.finished = new Promise((resolve) => { this.resolveFinished = resolve; });
   }
@@ -353,17 +355,25 @@ export class OmegaXLiveVoice {
   /** Reading pace chosen in the class menu; applies to every session opened after the change. */
   static pace = 1.15;
 
+  /** Who is teaching: the voice of the sessions opened from now on. */
+  static tutor = "abril";
+  /** The voice chosen for that teacher ("" = his own). */
+  static voice = "";
+  /** Acting notes travel with each line; off for the rest of the class the first time one is read aloud. */
+  static acting = true;
+
   static async connect(): Promise<OmegaXLiveVoice | null> {
     try {
       const response = await fetch("/api/orby/class-voice", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pace: OmegaXLiveVoice.pace }),
+        body: JSON.stringify({ pace: OmegaXLiveVoice.pace, tutor: OmegaXLiveVoice.tutor, voice: OmegaXLiveVoice.voice, ...(myVoiceSample() ? { sample: myVoiceSample() } : {}) }),
         signal: AbortSignal.timeout(8_000),
       });
-      const payload = await response.json().catch(() => ({})) as { available?: unknown; token?: unknown; model?: unknown };
+      const payload = await response.json().catch(() => ({})) as { available?: unknown; token?: unknown; model?: unknown; acting?: unknown };
       if (!response.ok || payload.available !== true || typeof payload.token !== "string" || typeof payload.model !== "string") return null;
+      if (payload.acting === false) OmegaXLiveVoice.acting = false;
       const { GoogleGenAI, Modality } = await import("@google/genai");
       const voice = new OmegaXLiveVoice();
       // The SDK prints "Ephemeral token support is experimental and may change
@@ -415,8 +425,8 @@ export class OmegaXLiveVoice {
    * Starts reading a line and returns it immediately; its audio streams in.
    * A dead session returns a line that is already ended with no audio.
    */
-  stream(text: string): OmegaXLiveLine {
-    const line = new OmegaXLiveLine(text);
+  stream(text: string, how: { note?: string; before?: string } = {}): OmegaXLiveLine {
+    const line = new OmegaXLiveLine(text, OmegaXLiveVoice.acting ? how : {});
     OmegaXLiveVoice.lineCounter += 1;
     line.ids = { session: this.sessionId, turn: newVoiceId("t"), line: OmegaXLiveVoice.lineCounter };
     line.onCancel = () => {
@@ -445,7 +455,6 @@ export class OmegaXLiveVoice {
     // 4 s is treated as lost and read elsewhere.
     this.armTimer(FIRST_CHUNK_TIMEOUT_MS);
     try {
-      const text = "«" + next.text + "»";
       // ONE send path: a complete client turn (sendClientContent) is one
       // request → one answer. Realtime text goes through voice-activity
       // detection and made the model say the start of the line and then the
@@ -454,7 +463,7 @@ export class OmegaXLiveVoice {
       // fallback instead — never sent a second time to Live.
       this.usedMode = "content";
       OmegaXLiveVoice.trace.record("send", next.ids, { words: wordCount(next.text), fp: fingerprint(next.text) });
-      this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
+      this.session.sendClientContent({ turns: voiceTurns(next.text, next.how), turnComplete: true });
     } catch {
       this.die();
     }
@@ -538,6 +547,7 @@ export class OmegaXLiveVoice {
     if (transcript && transcriptVerdict === "accept") {
       if (line.completeAtBytes === null) {
         line.heard += transcript;
+        if (OmegaXLiveVoice.acting && [line.how.note, line.how.before].some((extra) => extra && noteWasRead(extra, line.text, line.heard))) { OmegaXLiveVoice.acting = false; OmegaXLiveVoice.trace.record("note-read", line.ids, {}); console.warn("[OmegaX Voice] GEMINI_LIVE read aloud an acting note or the sentence before; both are off for this class."); }
         if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
       } else {
         line.heardAfter += transcript;

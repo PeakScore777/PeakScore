@@ -129,7 +129,7 @@ test("class engine wiring: two engines, wide slots, cancellable images, engine r
   assert.match(engine, /if \(controller\.signal\.aborted\) return;/, "a stale result never lands on the board");
   assert.match(engine, /image\?\.anchors\?\.some\(\(label\) => label\.id === action\.part\)/, "point works on image labels");
   const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(route, /const size = heroTemplate \? \{ width: ART_HERO_SIZE\.width, height: ART_HERO_SIZE\.height \} : \{ width: 1024, height: 768 \};/, "1024×768 by default; the documented 1920×1440 only for main history/ecosystem scenes");
+  assert.match(route, /const size = history \? \{ width: 1152, height: 864 \} : heroTemplate \? \{ width: ART_HERO_SIZE\.width, height: ART_HERO_SIZE\.height \} : \{ width: 1024, height: 768 \};/, "1024×768 by default; the documented 1920×1440 only for main history/ecosystem scenes");
   const workers = (await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(workers, /reserveCloudflareNeurons\(Math\.max\(reserved, modelKey === "klein9b" \? 1_400 : 180\), PEAKSCORE_DAILY_NEURON_LIMIT\)/, "free daily cap still enforced per image");
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGE EL RECURSO POR LO QUE TIENE QUE QUEDAR CLARO/);

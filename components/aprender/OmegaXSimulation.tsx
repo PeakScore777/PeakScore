@@ -122,14 +122,14 @@ const viewOf = (kind: SimAction["kind"]) => VIEW[kind] ?? [0, H];
 /** Height of the drawing alone: it gives way so the controls, the readings and the button always fit in the page. */
 function sceneHeight(kind: SimAction["kind"], width: number, page: number): number {
   const def = SIMULATIONS[kind], ratio = viewOf(kind)[1] / W;
-  if (width >= 640) return Math.round(Math.min(width * 0.54 * ratio, page * 0.52));
+  if (width >= 640) return Math.round(Math.min(width * 0.54 * ratio, page * 0.47));
   const rest = 128 + def.params.length * 46 + Math.ceil(def.readouts(cleanValues(kind)).length / 2) * 42 + 72;
   return Math.round(Math.max(130, Math.min((width - 34) * ratio, page - rest)));
 }
 /** Height the board reserves (checked against the browser for every simulation, see docs/OMEGAX-ARQUITECTURA.md). */
 export function simulationHeight(kind: SimAction["kind"], width: number, page: number): number {
   const def = SIMULATIONS[kind], scene = sceneHeight(kind, width, page), readings = def.readouts(cleanValues(kind)).length;
-  return width >= 640 ? 124 + Math.max(scene, def.params.length * 54 + readings * 27) : 128 + scene + def.params.length * 46 + Math.ceil(readings / 2) * 42 + 72;
+  return width >= 640 ? 139 + Math.max(scene, def.params.length * 54 + readings * 27) : 128 + scene + def.params.length * 46 + Math.ceil(readings / 2) * 42 + 72;
 }
 
 export function OmegaXSimulation({ sim, from, touched, wide, width, page, onChange, onReport }: { sim: SimAction; from: SimValues; touched?: boolean; wide?: boolean; /** Room of the card and of the page, in px. */ width: number; page: number; onChange?: (values: SimValues) => void; onReport?: () => void }) {

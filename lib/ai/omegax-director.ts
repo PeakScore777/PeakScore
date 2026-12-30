@@ -78,7 +78,7 @@ export function direct(input: DirectorInput): Decision {
   const { memory, pedagogy, intent } = input;
   const concept = input.concept || input.topic;
   // Depth: what earlier classes proved, moved by what he asks for now. Asking for more is a request, not a proof of mastery.
-  const nudge = Math.max(-2, Math.min(2, memory.depthNudge + (intent === "harder" ? 1 : intent === "confusion" || intent === "tired" ? -1 : intent === "advance" ? 0.5 : 0)));
+  const nudge = Math.max(-2, Math.min(2, memory.depthNudge + (intent === "harder" ? 1 : intent === "easier" || intent === "confusion" || intent === "tired" ? -1 : intent === "advance" ? 0.5 : 0)));
   const depth = clamp(1.5 + input.ladder * 0.55 + (3 - pedagogy.support) * 0.35 + nudge);
   const sim = simFor(concept) ?? simFor(input.topic);
   const used = memory.used[concept] ?? [];
@@ -88,6 +88,8 @@ export function direct(input: DirectorInput): Decision {
   else if (intent === "example") options = ["ejemplo-resuelto", "contraejemplo", "problema-contextual"];
   else if (intent === "disagree") options = ["contraejemplo", "por-que-encadenado"];
   else if (intent === "advance" || intent === "quiz") options = ["recuperacion", "error-a-corregir", "problema-contextual"];
+  else if (intent === "easier") options = ["ejemplo-resuelto", "analogia-con-limite", "comparacion"];
+  else if (intent === "alone") options = ["problema-contextual"];
   else if (intent === "confusion") options = ["analogia-con-limite", "ejemplo-resuelto", "experimento-mental", "contraejemplo", "comparacion"];
   options = options.filter((t) => t !== "simulacion" || sim);
   // Not two interrogations in a row, and not a monologue either.
@@ -98,7 +100,7 @@ export function direct(input: DirectorInput): Decision {
   // A technique that was used with this concept comes back only when every other one was tried: changing strategy is real.
   const technique = pool.find((t) => !used.includes(t)) ?? [...pool].sort((a, b) => used.lastIndexOf(a) - used.lastIndexOf(b))[0];
   const grave = GRAVE.test(plain(input.topic + " " + concept));
-  const register: Register = intent === "tired" ? "breve" : grave ? "sobrio" : intent === "confusion" || input.correct === false ? "paciente" : intent === "joke" ? "juega" : intent === "harder" ? "reta" : input.correct === true ? "celebra" : "neutral";
+  const register: Register = intent === "tired" ? "breve" : grave ? "sobrio" : intent === "confusion" || intent === "easier" || input.correct === false ? "paciente" : intent === "joke" ? "juega" : intent === "harder" ? "reta" : input.correct === true ? "celebra" : "neutral";
   const ask = ASKS.has(technique) || (memory.sinceAsk >= 3 && intent !== "tired");
   return {
     depth, technique, register, ask, simulation: technique === "simulacion" && sim ? sim.kind : null,

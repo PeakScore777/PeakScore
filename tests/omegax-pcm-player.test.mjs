@@ -8,7 +8,7 @@ import ts from "typescript";
 // before the line is complete; an interruption stops everything queued.
 
 async function load() {
-  const source = (await readFile(new URL("../components/aprender/omegax-pcm-player.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/^"use client";/, "");
+  const source = (await readFile(new URL("../components/aprender/omegax-pcm-player.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/^"use client";/, "").replace(/^import \{ tapVoice \} from [^\n]*\n/m, "const tapVoice = () => () => undefined;\n");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import("data:text/javascript;base64," + Buffer.from(output).toString("base64") + "#" + Math.random());
 }
@@ -19,6 +19,7 @@ function installFakeAudio() {
   class FakeContext {
     currentTime = 0; state = "running"; destination = {};
     createGain() { return { gain: new FakeParam(), connect() {}, disconnect() {} }; }
+    createAnalyser() { return { fftSize: 1024, connect() {}, disconnect() {}, getFloatTimeDomainData() {} }; }
     createBuffer(_channels, length, rate) { return { duration: length / rate, copyToChannel() {} }; }
     createBufferSource() {
       return { buffer: null, connect() {}, start(at) { log.started.push({ at, duration: this.buffer.duration }); }, stop() { log.stopped += 1; } };

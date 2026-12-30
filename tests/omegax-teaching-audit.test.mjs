@@ -176,8 +176,8 @@ test("asking to draw a booklet is drawn like any object and never fails for lack
   assert.equal(subjects.isExamMaterialRequest("dibuja una célula"), false);
   // No special path any more: the drawing request reaches the painter.
   assert.doesNotMatch(engine, /block:draw-request-needs-booklet/);
-  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /si es un cuadernillo, una hoja de respuestas, un pupitre o un salón de examen, una "image" DIBUJADA de ese objeto/);
-  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /pidió VER el cuadernillo, no resolver una pregunta/);
+  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /HISTORIA[^.]*Bolívar[\s\S]*Un objeto del examen \(cuadernillo, hoja de respuestas, pupitre o salón\) va como una "image" DIBUJADA de ese objeto/);
+  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /no escribas una pregunta en este bloque/);
 });
 
 test("no academic text depends on the image model", () => {

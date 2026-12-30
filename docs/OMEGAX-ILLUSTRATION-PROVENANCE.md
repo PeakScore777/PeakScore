@@ -1,5 +1,7 @@
 # OmegaX — registro de procedencia y licencias de ilustraciones
 
+> **27 dic 2026, noche:** la clase ya no muestra ninguna de las ilustraciones ajenas de este registro ni la foto de la trinchera. Todo lo que se dibuja es propio (`lib/ai/drawing`). El registro se conserva porque los archivos siguen en el repositorio.
+
 Regla: ningún recurso gráfico externo entra al repositorio sin una fila en este
 registro con su licencia **por activo** (no por biblioteca), autor, URL y
 modificaciones. Una biblioteca puede mezclar licencias (Bioicons tiene CC0,
@@ -69,3 +71,11 @@ Las ilustraciones pintadas se activan con `request.art` y solo para cinco piezas
 - **Ningún archivo raster de terceros se incorporó.** El registro `RASTER_ART` está vacío. Para añadir uno: guardar la fuente en `assets-source/omegax-art/<id>/`, anotar aquí su licencia archivo por archivo, ejecutar `npm run art:raster -- <id>` y añadir su registro al catálogo.
 - La escena `bogota-1948` está marcada `fallback`: es geometría propia, no una ilustración editorial.
 - Estado de revisión: ningún activo tiene firma de un especialista (`expert: false`).
+
+## Arte 3D propio (28/12/2026)
+
+Láminas (`public/omegax/laminas`) y profesores (`public/omegax/profes`): geometría, texturas y acabado generados por el código de `scripts/arte3d`. No contienen fotografías, modelos descargados, texturas de terceros ni imágenes generadas por IA. Herramientas: Blender como módulo de Python (GPL; la licencia cubre el programa, no lo que se produce con él), NumPy, SciPy, scikit-image, OpenCV y Pillow.
+
+Ojo con la licencia de los **guiones**: la Fundación Blender considera que un script que usa `bpy` y se distribuye debe ser compatible con la GPL. `scripts/arte3d` es una herramienta interna, no se importa desde la aplicación ni se envía al navegador. Si algún día el repositorio se publica, conviene separar esa carpeta y revisarlo.
+
+Las escenas históricas son **reconstrucciones ilustradas**, no documentos. No reproducen una fotografía ni la posición de personas reales. Gaitán aparece de espaldas porque no se inventa su rostro. Las ilustraciones de ciencia están simplificadas y no guardan escala entre orgánulos.

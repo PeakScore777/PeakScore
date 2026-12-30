@@ -52,7 +52,7 @@ export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points: givenPo
   let points = givenPoints;
   const W = 160;
   const H = 120;
-  const pad = { l: 12, r: 6, t: title ? 12 : 5, b: 10 };
+  const pad = { l: 12, r: 6, t: title ? 14 : 5, b: 10 };
   const toX = (x: number) => pad.l + ((x - xr[0]) / (xr[1] - xr[0])) * (W - pad.l - pad.r);
   const toY = (y: number) => H - pad.b - ((y - yr[0]) / (yr[1] - yr[0])) * (H - pad.t - pad.b);
   const xStep = niceStep(xr[1] - xr[0]);
@@ -92,18 +92,18 @@ export function OmegaXPlot({ id, title, functions, x: xr, y: yr, points: givenPo
       {/* Axes with arrows and numbered ticks */}
       <path d={`M ${toX(xr[0])} ${axisY} L ${toX(xr[1]) + 2} ${axisY}`} stroke={INK} strokeWidth="0.5" markerEnd={`url(#${markerId})`} pathLength={1} className="omx-draw" />
       <path d={`M ${axisX} ${toY(yr[0])} L ${axisX} ${toY(yr[1]) - 2}`} stroke={INK} strokeWidth="0.5" markerEnd={`url(#${markerId})`} pathLength={1} className="omx-draw" />
-      <text x={toX(xr[1]) + 1} y={axisY + 4.5} fontSize="3.6" className="omx-precise-axis">x</text>
-      <text x={axisX + 1.5} y={toY(yr[1]) - 1} fontSize="3.6" className="omx-precise-axis">y</text>
+      <text x={toX(xr[1]) + 1} y={axisY + 4.5} fontSize="4.4" className="omx-precise-axis">x</text>
+      <text x={axisX + 1.5} y={toY(yr[1]) - 1} fontSize="4.4" className="omx-precise-axis">y</text>
       {xTicks.filter((v) => Math.abs(v) > 1e-9).map((v) => (
         <g key={"tx" + v}>
           <line x1={toX(v)} x2={toX(v)} y1={axisY - 0.9} y2={axisY + 0.9} stroke={INK} strokeWidth="0.3" />
-          <text x={toX(v)} y={axisY + 3.6} textAnchor="middle" fontSize="2.6" className="omx-precise-tick">{format(v)}</text>
+          <text x={toX(v)} y={axisY + 4.2} textAnchor="middle" fontSize="3.3" className="omx-precise-tick">{format(v)}</text>
         </g>
       ))}
       {yTicks.filter((v) => Math.abs(v) > 1e-9).map((v) => (
         <g key={"ty" + v}>
           <line y1={toY(v)} y2={toY(v)} x1={axisX - 0.9} x2={axisX + 0.9} stroke={INK} strokeWidth="0.3" />
-          <text x={axisX - 1.6} y={toY(v) + 0.9} textAnchor="end" fontSize="2.6" className="omx-precise-tick">{format(v)}</text>
+          <text x={axisX - 1.6} y={toY(v) + 0.9} textAnchor="end" fontSize="3.3" className="omx-precise-tick">{format(v)}</text>
         </g>
       ))}
       {/* Curves, computed from the formula */}

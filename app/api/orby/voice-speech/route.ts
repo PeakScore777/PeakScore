@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { OMEGAX_CLASS_VOICE_NAME, OMEGAX_CLASS_VOICE_STYLE, ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
+import { classVoiceFor, ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { normalizeGeminiTtsAudio } from "@/lib/ai/orby-tts-audio";
 import { classifyGeminiTtsFailure } from "@/lib/ai/orby-tts-errors";
 import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
@@ -75,11 +75,13 @@ export async function POST(request: Request) {
       return jsonError("La voz gratuita de Orby no está configurada.", "TTS_NOT_CONFIGURED", 503);
     }
 
-    const body = await request.json().catch(() => null) as { text?: unknown; persona?: unknown } | null;
+    const body = await request.json().catch(() => null) as { text?: unknown; persona?: unknown; tutor?: unknown; voice?: unknown; note?: unknown } | null;
     // The live class uses an upbeat teacher voice; every other caller keeps Orby's voice.
     const classPersona = body?.persona === "omegax-class";
-    const voiceName = classPersona ? OMEGAX_CLASS_VOICE_NAME : ORBY_VOICE_NAME;
-    const voiceStyle = classPersona ? OMEGAX_CLASS_VOICE_STYLE : ORBY_VOICE_STYLE;
+    const tutor = classVoiceFor(body?.tutor, body?.voice);
+    const voiceName = classPersona ? tutor.name : ORBY_VOICE_NAME;
+    const note = classPersona && typeof body?.note === "string" ? body.note.replace(/[^\p{L}\p{N} ,.;:-]/gu, "").slice(0, 120) : "";
+    const voiceStyle = classPersona ? tutor.style + (note ? " Esta frase: " + note + "." : "") : ORBY_VOICE_STYLE;
     const text = typeof body?.text === "string"
       ? body.text.replace(/\s+/g, " ").trim()
       : "";

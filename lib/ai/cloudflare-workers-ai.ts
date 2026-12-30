@@ -225,12 +225,12 @@ export async function generateWithCloudflareImage(
   prompt: string,
   steps = 4,
   size: { width: number; height: number } = { width: 1024, height: 768 },
-  options: { references?: Array<{ purpose: string; data: Uint8Array; mime: string }>; seed?: number } = {},
+  options: { references?: Array<{ purpose: string; data: Uint8Array; mime: string }>; seed?: number; /** The class picks the finer model for history; the environment still rules when it names one. */ model?: "klein4b" | "klein9b" } = {},
 ): Promise<{ image: string; model: string; width: number; height: number; reservedNeurons: number }> {
   const normalized = prompt.trim().slice(0, 1800);
   if (!normalized) throw new CloudflareWorkersAIError("EMPTY_IMAGE_PROMPT");
 
-  const modelKey = (process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || "klein4b") as CloudflareImageModelKey;
+  const modelKey = (process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || options.model || "klein4b") as CloudflareImageModelKey;
   if (!(modelKey in CLOUDFLARE_IMAGE_MODELS)) {
     throw new CloudflareWorkersAIError("IMAGE_MODEL_NOT_ALLOWED");
   }

@@ -1,3 +1,5 @@
+import { TUTORS, tutorIdOf, voiceOf } from "./omegax-tutors";
+
 /** Stable voice selected for PeakScore's educational assistants. */
 const configuredVoice = process.env.ORBY_LIVE_VOICE_NAME?.trim();
 const requestedVoice = configuredVoice && configuredVoice.toLowerCase() !== "sulafat"
@@ -15,3 +17,9 @@ const configuredClassVoice = process.env.OMEGAX_CLASS_VOICE?.trim() ?? "";
 export const OMEGAX_CLASS_VOICE_NAME: string = (CLASS_VOICES as readonly string[]).includes(configuredClassVoice) ? configuredClassVoice : ORBY_VOICE_NAME;
 export const OMEGAX_CLASS_VOICE_STYLE =
   "Eres una profe colombiana joven, carismática y muy divertida que da clases particulares. Habla con energía real, ritmo ágil y entonación expresiva y moderna: emoción genuina en lo sorprendente, pausas cortas antes de la idea clave, risa ligera cuando algo es gracioso y calidez cuando animas. Suena humana y cercana, como una amiga brillante explicando algo increíble; nada de voz plana, robótica ni de locutora.";
+
+/** Voice of the teacher the student chose. Without a choice, the class voice of always; the one set in the environment is Abril's. */
+export function classVoiceFor(tutor: unknown, wanted?: unknown): { name: string; style: string } {
+  const id = tutorIdOf(tutor); if (!id) return { name: OMEGAX_CLASS_VOICE_NAME, style: OMEGAX_CLASS_VOICE_STYLE };
+  return { name: typeof wanted === "string" && wanted ? voiceOf(id, wanted) : id === "abril" && configuredClassVoice ? OMEGAX_CLASS_VOICE_NAME : TUTORS[id].voice, style: TUTORS[id].voiceStyle };
+}

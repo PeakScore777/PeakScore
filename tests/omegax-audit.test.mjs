@@ -291,7 +291,7 @@ test("repeated lines: exact, short, paraphrased — and legitimate continuations
 test("Gemini Live reads each line through sendClientContent only", async () => {
   const live = (await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.doesNotMatch(live, /this\.session\.sendRealtimeInput\(/, "realtime text (start-then-full repeats) is never sent");
-  assert.match(live, /this\.session\.sendClientContent\(\{ turns: \[\{ role: "user", parts: \[\{ text \}\] \}\], turnComplete: true \}\);/);
+  assert.match(live, /this\.session\.sendClientContent\(\{ turns: voiceTurns\(next\.text, next\.how\), turnComplete: true \}\);/);
 });
 
 // ── 1 · Engine selection ──────────────────────────────────────────────────

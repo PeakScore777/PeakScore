@@ -14,7 +14,7 @@
  */
 
 export type VoiceEventKind =
-  | "send" | "transcript" | "audio" | "turn-complete" | "interrupted" | "cut" | "echo"
+  | "send" | "transcript" | "audio" | "turn-complete" | "interrupted" | "cut" | "echo" | "note-read"
   | "late" | "duplicate" | "cancel" | "go-away" | "stall" | "close" | "play-start" | "play-end" | "subtitle";
 
 export type VoiceIds = { session: string; turn: string; line: number };

@@ -20,6 +20,8 @@ export type OmegaXStudentIntent =
   | "confirm"
   | "advance"
   | "harder"
+  | "easier"
+  | "alone"
   | "disagree"
   | "whatif"
   | "topic-change"
@@ -42,6 +44,8 @@ export function classifyOmegaXStudentIntent(message: string, pending?: { options
   if (/\b(?:cambiemos de tema|cambia(?:r)? de tema|otro tema|(?:ahora|mejor) (?:ensename|explicame|veamos|hablemos de)|pasemos a)\b/.test(value)) return "topic-change";
   if (/\b(?:(?:eso|esto) (?:ya )?(?:me )?l[oa] se|ya (?:me )?l[oa] (?:se|vi|vimos|entendi)|ya entendi|eso ya|salta(?:te)? (?:eso|esto|esa parte))\b/.test(value) && !/\bno\b/.test(value)) return "advance";
   if (/\b(?:mas dificil|mas complejo|mas avanzado|sube (?:el nivel|la dificultad)|un reto|ponme un reto|estaba (?:muy )?facil\w*|facilisimo|muy facil)\b/.test(value)) return "harder";
+  if (/\b(?:mas (?:facil|sencillo|simple|basico)|muy (?:dificil|complicado|enredado)|baja (?:el nivel|la dificultad)|desde (?:cero|lo basico)|como (?:a|para) un nino)\b/.test(value)) return "easier";
+  if (/\b(?:(?:quiero|dejame|deja que|prefiero) (?:yo )?(?:resolver\w*|hacer\w*|intentar\w*|lo (?:resuelva|haga|intente))|lo (?:hago|resuelvo|intento) yo|yo sol[oa]|no me (?:digas|des) la respuesta)\b/.test(value)) return "alone";
   if (/\b(?:estoy (?:muy )?(?:cansad[oa]|agotad[oa])|no doy mas|me canse|me aburri|estoy aburrid[oa]|dejemoslo ahi|por hoy)\b/.test(value)) return "tired";
   if (/\b(no entend\w*|no capt\w*|no comprend\w*|no le? ?entiendo|explic\w+ (?:otra vez|de nuevo|mejor|mas)|otra vez|mas despacio|repite|de otra (?:manera|forma)|con otras palabras)\b/.test(value)) return "confusion";
   if (/\b(?:acerca\w* (?:esta|ese|esa|el|la)|zoom|mas grande|amplia\w*)\b/.test(value)) return "zoom";
@@ -87,6 +91,10 @@ export function omegaXIntentLine(intent: OmegaXStudentIntent, pending: boolean):
       return "INTENCIÓN DETECTADA: DICE QUE YA LO SABE. No lo expliques otra vez ni se lo discutas: compruébalo con UNA pregunta que exija usarlo; si acierta, pasa al siguiente subtema; si falla, trabaja solo ese punto.";
     case "harder":
       return "INTENCIÓN DETECTADA: PIDE MÁS DIFICULTAD. Sube un nivel de verdad (caso nuevo, dato que sobra, excepción o demostración), no el mismo ejercicio con números más grandes.";
+    case "easier":
+      return "INTENCIÓN DETECTADA: PIDE ALGO MÁS FÁCIL. No es una respuesta: no lo califiques. Baja un nivel de verdad: un solo paso, números pequeños o un objeto cotidiano, y sin términos nuevos; compruébalo con algo que pueda hacer y vuelve a subir después.";
+    case "alone":
+      return "INTENCIÓN DETECTADA: QUIERE RESOLVERLO ÉL. No es una respuesta y no des la solución ni el siguiente paso. Deja el problema completo y claro en el tablero, dile en una frase qué te gustaría que te muestre al terminar y espera. Si se traba, UNA pista, no el resultado.";
     case "disagree":
       return "INTENCIÓN DETECTADA: NO ESTÁ DE ACUERDO. Di primero qué parte de su objeción es razonable, revisa TU afirmación en serio y resuélvelo con evidencia, un cálculo o un caso. Si te equivocaste, dilo en una frase y corrige la pizarra.";
     case "whatif":

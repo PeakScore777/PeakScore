@@ -95,7 +95,7 @@ test("horizontal canvas of pages: columns grow to the right and the camera moves
 
 test("Studdy's cadence and hand: a visual per drawable subtopic; Caveat on the board", () => {
   assert.match(engine, /blocksWithoutImageRef\.current >= 1\) : blocksWithoutImageRef\.current >= 2;/);
-  assert.match(layout, /const boardHandFont = Caveat\(/);
+  assert.match(css, /font-family: "Omx Brush"/, "the hand of the board travels with the app"); void layout;
   assert.match(css, /\.omx-board \{ font-family: var\(--font-omx-hand\)/);
 });
 

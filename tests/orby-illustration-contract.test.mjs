@@ -222,7 +222,7 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.doesNotMatch(engine, /buena esa|buena pregunta/i);
   assert.match(engine, /await speechStartedRef\.current;/);
   // Live audio is streamed: playback starts on the first chunk, one isolated session per line.
-  assert.match(engine, /const line = live\.stream\(toSpokenSpanish\(text\)\);\n\s+void line\.finished\.then\(\(\) => live\.close\(\)\);/, "one isolated Live session per line: no audio leaks into the next line");
+  assert.match(engine, /const line = live\.stream\(toSpokenSpanish\(text\), \{[^\n]*\}\);\n\s+void line\.finished\.then\(\(\) => live\.close\(\)\);/, "one isolated Live session per line: no audio leaks into the next line");
   assert.match(engine, /playPcmStream\(line, \{/);
   // No fake "speech started": the board waits for real playback or the explicit no-voice path.
   assert.doesNotMatch(engine, /setTimeout\(\(\) => markStarted\(\), 30_000\)/);
@@ -355,7 +355,8 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   // ~150 wpm by default (1.5 asked for ~195 wpm and sounded rushed).
   assert.match(engine, /const DEFAULT_VOICE_RATE = 1\.15;/);
   assert.match(engine, /const MAX_VOICE_RATE = 3;/);
-  assert.match(voice, /PAUSADO de profesora/);
+  assert.match(voice, /readerInstruction\(/);
+  assert.match(await readFile(new URL("../lib/ai/omegax-delivery.ts", import.meta.url), "utf8"), /mientras el estudiante toma apuntes/);
   // The pace follows the student's choice in the menu, clamped to a safe range.
   assert.match(voice, /const pace = Math\.min\(3, Math\.max\(0\.7, rawPace\)\);/);
   // Theory keeps a calm palette; only drawings use every colour.
@@ -439,7 +440,7 @@ test("Live repeat cut: only a real restart cuts, and it cuts in the pause before
   assert.doesNotMatch(live, /\/\[a-zñáéíóúü\]\/i\.test\(transcript\)/);
   assert.match(live, /if \(startsAgain\(line\.text, line\.heardAfter\)\)/);
   // A complete client turn first; realtime text only after it failed twice.
-  assert.match(live, /this\.session\.sendClientContent\(\{ turns: \[\{ role: "user", parts: \[\{ text \}\] \}\], turnComplete: true \}\)/);
+  assert.match(live, /this\.session\.sendClientContent\(\{ turns: voiceTurns\(next\.text, next\.how\), turnComplete: true \}\)/);
   const traceSource = (await readFile(new URL("../lib/ai/omegax-voice-trace.ts", import.meta.url), "utf8")).replace(/^export /gm, "");
   const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/g, "").replace(/^import \{[^\n]*omegax-voice-trace";\n/m, () => traceSource + "\n");
   const ts = (await import("typescript")).default;

@@ -40,11 +40,11 @@ test("the prompt never asks for text or a real face, and stays within the size l
     const prompt = dir.renderArtPrompt(dir.compileArtBrief({ topic }));
     assert.ok(prompt.length <= 1300, topic + " " + prompt.length);
     assert.match(prompt, /Never show: .*text, letters/);
-    assert.match(prompt, /face of any real, identifiable person/);
+    assert.match(prompt, /face of any living person/);
   }
 });
 
-test("portrait policy: no documented reference, no portrait", () => {
+test("portrait policy: only a documented historical person is portrayed", () => {
   assert.equal(dir.portraitPolicy(false).allowed, false);
   assert.match(dir.portraitPolicy(false).instruction, /do not invent a likeness/);
   assert.equal(dir.portraitPolicy(true).allowed, true);

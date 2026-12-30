@@ -1,3 +1,5 @@
+import { isPicture } from "@/lib/ai/drawing/painted";
+import { personajesEn } from "@/lib/ai/omegax-personajes";
 import { chooseModality, scienceKindFor, type ScienceKindName } from "@/lib/ai/omegax-modality";
 
 /**
@@ -17,7 +19,7 @@ export type VisualFamily =
   | "diagrama-tecnico" | "mapa" | "matematica" | "proceso-animado" | "analisis-texto" | "ninguna";
 export type ResourceFormat = "raster" | "svg" | "hybrid" | "text";
 /** The engine that produces it: curated assets first, generated art second, code-built diagrams for what must be exact. */
-export type ResourceEngine = "raster-asset" | "runtime-image" | "painted-art" | "science-recipe" | "plot" | "chart" | "map" | "incline" | "diagram" | "sketch" | "table" | "text-notes" | "none";
+export type ResourceEngine = "raster-asset" | "hand-drawn" | "runtime-image" | "painted-art" | "science-recipe" | "plot" | "chart" | "map" | "incline" | "diagram" | "sketch" | "table" | "text-notes" | "none";
 
 export type ResourcePlan = {
   subject: SaberSubject;
@@ -76,7 +78,9 @@ export function planResource(input: { topic: string; subject?: string; request?:
   }
   if (subject === "sociales") {
     if (GEOGRAPHY.test(text) && !HISTORY_EVENT.test(text)) return make("mapa", "svg", "map", "Un mapa enseña con datos espaciales reales, escala, norte y leyenda: no se pinta ni se dibuja a ojo.");
-    if (HISTORY_EVENT.test(text) || kind === "history") return make("escena-ilustrada", "hybrid", "runtime-image", "Un hecho histórico se enseña con una escena ilustrada como protagonista; fechas, nombres y causas van en capas de texto y la línea de tiempo la complementa, nunca la sustituye.");
+    const own = kind === "history" ? "bogota-1948" : kind === "trench" ? "trench-1916" : null;
+    if (own && isPicture(own)) return make("escena-ilustrada", "svg", "painted-art", "La pizarra tiene su propia escena de este hecho: la dibuja, la señala y la explica; fechas y causas van en notas y en una línea de tiempo.", { rasterAllowed: false });
+    if (own || HISTORY_EVENT.test(text) || personajesEn(text).length) return make("escena-ilustrada", "raster", "runtime-image", "La historia se cuenta con escenas ilustradas: una por momento, con su personaje, su época y su lugar; fechas y causas van en notas y en una línea de tiempo, y el territorio en un mapa.", kind ? { fallbackKind: kind } : {});
     return make("diagrama-tecnico", "svg", "diagram", "Instituciones, poderes, causas y consecuencias son relaciones: diagrama con texto real (no una imagen decorativa).");
   }
   if (subject === "ciencias") {
@@ -84,13 +88,13 @@ export function planResource(input: { topic: string; subject?: string; request?:
     if (kind === "mitosis" || kind === "mitosis-overview") return make("proceso-animado", "svg", "science-recipe", "Proceso que cambia en el tiempo: secuencia de etapas validadas y animación de sus componentes.");
     if (kind === "cell" || kind === "neuron" || kind === "mitochondria") return make("ilustracion-cientifica", "hybrid", "painted-art", "Estructura reconocible con ilustración validada (por capas y con regiones seleccionables).");
     if (kind) return make("ilustracion-cientifica", "svg", "science-recipe", "Estructura con receta propia (esquema, no ilustración pintada).");
-    if (ANATOMY_OR_NATURE.test(text)) return make("ilustracion-cientifica", "hybrid", "runtime-image", "Anatomía, organismos y ecosistemas necesitan una ilustración completa; las etiquetas son SVG sobre ella.");
+    if (ANATOMY_OR_NATURE.test(text)) return make("ilustracion-cientifica", "svg", "hand-drawn", "Anatomía, organismos y ecosistemas se dibujan en la pizarra por partes, con lo que se pueda trazar con corrección; lo demás se explica.");
     if (/\b(plano inclinado|fuerzas?|fricci[oó]n|newton)\b/i.test(text)) return make("diagrama-tecnico", "svg", "incline", "Fuerzas sobre un plano: diagrama con vectores calculados.");
     const m = chooseModality(input.topic);
     if (m === "graph") return make("matematica", "svg", "plot", "Magnitud en función de otra: gráfica calculada.");
     if (m === "process") return make("proceso-animado", "svg", "diagram", "Proceso por etapas: diagrama de etapas con texto real; todavía no tiene animación propia.");
     if (m === "diagram") return make("diagrama-tecnico", "svg", "diagram", "Relaciones entre ideas: diagrama con texto real.");
-    if (m === "illustration") return make("ilustracion-cientifica", "hybrid", "runtime-image", "Estructura o material que se reconoce: ilustración completa con etiquetas vectoriales.");
+    if (m === "illustration") return make("ilustracion-cientifica", "svg", "hand-drawn", "Estructura o material que se reconoce: se dibuja en la pizarra, por partes y con etiquetas.");
   }
   return make("ninguna", "text", "none", "Basta la voz y una nota corta.", { rasterAllowed: false });
 }
@@ -99,8 +103,9 @@ export function planResource(input: { topic: string; subject?: string; request?:
 export function resourceDirective(plan: ResourcePlan): string {
   if (plan.engine === "none") return "";
   const how: Record<ResourceEngine, string> = {
-    "runtime-image": 'una ilustración con "image" (mode scene o specimen), sin texto dentro de la imagen; los nombres van como "labels" vectoriales',
-    "painted-art": 'la ilustración validada con "science" (no la sustituyas por "image" ni "sketch")',
+    "runtime-image": 'una ilustración con "image" (mode scene o specimen), sin texto dentro de la imagen; los nombres van como "labels" vectoriales. En historia, "scene" va en inglés y nombra al personaje principal con su nombre completo, qué hace, dónde y en qué año',
+    "hand-drawn": 'un dibujo tuyo con "draw": pocos trazos grandes y correctos, por partes, con "in" y "label"; si no lo puedes dibujar bien, explícalo sin dibujo',
+    "painted-art": 'el dibujo propio de la pizarra con "science" (no la sustituyas por "image" ni "sketch")',
     "science-recipe": 'un esquema construido por código con "science"',
     chart: 'una gráfica de datos con "chart" (el sistema calcula barras, sectores, intervalos y estadísticos; nunca una imagen)',
     map: 'un mapa real con "map" (Natural Earth: tú nombras lugares, el sistema los ubica); nunca un mapa dibujado con "image" o "sketch"',

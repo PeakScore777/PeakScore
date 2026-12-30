@@ -1,3 +1,4 @@
+import { OMEGAX_HISTORY_STYLE, isHistoryScene, personajesClause, personajesEn } from "./omegax-personajes";
 import { ART_TEMPLATES, detectArtTemplate } from "./omegax-art-direction";
 /**
  * OmegaX / Orby teaching illustrations.
@@ -248,8 +249,10 @@ export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief, varian
  */
 function buildOmegaXClassPrompt(brief: OrbyIllustrationBrief): string {
   const scene = stripWritingProps(brief.scene).replace(/[.\s]+$/, "");
-  const styleText = isMapScene(scene) ? OMEGAX_CLASS_MAP_STYLE : brief.mode === "specimen" ? OMEGAX_CLASS_SPECIMEN_STYLE : OMEGAX_CLASS_SCENE_STYLE;
-  const parts: string[] = [scene + "."];
+  const history = brief.mode !== "specimen" && !isMapScene(scene) && isHistoryScene(scene), people = history ? personajesEn(scene) : [];
+  const styleText = isMapScene(scene) ? OMEGAX_CLASS_MAP_STYLE : brief.mode === "specimen" ? OMEGAX_CLASS_SPECIMEN_STYLE : history ? OMEGAX_HISTORY_STYLE : OMEGAX_CLASS_SCENE_STYLE;
+  // Who it is comes first: what an image model reads first weighs most, and it is never trimmed.
+  const parts: string[] = [...(people.length ? [personajesClause(people)] : []), scene + "."];
   const elements = brief.elements.map((element) => stripWritingProps(element.description).replace(/[.\s]+$/, "")).filter(Boolean);
   if (elements.length) {
     parts.push("Composition: " + brief.elements
@@ -258,7 +261,7 @@ function buildOmegaXClassPrompt(brief: OrbyIllustrationBrief): string {
       .join("; ") + ".");
   }
   // Art direction: the subject's own camera, light, depth and palette (a history scene is not framed like a cell plate).
-  const direction = artDirectionClause(scene);
+  const direction = people.length ? "" : artDirectionClause(scene);
   if (direction) parts.push(direction);
   const suffix = " " + styleText + ". " + OMEGAX_CLASS_NO_TEXT + ".";
   let prompt = parts.join(" ");
@@ -290,7 +293,7 @@ export const ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT = [
   "Return ONLY JSON: {\"scene\": string, \"elements\": [{\"description\": string, \"region\": string, \"label\": string}]}.",
   "scene: one concrete English sentence (max 60 words) describing exactly what is drawn — the real object, organism, mechanism or historical scene, its state and arrangement. Name concrete visual parts (for mitosis: 'one round cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers'). Never mention text, labels, letters, numbers, arrows with words, diagrams of words, charts or infographics.",
   "elements: 0 to 6 visible components the board will label. Each one gets its own distinct region from: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right. Spread them so labels do not collide; the main subject is center. description is English (max 20 words) and must match the scene. label is the exact Spanish scientific term with correct accents, max 3 words (e.g. 'Membrana celular', 'Cromosomas', 'Huso mitótico').",
-  "Never write the name of a real person in scene: describe them by era, age, clothing, gesture and place.",
+  "A historical person who died decades ago (Bolívar, Gaitán, Napoleon) may be the subject: write the full name and the documented looks, age, clothing and gesture. Never name or portray a living person: draw an anonymous figure.",
   "Be scientifically accurate. Only include structures that truly exist in that context (no chloroplasts in animal cells, no nucleus in bacteria). If the concept is abstract (a statistic, a reading skill, an equation), describe a simple concrete visual metaphor and return elements as [].",
 ].join("\n");
 

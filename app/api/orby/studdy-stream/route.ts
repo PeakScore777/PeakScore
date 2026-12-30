@@ -1,3 +1,4 @@
+import { TUTORS, tutorIdOf } from "@/lib/ai/omegax-tutors";
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
@@ -158,6 +159,9 @@ export async function POST(request: Request) {
 
   // Only the modules this class needs travel (the core always does): see lib/ai/omegax-prompt-composer.ts.
   const systemPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt(OMEGAX_STREAM_SYSTEM_PROMPT, { subject, topic: topic + " " + title, message }).prompt;
+  // The manner of the teacher the student chose. It never changes what is taught.
+  const tutor = tutorIdOf(body?.tutor);
+  const manner = tutor && !keyRequest ? "\n\n" + TUTORS[tutor].manner : "";
   const concept = clean(body?.concept, 120);
   const depth = (typeof body?.depth === "number" && body.depth >= 1 && body.depth <= 5 ? Math.round(body.depth) : 2) as Depth;
   const userPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
@@ -226,7 +230,7 @@ export async function POST(request: Request) {
             if (!fast && lastStatus !== 400) continue;
             try {
               const config = {
-                systemInstruction: systemPrompt,
+                systemInstruction: systemPrompt + manner,
                 // A key is a decision, not prose: no creativity, one short line.
                 temperature: keyRequest ? 0 : 0.75,
                 maxOutputTokens: keyRequest ? 400 : 4_000,
@@ -275,7 +279,7 @@ export async function POST(request: Request) {
             // Streamed: every NDJSON line reaches the class as soon as it is
             // complete (the parser keeps a partial line until its newline).
             // The student's request signal cancels the upstream call.
-            await streamCloudflareText(systemPrompt, userPrompt, {
+            await streamCloudflareText(systemPrompt + manner, userPrompt, {
               maxTokens: keyRequest ? 300 : 1_800,
               signal: request.signal,
               onText: (text) => parser.push(text),

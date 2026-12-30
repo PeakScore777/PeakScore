@@ -93,7 +93,7 @@ test("a schematic drawing already delivered does not trigger a redundant illustr
   // Found in the browser run: empty blocks looped and each added an image.
   assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
-  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "science"\) visualDelivered = true;/);
+  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "science" \|\| action\.a === "draw"\) visualDelivered = true;/);
   assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
 
@@ -152,7 +152,7 @@ test("placed stacks never move: a new page only when nothing fits", () => {
   assert.deepEqual([next.page, next.zone, next.y], [1, 0, 0]);
   assert.equal(JSON.stringify(full), before);
   // Writing finishes before the next note starts (notes wait for the previous one).
-  assert.match(engine, /await lastWriteRef\.current;\n\s+if \(generation !== generationRef\.current\) break;\n\s+\/\/ NEVER WRITING IN SILENCE/);
+  assert.match(engine, /await lastWriteRef\.current;\n\s+if \(action\.style === "heading"\) await waitForArt\(generation\);\n[^\n]+sayingBlockRef\.current\) await lastSpeechRef\.current;\n\s+if \(generation !== generationRef\.current\) break;\n\s+\/\/ NEVER WRITING IN SILENCE/);
 });
 
 // ── Questions ─────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ test("the picture is shown only once its slot is presented (after the intro), wi
   assert.equal(typeof shown[0][1].sinceRequestMs, "number");
   assert.equal(shown[0][1].waitedOnBoardMs >= 0, true);
   // In the engine the slot appears after the voice started and the previous note finished.
-  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,1200}startClassImage\(action\.id, action\);/);
+  assert.match(engine, /case "image": \{[\s\S]{0,520}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,1200}startClassImage\(action\.id, action\);/);
   assert.match(engine, /timing: \(event, data\) => timing\(event, data\)/);
 });
 
@@ -542,7 +542,7 @@ test("the Cloudflare fallback streams for real, stops when the client cancels an
   const routeSource = await read("../app/api/orby/studdy-stream/route.ts");
   // The system prompt is the class one, or the answer-key one for a key request.
   assert.match(routeSource, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
-  assert.match(routeSource, /streamCloudflareText\(systemPrompt, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
+  assert.match(routeSource, /streamCloudflareText\(systemPrompt \+ manner, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
   assert.doesNotMatch(routeSource, /parser\.push\(await generateCloudflareText/);
 });
 
@@ -607,7 +607,7 @@ test("opening B: title → drawing → theory: drawing under the title, the theo
   const theory = layout.placeBelow(stacks, drawing, 120, g3);
   assert.deepEqual([theory.zone, theory.y], [0, drawing.y + 280 + g3.gap], "notes continue below the illustration");
   // (a new subtopic opens its own column instead of following the drawing)
-  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn \}\)\.id;/);
+  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn, announces: element\.style === "heading" && announcesDrawing\(\) \}\)\.id;/);
   assert.match(engine, /belowDrawingRef\.current = stack\.id;/);
 });
 
@@ -615,7 +615,7 @@ test("the loading slot is the final slot: reserved before generation, the pictur
   // Slot added once (status loading) and then patched by id: same stack, no re-placement.
   assert.match(engine, /addElement\(\{ id: action\.id, kind: "image", image: \{ status: "loading"/);
   // (labels are checked word by word first, then the same slot is patched)
-  assert.match(engine, /onReady: \(\{ imagePath, labels \}\) => \{\n\s+const checked = checkLabels\(labels, "route", request\.caption\);\n\s+patchElement\(elementId,/);
+  assert.match(engine, /onReady: \(\{ imagePath, labels, note \}\) => \{\n\s+const checked = checkLabels\(labels, "route", request\.caption\);\n\s+patchElement\(elementId,/);
   assert.match(engine, /if \(found\) return current\.map\(\(item\) => item\.id === element\.id \? \{ \.\.\.found, \.\.\.element, marks: found\.marks, stack: found\.stack \}/, "an update keeps its stack");
   // A placed stack is never moved by later placements.
   const stacks = [titleStack()];
@@ -648,8 +648,8 @@ test("after the opening the organizer still spreads the class over the columns",
 test("OmegaX scenes use hand-drawn textbook art direction, never photorealism; maps get the atlas style", () => {
   const bogotazo = { mode: "scene", scene: "A Bogotá street in April 1948 with an overturned streetcar, people running, burning buildings and a newspaper stand with headlines and a political banner.", elements: [] };
   const prompt = illustration.buildOrbyIllustrationPrompt(bogotazo, "omegax-class");
-  assert.match(prompt, /Hand-drawn educational textbook illustration in pencil and ink/);
-  assert.match(prompt, /graphite/);
+  assert.match(prompt, /Hand-drawn 2D illustration by a master animated-film artist/, "history has its own hand");
+  assert.match(prompt, /watercolor/);
   assert.doesNotMatch(prompt, /cinematic digital painting|near-photographic|volumetric light|Hyper-detailed|rendered in 3D/i);
   assert.doesNotMatch(prompt.split(" Hand-drawn")[0], /headlines|banner|newspaper/i, "writing-inviting props are made blank");
   assert.match(prompt, /plain blank/);

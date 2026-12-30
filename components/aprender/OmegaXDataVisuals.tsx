@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useId } from "react";
 import { describeData, EVENT_KINDS, histogramBins, MAP_PRESETS, niceTicks, timelineEvents, timelineLayout, timelinePages, TIMELINE_BAND, type EventKind, type ChartAction, type MapAction, type MapPreset } from "@/lib/ai/omegax-data-visuals";
 import { placeLabels } from "@/lib/ai/omegax-label-place";
 
@@ -118,6 +118,7 @@ export function OmegaXMap({ map, maxHeight }: { map: MapAction; maxHeight?: numb
     });
     return { groupOf, places, labels, size, k, fronts, frontLabels, countries, countryLabels };
   }, [data, preset, drawn, narrow, period, groups, wanted]);
+  const maskId = "omx-front-" + useId().replace(/[^\w-]/g, "");
   const caption = map.title + (period ? ": " + period.when : preset?.period ? " (" + preset.period + ")" : "");
   if (failed) return <p role="note" className="omx-element-notice">El mapa no se pudo cargar. Sigamos con la explicación.</p>;
   const [w, h] = data ? [data.w, data.h] : [mapRoom.w, mapRoom.h];
@@ -138,20 +139,21 @@ export function OmegaXMap({ map, maxHeight }: { map: MapAction; maxHeight?: numb
           {data.sphere ? <path d={data.sphere} fill="#e3eef4" /> : <rect x={data.x} y={data.y} width={w} height={h} fill="#e3eef4" />}
           <path d={data.graticule} fill="none" stroke="#b9d0dc" strokeWidth={0.8 * k} />
           {data.back ? <path d={data.back} fill="#eceae4" stroke="#b5b2aa" strokeWidth={0.8 * k} /> : null}
-          {data.shapes.map((s) => { const g = scene.groupOf.get(plain(s.name)); return <path key={s.id} data-map-unit={s.name} d={s.d} fill={g === undefined ? "#f3efe4" : FILLS[g % FILLS.length]} stroke="#8b8779" strokeWidth={0.8 * k} strokeLinejoin="round"><title>{s.name}</title></path>; })}
+          {data.shapes.map((s) => { const g = scene.groupOf.get(plain(s.name)); return <path key={s.id} data-map-unit={s.name} className="omx-map-land" pathLength={1} style={{ animationDelay: Math.round(Math.max(0, Math.min(1, s.c[0] / data.w)) * 900) + "ms, " + (500 + Math.round(Math.max(0, Math.min(1, s.c[0] / data.w)) * 900)) + "ms" }} d={s.d} fill={g === undefined ? "#f3efe4" : FILLS[g % FILLS.length]} stroke="#8b8779" strokeWidth={0.8 * k} strokeLinejoin="round"><title>{s.name}</title></path>; })}
           {data.outline ? <path d={data.outline} fill="none" stroke="#4a473f" strokeWidth={1.3 * k} strokeLinejoin="round" /> : null}
-          {map.rivers ? data.rivers.map((r, i) => <path key={i} d={r.d} fill="none" stroke="#3f8fc4" strokeWidth={1.7 * k} strokeLinecap="round"><title>{"Río " + r.name}</title></path>) : null}
-          {scene.fronts.map((f) => <g key={f.id} data-map-front={f.id}>
+          {map.rivers ? data.rivers.map((r, i) => <path key={i} d={r.d} pathLength={1} className="omx-map-river" fill="none" stroke="#3f8fc4" strokeWidth={1.7 * k} strokeLinecap="round"><title>{"Río " + r.name}</title></path>) : null}
+          {scene.fronts.map((f) => <g key={f.id} data-map-front={f.id} mask={`url(#${maskId}-${f.id})`}>
+            <mask id={`${maskId}-${f.id}`} maskUnits="userSpaceOnUse" x={data.x} y={data.y} width={data.w} height={data.h}><path d={f.d} pathLength={1} className="omx-map-front" fill="none" stroke="#fff" strokeWidth={12 * k} strokeLinejoin="round" /></mask>
             <path d={f.d} fill="none" stroke="#fffef8" strokeWidth={7 * k} strokeLinecap="round" strokeLinejoin="round" />
             <path d={f.d} fill="none" stroke="#a32020" strokeWidth={3.6 * k} strokeDasharray={`${9 * k} ${5 * k}`} strokeLinejoin="round" />
           </g>)}
           </g>
           {/* An island too small to see its colour gets a ring of its region. */}
           {period ? null : data.shapes.filter((s) => s.a < 40 && scene.groupOf.has(plain(s.name))).map((s) => <circle key={"i" + s.id} cx={s.c[0]} cy={s.c[1]} r={11 * k} fill={FILLS[(scene.groupOf.get(plain(s.name)) ?? 0) % FILLS.length]} stroke={INK} strokeWidth={1.4 * k}><title>{s.name}</title></circle>)}
-          {scene.countries.map((c, i) => { const l = scene.countryLabels[i]; return l ? <text key={c.id} data-map-text="" x={l.x} y={l.y} textAnchor="middle" fontSize={scene.size * 0.95} fontStyle="italic" fill="#3c3a34" stroke="#fffef8" strokeOpacity={0.75} strokeWidth={2.6 * k} paintOrder="stroke">{l.text}</text> : null; })}
-          {scene.fronts.map((f, i) => { const l = scene.frontLabels[i]; return l ? <text key={f.id} data-map-text="" x={l.x} y={l.y} textAnchor={l.anchor} fontSize={scene.size} fontWeight={700} fill="#a32020" stroke="#fffef8" strokeWidth={3.4 * k} paintOrder="stroke">{f.name}</text> : null; })}
+          {scene.countries.map((c, i) => { const l = scene.countryLabels[i]; return l ? <text key={c.id} className="omx-map-name" data-map-text="" x={l.x} y={l.y} textAnchor="middle" fontSize={scene.size * 0.95} fontStyle="italic" fill="#3c3a34" stroke="#fffef8" strokeOpacity={0.75} strokeWidth={2.6 * k} paintOrder="stroke">{l.text}</text> : null; })}
+          {scene.fronts.map((f, i) => { const l = scene.frontLabels[i]; return l ? <text key={f.id} className="omx-map-name is-late" data-map-text="" x={l.x} y={l.y} textAnchor={l.anchor} fontSize={scene.size} fontWeight={700} fill="#a32020" stroke="#fffef8" strokeWidth={3.4 * k} paintOrder="stroke">{f.name}</text> : null; })}
           {scene.places.map((p, i) => { const l = scene.labels[i]; const [x, y] = p.xy; return (
-            <g key={p.name} data-map-place={p.name}>
+            <g key={p.name} className="omx-map-name is-late" data-map-place={p.name}>
               <g transform={`translate(${x} ${y}) scale(${k})`}>{p.kind === "batalla" ? <path d="M -5 -5 L 5 5 M 5 -5 L -5 5" stroke="#a32020" strokeWidth={2.6} /> : p.kind === "tratado" ? <rect x={-4.5} y={-4.5} width={9} height={9} fill={INK} stroke="#fff" strokeWidth={1.4} /> : <circle r={p.kind === "detonante" ? 6 : 4} fill={p.kind === "detonante" ? "#a32020" : INK} stroke="#fff" strokeWidth={1.4} />}</g>
               {l ? <text data-map-text="" x={l.x} y={l.y} textAnchor={l.anchor} fontSize={scene.size} fontWeight={p.kind === "detonante" ? 700 : 500} fill={INK} stroke="#fffef8" strokeWidth={3.4 * k} paintOrder="stroke">{p.name}</text> : null}
             </g>); })}
@@ -249,7 +251,6 @@ export function OmegaXTimeline({ items, step, pointed, maxHeight }: { items: rea
   const kinds = [...new Set(events.flatMap((e) => (e.kind ? [e.kind] : [])))];
   const later = (i: number) => step !== undefined && step < 2 + i;
   const color = (e: (typeof events)[number]) => (e.kind ? KIND_COLOR[e.kind] : "#a32020");
-  const days = line.last - line.first;
   const budget = maxHeight ?? 620;
   const julian = events.some((e) => /juliano/i.test(e.text)) ? "Rusia usaba el calendario juliano, 13 días atrás del gregoriano; aquí todo está en fechas gregorianas. " : "";
   const key = kinds.length ? <ul className="omx-timeline-key">{kinds.map((k) => <li key={k}><i style={{ background: KIND_COLOR[k] }} />{EVENT_KINDS[k]}</li>)}</ul> : null;
@@ -282,7 +283,7 @@ export function OmegaXTimeline({ items, step, pointed, maxHeight }: { items: rea
         {events.map((e, i) => { const c = cards[i]; return <div key={i} data-part={"hito-" + i} className={"omx-timeline-card" + (pointed === "hito-" + i ? " is-pointed" : "") + (later(i) ? " is-later" : "")} style={{ left: PAD + c.x, top: c.y, width: layout.card, height: c.h, borderColor: color(e) }}><b>{e.label || i + 1}</b><span>{e.text}</span></div>; })}
       </div>
       {key}
-      <small>{julian}{scaled ? `A escala: posición = días desde el ${events[0].label} ÷ ${days.toLocaleString("es-CO")} días. Cada cambio de tono es un 1 de enero.` + (events.some((e) => e.precision === "month") ? " Sin día exacto: se ubica a mitad de mes." : "") + (events.some((e) => e.precision === "year") ? " Solo con año: se ubica a mitad de año." : "") : "Orden de los hechos, sin escala de tiempo."}</small>
+      <small>{julian}{scaled ? `Dibujada a escala: cuanto más separadas están dos fechas, más tiempo pasó entre ellas. Cada cambio de tono es un 1 de enero.` + (events.some((e) => e.precision === "month") ? " Sin día exacto: se ubica a mitad de mes." : "") + (events.some((e) => e.precision === "year") ? " Solo con año: se ubica a mitad de año." : "") : "Orden de los hechos, sin escala de tiempo."}</small>
     </figure>
   );
 }

@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { isPainted } from "@/lib/ai/drawing/painted";
+import { GRAIN, washEdge } from "@/lib/ai/drawing/paper";
+import { readPhase, type PhaseState } from "@/lib/ai/omegax-phase";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
-  LABEL_FONT, MARKER_RADIUS, TITLE_FONT, buildScienceScene, compactLegend, placeLabels, shapePxBox,
+  LABEL_FONT, TAG_FONT, MARKER_RADIUS, TITLE_FONT, buildScienceScene, compactLegend, placeLabels, shapePxBox,
   type ScienceRequest, type SciPose, type SciRole, type SciScene, type SciShape,
-  ART_LEGEND_TWO_COLUMNS_FROM, cycleHeight, MITOSIS_CHANGE, MITOSIS_STAGES,
+  ART_LEGEND_TWO_COLUMNS_FROM, cycleHeight, MITOSIS_CHANGE, MITOSIS_STAGES, sceneArt,
 } from "@/lib/ai/omegax-science-diagrams";
-import { ART_META, artLayerOf, type ArtReveal } from "@/lib/ai/omegax-art";
+import { artLayerOf, artLayersFor } from "@/lib/ai/omegax-art";
+import { OmegaXLiveDrawing } from "@/components/aprender/OmegaXLiveDrawing";
 import { OMEGAX_ILLUSTRATION as I, OMEGAX_PALETTE } from "@/lib/ai/omegax-palette";
-import { ART_MARKUP } from "@/lib/ai/omegax-art-markup";
-import { RASTER_ART } from "@/lib/ai/omegax-raster-art";
-import { pickVariant } from "@/lib/ai/omegax-assets";
-import type { ArtKey } from "@/lib/ai/omegax-art";
 
 /**
  * Renders a scientific scene (lib/ai/omegax-science-diagrams.ts) at the width
@@ -162,76 +162,19 @@ function Shape({ item, scale, pointed, dim, still }: { item: SciShape; scale: nu
 }
 
 
-/**
- * The illustrated piece: markup written once (never rebuilt while the class
- * runs); pointing only changes the opacity and glow of the groups that carry
- * `data-part`, so nothing is redrawn and every structure keeps its own id.
- */
-function ArtLayer({ artKey, pointed, still, reveal, layerStep, compare }: { artKey: ArtKey; pointed?: string; still?: boolean; reveal?: ArtReveal; layerStep?: number; compare?: boolean }) {
-  const host = useRef<SVGGElement>(null);
-  // A curated painted picture (PNG/WebP) replaces the vector markup of its key: same parts, same coordinates, same effect below.
-  const raster = RASTER_ART[artKey];
-  const layersWanted = Boolean(raster && raster.layers.length && (pointed || reveal));
-  const [needPx, setNeedPx] = useState(0);
-  // Without motion (reduced motion, tests) the piece is drawn in its final state: the animation tags are dropped.
-  const html = useMemo(() => ({ __html: raster ? "" : still ? ART_MARKUP[artKey].replace(/<animate(Transform)?\b[^>]*\/>/g, "") : ART_MARKUP[artKey] }), [artKey, still, raster]);
-  useEffect(() => {
-    if (!raster) return;
-    const svg = host.current?.ownerSVGElement;
-    if (!svg) return;
-    const measure = () => setNeedPx(Math.ceil(svg.getBoundingClientRect().width * (window.devicePixelRatio || 1)));
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(svg);
-    return () => observer?.disconnect();
-  }, [raster]);
-  useEffect(() => {
-    const root = host.current;
-    if (!root) return;
-    const parts = Array.from(root.querySelectorAll<SVGElement>("[data-part]"));
-    const tokens = (node: Element) => (node.getAttribute("data-part") ?? "").split(/\s+/);
-    const hit = (node: Element) => Boolean(pointed) && tokens(node).some((token) => token === pointed || token.startsWith(pointed + "-"));
-    const matched = parts.filter(hit);
-    // Nothing to focus on (this piece has no such structure): nothing is dimmed. In a comparison the rest only softens (never hides information).
-    const dimTo = matched.length === 0 ? "" : compare ? "0.6" : artKey === "bogota-1948" ? "0.5" : "0.6";
-    // A layer that has not entered: absent ("build") or ghosted ("layers"). A node that holds a visible structure stays (its own paint is part of that structure's container).
-    const entered = (node: Element) => !reveal || !layerStep || artLayerOf(artKey, node.getAttribute("data-part") ?? "") < layerStep;
-    const holdsEntered = (node: Element) => parts.some((other) => other !== node && node.contains(other) && entered(other));
-    for (const node of parts) {
-      const on = matched.includes(node);
-      const related = on || matched.some((other) => node.contains(other) || other.contains(node));
-      const absent = !entered(node) && !holdsEntered(node);
-      const ghost = absent ? (reveal === "layers" ? "0.13" : "0") : "";
-      // A ring marks a part that has no geometry of its own (a node, the axon): invisible until pointed.
-      node.style.opacity = node.hasAttribute("data-ring") ? (on && entered(node) ? "1" : "0") : absent ? ghost : !pointed || related ? "" : dimTo;
-      node.style.filter = on && !absent && !node.hasAttribute("data-ring") ? "drop-shadow(0 0 3px #d9534a) drop-shadow(0 0 1.5px #d9534a)" : "";
-      node.style.transition = "opacity 380ms ease, filter 300ms ease";
-    }
-  }, [pointed, artKey, reveal, layerStep, compare, layersWanted]);
-  if (raster) {
-    const meta = ART_META[artKey];
-    // The first paint uses the smallest variant; once the real width is known the right one replaces it.
-    const href = (variants: Parameters<typeof pickVariant>[0]) => pickVariant(variants, needPx).src;
-    return (
-      <g ref={host} className="omx-art omx-art-raster" data-art={artKey}>
-        <image href={href(raster.composite)} width={meta.w} height={meta.h} data-composite="" style={{ display: layersWanted ? "none" : undefined }} />
-        {layersWanted ? raster.layers.map((layer) => <g key={layer.id} data-part={layer.parts.join(" ")}><image href={href(layer.variants)} width={meta.w} height={meta.h} /></g>) : null}
-      </g>
-    );
-  }
-  return <g ref={host} className="omx-art" data-art={artKey} dangerouslySetInnerHTML={html} />;
-}
-
+const ANIMAL = { kind: "cell", variant: "animal" }, VEGETAL = { kind: "cell", variant: "vegetal" };
 const SHORT = { interfase: "Inter.", profase: "Prof.", prometafase: "Promet.", metafase: "Metaf.", anafase: "Anaf.", telofase: "Telof.", citocinesis: "Citoc." } as const;
-/** The cell cycle with the current stage marked. Interphase and cytokinesis sit outside the blue group: they are not phases of mitosis. */
-function CycleStrip({ stage, plant, height, narrow }: { stage: (typeof MITOSIS_STAGES)[number]; plant: boolean; height: number; narrow: boolean }) {
-  const { keeps, change, plant: inPlant } = MITOSIS_CHANGE[stage];
+const named = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** The cell cycle with the phase the drawing is really in. Interphase and cytokinesis sit outside the blue group: they are not phases of mitosis. */
+function CycleStrip({ state, plant, height, narrow }: { state: PhaseState; plant: boolean; height: number; narrow: boolean }) {
+  const { phase, towards } = state, { keeps, change, plant: inPlant } = MITOSIS_CHANGE[phase];
   return (
-    <div className="omx-cycle" style={{ height }} data-cycle-stage={stage}>
+    <div className="omx-cycle" style={{ height }} data-cycle-stage={phase} data-cycle-towards={towards}>
       <ol aria-label="Ciclo celular: interfase, mitosis (cinco fases) y citocinesis">
-        {MITOSIS_STAGES.map((s) => <li key={s} data-group={s === "interfase" || s === "citocinesis" ? "fuera" : "mitosis"} aria-current={s === stage ? "step" : undefined}>{narrow ? SHORT[s] : s[0].toUpperCase() + s.slice(1)}</li>)}
+        {MITOSIS_STAGES.map((s) => <li key={s} data-group={s === "interfase" || s === "citocinesis" ? "fuera" : "mitosis"} data-towards={s === towards ? "true" : undefined} aria-current={s === phase && !towards ? "step" : undefined} data-from={s === phase && towards ? "true" : undefined}>{narrow ? SHORT[s] : named(s)}</li>)}
       </ol>
-      <p>{keeps ? <><b>Se conserva:</b> {keeps} <b>Cambia:</b> </> : <b>Antes de la mitosis: </b>}{(plant && inPlant) || change}</p>
+      {towards ? <p data-phase-text="cambio"><b>{named(phase)} → {named(towards)}.</b> La célula está cambiando de fase…</p>
+        : <p data-phase-text={phase}>{keeps ? <><b>Se conserva:</b> {keeps} <b>Cambia:</b> </> : <b>Antes de la mitosis: </b>}{(plant && inPlant) || change}</p>}
     </div>
   );
 }
@@ -246,7 +189,16 @@ const readReducedMotion = () => typeof window !== "undefined" && Boolean(window.
 
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, width: fixedWidth, still, paused }: {
+/** Free board to the right of the headings that are right above a drawing, or null when there is something else up there. */
+function roomBesideTitle(node: HTMLElement): { up: number; left: number } | null {
+  const own = node.closest<HTMLElement>("[data-omx-stack]"), sheet = own?.parentElement; if (!own || !sheet || own.querySelectorAll("[data-omx-el]").length > 1) return null;
+  const scale = own.getBoundingClientRect().width / Math.max(1, own.offsetWidth) || 1, x0 = own.getBoundingClientRect().left, above = Array.from(sheet.querySelectorAll<HTMLElement>(":scope > [data-omx-stack]")).filter((o) => o !== own && o.dataset.omxPage === own.dataset.omxPage && o.offsetTop < own.offsetTop && o.offsetLeft < own.offsetLeft + own.offsetWidth && o.offsetLeft + o.offsetWidth > own.offsetLeft);
+  if (!above.length || above.some((o) => Array.from(o.querySelectorAll<HTMLElement>("[data-omx-el]")).some((e) => e.dataset.omxEl !== "title" && !e.matches(".omx-style-heading") && !e.querySelector(".omx-style-heading")))) return null;
+  let right = 0, top = own.offsetTop; for (const o of above) { top = Math.min(top, o.offsetTop); const range = document.createRange(); range.selectNodeContents(o); for (const b of Array.from(range.getClientRects())) if (b.width < own.offsetWidth * scale * 0.7) right = Math.max(right, (b.right - x0) / scale); }
+  const left = Math.ceil(right + 34), up = own.offsetTop - top; return right > 0 && up > 40 && left < own.offsetWidth * 0.46 ? { up, left } : null;
+}
+
+export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, width: fixedWidth, still, paused, pace, inkAt, replay, onTouch, onPhase, onDrawn }: {
   id: string; request: ScienceRequest; pointed?: string; zoom?: string; maxHeight?: number;
   /** Overrides the measured width (server render, tests). */
   width?: number;
@@ -254,8 +206,21 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
   still?: boolean;
   /** The student is talking, typing or the class is paused: every animation freezes where it is. */
   paused?: boolean;
+  /** How long the hand takes with what is new, in ms: the length of the sentence that goes with it. */
+  pace?: number;
+  /** When something new was last drawn here: a drawing that comes back later (another page, a reopened class) is shown finished. */
+  inkAt?: number;
+  /** "Show me again how it is formed", from a layer. */
+  replay?: { from: number; at: number };
+  /** The student touched a part of the drawing. */
+  onTouch?: (part: string) => void;
+  /** The phase the cell is in, each time it settles or starts to change: the class speaks of a phase only when the drawing is in it. */
+  onPhase?: (state: PhaseState) => void;
+  /** Whether the hand has finished this drawing: the class does not leave a picture that is still being made. */
+  onDrawn?: (done: boolean) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [settled] = useState(() => inkAt !== undefined && Date.now() - inkAt > 2_500);
   const [measured, setMeasured] = useState(0);
   const reduced = useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);
   useBrowserLayoutEffect(() => {
@@ -268,9 +233,18 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const width = fixedWidth ?? (measured || 560);
+  const full = fixedWidth ?? (measured || 560);
+  // The picture uses the board beside its title too: when only headings are above it, it goes up next to them and gains that height.
+  const [beside, setBeside] = useState({ up: 0, left: 0 });
+  useBrowserLayoutEffect(() => {
+    const node = box.current; if (!node || fixedWidth || !request.art || !maxHeight || measured < 900 || request.kind === "mitosis" || request.variant === "compare") { setBeside((old) => (old.up ? { up: 0, left: 0 } : old)); return; }
+    const free = roomBesideTitle(node); if (!free) { setBeside((old) => (old.up ? { up: 0, left: 0 } : old)); return; }
+    const now = buildScienceScene(request, { width: measured, maxHeight }).cells[0].s, then = buildScienceScene(request, { width: measured - free.left, maxHeight: maxHeight + free.up }).cells[0].s;
+    setBeside(then > now * 1.08 ? free : { up: 0, left: 0 });
+  }, [measured, maxHeight, fixedWidth, request.kind, request.art]); // eslint-disable-line react-hooks/exhaustive-deps -- decided once per size: a drawing does not jump while it is explained
+  const width = full - beside.left;
   const strip = request.kind === "mitosis" ? cycleHeight(width) : 0;
-  const scene = useMemo(() => buildScienceScene(request, { width, maxHeight: maxHeight && strip ? maxHeight - strip : maxHeight }), [request, width, maxHeight, strip]);
+  const scene = useMemo(() => buildScienceScene(request, { width, maxHeight: maxHeight ? maxHeight - strip + beside.up : maxHeight }), [request, width, maxHeight, strip, beside.up]);
   const labels = useMemo(() => scene.mode === "inline" ? placeLabels(scene) : [], [scene]);
   const legend = useMemo(() => scene.mode === "legend" ? compactLegend(scene) : [], [scene]);
   // A part this stage does not have (chromosomes already decondensed) dims nothing.
@@ -283,45 +257,38 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
     if (!svg) return;
     if (paused) svg.pauseAnimations?.(); else svg.unpauseAnimations?.();
   }, [paused, scene]);
-  // Zoom on an illustrated piece: the WHOLE piece stays in view, untouched, with a frame on the structure; beside it a second
-  // window shows that region enlarged, with its surroundings. The box is measured on the real geometry of the parts.
   const baseBox = useMemo(() => sceneViewBox(scene, scene.art ? undefined : zoom).split(/\s+/).map(Number), [scene, zoom]);
-  const [artBox, setArtBox] = useState<number[] | null>(null);
-  const zoomPart = scene.art && zoom ? zoom : undefined;
-  useEffect(() => {
-    const host = box.current;
-    const svg = host?.querySelector<SVGSVGElement>("svg.omx-sci");
-    const matrix = svg?.getScreenCTM?.();
-    if (!host || !svg || !matrix || !zoomPart) { setArtBox(null); return; }
-    const hit = (node: Element) => (node.getAttribute("data-part") ?? "").split(/\s+/).some((token) => token === zoomPart || token.startsWith(zoomPart + "-"));
-    const nodes = Array.from(svg.querySelectorAll<SVGElement>(".omx-art [data-part]")).filter(hit);
-    const solid = nodes.filter((node) => !node.hasAttribute("data-ring"));
-    const rects = (solid.length ? solid : nodes).map((node) => node.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
-    if (!rects.length) { setArtBox(null); return; }
-    const l = (Math.min(...rects.map((r) => r.left)) - matrix.e) / matrix.a, r = (Math.max(...rects.map((q) => q.right)) - matrix.e) / matrix.a;
-    const t = (Math.min(...rects.map((q) => q.top)) - matrix.f) / matrix.d, b = (Math.max(...rects.map((q) => q.bottom)) - matrix.f) / matrix.d;
-    const cell = scene.cells[0], meta = ART_META[scene.art!];
-    const piece = [cell.ox, cell.oy, meta.w * cell.s, meta.h * cell.s];
-    // 1.5 × the structure on its larger side: neighbours stay recognisable. 5:4 window, kept inside the piece.
-    const side = Math.max((r - l) * 1.5, (b - t) * 1.5 * 1.25, piece[2] * 0.24);
-    const w = Math.min(side, piece[2], piece[3] * 1.25), h = w / 1.25;
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    setArtBox([clamp((l + r) / 2 - w / 2, piece[0], piece[0] + piece[2] - w), clamp((t + b) / 2 - h / 2, piece[1], piece[1] + piece[3] - h), w, h]);
-  }, [zoomPart, scene]);
-  // A procedural drawing zooms by moving its viewBox onto the shapes of the pointed part; its labels and title would be cut off, so they step aside.
+  // A drawing of the library is enlarged by its own camera, in the same place; a generated one, by moving its viewBox. Either way
+  // the labels and the title step aside, because they belong to the whole view.
+  const artZoom = scene.art && zoom && sceneArt(scene).labels.some((item) => item.part === zoom) ? zoom : undefined;
   const procZoom = !scene.art && zoom && scene.labels.some((item) => item.part === zoom) ? zoom : undefined;
-  const zoomed = Boolean((zoomPart && artBox) || procZoom);
-  const inset = zoomPart && artBox ? artBox : null;
-  // With the enlargement open, the overview is cropped to the piece itself (its labels step aside for the enlargement).
-  const pieceBox = scene.art && inset ? [scene.cells[0].ox - 6, scene.cells[0].oy - 6, ART_META[scene.art].w * scene.cells[0].s + 12, ART_META[scene.art].h * scene.cells[0].s + 12] : null;
-  const viewBox = (pieceBox ?? baseBox).map((value) => Math.round(value * 10) / 10).join(" ");
-  const zoomLabel = zoomPart ? (scene.art ? ART_META[scene.art].labels.find((item) => item.part === zoomPart)?.long : undefined) : procZoom ? scene.labels.find((item) => item.part === procZoom)?.long : undefined;
+  const zoomed = Boolean(artZoom || procZoom);
+  const viewBox = baseBox.map((value) => Math.round(value * 10) / 10).join(" ");
+  const zoomLabel = artZoom ? sceneArt(scene).labels.find((item) => item.part === artZoom)?.long : procZoom ? scene.labels.find((item) => item.part === procZoom)?.long : undefined;
+  // Layers already inked by the hand: a label never names something that is still being drawn.
+  const layerCount = scene.art ? scene.layerStep ?? artLayersFor(scene.art, scene.artRequest).length : 0;
+  const [ink, setInk] = useState({ layers: noMotion || settled ? 99 : 0, changing: false, moment: -1 });
+  const report = useCallback((layers: number, changing: boolean, moment: number) => setInk((old) => (old.layers === layers && old.changing === changing && old.moment === moment ? old : { layers, changing, moment })), []);
+  // A stage is named when the cell has finished becoming it, not when it is announced.
+  const stageAt = request.kind === "mitosis" ? MITOSIS_STAGES.indexOf(request.stage ?? "interfase") : -1;
+  // The one authority of the phase: everything below (tab, text, labels, accessible name) and the class outside read this value.
+  const phase = useMemo(() => (stageAt < 0 ? null : noMotion && !scene.art ? readPhase(request.stage, -1, false) : readPhase(request.stage, scene.art ? ink.moment : -1, ink.changing)), [stageAt, noMotion, scene.art, request.stage, ink.moment, ink.changing]);
+  const phaseReady = Boolean(phase) && !phase?.towards && (noMotion || settled || !scene.art || (ink.layers >= layerCount && !ink.changing));
+  const tellPhase = useRef(onPhase); useBrowserLayoutEffect(() => { tellPhase.current = onPhase; });
+  useBrowserLayoutEffect(() => { if (phase) tellPhase.current?.({ ...phase, ready: phaseReady }); }, [phase, phaseReady]);
+  const drawn = noMotion || !scene.art || Boolean(scene.art2) || (ink.layers >= layerCount && !ink.changing), tellDrawn = useRef(onDrawn);
+  useBrowserLayoutEffect(() => { tellDrawn.current = onDrawn; });
+  useBrowserLayoutEffect(() => { tellDrawn.current?.(drawn); }, [drawn]);
+  const written = (part: string) => !scene.art || Boolean(scene.art2) || noMotion || (artLayerOf(scene.art, part, scene.artRequest) < ink.layers && (stageAt < 0 || (!ink.changing && ink.moment === stageAt) || (settled && ink.moment < 0)));
+  const live = (index: 0 | 1) => { const cell = scene.cells[index], art = index ? scene.art2 : scene.art; return art ? (
+    <OmegaXLiveDrawing uid={id + (index ? "-b" : "")} art={art} request={index ? VEGETAL : scene.art2 ? ANIMAL : scene.artRequest ?? request} x={cell.ox} y={cell.oy} scale={cell.s} view={scene.view} layers={index || scene.art2 ? artLayersFor(art).length : layerCount} ghost={scene.reveal === "layers"}
+      pointed={pointed} zoom={scene.art2 ? undefined : artZoom} still={noMotion} paused={paused} compare={Boolean(scene.art2)} pace={pace} settled={settled} replay={replay} onInk={report} onTouch={onTouch} />
+  ) : null; };
 
   return (
-    <div ref={box} className={"omx-sci-wrap is-" + scene.mode} data-science={id} data-paused={paused ? "true" : undefined}>
-      {strip ? <CycleStrip stage={request.stage ?? "interfase"} plant={request.variant === "vegetal"} height={strip} narrow={width < 700} /> : null}
-      <div className={inset ? "omx-sci-duo" : undefined}>
-      <svg viewBox={viewBox} width={scene.w} height={scene.h} className="omx-sci" role="img" aria-label={scene.title} style={{ maxWidth: "100%", height: "auto", overflow: procZoom ? "hidden" : undefined, ...(pieceBox ? { aspectRatio: `${pieceBox[2]} / ${pieceBox[3]}` } : {}) }}>
+    <div ref={box} className={"omx-sci-wrap is-" + scene.mode} data-science={id} data-phase={phase?.phase} data-phase-towards={phase?.towards} data-paused={paused ? "true" : undefined} data-drawn={scene.art ? String(drawn) : undefined} data-beside={beside.up ? "true" : undefined} style={beside.up ? { marginTop: -beside.up, paddingLeft: beside.left } : undefined}>
+      {strip ? <CycleStrip state={phase ?? { phase: request.stage ?? "interfase" }} plant={request.variant === "vegetal"} height={strip} narrow={width < 700} /> : null}
+      <svg viewBox={viewBox} width={scene.w} height={scene.h} className="omx-sci" role="img" aria-label={phase?.towards ? `La célula pasa de ${phase.phase} a ${phase.towards}` : scene.title} style={{ maxWidth: "100%", height: "auto", overflow: procZoom ? "hidden" : undefined }}>
         <defs>
           <radialGradient id="omx-vol" cx="0.34" cy="0.28" r="0.85">
             <stop offset="0" stopColor="#ffffff" stopOpacity="0.62" />
@@ -329,16 +296,20 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
             <stop offset="1" stopColor="#2b2a33" stopOpacity="0.14" />
           </radialGradient>
         </defs>
-        <text x={scene.w / 2} y={TITLE_FONT + 4} textAnchor="middle" fontSize={TITLE_FONT} fontWeight={700} fill={P.concept.stroke} className="omx-sci-title" style={{ opacity: zoomed ? 0 : 1, transition: "opacity 260ms ease" }}>{scene.title}</text>
+        {scene.art && !scene.art2 && scene.art !== "circuit" && scene.art !== "drawing" ? null : <text x={scene.w / 2} y={TITLE_FONT + 4} textAnchor="middle" fontSize={TITLE_FONT} fontWeight={700} fill={P.concept.stroke} className="omx-sci-title" style={{ opacity: zoomed ? 0 : 1, transition: "opacity 260ms ease" }}>{scene.title}</text>}
         {scene.cells.map((cell, index) => (
           <g key={index} transform={`translate(${cell.ox} ${cell.oy}) scale(${cell.s})`} data-cell={index}>
-            {scene.art && index === 0 ? <ArtLayer artKey={scene.art} pointed={inset ? undefined : pointed} still={noMotion} reveal={scene.reveal} layerStep={scene.layerStep} compare={Boolean(scene.art2)} /> : null}
-            {scene.art2 && index === 1 ? <ArtLayer artKey={scene.art2} pointed={pointed} still={noMotion} compare /> : null}
             {scene.shapes.filter((item) => (item.cell ?? 0) === index).map((item) => (
               <Shape key={item.id} item={item} scale={cell.s} pointed={isPointed(item.part) && !procZoom} dim={focused && !isPointed(item.part)} still={noMotion} />
             ))}
           </g>
         ))}
+        {live(0)}
+        {live(1)}
+        {(scene.tags || (scene.view && scene.art !== "mitosis")) && !(scene.art && isPainted(scene.art) && !scene.view) ? (() => { const cell = scene.cells[0], w = sceneArt(scene).w * cell.s, h = sceneArt(scene).h * cell.s, edge = washEdge(w, h, scene.art === "trench-1916" ? 9 : 5); return (
+          <g transform={`translate(${cell.ox} ${cell.oy})`} pointerEvents="none" aria-hidden="true">
+            <image href={GRAIN} width={w} height={h} preserveAspectRatio="xMidYMid slice" /><path d={edge.rim} fill="none" stroke="#5a463a" strokeWidth={3} opacity={0.28} /><path d={edge.paper} fillRule="evenodd" fill="#fffdf8" />
+          </g>); })() : null}
         {(scene.groups ?? []).map((group) => (
           <g key={group.title} className="omx-sci-group">
             <text x={group.x} y={group.y} fontSize={LABEL_FONT + 1} fontWeight={700} fill={P.explain.stroke}>{group.title}</text>
@@ -350,12 +321,12 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
           const hot = isPointed(label.part);
           const color = hot ? P.attention.stroke : P.ink;
           return (
-            <g key={label.part + ":" + label.text} className={"omx-sci-label" + (hot ? " is-pointed" : "")} data-part={label.part} style={{ opacity: zoomed ? 0 : focused && !hot ? 0.4 : 1, transition: "opacity 260ms ease" }}>
-              <path d={`M ${label.anchorPx[0]} ${label.anchorPx[1]} L ${label.leaderTo[0]} ${label.leaderTo[1]}`} stroke={color} strokeWidth={1.2} fill="none" />
-              <circle cx={label.anchorPx[0]} cy={label.anchorPx[1]} r={3.2} fill={color} />
-              <text x={label.x} y={label.y + LABEL_FONT * 0.95} textAnchor={label.side === "left" ? "end" : "start"} fontSize={LABEL_FONT} fontWeight={hot ? 700 : 500} fill={color}>
+            <g key={label.part + ":" + label.text} className={"omx-sci-label" + (hot ? " is-pointed" : "")} data-part={label.part} style={{ opacity: zoomed || !written(label.part) ? 0 : focused && !hot ? (scene.tags ? 0 : 0.4) : 1, transition: "opacity 260ms ease" }}>
+              <path d={`M ${label.anchorPx[0]} ${label.anchorPx[1]} L ${label.leaderTo[0]} ${label.leaderTo[1]}`} stroke={color} strokeWidth={scene.tags ? 2 : 1.2} fill="none" />
+              <circle cx={label.anchorPx[0]} cy={label.anchorPx[1]} r={scene.tags ? 4 : 3.2} fill={color} stroke={scene.tags ? "#fffdf6" : "none"} strokeWidth={scene.tags ? 1.5 : 0} />
+              {scene.tags ? <><rect x={label.x} y={label.y} width={label.width} height={label.height} rx={5} fill="#fffdf6" stroke={color} strokeWidth={hot ? 2 : 1.1} /><text x={label.x + label.width / 2} y={label.y + label.height / 2} dy="0.35em" textAnchor="middle" fontSize={TAG_FONT} fontWeight={hot ? 700 : 600} fill={color}>{label.text}</text></> : <text x={label.x} y={label.y + LABEL_FONT * 0.95} textAnchor={label.side === "left" ? "end" : "start"} fontSize={LABEL_FONT} fontWeight={hot ? 700 : 500} fill={color}>
                 {label.lines.map((line, index) => <tspan key={index} x={label.x} dy={index === 0 ? 0 : LABEL_FONT * 1.2}>{line}</tspan>)}
-              </text>
+              </text>}
             </g>
           );
         })}
@@ -363,7 +334,7 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
           const hot = isPointed(entry.part);
           const color = hot ? P.attention.stroke : P.ink;
           return (
-            <g key={entry.number} className={"omx-sci-label" + (hot ? " is-pointed" : "")} data-part={entry.part} data-number={entry.number} style={{ opacity: zoomed ? 0 : focused && !hot ? 0.4 : 1, transition: "opacity 260ms ease" }}>
+            <g key={entry.number} className={"omx-sci-label" + (hot ? " is-pointed" : "")} data-part={entry.part} data-number={entry.number} style={{ opacity: zoomed || !written(entry.part) ? 0 : focused && !hot ? 0.4 : 1, transition: "opacity 260ms ease" }}>
               <path d={`M ${entry.anchorPx[0]} ${entry.anchorPx[1]} L ${entry.marker[0]} ${entry.marker[1]}`} stroke={color} strokeWidth={1.2} fill="none" />
               <circle cx={entry.anchorPx[0]} cy={entry.anchorPx[1]} r={3.2} fill={color} />
               <circle cx={entry.marker[0]} cy={entry.marker[1]} r={MARKER_RADIUS} fill={color} />
@@ -371,19 +342,12 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
             </g>
           );
         })}
-        {inset ? <rect x={inset[0]} y={inset[1]} width={inset[2]} height={inset[3]} fill="none" stroke={P.attention.stroke} strokeWidth={3} rx={4} className="omx-sci-frame" /> : null}
       </svg>
-      {inset && scene.art ? (
-        <svg viewBox={inset.map((value) => Math.round(value * 10) / 10).join(" ")} className="omx-sci-inset" role="img" aria-label={"Ampliación: " + (zoomLabel ?? zoomPart)} style={{ aspectRatio: "5 / 4", maxWidth: Math.round(Math.max(220, (maxHeight ?? 620) - 56) * 1.25) }}>
-          <g transform={`translate(${scene.cells[0].ox} ${scene.cells[0].oy}) scale(${scene.cells[0].s})`}><ArtLayer artKey={scene.art} still={noMotion} reveal={scene.reveal} layerStep={scene.layerStep} /></g>
-        </svg>
-      ) : null}
-      </div>
       {zoomed && zoomLabel ? <p className="omx-sci-zoomcap" aria-live="polite">Ampliación: {zoomLabel}</p> : null}
       {scene.credit ? <p className="omx-sci-credit">{scene.credit}</p> : null}
       {legend.length && !zoomed ? (
-        <ol className="omx-sci-legend" data-cols={scene.art && scene.w >= ART_LEGEND_TWO_COLUMNS_FROM ? 2 : 1} style={{ minHeight: scene.legendHeight }}>
-          {legend.map((entry) => <li key={entry.number} className={isPointed(entry.part) ? "is-pointed" : undefined} data-part={entry.part}><b>{entry.number}</b><span>{entry.text}</span></li>)}
+        <ol className="omx-sci-legend" data-cols={scene.art && (scene.brief || scene.w >= ART_LEGEND_TWO_COLUMNS_FROM) ? 2 : 1} data-aside={scene.aside ? "true" : undefined} style={scene.aside ? { left: scene.aside, width: scene.w - scene.aside } : { minHeight: scene.legendHeight }}>
+          {legend.map((entry) => <li key={entry.number} style={written(entry.part) ? undefined : { visibility: "hidden" }} className={isPointed(entry.part) ? "is-pointed" : undefined} data-part={entry.part}><b>{entry.number}</b><span>{entry.text}</span></li>)}
         </ol>
       ) : null}
     </div>

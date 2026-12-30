@@ -90,10 +90,18 @@ const SCENARIOS: Record<string, string[]> = Object.fromEntries(Object.entries({
     [{ a: "write", id: "tf2", style: "heading", text: "Con el interruptor abierto" }, { a: "science", id: "ci2", kind: "circuit", step: 5, items: ["abierto"] }, { a: "say", text: "Abierto el interruptor, el circuito se rompe y el bombillo se apaga." }],
   ],
   G: [
-    [{ a: "write", id: "tg", style: "heading", text: "El Bogotazo" }, { a: "science", id: "hb", kind: "history", step: 12 }, { a: "say", text: "Esta es una reconstrucción ilustrativa de Bogotá en 1948. Observa el Capitolio Nacional, en la Plaza de Bolívar." }],
-    [{ a: "say", text: "El 9 de abril la multitud llenó las calles y varios tranvías fueron incendiados." }],
-    [{ a: "say", text: "Dos décadas de tensión terminaron en La Violencia, y en 1958 llegó el Frente Nacional." }],
+    [{ a: "write", id: "tg", style: "heading", text: "El Bogotazo" }, { a: "science", id: "hb", kind: "history" }, { a: "say", text: "Esta es una reconstrucción ilustrativa de la Plaza de Bolívar en 1948. A la izquierda está la Catedral Primada, y detrás los cerros." }],
+    [{ a: "say", text: "El 9 de abril la multitud llenó las calles después del asesinato de Jorge Eliécer Gaitán." }],
+    [{ a: "say", text: "Varios tranvías fueron incendiados. Acerquémonos a uno." }, { a: "point", target: "hb", part: "tranvia", zoom: true }],
     [{ a: "say", text: "Ahora regresemos a la escena completa." }],
+  ],
+  // Built plane by plane, from the background to the people.
+  H: [1, 2, 3, 4, 5].map((step) => [...(step === 1 ? [{ a: "write", id: "th", style: "heading", text: "Bogotá, 9 de abril de 1948" }] : []), { a: "science", id: "hc", kind: "history", reveal: "build", step }, { a: "say", text: ["Primero, la ciudad al pie de los cerros orientales, bajo un cielo de lluvia.", "Esta es la Plaza de Bolívar: la Catedral al oriente y el Capitolio al sur.", "Por aquí pasaba el tranvía, el transporte de la ciudad.", "Al conocerse el asesinato de Gaitán, la multitud salió a la calle.", "Hubo incendios en tranvías y edificios del centro."][step - 1] }]),
+  // The tutor's own hand: a lever drawn with validated operations, then changed and annotated.
+  I: [
+    [{ a: "write", id: "ti0", style: "heading", text: "La palanca" }, { a: "draw", id: "pal", title: "Una palanca", ops: [{ op: "DRAW_SHAPE", id: "apoyo", shape: "triangulo", x: 520, y: 470, w: 130, h: 120, color: "cafe", label: "Punto de apoyo" }, { op: "DRAW_SHAPE", id: "barra", shape: "rectangulo", x: 500, y: 398, w: 760, h: 22, color: "gris", label: "Barra" }] }, { a: "say", text: "Una palanca es una barra rígida que gira sobre un punto de apoyo." }],
+    [{ a: "draw", id: "pal", title: "Una palanca", ops: [{ op: "DRAW_SHAPE", id: "carga", shape: "caja", x: 200, y: 326, w: 130, h: 118, color: "azul", label: "Carga" }] }, { a: "say", text: "En un extremo ponemos la carga que queremos levantar." }],
+    [{ a: "draw", id: "pal", title: "Una palanca", ops: [{ op: "DRAW_LINE", id: "fuerza", points: [[850, 210], [850, 378]], arrow: true, color: "rojo", label: "Fuerza" }, { op: "CONNECT", id: "brazo", from: "fuerza", to: "apoyo", color: "verde", label: "Brazo de fuerza", dashed: true }] }, { a: "say", text: "Y en el otro aplicamos la fuerza. Mientras más lejos del apoyo, menos fuerza necesitas." }],
   ],
 }).map(([name, blocks]) => [name, (blocks as object[][]).map((block) => block.map(line).join(""))]));
 // One entry per class the lab can teach. Title, subject and topic belong to the lesson, never to the page, and each
@@ -236,11 +244,42 @@ const GUERRA: string[] = [
   ],
   [
     { a: "write", id: "gm5", style: "heading", text: "Vivir en la trinchera" },
-    { a: "image", id: "gmf", photo: "trinchera-somme-1916" },
-    { a: "say", text: "Esta es una fotografía real, de julio de 1916. Un soldado vigila mientras sus compañeros descansan." },
+    { a: "science", id: "gmf", kind: "trench" },
+    { a: "say", text: "Esta es una reconstrucción de una trinchera hacia 1916. Un soldado vigila con un periscopio mientras otro escribe una carta." },
   ],
 ].map((block) => block.map(line).join(""));
+/** The two history classes with their new scenes, each moment with its own picture. */
+const sc = (id: string, ...items: string[]) => ({ a: "science", id, kind: "scene", items }), h = (id: string, text: string) => ({ a: "write", id, style: "heading", text }), say = (text: string) => ({ a: "say", text });
+const PRIMERA: string[] = [
+  [h("p1", "Sarajevo, 28 de junio de 1914"), sc("sar", "sarajevo"), say("Esta es una reconstrucción de Sarajevo, el 28 de junio de 1914. En el automóvil van Francisco Fernando, heredero de Austria-Hungría, y Sofía, su esposa.")],
+  [say("A pocos pasos espera Princip, de la organización Joven Bosnia."), { a: "point", target: "sar", part: "atacante" }],
+  [h("p2", "El efecto dominó"), sc("dom", "domino"), say("Imagina siete fichas en fila. Es una metáfora: ningún gobierno estaba obligado, cada uno decidió.")],
+  [sc("dom", "domino", "austria-serbia"), say("El 28 de julio Austria-Hungría le declara la guerra a Serbia.")],
+  [sc("dom", "domino", "alemania"), say("Rusia moviliza el 30 de julio, y el primero de agosto Alemania le declara la guerra.")],
+  [sc("dom", "domino", "reino-unido"), say("Alemania ataca a Francia pasando por Bélgica, y el 4 de agosto entra el Reino Unido.")],
+  [h("p3", "Europa en 1914"), { a: "map", id: "gmm", preset: "primera-guerra", period: 1 }, say("En agosto de 1914 estalla la guerra. Italia se declara neutral.")],
+  [h("p4", "La guerra bajo tierra"), sc("cor", "corte"), say("Si cortamos el terreno se entiende el sistema: primera línea, trinchera de comunicación y segunda línea.")],
+  [h("p5", "Vivir en la trinchera"), { a: "science", id: "gmf", kind: "trench" }, say("Y así se veía desde adentro, hacia 1916.")],
+  [h("p6", "Los tratados de paz"), { a: "science", id: "gmt", kind: "timeline", items: TRATADOS }, say("Cinco tratados, uno por cada vencido.")],
+  [h("p7", "Lo que dejó la guerra"), sc("pos", "posguerra"), say("Esto es lo que quedó: millones de cruces, pueblos en ruinas y familias que regresan a un campo que vuelve a crecer.")],
+].map((block) => block.map(line).join(""));
+const ABRIL: string[] = [
+  [h("b1", "¿Quién era Gaitán?"), sc("gai", "gaitan"), say("Jorge Eliécer Gaitán era el jefe del Partido Liberal. Míralo con el puño en alto, frente a la multitud que lo seguía.")],
+  [h("b2", "La Plaza de Bolívar"), { a: "science", id: "hb", kind: "history" }, say("El 9 de abril de 1948 lo asesinaron en el centro de Bogotá, y la multitud llegó hasta la Plaza de Bolívar.")],
+  [h("b3", "La carrera Séptima"), sc("sep", "septima"), say("Por la carrera Séptima ardieron tranvías, comercios y edificios públicos.")],
+  [h("b4", "La ciudad, después"), sc("rui", "ruinas"), say("Cuando el fuego se apagó, buena parte del centro estaba en ruinas.")],
+  [h("b5", "Las consecuencias"), { a: "science", id: "bt", kind: "timeline", items: ["1948: Asesinato de Gaitán y Bogotazo", "1953: Golpe de Rojas Pinilla", "1957: Plebiscito", "1958: Comienza el Frente Nacional"] }, say("La violencia ya existía en los campos desde antes. Después del 9 de abril se agravó, y diez años más tarde los dos partidos pactaron el Frente Nacional.")],
+].map((block) => block.map(line).join(""));
+const CORAZON: string[] = [["Estas son las venas que traen la sangre: las cavas, del cuerpo, y las pulmonares, de los pulmones.", "Todo el corazón es un músculo, el miocardio, con una pared en el medio que separa los dos lados."], ["El lado derecho recibe la sangre con poco oxígeno: entra a la aurícula derecha y baja al ventrículo derecho."], ["El lado izquierdo recibe la que ya se cargó de oxígeno."], ["Por la aorta sale hacia todo el cuerpo, y por la arteria pulmonar, hacia los pulmones."], ["Las válvulas son puertas de una sola vía: cuando el ventrículo aprieta, se cierran."], ["Sigue las flechas: azul para la que va a los pulmones y rojo para la que vuelve. Es una convención: la sangre siempre es roja."]].map((lines, i) => [...(i ? [] : [h("co1", "Un músculo con cuatro cuartos")]), ...(i ? [] : [{ a: "science", id: "cz", kind: "scene", items: ["corazon"], reveal: "build", step: 1 }, say(lines[0])]), { a: "science", id: "cz", kind: "scene", items: ["corazon"], reveal: "build", step: i + 2 }, say(lines[lines.length - 1])].map(line).join(""));
 const VEGETAL: string[] = (["anafase", "telofase", "citocinesis"] as const).map((stage, i) => [...(i ? [] : [{ a: "write", id: "tve", style: "heading", text: "La división en una célula vegetal" }]), { a: "science", id: "mv", kind: "mitosis", stage, variant: "vegetal", step: 9 }, { a: "say", text: ["En la célula vegetal hay huso, pero no centrosomas.", "Las vesículas de Golgi llegan al centro.", "La pared impide el surco: las vesículas forman una placa celular que crece hacia los bordes."][i] }]).map((block) => block.map(line).join(""));
+const NEURONA: string[] = [[{ a: "write", id: "tne", style: "heading", text: "La neurona" }, { a: "science", id: "nn", kind: "neuron" }, { a: "say", text: "La neurona recibe señales por las dendritas y las envía por el axón hasta los terminales." }], [{ a: "say", text: "Acerquémonos a la vaina de mielina, que acelera el impulso." }]].map((block) => block.map(line).join(""));
+// "trazos": 120 short blocks over ONE drawing (add, move, mark, erase): hundreds of operations, the same objects.
+const TRAZOS: string[] = Array.from({ length: 120 }, (_, i) => {
+  const color = ["azul", "rojo", "verde", "naranja", "morado"][i % 5], ops: object[] = [{ op: "DRAW_SHAPE", id: "p" + (i % 24), shape: ["circulo", "rectangulo", "triangulo"][i % 3], x: 110 + (i % 8) * 110, y: 110 + (Math.floor(i / 8) % 3) * 190, w: 74, h: 74, color, ...(i < 24 ? { label: i % 6 ? undefined : "Pieza " + (i + 1) } : {}) }];
+  if (i > 2) ops.push({ op: "TRANSFORM", id: "p" + ((i - 1) % 24), x: 14, y: i % 2 ? 12 : -12, rot: 15 }, { op: "ANIMATE", id: "p" + ((i - 2) % 24), points: [[110 + ((i - 2) % 8) * 110, 110 + (Math.floor((i - 2) / 8) % 3) * 190]] });
+  if (i % 5 === 4) ops.push({ op: "CONNECT", id: "u" + (i % 10), from: "p" + (i % 24), to: "p" + ((i - 3) % 24), color: "negro" }); if (i % 20 === 19) ops.push({ op: "ERASE", id: "u" + ((i - 5) % 10) });
+  return [...(i ? [] : [{ a: "write", id: "ttr", style: "heading", text: "Un dibujo de muchos trazos" }]), { a: "draw", id: "tz", title: "Piezas", ops }, { a: "say", text: "Paso " + (i + 1) + "." }].map(line).join("");
+});
 const LESSONS: Record<string, Lesson> = {
   bio: { key: "bio", subject: "Ciencias Naturales", topic: "Mitosis", title: "Mitosis", blocks: SCRIPT },
   A: { key: "A", ...CELULA, title: "La célula animal", blocks: SCENARIOS.A },
@@ -249,6 +288,14 @@ const LESSONS: Record<string, Lesson> = {
   D: { key: "D", ...CELULA, title: "Célula animal frente a vegetal", blocks: SCENARIOS.D },
   fis: { key: "fis", subject: "Ciencias Naturales", topic: "Circuitos eléctricos", title: "Un circuito eléctrico", blocks: SCENARIOS.F },
   soc: { key: "soc", subject: "Ciencias Sociales", topic: "El Bogotazo", title: "El Bogotazo", blocks: SCENARIOS.G },
+  bog: { key: "bog", subject: "Ciencias Sociales", topic: "El Bogotazo", title: "Bogotá, 9 de abril de 1948", blocks: SCENARIOS.H },
+  g14: { key: "g14", subject: "Ciencias Sociales", topic: "La Primera Guerra Mundial (1914-1918)", title: "La Primera Guerra Mundial", blocks: PRIMERA },
+  abr: { key: "abr", subject: "Ciencias Sociales", topic: "El Bogotazo (9 de abril de 1948)", title: "El Bogotazo", blocks: ABRIL },
+  cor: { key: "cor", subject: "Ciencias Naturales", topic: "El corazón", title: "El corazón", blocks: CORAZON },
+  tri: { key: "tri", subject: "Ciencias Sociales", topic: "La guerra de trincheras", title: "La guerra de trincheras", blocks: GUERRA.slice(-1) },
+  pal: { key: "pal", subject: "Ciencias Naturales", topic: "Máquinas simples", title: "La palanca", blocks: SCENARIOS.I },
+  trazos: { key: "trazos", subject: "Matemáticas", topic: "Transformaciones en el plano", title: "Muchos trazos", blocks: TRAZOS },
+  neu: { key: "neu", subject: "Ciencias Naturales", topic: "La neurona", title: "La neurona", blocks: NEURONA },
   adn: { key: "adn", subject: "Ciencias Naturales", topic: "El ADN", title: "El ADN", blocks: ADN },
   mat: { key: "mat", subject: "Matemáticas", topic: "Funciones", title: "Función lineal y cuadrática", blocks: MATE },
   mit: { key: "mit", subject: "Ciencias Naturales", topic: "La mitosis", title: "La mitosis", blocks: MITOSIS },
@@ -318,6 +365,8 @@ function installScriptedTutor(): boolean {
   const w = window as unknown as { __omxInstalled?: boolean; __omxCalls?: Record<string, number>; __omxTeaching?: string[]; __omxLessons?: Record<string, Lesson>; __omxRequests?: unknown[] };
   if (w.__omxInstalled) return true;
   w.__omxInstalled = true;
+  // "?elegir=1" shows the choice of teacher; "?profe=simon" opens with him. Otherwise the lab goes straight to the board.
+  { const q = new URLSearchParams(window.location.search); try { if (q.get("elegir")) window.localStorage.removeItem("omegax-tutor"); else window.localStorage.setItem("omegax-tutor", q.get("profe") === "simon" ? "simon" : q.get("profe") === "abril" ? "abril" : window.localStorage.getItem("omegax-tutor") ?? "abril"); } catch { /* no storage */ } }
   w.__omxRequests = [];
   w.__omxTeaching = [];
   w.__omxLessons = LESSONS;
@@ -347,6 +396,8 @@ function installScriptedTutor(): boolean {
       if (n > Math.min(lesson.blocks.length, Number(new URLSearchParams(window.location.search).get("blocks") ?? 99)) && lesson.key !== "bio") return Promise.resolve(new Response(new ReadableStream(), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
       return Promise.resolve(new Response(scriptFor(lesson, n), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
     }
+    // "&voz=1" lets the request for a line of voice go out: with a key it is Gemini's; the browser test answers it with a synthetic one.
+    if (url.includes("/api/orby/voice-speech") && new URLSearchParams(window.location.search).get("voz") === "1") return real(input, init);
     if (url.includes("/api/orby/")) return Promise.resolve(new Response("{}", { status: 503 }));
     return real(input, init);
   };
@@ -369,5 +420,5 @@ export default function OmegaXBoardLab() {
   if (process.env.NODE_ENV === "production" || !ready) return null;
   const lesson = playlist.length ? LESSONS[playlist[position]] : lessonFromUrl();
   const lessonId = lessonIdFor({ subject: lesson.subject, topic: lesson.topic, title: lesson.title, nonce: opened });
-  return <><p style={{ position: "fixed", zIndex: 2147483000, top: 0, left: "50%", transform: "translateX(-50%)", margin: 0, padding: "2px 12px", background: "#a86a00", color: "#fff", font: "600 12.5px system-ui", borderRadius: "0 0 6px 6px", whiteSpace: "nowrap" }}>Guion simulado · sin modelo · sin voz</p><OmegaXStuddyClass key={lessonId} lessonId={lessonId} topic={lesson.topic} title={lesson.title} subject={lesson.subject} onExit={() => undefined} /></>;
+  return <><p style={{ position: "fixed", zIndex: 2147483000, top: 0, left: "50%", transform: "translateX(-50%)", margin: 0, padding: "2px 12px", background: "#a86a00", color: "#fff", font: "600 12.5px system-ui", borderRadius: "0 0 6px 6px", whiteSpace: "nowrap" }}>{"Guion simulado · sin modelo · " + (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("voz") === "1" ? "voz de prueba" : "sin voz")}</p><OmegaXStuddyClass key={lessonId} lessonId={lessonId} topic={lesson.topic} title={lesson.title} subject={lesson.subject} onExit={() => undefined} /></>;
 }

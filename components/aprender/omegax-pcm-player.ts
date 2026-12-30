@@ -1,5 +1,7 @@
 "use client";
 
+import { tapVoice } from "@/components/aprender/omegax-voice-tap";
+
 /**
  * Progressive playback of Gemini Live audio (16-bit PCM, mono, 24 kHz by
  * default). Each chunk is scheduled on the Web Audio clock as soon as it
@@ -88,6 +90,10 @@ export function playPcmStream(
 
   const gain = ctx.createGain();
   gain.connect(ctx.destination);
+  // A second branch that only listens: the face reads the last instants of what is really being heard.
+  const ear = ctx.createAnalyser(); ear.fftSize = 1024; gain.connect(ear);
+  const heardNow = new Float32Array(ear.fftSize);
+  let untap = () => undefined as void;
   type Span = { source: AudioBufferSourceNode; start: number; end: number; startByte: number; endByte: number };
   let spans: Span[] = [];
   let consumed = 0;
@@ -106,6 +112,7 @@ export function playPcmStream(
   const finish = () => {
     if (ended) return;
     ended = true;
+    untap();
     window.clearTimeout(startTimer);
     window.clearTimeout(endWatch);
     window.clearInterval(progressTimer);
@@ -114,7 +121,7 @@ export function playPcmStream(
     // Scheduled vs actually played seconds: "scheduled but not heard" and a
     // line cut short are told apart in the voice metrics.
     callbacks.onEnd(spans.length > 0, { scheduledSeconds: totalScheduled(), playedSeconds: heard() });
-    try { gain.disconnect(); } catch { /* already disconnected */ }
+    try { gain.disconnect(); ear.disconnect(); } catch { /* already disconnected */ }
   };
 
   // Ends on the audio clock, not on wall time: while the class is paused the
@@ -182,6 +189,7 @@ export function playPcmStream(
       const at = Math.max(nextTime, ctx.currentTime + SAFETY_LEAD_SECONDS);
       if (!started) {
         started = true;
+        untap = tapVoice(() => { if (ctx.state !== "running") return null; ear.getFloatTimeDomainData(heardNow); return { samples: heardNow, rate: ctx.sampleRate }; });
         gain.gain.setValueAtTime(0, at);
         gain.gain.linearRampToValueAtTime(1, at + 0.012);
         startTimer = window.setTimeout(() => { if (!stopped) callbacks.onStart(); }, Math.max(0, (at - ctx.currentTime) * 1000));
@@ -204,6 +212,7 @@ export function playPcmStream(
     stop() {
       if (stopped) return;
       stopped = true;
+      untap();
       const now = ctx.currentTime;
       // Fast fade so an interruption does not click, then drop everything queued.
       try {

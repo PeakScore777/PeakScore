@@ -13,7 +13,9 @@ const modality = await import("../lib/ai/omegax-modality.ts");
 const art = await import("../lib/ai/omegax-art.ts");
 
 test("every catalogued illustration passes the quality gate (provenance, licence, anchors, review)", () => {
-  assert.equal(assets.ASSETS.length, 6);
+  assert.equal(assets.ASSETS.length, 16);
+  // All drawn by OmegaX, and none claims an approval nobody has given.
+  for (const asset of assets.ASSETS) { assert.equal(asset.license, "Propia (OmegaX)"); assert.equal(asset.status, "in-review"); assert.equal(asset.review.scientific.expert, false); }
   for (const asset of assets.ASSETS) assert.deepEqual(assets.validateAsset(asset), [], asset.id);
 });
 
@@ -36,18 +38,11 @@ test("the gate refuses assets without provenance, with unknown licences, or pres
   assert.ok(assets.validateAsset({ ...good, anchors: { ...good.anchors, nucleo: [1.2, 0.4] } }).some((p) => /fuera de la ilustración/.test(p)));
   assert.ok(assets.validateAsset({ ...good, review: { artistic: "", scientific: null } }).length >= 2);
   assert.ok(assets.validateAsset({ ...good, status: "fallback", limitation: undefined }).some((p) => /limitación/.test(p)));
-  assert.ok(assets.validateAsset({ ...good, attribution: null }).some((p) => /atribución/.test(p)), "CC BY needs a visible credit");
-});
-
-test("the Bogotazo vector scene is declared a fallback, not final art", () => {
-  const asset = assets.assetFor("bogota-1948");
-  assert.equal(asset.status, "fallback");
-  assert.match(asset.limitation, /RESPALDO/);
-  assert.equal(asset.format, "svg-procedural");
+  assert.ok(assets.validateAsset({ ...good, license: "CC BY 4.0", attribution: null }).some((p) => /atribución/.test(p)), "CC BY needs a visible credit");
 });
 
 test("raster gate: explicit sizes, no stretching, PNG fallback, aspect kept, big enough for a 1918 px board", () => {
-  const asset = { ...assets.assetFor("bogota-1948"), format: "raster-layered", status: "approved", limitation: undefined };
+  const asset = { ...assets.assetFor("bogota-1948"), width: 1000, height: 620, format: "raster-layered", status: "approved", limitation: undefined };
   const v = (width, format = "webp") => ({ width, height: Math.round(width * 620 / 1000), format, src: `/omegax-art/x/s-${width}.${format}` });
   const ok = { source: { width: 2560, height: 1587 }, composite: [v(640), v(1280), v(2560), v(1280, "png")], layers: [] };
   assert.deepEqual(assets.validateRaster(asset, ok), []);
@@ -95,7 +90,7 @@ test("build script: makes WebP variants and a PNG fallback without upscaling, la
   const webp = path.join(out, "fixture", "scene-1280.webp");
   assert.ok(statSync(webp).size < statSync(path.join(out, "fixture", "scene-1280.png")).size * 1.5);
   // The generated record passes the gate for a key with this aspect (1000 × 620).
-  const asset = { ...assets.assetFor("bogota-1948"), format: "raster-layered", status: "approved", limitation: undefined };
+  const asset = { ...assets.assetFor("bogota-1948"), width: 1000, height: 620, format: "raster-layered", status: "approved", limitation: undefined };
   assert.deepEqual(assets.validateRaster(asset, entry), []);
   // A canvas-size mismatch in a layer is refused.
   await sharp({ create: { width: 800, height: 400, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toFile(path.join(src, "layers", "mal.png"));
@@ -117,8 +112,9 @@ test("the registry of curated rasters only holds assets that pass the gate", asy
 test("resource plan: each subject gets the technology it needs", () => {
   const p = (topic, subject) => plan.planResource({ topic, subject });
   const bogota = p("El Bogotazo", "Ciencias Sociales");
-  assert.deepEqual([bogota.family, bogota.format, bogota.engine], ["escena-ilustrada", "hybrid", "runtime-image"]);
-  assert.equal(bogota.fallbackKind, undefined, "a historical scene has no vector fallback: if the picture fails it is reported unavailable");
+  assert.deepEqual([bogota.family, bogota.format, bogota.engine], ["escena-ilustrada", "raster", "runtime-image"]);
+  assert.equal(bogota.rasterAllowed, true, "history is told with painted scenes"); assert.equal(bogota.fallbackKind, "history");
+  assert.equal(p("La batalla de Boyacá", "Ciencias Sociales").engine, "runtime-image", "any event of history gets its scene");
   assert.match(bogota.reason, /línea de tiempo/);
   const fn = p("la función cuadrática y su parábola", "Matemáticas");
   assert.deepEqual([fn.family, fn.format, fn.engine, fn.rasterAllowed], ["matematica", "svg", "plot", false]);
@@ -128,7 +124,7 @@ test("resource plan: each subject gets the technology it needs", () => {
   const cell = p("la célula animal", "Ciencias Naturales");
   assert.deepEqual([cell.family, cell.engine], ["ilustracion-cientifica", "painted-art"]);
   assert.equal(p("las fases de la mitosis", "Ciencias Naturales").family, "proceso-animado");
-  assert.equal(p("el corazón y la circulación", "Ciencias Naturales").engine, "runtime-image");
+  assert.equal(p("el corazón y la circulación", "Ciencias Naturales").engine, "hand-drawn");
   const reading = p("identificar la tesis y los argumentos del texto", "Lectura Crítica");
   assert.deepEqual([reading.family, reading.format, reading.engine, reading.rasterAllowed], ["analisis-texto", "text", "text-notes", false]);
   assert.match(plan.resourceDirective(reading), /nunca una imagen/);
@@ -138,33 +134,24 @@ test("resource plan: each subject gets the technology it needs", () => {
   assert.equal(p("hola", undefined).engine, "none");
 });
 
-test("the planner keeps a historical scene as a picture and holds the vector reconstruction only as its fallback", () => {
-  const state = modality.createPlanEnforcementState();
-  const planned = modality.planVisualStrategy({ topic: "El Bogotazo" });
-  const image = { a: "image", id: "esc1", mode: "scene", caption: "9 de abril de 1948: Bogotá en llamas", prompt: "disturbios del Bogotazo" };
-  const out = modality.enforceVisualPlan(planned, image, state);
-  assert.equal(out.action.a, "image", "never swapped for the schematic scene");
-  assert.equal(out.adapted, undefined);
-  assert.equal(out.fallback, undefined, "no geometric fallback is held back for a historical scene");
-  const vector = modality.enforceVisualPlan(planned, { a: "science", id: "v1", kind: "history", step: 12 }, state);
-  assert.equal(vector.action.a, "image", "a vector history scene is turned into a request for the picture");
-  assert.equal(vector.action.mode, "scene");
-  const sketch = modality.enforceVisualPlan(planned, { a: "sketch", id: "s1", title: "Bogotazo", parts: [] }, state);
-  assert.equal(sketch.action.a, "sketch", "a freehand Bogotazo sketch is left to the misuse rule that turns it into a picture");
-  assert.match(modality.visualPlanDirective(planned), /"image" mode scene/);
-  assert.doesNotMatch(modality.visualPlanDirective(planned), /science kind "history"/);
-  // Validated scientific art still wins over a generated picture.
-  const cell = modality.enforceVisualPlan(modality.planVisualStrategy({ topic: "la célula animal" }), { a: "image", id: "c1", mode: "specimen", caption: "Célula animal", prompt: "célula animal" }, state);
-  assert.equal(cell.action.a, "science");
+test("the planner makes the board draw: a picture or a sketch of something it can draw becomes its own drawing", () => {
+  const state = modality.createPlanEnforcementState(), planned = modality.planVisualStrategy({ topic: "El Bogotazo" });
+  for (const action of [{ a: "image", id: "e1", mode: "scene", caption: "9 de abril de 1948: Bogotá en llamas", prompt: "disturbios del Bogotazo" }, { a: "sketch", id: "e2", title: "Bogotazo", parts: [] }, { a: "science", id: "e3", kind: "history" }]) {
+    const out = modality.enforceVisualPlan(planned, action, state); assert.equal(out.action.a, "science"); assert.equal(out.action.kind, "history");
+  }
+  assert.match(modality.visualPlanDirective(planned), /science kind "history"/);
+  assert.equal(modality.scienceKindFor("la guerra de trincheras"), "trench");
+  assert.equal(modality.enforceVisualPlan(modality.planVisualStrategy({ topic: "la célula animal" }), { a: "image", id: "c1", mode: "specimen", caption: "Célula animal", prompt: "célula animal" }, state).action.a, "science");
 });
 
-test("the class wires fallback, resource directive and raster layer", async () => {
+test("the class wires the resource directive and the diagram carries no raster layer", async () => {
   const cls = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(cls, /fallbackScienceRef/);
   assert.match(cls, /resourceDirective\(planResource\(/);
   const diagram = await readFile(new URL("../components/aprender/OmegaXScienceDiagram.tsx", import.meta.url), "utf8");
-  assert.match(diagram, /RASTER_ART\[artKey\]/);
-  assert.match(diagram, /pickVariant/);
+  assert.match(diagram, /<OmegaXLiveDrawing/);
+  // The only image in it is the grain of the paper, computed by code: no picture file.
+  assert.doesNotMatch(diagram, /RASTER_ART/); assert.deepEqual(diagram.match(/<image href=\{[^}]*\}/g), ["<image href={GRAIN}"]);
 });
 
 test("coverage inventory is honest: curated means a validated asset; schematics and generated pictures are not counted as illustrations", async () => {
@@ -174,16 +161,16 @@ test("coverage inventory is honest: curated means a validated asset; schematics 
   assert.ok(rows.length >= 60);
   for (const row of rows.filter((item) => item.level === "curada")) assert.deepEqual(assets.validateAsset(assets.assetFor(row.asset)), [], row.topic);
   assert.equal(by("la célula animal").level, "curada");
-  assert.equal(by("El Bogotazo").level, "generada", "no curated Bogotazo picture exists yet");
-  assert.equal(by("El Bogotazo").needsArt, true);
+  assert.equal(by("El Bogotazo").level, "curada");
+  assert.equal(by("El Bogotazo").asset, "bogota-1948");
   assert.equal(by("la estructura atómica").level, "esquema", "an atom made of shapes is a schematic, not an illustration");
-  assert.equal(by("el circuito eléctrico con un bombillo").level, "calculada");
+  assert.equal(by("el circuito eléctrico con un bombillo").level, "curada");
   assert.equal(by("el circuito eléctrico con un bombillo").animated, true);
   assert.equal(by("la parábola de la función cuadrática").level, "calculada");
   assert.equal(by("identificar la tesis y los argumentos del texto").level, "texto");
   assert.equal(by("la fotosíntesis").level, "diagrama");
   assert.equal(by("la tabla periódica").level, "sin-recurso", "no recipe, no claim");
-  assert.ok(rows.filter((row) => row.level === "curada").length <= 5, "only the five painted pieces are illustration-grade");
+  assert.ok(rows.filter((row) => row.level === "curada").length <= 9, "only what has its own drawing counts");
 });
 
 test("reading passages stay whole: the directive asks for style quote, and quote notes are never condensed", async () => {

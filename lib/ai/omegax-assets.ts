@@ -1,5 +1,6 @@
-import { ART_LAYERS, ART_META, ART_REGIONS, type ArtKey } from "@/lib/ai/omegax-art";
+import { ART_KEYS, ART_LAYERS, ART_META, type ArtKey as AnyArtKey } from "@/lib/ai/omegax-art";
 
+type ArtKey = Exclude<AnyArtKey, "drawing">;
 /**
  * Asset catalogue and quality gate (OmegaX Visual Engine 2.0, phase 8).
  *
@@ -8,8 +9,9 @@ import { ART_LAYERS, ART_META, ART_REGIONS, type ArtKey } from "@/lib/ai/omegax-
  * asset that lacks provenance, an unknown licence, a raster that was stretched past its source, or an anchor outside
  * the picture. Nothing is "approved" because it loaded: `review` says who looked at it and how.
  */
-export type AssetFormat = "svg-painted" | "svg-procedural" | "raster" | "raster-layered";
-export type AssetStatus = "approved" | "fallback" | "fixture";
+export type AssetFormat = "svg-live" | "svg-painted" | "svg-procedural" | "raster" | "raster-layered";
+/** in-review: used in class, but the four-screen review and a teacher's signature are still missing. */
+export type AssetStatus = "in-review" | "approved" | "fallback" | "fixture";
 export type AssetLicense = "CC BY 4.0" | "CC BY 3.0" | "CC0" | "Propia (OmegaX)";
 /** The only licences accepted without a conversation: a new one needs a row in docs/OMEGAX-ILLUSTRATION-PROVENANCE.md first. */
 export const ACCEPTED_LICENSES: readonly AssetLicense[] = ["CC BY 4.0", "CC BY 3.0", "CC0", "Propia (OmegaX)"];
@@ -61,16 +63,28 @@ export type AssetRecord = {
 };
 
 type Owner = Pick<AssetRecord, "subject" | "topic" | "resourceType" | "format" | "status" | "author" | "source" | "license" | "addedAt" | "version" | "description" | "review" | "animationStates"> & { limitation?: string };
-const SWISS = { author: "Philippe Le Mercier, SIB Instituto Suizo de Bioinformática (SwissBioPics)", license: "CC BY 4.0" as AssetLicense };
-const AUTOMATED = "Contención de cada estructura dentro de su contenedor y de cada ancla sobre su estructura (pruebas), más inspección visual en 1918×1032, 1366×768, 820×1180 y móvil el 27/12/2026.";
-
+const HAND = { format: "svg-live" as const, status: "in-review" as const, author: "OmegaX (dibujo original calculado)", license: "Propia (OmegaX)" as AssetLicense, addedAt: "2026-12-27", version: 1, limitation: "Falta la firma de un docente o especialista." };
+/** Only what has really been done to it. */
+const CHECKED = "Validador geométrico (contención, anclas, uniones, lienzo). Capturas de la clase con guion simulado miradas por Claude el 27/12/2026: célula animal, mitosis, circuito, Bogotazo y trinchera en 1918×1032, 1366×768, 820×1180 y 390×844; las demás solo en 1366×768.";
+const CHECKED_28 = "Validador geométrico. Capturas de la clase con guion simulado miradas por Claude el 28/12/2026.";
+const built = (rule: string) => ({ checked: "Criterio de construcción, sin revisión de especialista: " + rule + ".", expert: false });
 const OWNERS: Record<ArtKey, Owner> = {
-  "animal-cell": { subject: "ciencias", topic: "Célula animal", resourceType: "ilustracion-cientifica", format: "svg-painted", status: "approved", ...SWISS, source: "SwissBioPics, Animal_cells.svg", addedAt: "2026-12-27", version: 1, description: "Célula animal eucariota completa con núcleo, nucléolo, retículos, Golgi, mitocondrias, lisosomas y ribosomas.", animationStates: [], review: { artistic: AUTOMATED, scientific: { checked: "Estructuras y posiciones relativas verificadas contra el original de SwissBioPics y las pruebas de contención.", expert: false } } },
-  "plant-cell": { subject: "ciencias", topic: "Célula vegetal", resourceType: "ilustracion-cientifica", format: "svg-painted", status: "approved", ...SWISS, source: "SwissBioPics, Plant_cells.svg", addedAt: "2026-12-27", version: 1, description: "Célula vegetal con pared, vacuola central, cloroplastos, núcleo y orgánulos.", animationStates: [], review: { artistic: AUTOMATED, scientific: { checked: "Igual que la célula animal; la pared y la vacuola solo existen en esta pieza.", expert: false } } },
-  neuron: { subject: "ciencias", topic: "La neurona", resourceType: "ilustracion-cientifica", format: "svg-painted", status: "approved", ...SWISS, source: "SwissBioPics, Neuron_cells.svg", addedAt: "2026-12-27", version: 1, description: "Neurona mielínica con dendritas, soma, axón, vaina de mielina, nodos de Ranvier y terminales; flecha del impulso añadida por OmegaX.", animationStates: [], review: { artistic: AUTOMATED, scientific: { checked: "Dirección del impulso soma → terminales comprobada; nodos entre segmentos de mielina.", expert: false } } },
-  mitochondria: { subject: "ciencias", topic: "La mitocondria", resourceType: "ilustracion-cientifica", format: "svg-painted", status: "approved", author: "Servier Medical Art (smart.servier.com)", license: "CC BY 3.0", source: "Servier Medical Art, mitochondrium-1.svg (vía Bioicons)", addedAt: "2026-12-27", version: 1, description: "Mitocondria con membranas externa e interna, crestas, matriz, ADN mitocondrial y ribosomas.", animationStates: [], review: { artistic: AUTOMATED, scientific: { checked: "Dos membranas, crestas como pliegues de la interna, ADN y ribosomas en la matriz.", expert: false } } },
-  metaphase: { subject: "ciencias", topic: "Mitosis: metafase", resourceType: "proceso-animado", format: "svg-painted", status: "approved", author: "OmegaX (dibujo original, script propio)", license: "Propia (OmegaX)", source: "scripts/art (generador propio)", addedAt: "2026-12-27", version: 1, description: "Célula en metafase: cromosomas alineados en la placa, cinetocoros, huso bipolar y centrosomas con centriolos.", animationStates: ["congresion"], review: { artistic: AUTOMATED, scientific: { checked: "Cromosomas duplicados con dos cromátidas unidas por el centrómero; microtúbulos de cinetocoro de ambos polos.", expert: false } } },
-  "bogota-1948": { subject: "sociales", topic: "El Bogotazo (9 de abril de 1948)", resourceType: "escena-ilustrada", format: "svg-procedural", status: "fallback", author: "OmegaX (generador propio, scripts/art/bogota-1948.py)", license: "Propia (OmegaX)", source: "scripts/art/bogota-1948.py", addedAt: "2026-12-28", version: 1, description: "Reconstrucción esquemática: Capitolio, Catedral, tranvía, multitud, humo y cerros de Bogotá.", animationStates: [], limitation: "Está hecha con formas vectoriales: es un RESPALDO, no una ilustración editorial. La escena principal es una imagen pintada (generada en la clase o un PNG curado en RASTER_ART) y esta solo aparece si esa imagen no se puede producir.", review: { artistic: "Inspeccionada en cuatro tamaños: legible, pero esquemática (figuras genéricas). No cumple la dirección de arte de escena histórica.", scientific: { checked: "Fechas 30/03/1948, 09/04/1948, 1948–1958 y 1958 verificadas; sin personas reales representadas.", expert: false } } },
+  "animal-cell": { ...HAND, subject: "ciencias", topic: "Célula animal", resourceType: "ilustracion-cientifica", source: "lib/ai/drawing/scenes/cell.ts", description: "Célula eucariota animal: membrana, citoplasma, núcleo con poros, nucléolo, retículos, Golgi, mitocondrias, lisosomas, ribosomas y centríolos.", animationStates: [], review: { artistic: CHECKED, scientific: built("cada orgánulo dentro de la célula y el nucléolo dentro del núcleo") } },
+  "plant-cell": { ...HAND, subject: "ciencias", topic: "Célula vegetal", resourceType: "ilustracion-cientifica", source: "lib/ai/drawing/scenes/cell.ts", description: "Célula vegetal con pared, vacuola central, cloroplastos con granas, núcleo y orgánulos.", animationStates: [], review: { artistic: CHECKED, scientific: built("pared, vacuola central y cloroplastos solo en esta pieza; sin centríolos") } },
+  "neuron": { ...HAND, subject: "ciencias", topic: "La neurona", resourceType: "ilustracion-cientifica", source: "lib/ai/drawing/scenes/neuron.ts", description: "Neurona con dendritas ramificadas, soma, cono axónico, mielina, nodos de Ranvier y terminales.", animationStates: [], review: { artistic: CHECKED, scientific: built("impulso del soma a los terminales") } },
+  "mitochondria": { ...HAND, subject: "ciencias", topic: "La mitocondria", resourceType: "ilustracion-cientifica", source: "lib/ai/drawing/scenes/cell.ts", description: "Mitocondria con membrana externa, membrana interna plegada en crestas, matriz, ADN circular y ribosomas.", animationStates: [], review: { artistic: CHECKED, scientific: built("crestas como pliegues continuos de la membrana interna; ADN y ribosomas en la matriz") } },
+  "mitosis": { ...HAND, subject: "ciencias", topic: "Mitosis y citocinesis", resourceType: "proceso-animado", source: "lib/ai/drawing/scenes/mitosis.ts", description: "Una sola célula de la interfase a la citocinesis, animal o vegetal, con seis cromosomas que conservan su identidad.", animationStates: ["interfase", "profase", "prometafase", "metafase", "anafase", "telofase", "citocinesis"], review: { artistic: CHECKED, scientific: built("orden de las etapas, unión de los cinetocoros, separación de cromátidas, surco en la animal y placa en la vegetal") } },
+  "circuit": { ...HAND, subject: "ciencias", topic: "Circuito en serie", resourceType: "proceso-animado", source: "lib/ai/drawing/scenes/circuit.ts", description: "Pila, conductores, interruptor de cuchilla, resistencia con código de colores y bombillo.", animationStates: ["abierto", "cerrado"], review: { artistic: CHECKED, scientific: built("corriente convencional del + al − por fuera de la pila, electrones al contrario, nada circula si está abierto") } },
+  "bogota-1948": { ...HAND, subject: "sociales", topic: "El Bogotazo (9 de abril de 1948)", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/bogota.ts", description: "Plaza de Bolívar en perspectiva: Catedral Primada, Capitolio, cerros, tranvía en llamas, edificios incendiados y multitud.", animationStates: [], review: { artistic: CHECKED, scientific: built("Catedral y cerros al oriente, Capitolio al sur. Fachadas simplificadas; el lugar del tranvía, los incendios y las personas es ilustrativo") } },
+  heart: { ...HAND, addedAt: "2026-12-28", subject: "ciencias", topic: "El corazón", resourceType: "ilustracion-cientifica", source: "lib/ai/drawing/scenes/heart.ts", description: "Corazón humano en corte frontal: cavidades, tabique, válvulas, grandes vasos y recorrido de la sangre.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("derecha del paciente a la izquierda del dibujo; pared izquierda más gruesa; aorta por detrás del tronco pulmonar; arteria pulmonar con sangre poco oxigenada. Azul y rojo son una convención") } },
+  "sarajevo-1914": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "El atentado de Sarajevo", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/wwi.ts", description: "Esquina del muelle Appel antes del atentado: automóvil descubierto, pareja imperial, público, Puente Latino y ciudad.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("28 de junio de 1914, automóvil descubierto, Puente Latino. La fachada, el público y las posiciones son ilustrativos; el disparo no se muestra") } },
+  "dominoes-1914": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "La cadena de declaraciones de 1914", resourceType: "proceso-animado", source: "lib/ai/drawing/scenes/wwi.ts", description: "Siete fichas de dominó que caen en el orden de los hechos de 1914.", animationStates: ["en pie", "sarajevo", "austria-serbia", "rusia", "alemania", "francia", "belgica", "reino-unido"], review: { artistic: CHECKED_28, scientific: built("orden y fechas entre el 28 de junio y el 4 de agosto de 1914; es una metáfora, no una causalidad inevitable") } },
+  "trench-section": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "Sistema de trincheras", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/wwi.ts", description: "Corte del terreno: tierra de nadie, alambre, parapeto, primera línea, comunicación, refugio y segunda línea.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("función y orden de las líneas; distancias muy comprimidas para que quepan en un dibujo") } },
+  "gaitan-1948": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "Jorge Eliécer Gaitán", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/bogotazo.ts", description: "Gaitán en un balcón ante sus seguidores, con el puño en alto (retrato ilustrado, dibujado a mano en scripts/ilustraciones/a-mano), con micrófono y banderas rojas liberales.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("no se dibuja su rostro; no corresponde a un discurso concreto") } },
+  "septima-1948": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "La carrera Séptima el 9 de abril", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/bogotazo.ts", description: "La Séptima con tranvía en llamas, edificios incendiados, humo y gente vista de espaldas.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("tranvías, incendios y protesta documentados; fachadas y posiciones ilustrativas") } },
+  "bogota-after-1948": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "Bogotá después del 9 de abril", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/bogotazo.ts", description: "Calle con fachadas quemadas, escombros, rieles y habitantes.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("destrucción del centro documentada; la calle dibujada no es una cuadra concreta") } },
+  "armistice-1918": { ...HAND, addedAt: "2026-12-28", subject: "sociales", topic: "Consecuencias de la Primera Guerra Mundial", resourceType: "escena-ilustrada", source: "scripts/arte3d/lam_armisticio.py", description: "Campo que vuelve a crecer entre cráteres, cruces sin nombre, iglesia en ruinas y una familia que regresa.", animationStates: [], review: { artistic: CHECKED_28, scientific: built("cementerios, pueblos destruidos y amapolas documentados; el lugar y las personas son representativos") } },
+  "trench-1916": { ...HAND, subject: "sociales", topic: "La guerra de trincheras", resourceType: "escena-ilustrada", source: "lib/ai/drawing/scenes/trench.ts", description: "Trinchera de primera línea hacia 1916: parapeto de sacos, alambre, escalón de tiro, tablas, refugio y soldados.", animationStates: [], review: { artistic: CHECKED, scientific: built("partes de una trinchera de fuego del frente occidental; personas sin identidad") } },
 };
 
 /** Normalised anchor of every labelled part: x / width, y / height. */
@@ -87,11 +101,11 @@ export function assetFor(key: ArtKey): AssetRecord {
   return {
     id: key, ...owner, width: meta.w, height: meta.h,
     attribution: meta.credit,
-    interactive: Object.keys(ART_REGIONS[key] ?? {}),
+    interactive: [...new Set(ART_LAYERS[key].flatMap((layer) => layer.parts))],
     anchors: normalizedAnchors(key),
   };
 }
-export const ASSET_KEYS = Object.keys(OWNERS) as ArtKey[];
+export const ASSET_KEYS: ArtKey[] = [...ART_KEYS];
 export const ASSETS: AssetRecord[] = ASSET_KEYS.map(assetFor);
 
 /** Everything wrong with a record, in words (empty = it passes the gate). */
@@ -115,7 +129,7 @@ export function validateAsset(asset: AssetRecord, raster?: RasterArt): string[] 
   const layerParts = new Set(ART_LAYERS[asset.id as ArtKey]?.flatMap((layer) => layer.parts) ?? []);
   for (const part of Object.keys(asset.anchors)) need(layerParts.has(part) || [...layerParts].some((token) => part.startsWith(token)) || layerParts.size === 0, `ancla «${part}» sin capa que la introduzca`);
   if (raster) problems.push(...validateRaster(asset, raster));
-  else need(asset.format === "svg-painted" || asset.format === "svg-procedural", "formato raster sin archivos");
+  else need(asset.format === "svg-live" || asset.format === "svg-painted" || asset.format === "svg-procedural", "formato raster sin archivos");
   return problems;
 }
 

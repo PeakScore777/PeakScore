@@ -29,7 +29,7 @@ export function chooseModality(topic: string): Modality {
 }
 
 /** Which science recipe serves the modality when one exists (so structure and process are not freehand). */
-export type ScienceKindName = "cell" | "mitosis" | "mitosis-overview" | "nucleus" | "mitochondria" | "dna" | "chromosome" | "neuron" | "membrane" | "circuit" | "wave" | "atom" | "molecule" | "vector" | "pythagoras" | "timeline" | "argument" | "history";
+export type ScienceKindName = "cell" | "mitosis" | "mitosis-overview" | "nucleus" | "mitochondria" | "dna" | "chromosome" | "neuron" | "membrane" | "circuit" | "wave" | "atom" | "molecule" | "vector" | "pythagoras" | "timeline" | "argument" | "history" | "trench" | "scene" | "drawing";
 export function scienceKindFor(topic: string): ScienceKindName | null {
   if (/\bmitosis\b/i.test(topic)) return /\b(ciclo|resumen|todas las fases|panorama)\b/i.test(topic) ? "mitosis-overview" : "mitosis";
   if (/\b(circuito|corriente el[eé]ctrica|resistencia el[eé]ctrica|bombillo)\b/i.test(topic)) return "circuit";
@@ -39,6 +39,7 @@ export function scienceKindFor(topic: string): ScienceKindName | null {
   if (/\b(vectores?|resultante|componentes)\b/i.test(topic)) return "vector";
   if (/\b(pit[aá]goras|tri[aá]ngulo rect[aá]ngulo|hipotenusa|catetos?)\b/i.test(topic)) return "pythagoras";
   if (/\b(bogotazo|9 de abril de 1948|asesinato de (jorge eli[eé]cer )?gait[aá]n)\b/i.test(topic)) return "history";
+  if (/\b(trincheras?|guerra de posiciones|tierra de nadie)\b/i.test(topic) || (/\bescena\b/i.test(topic) && /\bprimera guerra mundial\b/i.test(topic))) return "trench";
   if (/\b(l[ií]nea de tiempo|cronolog[ií]a|secuencia hist[oó]rica)\b/i.test(topic)) return "timeline";
   if (/\b(tesis|argumento|estructura argumentativa|premisas?)\b/i.test(topic)) return "argument";
   if (/\bneuronas?\b/i.test(topic)) return "neuron";
@@ -100,9 +101,11 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
   if (kind === "pythagoras") {
     return { strategy: "progressive-build", kind, action: {}, reason: "Es una construcción: cada elemento aparece cuando el razonamiento lo necesita.", beats: ["triángulo", "cuadrados sobre los catetos", "cuadrado sobre la hipotenusa", "relación entre áreas"] };
   }
-  if (kind === "history") {
-    const byParts = BY_PARTS.test(text) && !WHOLE_FIRST.test(text);
-    return { strategy: byParts ? "progressive-build" : "complete-guided", kind, action: byParts ? { reveal: "build" } : {}, reason: "Un hecho histórico se enseña con su escena ilustrada como elemento principal (image mode scene: reconstrucción, no fotografía; sin texto dentro de la imagen); la línea de tiempo y las anotaciones la complementan, no la sustituyen.", beats: ["escena completa (reconstrucción ilustrativa)", "contexto: Bogotá en 1948 (point en capitolio, cerros)", "causas y antecedentes en notas cortas", "los hechos del 9 de abril (point en tranvia, humo, multitud)", "consecuencias y línea de tiempo (point en los hitos)", "pregunta de lectura crítica"] };
+  if (kind === "history" || kind === "trench") {
+    const byParts = BY_PARTS.test(text) && !WHOLE_FIRST.test(text), beats = kind === "history"
+      ? ["dibuja la escena completa (reconstrucción ilustrativa)", "contexto: Bogotá en 1948 (point en catedral, capitolio, cerros)", "causas y antecedentes en notas cortas", "los hechos del 9 de abril (point en tranvia, edificios, humo, multitud)", "otras escenas con id propio: scene gaitan, septima, ruinas", "consecuencias en una línea de tiempo aparte", "pregunta de lectura crítica"]
+      : ["dibuja la trinchera completa (reconstrucción ilustrativa)", "para qué sirve cada parte (point en sacos, alambre, escalon, periscopio)", "la vida de los soldados (point en tablas, refugio, soldados)", "por qué el frente se estancó", "mapa de frentes o cronología aparte", "pregunta de lectura crítica"];
+    return { strategy: byParts ? "progressive-build" : "complete-guided", kind, action: byParts ? { reveal: "build" } : {}, reason: "Un hecho histórico se enseña con su escena dibujada por la pizarra como elemento principal: es una reconstrucción, no una fotografía; la línea de tiempo y las notas la complementan.", beats };
   }
   if (kind === "cell" || kind === "neuron" || kind === "mitochondria") {
     const prior = input.prior ?? "algo";
@@ -110,6 +113,8 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
     if (BY_PARTS.test(text) && !WHOLE_FIRST.test(text)) return structurePlan("progressive-build", kind, "El estudiante pidió verla armarse por partes.");
     if (WHOLE_FIRST.test(text)) return structurePlan("complete-guided", kind, "El estudiante pidió ver primero la ilustración completa.");
     if (INSIDE.test(text) || level === "avanzado") return structurePlan("layered-reveal", kind, "La pieza completa existe desde el inicio y sus capas se descubren y se iluminan una a una; la composición no cambia.");
+    // A cell is understood from its parts: unless the student is known to master it, it is built while it is explained.
+    if (kind === "cell" && input.prior === undefined && level === "intermedio") return structurePlan("progressive-build", kind, "Una célula se entiende desde sus componentes: cada estructura se dibuja cuando se explica y al final se ve el conjunto.");
     if (prior === "ninguno" || level === "basico") return structurePlan("progressive-build", kind, "Sin conocimientos previos el estudiante necesita ver cómo se forma: cada estructura entra cuando se explica.");
     return structurePlan("complete-guided", kind, "Con conocimientos previos basta una visión completa y luego explicar cada parte sobre la misma ilustración.");
   }
@@ -152,9 +157,9 @@ export function interpretStudentVisualRequest(text: string): StudentVisualIntent
 
 /** Table injected in the tutor prompt so the model picks the modality the same way the code does. */
 export const OMEGAX_MODALITY_PROMPT = [
-  "CUÁNDO DIBUJAR (no dibujes solo porque haya espacio): una estructura que se reconoce → ilustración (science kind cell, o sketch si no existe receta); algo que cambia en el tiempo → proceso animado por pasos (science mitosis…); relaciones entre ideas → diagrama; funciones, datos o fuerzas → plot/incline/table; lugares y fechas → mapa o línea de tiempo; una definición, un razonamiento o una lectura → sin dibujo: la voz y una nota corta bastan.",
+  "CUÁNDO DIBUJAR (no dibujes solo porque haya espacio): una estructura que se reconoce → dibujo (science kind cell, history, trench…, o draw si no existe); algo que cambia en el tiempo → proceso animado por pasos (science mitosis…); relaciones entre ideas → diagrama; funciones, datos o fuerzas → plot/incline/table; lugares y fechas → mapa o línea de tiempo; una definición, un razonamiento o una lectura → sin dibujo: la voz y una nota corta bastan.",
 ,
-  "CÓMO ENSEÑAR LO QUE DIBUJAS (no todo se dibuja igual; elige antes de empezar según concepto, nivel y conocimientos previos): (A) ilustración completa y luego explicación guiada = una estructura que se reconoce y el estudiante ya conoce algo: dibuja la pieza entera y recórrela con point (la ilustración se queda en el pizarrón, no la reconstruyas); (B) construcción progresiva = el estudiante parte de cero o pide verla por partes, o es una construcción matemática: {\"a\":\"science\",\"id\":\"c\",\"kind\":\"cell\",\"reveal\":\"build\",\"step\":1} y vuelve a enviar el MISMO id con step 2, 3… cuando la explicación llegue a esa estructura (cada capa entra completa y nada se mueve; no adelantes lo que aún no explicas); (C) revelación por capas = la pieza completa desde el inicio y sus capas atenuadas: \"reveal\":\"layers\" con step creciente; (D) comparación = {\"a\":\"science\",\"id\":\"cmp\",\"kind\":\"cell\",\"variant\":\"compare\"} muestra célula animal y vegetal a la vez; un point ilumina la misma estructura en las dos; (E) proceso animado = mitosis, circuito, onda: una transformación por vez, nombrando el elemento que se mueve; (F) resolución guiada = el dibujo avanza con el cálculo, con posiciones y relaciones exactas. Acercar: {\"a\":\"point\",\"target\":\"c\",\"part\":\"nucleo\",\"zoom\":true}; volver: {\"a\":\"point\",\"target\":\"c\",\"part\":\"vista-general\"}. Si el estudiante pide ver la ilustración completa, dibujarla por partes, la siguiente etapa, acercar una estructura, volver a la vista general o repetir una explicación, hazlo con esas acciones sobre el MISMO dibujo, sin borrarlo ni redibujarlo. No uses construcción progresiva para todo, ni muestres una imagen completa sin explicarla cuando el estudiante necesita entender cómo se forma o funciona; no hagas una pregunta en cada oración.",
+  "CÓMO ENSEÑAR LO QUE DIBUJAS (no todo se dibuja igual; elige antes de empezar según concepto, nivel y conocimientos previos): (A) ilustración completa y luego explicación guiada = una estructura que se reconoce y el estudiante ya conoce algo: dibuja la pieza entera y recórrela con point (la ilustración se queda en el pizarrón, no la reconstruyas); (B) construcción progresiva = el estudiante parte de cero o pide verla por partes, o es una construcción matemática: {\"a\":\"science\",\"id\":\"c\",\"kind\":\"cell\",\"reveal\":\"build\",\"step\":1} y vuelve a enviar el MISMO id con step 2, 3… cuando la explicación llegue a esa estructura (la capa se traza mientras dices su frase: envía el step JUNTO a la frase que la explica, y no adelantes lo que aún no explicas); (C) revelación por capas = la pieza completa desde el inicio y sus capas atenuadas: \"reveal\":\"layers\" con step creciente; (D) comparación = {\"a\":\"science\",\"id\":\"cmp\",\"kind\":\"cell\",\"variant\":\"compare\"} muestra célula animal y vegetal a la vez; un point ilumina la misma estructura en las dos; (E) proceso animado = mitosis, circuito, onda: una transformación por vez, nombrando el elemento que se mueve; (F) resolución guiada = el dibujo avanza con el cálculo, con posiciones y relaciones exactas. Acercar: {\"a\":\"point\",\"target\":\"c\",\"part\":\"nucleo\",\"zoom\":true}; volver: {\"a\":\"point\",\"target\":\"c\",\"part\":\"vista-general\"}. Si el estudiante pide ver la ilustración completa, dibujarla por partes, la siguiente etapa, acercar una estructura, volver a la vista general o repetir una explicación, hazlo con esas acciones sobre el MISMO dibujo, sin borrarlo ni redibujarlo. No uses construcción progresiva para todo, ni muestres una imagen completa sin explicarla cuando el estudiante necesita entender cómo se forma o funciona; no hagas una pregunta en cada oración.",
 ].join(" ");
 // ───────────────────────── The planner is the authority ─────────────────────────
 
@@ -162,16 +167,16 @@ export const OMEGAX_MODALITY_PROMPT = [
 export function visualPlanDirective(plan: StrategyPlan): string {
   if (plan.strategy === "none") return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): sin dibujo nuevo; basta la voz y una nota corta.";
   const how = plan.action.variant === "compare" ? ' con "variant":"compare"' : plan.action.reveal ? ' con "reveal":"' + plan.action.reveal + '"' : "";
-  const carrier = plan.kind === "history" ? ' con una "image" mode scene (una ilustración de ese momento; la escena vectorial "science history" solo la usa el sistema como respaldo)' : plan.kind ? " con science kind \"" + plan.kind + "\"" + how : "";
+  const carrier = plan.kind ? " con science kind \"" + plan.kind + "\"" + how : "";
   return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.strategy + carrier + ". " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". No sustituyas el recurso validado por sketch ni image; el sistema corrige lo que no cumpla.";
 }
 
-export type PlanEnforcementState = { lastStep: Map<string, number> };
+export type PlanEnforcementState = { lastStep: Map<string, number>; /** Set while the image model can paint in this class (quota left, area known): the picture that replaces a history scene, or null. */ paint?: (kind: string, items?: readonly string[]) => { key: string; caption: string; scene: string } | null };
 export const createPlanEnforcementState = (): PlanEnforcementState => ({ lastStep: new Map() });
 /** `fallback`: what the board shows if the requested picture cannot be produced (a generated scene that fails stays a validated reconstruction, never an empty slot). */
 export type Enforced = { action: OmegaXAction; adapted?: string; fallback?: OmegaXAction };
 
-const STRUCTURES = new Set<ScienceKindName>(["cell", "neuron", "mitochondria", "history"]);
+const STRUCTURES = new Set<ScienceKindName>(["cell", "neuron", "mitochondria", "history", "trench", "scene"]);
 function textOf(action: OmegaXAction): string {
   if (action.a === "sketch") return action.title + " " + action.parts.map((part) => part.label ?? "").join(" ");
   if (action.a === "image") return action.caption + " " + action.prompt;
@@ -180,17 +185,18 @@ function textOf(action: OmegaXAction): string {
 
 /**
  * Every visual action goes through here before the board sees it. The model may ASK for something; the plan decides what is drawn:
- *  - a freehand sketch or generated image of something that has a validated recipe becomes that recipe (never improvised geometry),
- *    except a historical scene, which stays a picture and keeps the vector reconstruction only as its fallback;
+ *  - a freehand sketch or generated image of something that has a validated recipe becomes that recipe (never improvised geometry);
  *  - a comparison is always the compare scene; a build/layers plan fixes `reveal`; a complete-guided plan never hides layers;
  *  - a progressive reveal advances one layer at a time (no jumping ahead of the explanation).
  */
 export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, state: PlanEnforcementState): Enforced {
   if (action.a === "sketch" || action.a === "image") {
+    // The heart is one of the board's own plates: it is never improvised nor asked for as a picture.
+    if (/\b(coraz[oó]n (humano|por dentro|en corte)|aur[ií]culas?|ventr[ií]culos? (del coraz|izq|der))|\bhuman heart\b/i.test(textOf(action))) return { action: { a: "science", id: action.id, kind: "scene", items: ["corazon"] }, adapted: action.a + "→scene:corazon" };
     const own = scienceKindFor(textOf(action));
-    // A historical event is a SCENE: a painted picture (generated or curated) with vector callouts. It is never turned into the
-    // schematic vector scene, which is not a fallback either: if the picture cannot be produced the scene is reported as unavailable (see enforceVisualPlan).
-    if (own === "history") return { action };
+    // What the board can draw itself is drawn, never requested as a picture: a historical scene included.
+    // History is told with illustrations: the picture is painted, and the board's own scene is what is left if it cannot be.
+    if (own && action.a === "image" && state.paint?.(own)) return { action, fallback: { a: "science", id: action.id, kind: own, step: 1 } };
     if (own && own !== "timeline" && own !== "argument") {
       const variant = own === "cell" && /\bvegetal\b/i.test(textOf(action)) ? "vegetal" as const : own === "cell" ? "animal" as const : undefined;
       return { action: { a: "science", id: action.id, kind: own, ...(variant ? { variant } : {}), step: 1 }, adapted: action.a + "→science:" + own };
@@ -198,11 +204,8 @@ export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, stat
     return { action };
   }
   if (action.a !== "science") return { action };
-  // A schematic vector reconstruction is never an acceptable historical scene: ask for the picture instead.
-  if (action.kind === "history") {
-    const detail = (action.items ?? []).join("; ").slice(0, 200);
-    return { action: { a: "image", id: action.id, mode: "scene", caption: "Reconstrucción histórica ilustrativa", prompt: ("historical scene " + detail).trim() }, adapted: "science:history→image" };
-  }
+  const picture = state.paint?.(action.kind, action.items);
+  if (picture) return { action: { a: "image", id: action.id, mode: "scene", caption: picture.caption, prompt: picture.caption, scene: picture.scene }, adapted: "science→image:" + picture.key, fallback: action };
   const next = { ...action };
   const notes: string[] = [];
   const sameFamily = plan.kind === next.kind || (plan.kind !== null && STRUCTURES.has(plan.kind) && STRUCTURES.has(next.kind as ScienceKindName));
@@ -210,7 +213,8 @@ export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, stat
   else if (sameFamily && STRUCTURES.has(next.kind as ScienceKindName) && next.variant !== "compare") {
     const want = plan.action.reveal;
     if (want && next.reveal !== want) { next.reveal = want; notes.push("reveal:" + want); }
-    if (!want && next.reveal) { delete next.reveal; notes.push("complete"); }
+    // A scene may also be built plane by plane if the tutor chooses it: nothing is hidden for good, each plane has its sentence.
+    if (!want && next.reveal && next.kind !== "history" && next.kind !== "trench" && next.kind !== "scene") { delete next.reveal; notes.push("complete"); }
   }
   if (next.reveal && next.step !== undefined) {
     const last = state.lastStep.get(next.id) ?? 0;
@@ -243,6 +247,10 @@ const NARRATION_ART_PARTS: ReadonlyArray<[RegExp, string]> = [
   [/\bcloroplastos?\b/i, "cloroplasto"], [/\bmembrana\b/i, "membrana"], [/\bcitoplasma\b/i, "citoplasma"], [/\baxón\b/i, "axon"], [/\bmielina\b/i, "mielina"],
   [/\bcinetocoros?\b/i, "cinetocoros"], [/\bcromosomas?\b/i, "cromosomas"], [/\bhuso\b/i, "huso"],
   [/\bcapitolio\b/i, "capitolio"], [/\bcatedral\b/i, "catedral"], [/\btranv[ií]as?\b/i, "tranvia"], [/\bmultitud\b/i, "multitud"], [/\bhumo\b/i, "humo"],
+  [/\bplaza de bol[ií]var\b/i, "estatua"], [/\bincendi\w+/i, "edificios"], [/\balambr\w+( de p[uú]as)?\b/i, "alambre"], [/\bsacos?( de arena)?\b/i, "sacos"], [/\bperiscopio\b/i, "periscopio"], [/\bescal[oó]n\b/i, "escalon"], [/\brefugio\b/i, "refugio"], [/\bfusil(es)?\b/i, "fusiles"], [/\btablas\b/i, "tablas"], [/\btierra de nadie\b/i, "tierra-de-nadie"], [/\bsoldados?\b/i, "soldados"], [/\binterruptor\b/i, "interruptor"], [/\bbombillo\b/i, "bombillo"], [/\bresistencia\b/i, "resistencia"], [/\bpila\b/i, "pila"], [/\bcorriente\b/i, "corriente"], [/\belectrones\b/i, "electrones"], [/\bcentrosomas?\b/i, "centrosomas"], [/\bcrom[aá]tidas\b/i, "cromatidas"], [/\bsurco\b/i, "surco"], [/\bplaca celular\b/i, "placa-celular"], [/\bdendritas\b/i, "dendritas"], [/\bsoma\b/i, "soma"], [/\bterminales\b/i, "terminales"], [/\bnodos? de ranvier\b/i, "nodo-ranvier"], [/\bmatriz\b/i, "matriz"],
+  [/\bvenas? cavas?\b/i, "vena-cava"], [/\baur[ií]cula derecha\b/i, "auricula-derecha"], [/\baur[ií]cula izquierda\b/i, "auricula-izquierda"], [/\bventr[ií]culo derecho\b/i, "ventriculo-derecho"], [/\bventr[ií]culo izquierdo\b/i, "ventriculo-izquierdo"], [/\barterias? pulmonar(es)?\b/i, "arteria-pulmonar"], [/\bvenas? pulmonar(es)?\b/i, "venas-pulmonares"], [/\baorta\b/i, "aorta"], [/\bv[aá]lvulas?\b/i, "valvulas"], [/\bmiocardio\b/i, "miocardio"],
+  [/\b(francisco fernando|archiduque)\b/i, "archiduque"], [/\bsof[ií]a\b/i, "sofia"], [/\bprincip\b/i, "atacante"], [/\bautom[oó]vil\b/i, "automovil"], [/\bpuente\b/i, "puente"], [/\bparapeto\b/i, "parapeto"], [/\btrincheras? de comunicaci[oó]n\b/i, "comunicacion"], [/\bprimera l[ií]nea\b/i, "primera-linea"], [/\bsegunda l[ií]nea\b/i, "segunda-linea"], [/\bescaleras?\b/i, "escalera"],
+  [/\bgait[aá]n\b/i, "gaitan"], [/\bmicr[oó]fono\b/i, "microfono"], [/\bprotest\w+/i, "protesta"], [/\bruinas\b/i, "ruinas"], [/\bcruces\b/i, "cruces"], [/\biglesia\b/i, "iglesia"], [/\bamapolas?\b/i, "amapolas"], [/\bregres(?:a|an|o)\b/i, "regreso"], [/\bescombros\b/i, "escombros"], [/\brieles\b/i, "rieles"], [/\bhabitantes\b/i, "sobrevivientes"],
   [/\bincendios?\b/i, "incendio"], [/\bcerros\b/i, "cerros"], [/\bretrato\b/i, "retrato"], [/\bconferencia panamericana\b/i, "hito-conferencia"],
   [/\bla violencia\b/i, "hito-violencia"], [/\bfrente nacional\b/i, "hito-frente"],
 ];

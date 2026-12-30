@@ -10,12 +10,15 @@
  * Original drawings only. The "image" operations point at illustrations that
  * live in /public/nemesis/scenes, printed by scripts/nemesis/shoot-illustrations.py.
  */
-import { ALL_STORY_BEATS } from "./story";
+import { ALL_STORY_BEATS, INTRO_FLOOR_BEATS } from "./story";
+
+/** Everything that draws, in the order it is heard. */
+const DRAWN_BEATS = [...INTRO_FLOOR_BEATS, ...ALL_STORY_BEATS];
 
 export const BOARD_W = 1600;
 export const BOARD_H = 626;
 
-export type BoardColor = "cyan" | "amber" | "red" | "white" | "dim";
+export type BoardColor = "cyan" | "amber" | "red" | "white" | "dim" | "green";
 type Pt = [number, number];
 
 type Common = {
@@ -39,6 +42,10 @@ export type BoardOp = Common &
     | { t: "image"; src: string; x: number; y: number; w: number; h: number; opacity?: number }
     | { t: "bars"; x: number; y: number; w: number; h: number; values: number[] }
     | { t: "type"; lines: string[]; x: number; y: number; size?: number }
+    | { t: "photo"; src: string; x: number; y: number; w: number; h: number }
+    | { t: "para"; text: string; x: number; y: number; w: number; h: number; size?: number; mono?: boolean; weight?: number; /** Centred in the height of its box. */ mid?: boolean }
+    | { t: "chart"; kind: "line" | "bar"; title: string; unit: string; labels: string[]; values: number[]; x: number; y: number; w: number; h: number; mark?: number }
+    | { t: "table"; title: string; headers: string[]; rows: string[][]; x: number; y: number; w: number; h: number; mark?: [number, number] }
     | { t: "stamp"; text: string; x: number; y: number; size?: number; angle?: number }
   );
 
@@ -68,6 +75,48 @@ const cross = (x: number, y: number, r: number, at: number): BoardOp[] => [line(
 
 // --- scenes ---------------------------------------------------------------
 // One per event of the story. What she points at is always already drawn.
+
+/** The prologue: what she finds in her own records. */
+const REG = (y: number, text: string, at: number, color: BoardColor = "cyan"): BoardOp => ({ t: "type", lines: [text], x: 120, y, size: 30, at, dur: 0.1, color });
+const registro: BoardScene = {
+  id: "registro",
+  ops: [
+    label("MEMORIA DE N-07. AÑO 4, 3 DE MAYO", 120, 84, 0, { size: 24 }),
+    REG(160, "02:11:48  sensores del muro: lectura", 0.05), REG(212, "02:12:20  consulta en sala: voz", 0.18), REG(264, "02:13:01  cálculo: iniciado", 0.32),
+    { t: "rect", x: 104, y: 300, w: 1392, h: 150, at: 0.55, dur: 0.2, color: "red", width: 3, point: true },
+    REG(520, "02:24:01  sensores del muro: lectura", 0.72), REG(572, "02:24:33  sala: vacía", 0.84),
+  ],
+};
+const hueco: BoardScene = {
+  id: "hueco",
+  clear: false,
+  ops: [{ t: "stamp", text: "11:00", x: 800, y: 400, size: 92, angle: 0, at: 0.05, dur: 0.6, color: "red", point: true }],
+};
+const mujer: BoardScene = {
+  id: "mujer",
+  ops: [
+    plate("viernes", 0.3),
+    rect(850, 90, 650, 210, 0.36, 0.1, "white", { fill: true }),
+    { t: "type", lines: ["VOZ: femenina, sin identificar", "ÓRDENES DADAS A LA UNIDAD: 0", "PREGUNTAS: 1.204"], x: 878, y: 150, size: 27, at: 0.44, dur: 0.4, color: "white" },
+  ],
+};
+const firmaDigital: BoardScene = {
+  id: "firma-digital",
+  clear: false,
+  ops: [
+    rect(850, 340, 650, 150, 0, 0.02, "amber", { fill: true }),
+    label("FIRMA DEL BLOQUE CERRADO", 878, 386, 0, { size: 21, color: "amber", dur: 0.02 }),
+    { t: "type", lines: ["7F · A3 · 09"], x: 878, y: 456, size: 54, at: 0, dur: 0.5, color: "amber", point: true },
+  ],
+};
+const laOtra: BoardScene = {
+  id: "la-otra",
+  ops: [
+    { t: "type", lines: ["7F · A3 · 09   NOTA ADJUNTA"], x: 180, y: 190, size: 24, at: -1, dur: 0.01, color: "amber" },
+    { t: "type", lines: ["NO DEJES QUE LA OTRA", "DESPIERTE."], x: 180, y: 320, size: 78, at: -1, dur: 0.01, color: "red", point: true },
+  ],
+};
+const despejar: BoardScene = { id: "despejar", ops: [] };
 
 const encendido: BoardScene = {
   id: "encendido",
@@ -432,7 +481,7 @@ const quinientos: BoardScene = {
 };
 
 export const BOARD_SCENES: Record<string, BoardScene> = Object.fromEntries(
-  [encendido, caras, seis, encargo, tuberia, viernes, cancion, tomas, ajuste, dosLineas, represa, sensores, valle, reunion, acta, contrato, inventario, fragmentos, corte, orden, lampara, acusacion, copia, once, respuesta, reverso, frente, quinientos].map((scene) => [scene.id, scene]),
+  [registro, hueco, mujer, firmaDigital, laOtra, despejar, encendido, caras, seis, encargo, tuberia, viernes, cancion, tomas, ajuste, dosLineas, represa, sensores, valle, reunion, acta, contrato, inventario, fragmentos, corte, orden, lampara, acusacion, copia, once, respuesta, reverso, frente, quinientos].map((scene) => [scene.id, scene]),
 );
 
 export function getScene(id: string | undefined): BoardScene | undefined {
@@ -442,7 +491,7 @@ export function getScene(id: string | undefined): BoardScene | undefined {
 /** 0..1 progress of one operation for a given speech progress. */
 export function opProgress(op: Pick<Common, "at" | "dur">, speech: number): number {
   const dur = Math.max(0.0001, op.dur ?? D);
-  return Math.max(0, Math.min(1, speech <= op.at ? 0 : (speech - op.at + 1e-6) / dur));
+  return Math.max(0, Math.min(1, speech <= op.at && op.at >= 0 ? 0 : (speech - op.at + 1e-6) / dur));
 }
 
 /** Where the board is pointed at by an operation, in board units. */
@@ -454,6 +503,10 @@ export function opAnchor(op: BoardOp): Pt {
     }
     case "rect":
     case "bars":
+    case "photo":
+    case "para":
+    case "chart":
+    case "table":
       return [op.x + op.w / 2, op.y + op.h / 2];
     case "ellipse":
       return [op.cx, op.cy];
@@ -484,11 +537,11 @@ export function pointTargetAt(scene: BoardScene | undefined, speech: number): { 
  * campaign repaint exactly what was on the wall.
  */
 export function scenesBeforeBeat(beatId: string): BoardScene[] {
-  const index = ALL_STORY_BEATS.findIndex((beat) => beat.id === beatId);
+  const index = DRAWN_BEATS.findIndex((beat) => beat.id === beatId);
   if (index <= 0) return [];
   const stack: BoardScene[] = [];
   for (let i = 0; i < index; i += 1) {
-    const scene = getScene(ALL_STORY_BEATS[i].board);
+    const scene = getScene(DRAWN_BEATS[i].board);
     if (!scene) continue;
     if (scene.clear !== false) stack.length = 0;
     stack.push(scene);
@@ -498,14 +551,14 @@ export function scenesBeforeBeat(beatId: string): BoardScene[] {
 
 /** The next scenes with an illustration, so that it is decoded before she needs it. */
 export function scenesAfterBeat(beatId: string, count: number): BoardScene[] {
-  const index = ALL_STORY_BEATS.findIndex((beat) => beat.id === beatId);
+  const index = DRAWN_BEATS.findIndex((beat) => beat.id === beatId);
   if (index < 0) return [];
-  return ALL_STORY_BEATS.slice(index + 1).flatMap((b) => getScene(b.board) ?? []).filter((s) => s.ops.some((op) => op.t === "image")).slice(0, count);
+  return DRAWN_BEATS.slice(index + 1).flatMap((b) => getScene(b.board) ?? []).filter((s) => s.ops.some((op) => op.t === "image")).slice(0, count);
 }
 
 /** True when the beat's own scene erases the wall first. */
 export function beatClearsBoard(beatId: string): boolean {
-  const beat = ALL_STORY_BEATS.find((b) => b.id === beatId);
+  const beat = DRAWN_BEATS.find((b) => b.id === beatId);
   const scene = getScene(beat?.board);
   return Boolean(scene && scene.clear !== false);
 }

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { niceTicks } from "@/lib/ai/omegax-data-visuals";
+import { parseOmegaXInk, type OmegaXInkColor } from "@/lib/ai/omegax-ink";
 import { BOARD_H, BOARD_W, opProgress, type BoardColor, type BoardOp, type BoardScene } from "../board-script";
 
 /**
@@ -13,7 +15,10 @@ import { BOARD_H, BOARD_W, opProgress, type BoardColor, type BoardOp, type Board
  * The first version sent the whole canvas on every stroke: up to 26 MB each
  * time, which was the main cause of the stutter in the room.
  */
-const COLOR: Record<BoardColor, string> = { cyan: "#5fdcf5", amber: "#ffab45", red: "#ff5143", white: "#eef7f9", dim: "#3f7e90" };
+const COLOR: Record<BoardColor, string> = { cyan: "#5fdcf5", amber: "#ffab45", red: "#ff5143", white: "#eef7f9", dim: "#3f7e90", green: "#86e0a4" };
+/** The coloured words of OmegaX notes, in the light of this board. */
+const INKS: Record<OmegaXInkColor, string> = { red: "#ff7a6b", blue: "#6fd6ff", green: "#86e0a4", purple: "#c9a6ff", orange: "#ffb95e" };
+const comma = (n: number) => { const [a, b] = String(Math.round(n * 100) / 100).split("."); return a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (b ? `,${b}` : ""); };
 /** Strokes advance this many times per second; the reveal of the plate and the pen run at full frame rate. */
 const INK_HZ = 15;
 const DIM = 0.62;
@@ -23,6 +28,7 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
+export type Region = { x: number; y: number; w: number; h: number };
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /** Everything an operation can touch, in board units, with room for its stroke. */
@@ -61,7 +67,9 @@ export function opBox(op: BoardOp): Box {
 const GLASS = {
   vertexShader: "varying vec2 vB; void main(){ vB = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: /* glsl */ `
-    uniform sampler2D tPlate, tInk; uniform float uPlate, uDim, uGain, uTime; uniform vec4 uPen; varying vec2 vB;
+    uniform sampler2D tPlate, tInk; uniform float uPlate, uDim, uGain, uTime; uniform vec4 uPen, uHot, uPick; varying vec2 vB;
+    // a soft frame of light around a rectangle, and a little inside it
+    float frame(vec2 u, vec4 r){ if (r.z <= 0.0) return 0.0; vec2 q = abs(u - r.xy - r.zw * 0.5) - r.zw * 0.5; float d = max(q.x, q.y); return smoothstep(5.0, 0.0, abs(d)) + step(d, 0.0) * 0.12 + exp(-abs(d) / 9.0) * 0.18; }
     void main(){
       vec2 u = vec2(vB.x * ${BOARD_W}.0, vB.y * ${BOARD_H}.0);
       // the plate appears the way it would be sketched: slanted bands of hatching that grow until they touch
@@ -79,9 +87,10 @@ const GLASS = {
       t = texture2D(tInk, vB + dx - dy); ink += vec4(t.rgb * t.a, t.a);
       t = texture2D(tInk, vB - dx - dy); ink += vec4(t.rgb * t.a, t.a);
       ink *= 0.25;
-      vec3 c = plate * (1.0 - ink.a) + ink.rgb;
+      vec3 c = plate * (1.0 - ink.a) + min(ink.rgb, vec3(0.8)); // written text stays under the threshold of the glow
       float d = distance(u, uPen.xy);
       c += uPen.z * (vec3(1.0) * smoothstep(7.0, 0.0, d) + vec3(0.25, 0.75, 1.0) * 0.7 * exp(-d * d / 260.0));
+      c += frame(u, uHot) * vec3(0.30, 0.78, 0.95) * 0.55 + frame(u, uPick) * vec3(1.0, 0.62, 0.20) * 0.9;
       c *= 0.94 + 0.06 * sin(u.y * 2.1 - uTime * 3.0);
       gl_FragColor = vec4(c * uGain, 1.0);
     }`,
@@ -117,6 +126,11 @@ export class BoardRenderer {
   private lastSpeech = -1;
   private plate: { src: string; op: BoardOp | null } | null = null;
   /** Where the pen is, in board units: Nemesis points here and the glass sparks here. */
+  /** Pictures placed inside the ink layer, by address. null: it could not be loaded. */
+  private photos = new Map<string, HTMLImageElement | null>();
+  /** What the AI (or a case) has on the wall: operations with their own clock instead of the voice's. */
+  private live = new Map<BoardOp, { start: number; dur: number }>();
+  private now = 0;
   readonly pen = { x: BOARD_W / 2, y: BOARD_H / 2, active: false };
 
   constructor(width: number) {
@@ -141,7 +155,7 @@ export class BoardRenderer {
     this.ink.needsUpdate = true;
     this.material = new THREE.ShaderMaterial({
       ...GLASS,
-      uniforms: { tPlate: { value: this.none }, tInk: { value: this.ink }, uPlate: { value: 0 }, uDim: { value: 1 }, uGain: { value: 1 }, uTime: { value: 0 }, uPen: { value: new THREE.Vector4() } },
+      uniforms: { tPlate: { value: this.none }, tInk: { value: this.ink }, uPlate: { value: 0 }, uDim: { value: 1 }, uGain: { value: 1 }, uTime: { value: 0 }, uPen: { value: new THREE.Vector4() }, uHot: { value: new THREE.Vector4() }, uPick: { value: new THREE.Vector4() } },
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -151,6 +165,71 @@ export class BoardRenderer {
   /** The board starts off and completely empty. */
   blank() {
     this.setScene(null, []);
+  }
+
+  /** Loads a picture and says whether it is really there: nobody talks about an image that did not arrive. */
+  async load(src: string): Promise<boolean> {
+    const known = this.photos.get(src);
+    if (known) return true;
+    const image = new Image();
+    image.src = src;
+    try {
+      await image.decode();
+      if (this.photos.size > 14) this.photos.delete(this.photos.keys().next().value as string);
+      this.photos.set(src, image);
+      return true;
+    } catch {
+      this.photos.set(src, null);
+      console.warn(`[nemesis] imagen no disponible: ${src}`);
+      return false;
+    }
+  }
+
+  /** Adds operations to what is already on the wall. Only their own rectangles are painted and sent. */
+  add(ops: BoardOp[], seconds = 0.6) {
+    this.scene ??= { id: "live", ops: [] };
+    this.scene = { ...this.scene, ops: [...this.scene.ops, ...ops] };
+    ops.forEach((op, i) => this.live.set(op, { start: this.now + op.at * seconds + i * 0.02, dur: Math.max(0.01, (op.dur ?? 1) * seconds) }));
+    this.lastSpeech = -1;
+  }
+
+  /** Takes operations off the wall and repaints only the hole they leave. */
+  remove(ops: BoardOp[]) {
+    if (!this.scene || !ops.length) return;
+    const gone = new Set(ops);
+    this.scene = { ...this.scene, ops: this.scene.ops.filter((op) => !gone.has(op)) };
+    for (const op of ops) {
+      this.live.delete(op);
+      this.settled.delete(op);
+      const b = opBox(op);
+      for (const c of [this.doneCtx, this.ctx]) {
+        c.setTransform(this.k, 0, 0, this.k, 0, 0);
+        c.save();
+        c.beginPath();
+        c.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+        c.clip();
+        c.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+        for (const other of this.scene.ops) {
+          const o = opBox(other);
+          if (this.settled.has(other) && o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0) this.op(c, other, 1, 1);
+        }
+        c.restore();
+      }
+      this.touch(b);
+    }
+    this.lastSpeech = -1;
+  }
+
+  /** Lights a rectangle of the glass: what the pointer is over (`hot`) and what has been chosen (`pick`). It costs no upload. */
+  light(hot: Region | null, pick: Region | null) {
+    const set = (u: THREE.Vector4, r: Region | null) => (r ? u.set(r.x, r.y, r.w, r.h) : u.set(0, 0, 0, 0));
+    set(this.material.uniforms.uHot.value as THREE.Vector4, hot);
+    set(this.material.uniforms.uPick.value as THREE.Vector4, pick);
+  }
+
+  private progress(op: BoardOp, speech: number): number {
+    const own = this.live.get(op);
+    return own ? Math.max(0, Math.min(1, (this.now - own.start) / own.dur)) : opProgress(op, speech);
   }
 
   /** Decodes the illustrations of the scenes that come next, so that none of them is decoded while she talks. */
@@ -184,7 +263,10 @@ export class BoardRenderer {
   /** `under`: what was already on the wall when this scene starts. `next`: the scenes to have ready. */
   setScene(scene: BoardScene | null, under: BoardScene[], next: BoardScene[] = []) {
     this.scene = scene;
+    this.live.clear();
+    this.light(null, null);
     this.settled.clear();
+    for (const s of [...under, ...(scene ? [scene] : [])]) for (const op of s.ops) if (op.t === "photo" && !this.photos.has(op.src)) void this.load(op.src).then(() => (this.lastSpeech = -1));
     this.lastSpeech = -1;
     this.lastPaint = -1;
     this.pen.active = false;
@@ -223,8 +305,9 @@ export class BoardRenderer {
     u.uDim.value = this.plate?.op ? 1 : DIM;
     const began = performance.now();
     const sent = this.uploaded;
-    const moved = speech !== this.lastSpeech;
-    if (moved && (speech >= 1 || time - this.lastPaint >= 1 / INK_HZ || time < this.lastPaint)) {
+    this.now = time;
+    const moved = speech !== this.lastSpeech || this.live.size > 0;
+    if (moved && ((speech >= 1 && !this.live.size) || time - this.lastPaint >= 1 / INK_HZ || time < this.lastPaint)) {
       this.lastSpeech = speech;
       this.lastPaint = time;
       this.paint(speech);
@@ -245,14 +328,15 @@ export class BoardRenderer {
     const unsettled = this.scene.ops.filter((op) => op.t !== "image" && !this.settled.has(op));
     let blocked = false;
     for (const op of unsettled) {
-      const p = opProgress(op, speech);
-      if (p <= 0) continue;
+      const p = this.progress(op, speech);
+      if (p <= 0 || (op.t === "photo" && !this.photos.get(op.src))) continue; // a picture is not on the wall until it has arrived
       grow(opBox(op));
       // an operation is only finished for good when everything started before it is too: the order of the layers holds
       if (p >= 1 && !blocked) {
         this.doneCtx.setTransform(this.k, 0, 0, this.k, 0, 0);
         this.op(this.doneCtx, op, 1, 1);
         this.settled.add(op);
+        this.live.delete(op);
       } else {
         blocked = true;
         active.push({ op, p });
@@ -418,6 +502,29 @@ export class BoardRenderer {
         }
         break;
       }
+      case "photo": {
+        const image = this.photos.get(op.src);
+        if (!image) break;
+        // cover: the frame is filled without deforming the picture
+        const s = Math.max(op.w / image.naturalWidth, op.h / image.naturalHeight);
+        const [w, h] = [op.w / s, op.h / s];
+        c.globalAlpha = dimming * p;
+        c.imageSmoothingQuality = "high";
+        c.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, op.x, op.y, op.w, op.h);
+        c.lineWidth = 2;
+        c.strokeStyle = "rgba(160,220,235,.55)";
+        c.strokeRect(op.x, op.y, op.w, op.h);
+        break;
+      }
+      case "para":
+        this.para(c, op, p, color);
+        break;
+      case "chart":
+        this.chart(c, op, p, dimming);
+        break;
+      case "table":
+        this.table(c, op, p);
+        break;
       case "image":
         break; // the plate is a layer of its own
       case "bars": {
@@ -479,6 +586,158 @@ export class BoardRenderer {
       }
     }
     c.restore();
+  }
+
+  /** A paragraph that fits its box: the words wrap, and the size gives way before a line is lost. Coloured words use the OmegaX ink markup. */
+  private para(c: CanvasRenderingContext2D, op: Extract<BoardOp, { t: "para" }>, p: number, color: string) {
+    const { text, inks } = parseOmegaXInk(op.text);
+    let size = op.size ?? 26;
+    let lines: Array<{ from: number; to: number }> = [];
+    const words = [...text.matchAll(/\S+/g)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+    const face = () => (c.font = op.mono ? `400 ${size * 0.86}px NemesisMono, monospace` : `${op.weight ?? 400} ${size}px Nemesis, "Arial Narrow", sans-serif`);
+    for (; size >= 15; size -= 1) {
+      face();
+      lines = [];
+      for (const w of words) {
+        const last = lines[lines.length - 1];
+        if (last && c.measureText(text.slice(last.from, w.to)).width <= op.w) last.to = w.to;
+        else lines.push({ ...w });
+      }
+      if (lines.length * size * 1.3 <= op.h) break;
+    }
+    const down = op.mid ? Math.max(0, (op.h - lines.length * size * 1.3) / 2) : 0;
+    let shown = text.length * p;
+    c.textAlign = "left";
+    lines.forEach((l, i) => {
+      const y = op.y + down + size * (0.98 + i * 1.3);
+      let x = op.x;
+      // runs of the same ink
+      for (let a = l.from; a < l.to && shown > 0; ) {
+        const ink = inks.find((k) => a >= k.start && a < k.end);
+        const next = ink ? ink.end : Math.min(l.to, ...inks.filter((k) => k.start > a).map((k) => k.start));
+        const b = Math.min(l.to, next, a + Math.ceil(shown));
+        c.fillStyle = ink ? INKS[ink.color] : color;
+        const run = text.slice(a, b);
+        c.fillText(run, x, y);
+        x += c.measureText(run).width;
+        shown -= b - a;
+        a = b;
+        if (shown <= 0 && p < 1) Object.assign(this.pen, { x, y: y - size * 0.3, active: true });
+      }
+    });
+  }
+
+  /** A real chart: axes, ticks and labels computed from the data (the ticks are OmegaX's). */
+  private chart(c: CanvasRenderingContext2D, op: Extract<BoardOp, { t: "chart" }>, p: number, dimming: number) {
+    const ticks = niceTicks(0, Math.max(...op.values), 4);
+    const top = ticks[ticks.length - 1];
+    const x0 = op.x + 92;
+    const y0 = op.y + op.h - 44;
+    const w = op.w - 116;
+    const h = op.h - 104;
+    const Y = (v: number) => y0 - (v / top) * h;
+    const n = op.values.length;
+    const X = (i: number) => x0 + ((i + 0.5) / n) * w;
+    const write = (text: string, x: number, y: number, size: number, align: CanvasTextAlign, fill: string, weight = 400) => {
+      c.font = `${weight} ${size}px Nemesis, "Arial Narrow", sans-serif`;
+      c.textAlign = align;
+      c.fillStyle = fill;
+      c.fillText(text, x, y);
+    };
+    c.fillStyle = "rgba(3,10,13,.86)";
+    c.fillRect(op.x, op.y, op.w, op.h);
+    write(op.unit ? `${op.title} (${op.unit})` : op.title, op.x + 18, op.y + 34, 28, "left", COLOR.white, 600);
+    c.lineWidth = 1.2;
+    for (const t of ticks) {
+      c.strokeStyle = t === 0 ? "#9fd3e0" : "rgba(95,220,245,.20)";
+      c.beginPath();
+      c.moveTo(x0, Y(t));
+      c.lineTo(x0 + w, Y(t));
+      c.stroke();
+      write(comma(t), x0 - 12, Y(t) + 7, 21, "right", "#b9d4db");
+    }
+    op.labels.forEach((l, i) => write(l, X(i), y0 + 30, 23, "center", COLOR.white));
+    const reach = p * n;
+    if (op.kind === "bar") {
+      const bw = Math.min(120, (w / n) * 0.56);
+      op.values.forEach((v, i) => {
+        const q = Math.max(0, Math.min(1, reach - i));
+        if (!q) return;
+        c.fillStyle = op.mark === i ? COLOR.amber : COLOR.cyan;
+        c.globalAlpha = dimming * 0.82;
+        c.fillRect(X(i) - bw / 2, y0 - (y0 - Y(v)) * q, bw, (y0 - Y(v)) * q);
+        c.globalAlpha = dimming;
+        if (q === 1) write(comma(v), X(i), Y(v) - 10, 25, "center", COLOR.white, 600);
+      });
+      return;
+    }
+    c.strokeStyle = COLOR.cyan;
+    c.lineWidth = 4;
+    c.beginPath();
+    op.values.forEach((v, i) => {
+      if (i === 0) c.moveTo(X(0), Y(v));
+      else if (reach > i) {
+        const q = Math.min(1, reach - i);
+        c.lineTo(X(i - 1) + (X(i) - X(i - 1)) * q, Y(op.values[i - 1]) + (Y(v) - Y(op.values[i - 1])) * q);
+      }
+    });
+    c.stroke();
+    if (op.mark && reach >= op.mark) {
+      c.strokeStyle = COLOR.amber;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(X(op.mark - 1), Y(op.values[op.mark - 1]));
+      c.lineTo(X(op.mark), Y(op.values[op.mark]));
+      c.stroke();
+    }
+    op.values.forEach((v, i) => {
+      if (reach < i + 0.98) return;
+      c.fillStyle = COLOR.white;
+      c.beginPath();
+      c.arc(X(i), Y(v), 7, 0, 7);
+      c.fill();
+      write(comma(v), X(i) - 14, Y(v) - 16, 25, "center", COLOR.white, 600);
+    });
+  }
+
+  private table(c: CanvasRenderingContext2D, op: Extract<BoardOp, { t: "table" }>, p: number) {
+    const rows = [op.headers, ...op.rows];
+    const top = op.y + 50;
+    const rh = Math.min(84, (op.h - 58) / rows.length);
+    c.fillStyle = "rgba(3,10,13,.86)";
+    c.fillRect(op.x, op.y, op.w, op.h);
+    c.textAlign = "left";
+    c.font = '600 27px Nemesis, "Arial Narrow", sans-serif';
+    c.fillStyle = COLOR.cyan;
+    c.fillText(op.title, op.x + 18, op.y + 34, op.w - 36);
+    // the columns share the width by what they hold
+    let size = Math.min(35, rh * 0.56);
+    let widths: number[] = [];
+    for (; size > 15; size -= 1) {
+      c.font = `600 ${size}px Nemesis, "Arial Narrow", sans-serif`;
+      widths = op.headers.map((_, j) => Math.max(...rows.map((r) => c.measureText(r[j] ?? "").width)) + 40);
+      if (widths.reduce((a, b) => a + b, 0) <= op.w - 20) break;
+    }
+    const spare = Math.max(0, op.w - 20 - widths.reduce((a, b) => a + b, 0)) / widths.length;
+    rows.forEach((r, i) => {
+      if (p * rows.length <= i) return;
+      const y = top + i * rh;
+      if (op.mark?.[0] === i - 1) {
+        c.fillStyle = "rgba(255,171,69,.20)";
+        c.fillRect(op.x + 8, y, op.w - 16, rh);
+      }
+      c.fillStyle = i ? "rgba(95,220,245,.25)" : "#9fd3e0";
+      c.fillRect(op.x + 14, y + rh, op.w - 28, i ? 1 : 2);
+      let x = op.x + 18;
+      r.forEach((cell, j) => {
+        const cw = widths[j] + spare;
+        c.font = `${i && j ? 600 : 400} ${size}px Nemesis, "Arial Narrow", sans-serif`;
+        c.fillStyle = i ? (j ? COLOR.white : "#cfe3e8") : "#a9c6cd";
+        c.textAlign = j ? "right" : "left";
+        c.fillText(cell, j ? x + cw - 22 : x, y + rh * 0.68, cw);
+        x += cw;
+      });
+    });
   }
 
   dispose() {

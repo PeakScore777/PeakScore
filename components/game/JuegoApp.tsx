@@ -35,7 +35,7 @@ import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, in
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
 import {
-  BattleHud, ChestPanel, DialoguePanel, FlashcardPanel, LevelUpPanel, LootPanel, PauseMenu, QuestionPanel, ShardBook, ShopPanel,
+  BattleHud, DialoguePanel, FlashcardPanel, LevelUpPanel, LootPanel, PauseMenu, QuestionPanel, ShardBook, ShopPanel,
   Toasts, TouchControls, VersusIntro, WorldHud, ZoneBanner, useKeys,
   type Choice, type Loot, type QuestionView, type Speaker,
 } from "@/components/game/panels";
@@ -260,16 +260,17 @@ export default function JuegoApp() {
       ];
       for (const path of candidates) if (path) paths.add(path);
     }
+    const voices = npcVoiceCacheRef.current;
     for (const path of paths) {
       const audio = new Audio(encodeURI(path));
       audio.preload = "auto";
       audio.volume = 0.9;
-      npcVoiceCacheRef.current.set(path, audio);
+      voices.set(path, audio);
       audio.load();
     }
     return () => {
-      for (const audio of npcVoiceCacheRef.current.values()) audio.pause();
-      npcVoiceCacheRef.current.clear();
+      for (const audio of voices.values()) audio.pause();
+      voices.clear();
     };
   }, []);
 
@@ -1138,7 +1139,7 @@ export default function JuegoApp() {
       const server = sanitizeMastery({ v: 1, inicio: local.inicio, conceptos: Object.fromEntries(Object.entries(body.conceptos).map(([id, log]) => [id, { log, retenido: false }])) }, undefined, Date.now());
       // Retención y autoevaluaciones se recalculan desde el registro del servidor; se conserva lo local
       // de conceptos que el servidor aún no conoce (migrados de cajas viejas).
-      for (const [id, r] of Object.entries(server.conceptos)) {
+      for (const r of Object.values(server.conceptos)) {
         const ok = r.log.filter((e) => e.ok);
         r.retenido = ok.some((e, i) => ok.slice(i + 1).some((f) => f.t - e.t >= 3 * 86_400_000));
         r.wrong = r.log.filter((e) => !e.ok).length;

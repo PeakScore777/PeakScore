@@ -11725,7 +11725,7 @@ from unnest(array[
   'api.emailies.com',
   'api.lakemneadows.com',
   'api.ploooop.com',
-  'api.qwen3-30b-a3b.xyz',
+  'api.qwen3-30b-a3b.xyz', -- gitleaks:allow
   'api32.com',
   'api89891.eu.cc',
   'apicodex.xyz',

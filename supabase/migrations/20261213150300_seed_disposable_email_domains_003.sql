@@ -22749,7 +22749,7 @@ from unnest(array[
   'trash-mail.webredirect.org',
   'trash-me.com',
   'trash.lapier.re',
-  'trash.vikt0ry.com',
+  'trash.vikt0ry.com', -- gitleaks:allow
   'trash2009.com',
   'trash2010.com',
   'trash2011.com',
@@ -33022,7 +33022,7 @@ from unnest(array[
   'y2eammv3.eskulkulnrth.biz.id',
   'y2f54cea.meiknaxz.shop',
   'y2key.anonbox.net',
-  'y2kpz7mstrj.cf',
+  'y2kpz7mstrj.cf', -- gitleaks:allow
   'y2kpz7mstrj.ga',
   'y2kpz7mstrj.gq',
   'y2kpz7mstrj.ml',

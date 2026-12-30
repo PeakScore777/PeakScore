@@ -74,12 +74,12 @@ function VideoSlot({
 function InstructionStep({
   number,
   title,
-  children,
+  content,
   childrenVisual,
 }: {
   number: number;
   title: string;
-  children: ReactNode;
+  content: ReactNode;
   childrenVisual: ReactNode;
 }) {
   return (
@@ -87,7 +87,7 @@ function InstructionStep({
       <div className={styles.stepCopy}>
         <div className={styles.stepText}>
           <h3><strong>Paso {number}:</strong> {title}</h3>
-          <p>{children}</p>
+          <p>{content}</p>
         </div>
       </div>
       {childrenVisual}
@@ -110,7 +110,7 @@ function MicrophoneGuide() {
         <InstructionStep
           number={1}
           title="Abre el menú de Chrome"
-          children="En la esquina superior derecha del navegador, pulsa los tres puntos para abrir el menú. Después, selecciona Configuración."
+          content="En la esquina superior derecha del navegador, pulsa los tres puntos para abrir el menú. Después, selecciona Configuración."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-01-menu.webp"
@@ -122,7 +122,7 @@ function MicrophoneGuide() {
         <InstructionStep
           number={2}
           title="Entra en Privacidad y seguridad"
-          children="En la barra lateral de Configuración, selecciona Privacidad y seguridad. Luego, abre Configuración de sitios."
+          content="En la barra lateral de Configuración, selecciona Privacidad y seguridad. Luego, abre Configuración de sitios."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-02-privacidad.webp"
@@ -134,7 +134,7 @@ function MicrophoneGuide() {
         <InstructionStep
           number={3}
           title="Abre los permisos del micrófono"
-          children="Dentro de Configuración de sitios, busca la sección Permisos y selecciona Micrófono. Chrome mostrará el comportamiento general y las excepciones guardadas para cada página."
+          content="Dentro de Configuración de sitios, busca la sección Permisos y selecciona Micrófono. Chrome mostrará el comportamiento general y las excepciones guardadas para cada página."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-03-permisos.webp"
@@ -146,7 +146,7 @@ function MicrophoneGuide() {
         <InstructionStep
           number={4}
           title="Elimina el bloqueo guardado para PeakScore"
-          children={
+          content={
             <>
               Busca la sección <strong>«Comportamientos personalizados»</strong>.
               Si PeakScore aparece debajo de <strong>«No puede usar el micrófono»</strong>,
@@ -166,7 +166,7 @@ function MicrophoneGuide() {
         <InstructionStep
           number={5}
           title="Vuelve a PeakScore y activa el micrófono"
-          children={
+          content={
             <>
               Regresa a la pestaña de PeakScore. Si la sala seguía abierta, recarga
               la página y vuelve a entrar al canal de voz si hace falta. Pulsa el
@@ -207,7 +207,7 @@ function CameraGuide() {
         <InstructionStep
           number={1}
           title="Abre el menú de Chrome"
-          children="En la esquina superior derecha del navegador, pulsa los tres puntos y selecciona Configuración."
+          content="En la esquina superior derecha del navegador, pulsa los tres puntos y selecciona Configuración."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-01-menu.webp"
@@ -219,7 +219,7 @@ function CameraGuide() {
         <InstructionStep
           number={2}
           title="Entra en Privacidad y seguridad"
-          children="En la barra lateral, selecciona Privacidad y seguridad. Después, abre Configuración de sitios."
+          content="En la barra lateral, selecciona Privacidad y seguridad. Después, abre Configuración de sitios."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-02-privacidad.webp"
@@ -231,7 +231,7 @@ function CameraGuide() {
         <InstructionStep
           number={3}
           title="Selecciona Cámara"
-          children="En la lista de permisos, pulsa Cámara. Revisa que Chrome permita a los sitios solicitar acceso a este dispositivo."
+          content="En la lista de permisos, pulsa Cámara. Revisa que Chrome permita a los sitios solicitar acceso a este dispositivo."
           childrenVisual={
             <ImageSlot
               assetPath="/images/help/permissions/chrome-camara-03-permiso.webp"
@@ -243,7 +243,7 @@ function CameraGuide() {
         <InstructionStep
           number={4}
           title="Revisa las excepciones de PeakScore"
-          children={
+          content={
             <>
               Busca la sección <strong>«Comportamientos personalizados»</strong>.
               Si PeakScore aparece debajo de <strong>«No puede usar la cámara»</strong>,
@@ -263,7 +263,7 @@ function CameraGuide() {
         <InstructionStep
           number={5}
           title="Vuelve a PeakScore y activa la cámara"
-          children="Regresa a la sala, recarga si es necesario y pulsa el control de cámara. Cuando Chrome pregunte, selecciona Permitir y comprueba que tu imagen se vea correctamente."
+          content="Regresa a la sala, recarga si es necesario y pulsa el control de cámara. Cuando Chrome pregunte, selecciona Permitir y comprueba que tu imagen se vea correctamente."
           childrenVisual={
             <VideoSlot
               assetPath="/videos/help/permissions/peakscore-activar-camara.mp4"

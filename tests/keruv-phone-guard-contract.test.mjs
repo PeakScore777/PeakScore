@@ -39,7 +39,7 @@ test("KÉRUV blocks Colombian mobile and explicit international phone numbers in
   assert.match(phoneMigration, /create or replace function private\.keruv_guard_phone_number/);
   assert.match(phoneMigration, /KERUV_PHONE_NUMBER/);
   assert.match(phoneFormatFix, /\(\[\+\]\|00\)/);
-  assert.doesNotMatch(phoneFormatFix, /\\\+/);
+  assert.doesNotMatch(phoneFormatFix.replace(/^\s*--.*$/gm, ""), /\\\+/);
   assert.match(phoneFormatFix, /3\(\[\[:space:\]\.\(\)\/-\]\*\[0-9\]\)\{9\}/);
   assert.match(phoneFormatFix, /60\[1245678\]/);
   assert.match(phoneFormatFix, /\{8,13\}/);
@@ -68,7 +68,7 @@ test("Text message API explains and publishes a KÉRUV phone-number notice", () 
 test("Image attachment API removes rejected uploads and explains phone-number blocking", () => {
   assert.match(attachmentsRoute, /KERUV_PHONE_NUMBER/);
   assert.match(attachmentsRoute, /protection_phone_number/);
-  assert.ok(attachmentsRoute.includes("KÉRUV bloqueó un número o dato de contacto privado."));
+  assert.ok(attachmentsRoute.includes("La publicación expone un número o dato de contacto privado."));
   assert.match(attachmentsRoute, /storage[\s\S]*?remove\(\[storagePath\]\)/);
 });
 

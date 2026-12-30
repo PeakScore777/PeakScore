@@ -241,7 +241,7 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
     const free = roomBesideTitle(node); if (!free) { setBeside((old) => (old.up ? { up: 0, left: 0 } : old)); return; }
     const now = buildScienceScene(request, { width: measured, maxHeight }).cells[0].s, then = buildScienceScene(request, { width: measured - free.left, maxHeight: maxHeight + free.up }).cells[0].s;
     setBeside(then > now * 1.08 ? free : { up: 0, left: 0 });
-  }, [measured, maxHeight, fixedWidth, request.kind, request.art]); // eslint-disable-line react-hooks/exhaustive-deps -- decided once per size: a drawing does not jump while it is explained
+  }, [measured, maxHeight, fixedWidth, request.kind, request.art]);
   const width = full - beside.left;
   const strip = request.kind === "mitosis" ? cycleHeight(width) : 0;
   const scene = useMemo(() => buildScienceScene(request, { width, maxHeight: maxHeight ? maxHeight - strip + beside.up : maxHeight }), [request, width, maxHeight, strip, beside.up]);

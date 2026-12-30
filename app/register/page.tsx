@@ -15,17 +15,11 @@ import {
   ChevronLeft,
   Clock3,
   GraduationCap,
-  Heart,
-  Camera,
-  MapPin,
   MessageCircle,
   School,
   Search,
-  Sparkles,
   Target,
   Trophy,
-  Users,
-  PlayCircle,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -307,7 +301,6 @@ const PROFESSOR_GOALS = [
 function ChoiceCard({
   label,
   description,
-  Icon,
   accent,
   onClick,
   selected = false,
@@ -457,6 +450,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (activeSteps[stepIndex] !== "timeTip") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the previous step's transient progress when leaving the tip step.
       setTimeTipProgress(0);
       return;
     }
@@ -467,7 +461,9 @@ export default function RegisterPage() {
     let startedAt = 0;
     let frame = 0;
 
+     
     setAnimatedDailyMinutes(startMinutes);
+     
     setTimeTipProgress(0);
 
     const animate = (timestamp: number) => {
@@ -613,7 +609,7 @@ export default function RegisterPage() {
       case "targetScore":
         return "Elige una meta que te motive. Podrás cambiarla después.";
       case "targetPreview":
-        return "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
+        return "";
       case "timeTip":
         return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
       case "concern":
@@ -634,7 +630,7 @@ export default function RegisterPage() {
       default:
         return "";
     }
-  }, [step, isProfessor, isParent]);
+  }, [step]);
 
   function update<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
     const safeValue =
@@ -755,21 +751,6 @@ export default function RegisterPage() {
     higher: "Educación superior",
     other: "Otra etapa educativa",
   } as Record<string, string>)[answers.educationLevel] ?? "Por definir";
-
-  const examDateText =
-    answers.examDateType === "no_date"
-      ? "Aún no tengo fecha"
-      : answers.examDateType === "already_taken"
-        ? "Ya presenté el examen"
-        : answers.examDateType === "lt_month"
-          ? "En menos de un mes"
-          : answers.examDateType === "1_3_months"
-            ? "En 1 a 3 meses"
-            : answers.examDateType === "over_3_months"
-              ? "En más de 3 meses"
-              : answers.examDate
-                ? new Date(answers.examDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })
-                : "Por definir";
 
   const roleChoice = (persona: Persona) => {
     const exists = PERSONAS.some((item) => item.id === persona);
@@ -1147,13 +1128,11 @@ export default function RegisterPage() {
           <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] text-zinc-400">Tu objetivo elegido</p>
                 <p className="mt-1 text-[34px] font-extrabold leading-none text-white">
                   {answers.targetScore}
                   <span className="text-[15px] font-semibold text-zinc-500"> / 500</span>
                 </p>
               </div>
-              <Target size={31} style={{ color: accent }} />
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-white/10">
               <div
@@ -1164,16 +1143,13 @@ export default function RegisterPage() {
             <div className="flex justify-between text-[10px] text-zinc-500">
               <span>0</span><span>250</span><span>500</span>
             </div>
-            <p className="text-[12px] leading-5 text-zinc-300">
-              PeakScore organizará tu práctica por áreas y te ayudará a medir tu avance con ejercicios y simulacros tipo Saber 11.
-            </p>
             <button
               type="button"
               onClick={advance}
               className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white"
               style={{ backgroundColor: accent }}
             >
-              Continuar <ArrowRight size={17} />
+              Continuar
             </button>
           </div>
         );

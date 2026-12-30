@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
@@ -908,11 +909,10 @@ export default function CreatorContentComments({
   function avatarFor(id: string, name: string, size = "size-10") {
     const src = avatarUrls.get(id) || "/avatars/default-user.png";
     return (
-      <img
+      <Image unoptimized width={40} height={40}
         src={src}
         alt={"Foto de perfil de " + name}
         loading="lazy"
-        decoding="async"
         onError={(event) => {
           event.currentTarget.onerror = null;
           event.currentTarget.src = "/avatars/default-user.png";

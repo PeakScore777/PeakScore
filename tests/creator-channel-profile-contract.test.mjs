@@ -157,7 +157,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(profile, /function publicHandle\(profile: TeacherProfile \| null, registeredAccountName\?: string \| null\)/);
   assert.doesNotMatch(profile, /emailName = profile\?\.email/);
   assert.match(profile, /text-sm font-semibold leading-tight text-\[#d9dfda\]/);
-  assert.match(profile, /sm:gap-x-4 sm:gap-y-1 sm:text-xs text-\[#d9dfda\]/);
+  assert.match(profile, /text-\[#d9dfda\][^"]*sm:gap-x-4 sm:gap-y-1 sm:text-xs/);
   assert.match(profile, /get_my_creator_dashboard_stats/);
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);
@@ -211,7 +211,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /signal: abortController\.signal/);
   assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
   assert.match(videos, /CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE/);
-  assert.match(videos, /const hasNextPage = fetchedRows\.length > ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(videos, /const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD/);
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /Gratuitos/);
   assert.match(videos, /<h2 className="mb-4 text-base font-extrabold text-\[#eef2ee\]">Gratuitos<\/h2>/);
@@ -311,7 +311,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.equal((videos.match(/view_count: viewCountByContentId\.get\(row\.id\) \?\? 0/g) ?? []).length, 2);
   assert.match(videos, /const viewCount = Number\.isFinite\(item\.view_count\)/);
   assert.match(videos, /min-w-\[38px\] shrink-0 items-center justify-center/);
-  assert.match(videos, /String\(viewCount\)/);
+  assert.match(videos, /formatSocialCount\(viewCount\)/);
   assert.match(videos, /<Eye className="h-3\.5 w-3\.5" \/>/);
   assert.match(explorerContentPage, /content\.content_type === "material"[\s\S]*?from\("creator_content_views"\)[\s\S]*?upsert\([\s\S]*?onConflict: "content_id,viewer_id", ignoreDuplicates: true/);
   assert.match(explorerContentPage, /user\.id !== content\.owner_id/);
@@ -425,7 +425,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes('item.subject} · {item.material_type}'));
   assert.ok(materialLibrary.includes('flex flex-nowrap items-start gap-3 overflow-x-auto'));
   assert.ok(materialLibrary.includes('onOpenLegacy={openLegacyDocument}'));
-  assert.doesNotMatch(materialLibrary, /LegacyDocumentsCarousel[\\s\\S]*?items={driveDocumentsByAccess\\.(all_students|paid_students)}/);
+  assert.doesNotMatch(materialLibrary, /LegacyDocumentsCarousel[\s\S]*?items={driveDocumentsByAccess\.(all_students|paid_students)}/);
   assert.ok(materialLibrary.includes("Subir documentos"));
   assert.ok(materialLibrary.includes("peakscore:creator-materials-refresh"));
   assert.ok(materialLibrary.includes("{item.subject} · {item.material_type}"));
@@ -506,7 +506,8 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /ModularCubeLoader/);
   assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
-  assert.match(videos, /Array\.from\(\{ length: contentLoadingCount \}/);
+  assert.match(videos, /contentLoadingCount !== null && contentLoadingCount > 0/);
+  assert.match(videos, /Array\.from\(\{ length: 4/);
   assert.match(videos, /thumbnailVisible && !imageLoaded && !thumbnailTimedOut/);
   assert.match(videos, /const startThumbnailDeadline = \(\) => \{[\s\S]*?setThumbnailTimedOut\(true\)[\s\S]*?\}, 2500\)/);
   assert.match(videos, /setThumbnailTimedOut\(true\)/);
@@ -638,7 +639,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(!profile.includes("Crown"));
   assert.ok(!profile.includes("Tag"));
   assert.ok(!profile.includes("Gift"));
-  assert.ok(!profile.includes("Eye"));
+  assert.match(profile, /<Eye className=/);
   assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
   assert.ok(profile.includes("minimumItems: 1"));
   assert.ok(profile.includes("minimumItems: 5"));
@@ -839,7 +840,7 @@ test("al cerrar el asistente tras publicar se refresca de inmediato el listado d
   assert.ok(manager.includes("void loadContents();"));
   assert.ok(videos.includes('window.addEventListener("peakscore:creator-content-refresh", refreshChannelContent)'));
   assert.ok(videos.includes("setChannelContentRefreshKey((value) => value + 1)"));
-  assert.ok(videos.includes("[contentPage, initialOwnerId, channelContentRefreshKey]"));
+  assert.ok(videos.includes("[loadChannelItems, channelContentRefreshKey]"));
   assert.ok(videos.includes("[ownerId, premiumContentPage, managementMode, channelContentRefreshKey]"));
 });
 
@@ -923,7 +924,7 @@ test("el perfil Creator presenta la descripción estilo YouTube y conserva las c
 });
 
 test("el avatar del canal recupera su posición móvil anterior y conserva el tamaño de escritorio", () => {
-  assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
+  assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 col-start-1 row-start-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
   assert.doesNotMatch(profile, /top-\[24px\]|sm:top-\[10px\]/);
   assert.match(profile, /size-\[96px\]/);
 });

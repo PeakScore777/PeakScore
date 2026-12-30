@@ -61,7 +61,7 @@ export function campo(x: number, y: number, o: Muestra, q = 1): Muestra {
   let sw = 0, sAlt = 0, sArb = 0, sFlo = 0;
   let ar = 0, ag = 0, ab = 0, br = 0, bg = 0, bb = 0, cr = 0, cg = 0, cb = 0;
   let agr = 0, best = 0, bw = -1;
-  let wNev = 0, wVol = 0, wDes = 0, wCaf = 0, wMan = 0;
+  let wNev = 0, wDes = 0, wCaf = 0, wMan = 0;
   let dNev = 9, dVol = 9;
   for (let i = 0; i < ZONAS.length; i++) {
     const z = ZONAS[i];
@@ -89,7 +89,7 @@ export function campo(x: number, y: number, o: Muestra, q = 1): Muestra {
       if (a > agr) agr = a;
     }
     if (i === NEV) { wNev = w; dNev = d / z.r; }
-    else if (i === VOL) { wVol = w; dVol = d / z.r; }
+    else if (i === VOL) { dVol = d / z.r; }
     else if (i === DES) wDes = w;
     else if (i === CAF) wCaf = w;
     else if (i === MAN) wMan = w;

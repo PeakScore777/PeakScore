@@ -1,16 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Press_Start_2P } from "next/font/google";
+import { pixelFont } from "@/lib/fonts/pixel";
 import { useState } from "react";
 import FounderIdle from "./FounderIdle";
 import RankCatalog from "./RankCatalog";
-
-const pixelFont = Press_Start_2P({
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
 
 type TuRangoProps = {
   rankId?: string;

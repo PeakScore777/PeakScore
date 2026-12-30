@@ -3,15 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Play } from "lucide-react";
-import { Press_Start_2P } from "next/font/google";
+import { pixelFont } from "@/lib/fonts/pixel";
 
 import type { LandingTheme } from "@/components/Navbar";
-
-const pixelFont = Press_Start_2P({
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
 
 type HeroProps = {
   theme: LandingTheme;

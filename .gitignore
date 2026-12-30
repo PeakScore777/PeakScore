@@ -48,3 +48,8 @@ scripts/arte3d/__pycache__/
 # Originales del modelo de imágenes (pesan mucho; la clase usa las capas WebP)
 /ilustraciones-originales/
 /.omegax-ilustraciones/
+
+# modelos de Blender: se regeneran con art/creatures/source/produce.sh
+/art/creatures/*.blend
+/art/creatures/*.blend1
+__pycache__/

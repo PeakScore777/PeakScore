@@ -550,7 +550,7 @@ test("Chispas no rerenderiza toda la lista para actualizar la barra de progreso"
   assert.match(feed, /progressBarRefs\.current\.get\(item\.id\)/);
   assert.match(feed, /progressBar\.style\.transform = "scaleX\("/);
   assert.doesNotMatch(feed, /setPlaybackProgress|playbackProgress/);
-  assert.match(feed, /\}, \[activeIndex, muted, paused\]\);/);
+  assert.match(feed, /\}, \[activeIndex, muted, paused, orderedItems\]\);/);
 });
 
 test("los likes rápidos leen el estado optimista más reciente y no pisan clics posteriores", () => {
@@ -764,12 +764,13 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('className="absolute inset-x-4 z-10 lg:hidden"');
   const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);
-  const rightAsideStart = feed.indexOf('<aside className="absolute bottom-[17%] right-2');
+  const rightAsideClassStart = feed.indexOf('className="absolute bottom-[17%] right-2');
+  const rightAsideStart = feed.lastIndexOf("<aside", rightAsideClassStart);
   const rightAsideEnd = feed.indexOf("</aside>", rightAsideStart);
   assert.ok(leftAsideStart >= 0 && leftAsideEnd > leftAsideStart);
   assert.ok(mobileOverlayStart >= 0 && mobileOverlayEnd > mobileOverlayStart);
   assert.ok(feed.includes('bottom: "calc(66px + env(safe-area-inset-bottom, 0px))"'));
-  assert.ok(rightAsideStart >= 0 && rightAsideEnd > rightAsideStart);
+  assert.ok(rightAsideClassStart >= 0 && rightAsideStart >= 0 && rightAsideEnd > rightAsideStart);
   const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
   const mobileOverlay = feed.slice(mobileOverlayStart, mobileOverlayEnd);
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
@@ -779,10 +780,10 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
-  assert.match(rightAside, /translate-y-\[70px\]/);
+  assert.match(rightAside, /translate-y-\[60px\]/);
   assert.match(rightAside, /sm:translate-y-\[90px\]/);
   assert.doesNotMatch(rightAside, /translate-y-\[50px\]/);
-  assert.match(rightAside, /style=\\{desktopCommentsLayout \\? \\{ position: "relative", left: -90 \\} : undefined\\}/);
+  assert.match(rightAside, /style=\{desktopCommentsLayout \? \{ position: "relative", left: -90 \} : undefined\}/);
   assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);
   assert.doesNotMatch(rightAside, /ps-chispa-desktop-action-rail/);
   assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);

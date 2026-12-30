@@ -13,7 +13,6 @@ import { alCargarImagen, dibujarReino, precargar, type Camara, type Fantasma } f
 type Modo = "mirar" | "colocar" | "mover" | "quitar";
 type Herramienta = "una" | "linea" | "recinto";
 const POLL_MS = 4000;
-const nombreDe = (id: string) => PIEZA_POR_ID.get(id)?.nombre ?? id;
 const fmt = (n: number) => n.toLocaleString("es-CO");
 
 async function llamar<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; data: T & { error?: string } }> {
@@ -56,7 +55,7 @@ function Miniatura({ p }: { p: Pieza }) {
   );
 }
 
-export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos, honorInicial, colorClan, avisar, modoAdmin = false }: {
+export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos, honorInicial, colorClan, modoAdmin = false }: {
   /** Cuenta admin en modo de pruebas: el servidor no cobra honor. */
   modoAdmin?: boolean;
   plaza: { x: number; y: number };
@@ -104,10 +103,13 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const idsFallidos = useRef<Set<string>>(new Set());
   useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, ocupado }; sucio.current = true; });
 
-  const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
+  // El padre crea `plaza` en cada render: se fija por coordenadas para no recalcular el reino.
+  const { x: plazaX, y: plazaY } = plaza;
+  const plazaFija = useMemo(() => ({ x: plazaX, y: plazaY }), [plazaX, plazaY]);
+  const ctx: Contexto = useMemo(() => ({ plaza: plazaFija, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plazaFija, nivel, lotes, srv.piezas, edificiosViejos]);
   const ctxRef = useRef(ctx);
   useEffect(() => { ctxRef.current = ctx; piezasRef.current = srv.piezas; cacheVal.current.clear(); sucio.current = true; }, [ctx, srv.piezas]);
-  const zonas = useMemo(() => zonasDelClan(plaza, nivel, lotes), [plaza.x, plaza.y, nivel, lotes]);
+  const zonas = useMemo(() => zonasDelClan(plazaFija, nivel, lotes), [plazaFija, nivel, lotes]);
   const bordeTerritorio = useMemo(() => bordesUnion(zonas), [zonas]);
   const ocup = useMemo(() => ocupacion(srv.piezas), [srv.piezas]);
   const ocupRef = useRef(ocup); useEffect(() => { ocupRef.current = ocup; }, [ocup]);
@@ -731,7 +733,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const visibles = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return catalogoActivo.filter((p) => (cat === "todas" || p.categoria === cat) && (!q || p.nombre.toLowerCase().includes(q) || p.estilo.toLowerCase().includes(q)));
-  }, [cat, busca, vistaCatalogo]);
+  }, [cat, busca, catalogoActivo]);
   const piezaSel = sel ? PIEZA_POR_ID.get(sel) : undefined;
   const puedeHerramientas = piezaSel ? piezaSel.tipo === "autotile" || piezaSel.tipo === "lineal" : false;
   const [pw, ph] = piezaSel ? huellaGirada(piezaSel, rot) : [0, 0];

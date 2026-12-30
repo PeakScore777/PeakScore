@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FileText, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -137,8 +137,17 @@ export default function PremiumCreatorContentGate({
     };
   }, [premiumInfoOpen, creatorId]);
 
+  const closePremiumInfo = useCallback(() => {
+    if (contentType === "material") {
+      router.back();
+      return;
+    }
+    setPremiumInfoOpen(false);
+  }, [contentType, router]);
+
   useEffect(() => {
     if (!premiumInfoOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear a stale notice when the Premium dialog closes.
       setPurchaseNotice(false);
       return;
     }
@@ -147,15 +156,7 @@ export default function PremiumCreatorContentGate({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [premiumInfoOpen, contentType, router]);
-
-  function closePremiumInfo() {
-    if (contentType === "material") {
-      router.back();
-      return;
-    }
-    setPremiumInfoOpen(false);
-  }
+  }, [premiumInfoOpen, closePremiumInfo]);
 
   async function toggleFollow() {
     if (followBusy || isOwnContent) return;

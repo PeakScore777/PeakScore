@@ -5,8 +5,8 @@ import test from "node:test";
 const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute, thumbnailRoute] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
-  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121223656_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125234000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../supabase/migrations/20261125234523_community_profile_banner_gif_uploads.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
@@ -123,7 +123,7 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<video[\s\S]*?preload="metadata"[\s\S]*?onLoadedData=\{\(event\) => event\.currentTarget\.pause\(\)\}[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
-  assert.match(studio, /function PosterCollectionVideoPreview[\s\S]*?const shouldLoadVideo = eager \|\| isNearViewport[\s\S]*?new IntersectionObserver[\s\S]*?preload=\{shouldLoadVideo \? "metadata" : "none"\}/);
+  assert.match(studio, /function PosterCollectionVideoPreview[\s\S]*?const shouldLoadVideo = eager \|\| isNearViewport[\s\S]*?new IntersectionObserver[\s\S]*?preload=\{shouldLoadVideo \? "auto" : "none"\}/);
   assert.doesNotMatch(studio, /if \(eager\) \{\s*setIsNearViewport\(true\)/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
@@ -147,7 +147,7 @@ test("poster catalogue endpoint runs independent catalogue, membership and role 
 test("poster banner collection load failures stay neutral and expose a retry action", () => {
   assert.match(studio, /posterCollectionLoadUnavailable/);
   assert.match(studio, /setPosterCollectionRetryKey\(\(current\) => current \+ 1\)/);
-  assert.match(studio, /requestTimeout = window\.setTimeout\(\(\) => controller\.abort\(\), 12000\)/);
+  assert.match(studio, /requestTimeout = window\.setTimeout\(\(\) => controller\.abort\(\), 2400\)/);
   assert.doesNotMatch(studio, /La colección tardó más de 2\.3 segundos en responder/);
 });
 
@@ -217,17 +217,17 @@ test("signature visual catalogue loading uses a neutral retry state instead of a
   assert.match(catalog, /const \[loadUnavailable, setLoadUnavailable\] = useState\(false\)/);
   assert.match(catalog, /setLoadUnavailable\(true\)/);
   assert.match(catalog, /onClick=\{\(\) => void refresh\(false\)\}/);
-  assert.match(catalog, /catalogRequestTimeout = window\.setTimeout\(\(\) => catalogController\.abort\(\), 10000\)/);
+  assert.match(catalog, /catalogRequestTimeout = window\.setTimeout\(\(\) => catalogController\.abort\(\), 2400\)/);
   assert.doesNotMatch(catalog, /La colección tardó más de 2 segundos en responder/);
 });
 
 
-test("profile card opens as soon as server data is ready while visual assets load progressively", () => {
+test("profile card reveals once banner and avatar are decoded, within a hard deadline", () => {
   assert.match(page, /!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && \(/);
   assert.match(page, /setCommunityProfileLoading\(true\)/);
-  assert.match(page, /await prepareCommunityProfile\(memberId\)/);
+  assert.match(page, /await Promise\.race\(\[\s*prepareCommunityProfile\(memberId\)/);
   assert.match(page, /setCommunityProfileLoading\(false\)/);
-  assert.match(page, /void preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.match(page, /const \[bannerAssets\] = await Promise\.all\(\[\s*preloadCommunityProfileBanner\(sourceProfile\)/);
   assert.match(page, /void preloadCommunityProfileMedia\(sourceProfile\)/);
 
   const prepareStart = page.indexOf("const prepareCommunityProfile = useCallback");
@@ -248,23 +248,23 @@ test("community scrolling and repeated rows use isolated layout work", () => {
   assert.match(css, /community-chat-message,[\s\S]*?contain: layout style/);
 });
 
-test("profile preparation keeps bounded asset preloads off the critical reveal path", () => {
+test("profile preparation bounds every critical asset preload", () => {
   assert.match(page, /const prepareCommunityProfile = useCallback/);
   assert.match(page, /await preloadCommunityProfileImage\(bannerUrl, 2200\)/);
   assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl, 2200\)/);
-  assert.match(page, /await prepareCommunityProfile\(memberId\)/);
-  assert.match(page, /void preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.match(page, /await Promise\.race\(\[\s*prepareCommunityProfile\(memberId\)/);
+  assert.match(page, /const \[bannerAssets\] = await Promise\.all\(\[\s*preloadCommunityProfileBanner\(sourceProfile\)/);
   assert.doesNotMatch(page, /communityProfileDeadlineTimerRef/);
   assert.doesNotMatch(page, /El perfil superó el límite de 2,8 segundos/);
 });
 
 
-test("a stalled profile stays in a neutral loader and retries automatically without invalidating the request", () => {
+test("a stalled profile stops at the deadline and offers a manual retry", () => {
   assert.match(page, /communityProfileRetryTimerRef = useRef<number \| null>\(null\)/);
-  assert.match(page, /communityProfileRetryAttemptsRef = useRef\(new Map<string, number>\(\)\)/);
+  assert.match(page, /COMMUNITY_PROFILE_OPEN_DEADLINE_MS = 2450/);
   assert.match(page, /window\.setTimeout\(\(\) => controller\.abort\(\), 12_000\)/);
-  assert.match(page, /Math\.min\(1_000 \* \(2 \*\* Math\.min\(attempt - 1, 4\)\), 15_000\)/);
-  assert.match(page, /setCommunityProfileError\("Reintentando conexión"\)/);
+  assert.match(page, /reject\(new Error\("PROFILE_OPEN_DEADLINE"\)\)/);
+  assert.match(page, /No se pudo preparar el perfil[\s\S]*?Reintentar/);
   assert.match(page, /dispatchCommunityProfileOpenEvent\(memberId\)/);
   assert.doesNotMatch(page, /communityProfileDeadlineTimerRef/);
   assert.doesNotMatch(page, /El perfil superó el límite de 2,8 segundos/);

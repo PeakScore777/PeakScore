@@ -35,8 +35,10 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /recommendations\.map/);
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
   assert.match(player, /commentPreview=\{content\.commentPreview\}/);
-  assert.match(player, /mt-2 sm:hidden/);
-  assert.match(player, /<h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">\{content\.title\}<\/h1>[\s\S]*?@\{content\.creatorHandle/);
+  assert.match(player, /mt-2 w-full min-w-0 max-w-full md:hidden/);
+  assert.match(player, /<h1 className="mt-5 w-full min-w-0 max-w-full text-2xl font-black tracking-tight md:text-3xl">/);
+  assert.match(player, /\{content\.title\}/);
+  assert.match(player, /content\.creatorHandle\.replace/);
   assert.match(player, /AnimatedNumber value=\{likeCount\}[\s\S]*?AnimatedNumber value=\{viewCount\}/);
   assert.match(player, /description\.trim\(\)\.length > 120/);
   assert.match(player, /descriptionExpanded \? "Mostrar menos" : "más"/);
@@ -60,7 +62,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(actions, /onLikesCount\?: \(count: number\) => void/);
   assert.match(actions, /onLikesCount\?\.\(optimisticLikes\)/);
   assert.doesNotMatch(actions, /mobileIdentity\.handle|mobileIdentity\.subject/);
-  assert.match(player, /function handleVideoClick\(event: React\.MouseEvent/);
+  assert.match(player, /function handleVideoClick\(\) \{\s*\/\/ Ignore the synthetic click/);
   assert.match(player, /function handleVideoPointerDown\(event: React\.PointerEvent/);
   assert.match(player, /event\.pointerType !== "touch"/);
   assert.match(player, /\}, 220\);/);
@@ -113,14 +115,14 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /playbackFeedback === "pause"/);
   assert.match(player, /playbackFeedback === "play"/);
   assert.match(player, /touchAction: "manipulation"/);
-  assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
+  assert.match(player, /showSave=\{false\}/);
   assert.match(player, /aspect-\[4\/3\] w-full overflow-hidden bg-black sm:aspect-video/);
   assert.match(player, /object-cover sm:object-contain/);
   assert.match(player, /data-ps-creator-video-player="true"/);
   assert.match(player, /orientation\.lock\?\.\("landscape"\)/);
   assert.match(player, /orientationBeforeFullscreenRef\.current = orientation\.type/);
   assert.match(player, /orientation\.lock\?\.\(previousOrientation\)/);
-  assert.match(player, /orientation\.unlock\?\(\)/);
+  assert.match(player, /orientation\.unlock\?\.\(\)/);
   assert.match(player, /ps-video-mobile-fullscreen/);
   assert.match(globalCss, /html\.ps-video-mobile-fullscreen \[data-peakscore-global-navbar="true"\]/);
   assert.match(globalCss, /\[data-ps-creator-video-player="true"\]:fullscreen/);

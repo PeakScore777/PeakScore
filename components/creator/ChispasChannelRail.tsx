@@ -217,7 +217,7 @@ export default function ChispasChannelRail({
       }
     })();
     return () => { cancelled = true; };
-  }, [creatorId, mode, scopeKey]);
+  }, [creatorId, mode, scopeKey, gridMode, mobileInline]);
 
   useEffect(() => {
     const viewport = viewportRef.current;

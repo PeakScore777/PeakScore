@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import CreatorChannelVideos from "@/components/creator/CreatorChannelVideos";
@@ -92,7 +93,7 @@ export default async function PublicCreatorChannelPage({
             style={bannerUrl ? { backgroundImage: "linear-gradient(180deg,rgba(8,8,8,.08),rgba(8,8,8,.72)),url(" + JSON.stringify(bannerUrl) + ")", backgroundSize: "cover", backgroundPosition: "center" } : undefined}
           />
           <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:gap-5 sm:px-7">
-            <img
+            <Image unoptimized
               src={profile.avatar_url || "/avatars/default-user.webp"}
               alt={"Foto de " + displayName}
               width={112}

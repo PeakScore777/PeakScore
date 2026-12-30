@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
@@ -146,8 +148,12 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const [publicationStatus, setPublicationStatus] = useState(item.publication_status);
   const [savedPublicationStatus, setSavedPublicationStatus] = useState(item.publication_status);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
-  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
-  const [autoPosterPreview, setAutoPosterPreview] = useState<string | null>(null);
+  const [storedThumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
+  const newThumbnailUrl = useObjectUrl(thumbnailFile);
+  const thumbnailPreview = thumbnailFile ? newThumbnailUrl : storedThumbnailPreview;
+  const [extractedPoster, setAutoPosterPreview] = useState<string | null>(null);
+  const needsAutoPoster = !thumbnailPreview && !thumbnailFile && item.content_type === "course" && Boolean(item.video_preview_url);
+  const autoPosterPreview = needsAutoPoster ? extractedPoster : null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [attemptedExit, setAttemptedExit] = useState(false);
@@ -157,18 +163,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const accessMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!thumbnailFile) return;
-    const url = URL.createObjectURL(thumbnailFile);
-    setThumbnailPreview(url);
-    setAutoPosterPreview(null);
-    return () => URL.revokeObjectURL(url);
-  }, [thumbnailFile]);
-
-  useEffect(() => {
-    if (thumbnailPreview || thumbnailFile || item.content_type !== "course" || !item.video_preview_url) {
-      setAutoPosterPreview(null);
-      return;
-    }
+    if (!needsAutoPoster || !item.video_preview_url) return;
 
     let cancelled = false;
     void extractVideoFrameBlob(item.video_preview_url)
@@ -181,7 +176,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       });
 
     return () => { cancelled = true; };
-  }, [item.content_type, item.video_preview_url, thumbnailFile, thumbnailPreview]);
+  }, [item.video_preview_url, needsAutoPoster]);
 
   const hasChanges = title !== savedValues.title
     || description !== savedValues.description
@@ -692,7 +687,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
                 {(thumbnailPreview || autoPosterPreview) && (
                   <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#303030] bg-[#111111] p-3">
-                    <img
+                    <Image unoptimized width={640} height={360}
                       src={thumbnailPreview ?? autoPosterPreview ?? ""}
                       alt="Vista previa de la miniatura"
                       onError={() => {
@@ -729,7 +724,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                       aria-label="Vista previa del vídeo"
                     />
                   ) : thumbnailPreview ? (
-                    <img src={thumbnailPreview} alt="Portada del contenido" className="h-full w-full object-contain" />
+                    <Image unoptimized width={640} height={360} src={thumbnailPreview} alt="Portada del contenido" className="h-full w-full object-contain" />
                   ) : (
                     <div className="flex h-full items-center justify-center text-[#727d74]"><FileText className="h-10 w-10" /></div>
                   )}

@@ -17,7 +17,7 @@ test("las viviendas se reparten en manzanas de cuatro tipos y en todos los lados
   assert.ok(casas.length >= 12 && casas.length <= 30, `casas: ${casas.length}`);
   const cuadrantes = new Set(casas.map(([x, y]) => `${x < 960 ? "O" : "E"}${y < 640 ? "N" : "S"}`));
   assert.ok(cuadrantes.size >= 3, `casas en ${[...cuadrantes].join(",")}`);
-  assert.ok(casas.some(([x, y]) => y > 820), "ninguna casa al sur");
+  assert.ok(casas.some(([, y]) => y > 820), "ninguna casa al sur");
   assert.ok(casas.some(([x]) => x < 340) && casas.some(([x]) => x > 1560), "nada en los flancos oeste y este");
   // El oeste y el este no repiten la misma composición.
   const oeste = U.MANZANAS.filter((m) => m.r.x1 < 40).map((m) => m.tipo).sort().join();

@@ -3,14 +3,14 @@
 import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import { useObjectUrl } from "@/lib/hooks/use-object-url";
 import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
+  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Bot,
   MicOff, CameraOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -190,6 +190,8 @@ const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet. Comprueba tu conexi
 // Backend and provider diagnostics must never be printed in the browser console.
 function keepCommunityDiagnosticsPrivate(_message: string, _details?: unknown) {
   // Intentionally omit provider and backend diagnostics from the browser console.
+  void _message;
+  void _details;
 }
 
 const miguelMissingStatusRpcWarnings = new Set<string>();
@@ -1477,12 +1479,17 @@ export default function CommunityPage() {
     if (!audio.paused) { audio.pause(); return; }
     void audio.play().catch(() => setCommunityHeaderBannerAudioPlaying(false));
   }, []);
+  const activeSpaceBannerUrl = activeSpace?.banner_url;
+  const [bannerAudioSource, setBannerAudioSource] = useState(activeSpaceBannerUrl);
+  if (bannerAudioSource !== activeSpaceBannerUrl) {
+    setBannerAudioSource(activeSpaceBannerUrl);
+    setCommunityHeaderBannerAudioPlaying(false);
+  }
   useEffect(() => {
     const audio = communityHeaderBannerAudioRef.current;
-    setCommunityHeaderBannerAudioPlaying(false);
     if (audio) { audio.pause(); audio.currentTime = 0; }
     return () => audio?.pause();
-  }, [activeSpace?.banner_url]);
+  }, [activeSpaceBannerUrl]);
 
   const communityMessageNotificationAudioRef = useRef<HTMLAudioElement | null>(null);
   const playCommunityMessageNotification = useCallback(() => {
@@ -1578,7 +1585,7 @@ export default function CommunityPage() {
   const composerCursorRef = useRef(0);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
-  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null);
+  const attachmentPreviewUrl = useObjectUrl(attachmentFile);
   const [composerActionsOpen, setComposerActionsOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
@@ -1668,16 +1675,6 @@ export default function CommunityPage() {
       communityProfileRetryTimerRef.current = null;
     }
   }, []);
-
-  useEffect(() => {
-    if (!attachmentFile) {
-      setAttachmentPreviewUrl(null);
-      return;
-    }
-    const previewUrl = URL.createObjectURL(attachmentFile);
-    setAttachmentPreviewUrl(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [attachmentFile]);
 
   useEffect(() => {
     if (!attachmentPreview) return;
@@ -2204,13 +2201,18 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!isMobileMeetingViewport || !meetingJoinRequested || isMeetingChannel) return;
-    meetingMobilePanelActionsRef.current?.leave();
-    updateCommunityVoicePresence(null);
-    setMeetingJoinRequested(false);
-    setMeetingJoinCompleted(false);
-    setJoinedMeetingChannel(null);
-    setMeetingJoinError("");
-    handleMeetingMobilePanelActionsChange(null);
+    let cancelled = false;
+    // Leaving the LiveKit room is the external step; React state follows it.
+    void Promise.resolve(meetingMobilePanelActionsRef.current?.leave()).finally(() => {
+      if (cancelled) return;
+      updateCommunityVoicePresence(null);
+      setMeetingJoinRequested(false);
+      setMeetingJoinCompleted(false);
+      setJoinedMeetingChannel(null);
+      setMeetingJoinError("");
+      handleMeetingMobilePanelActionsChange(null);
+    });
+    return () => { cancelled = true; };
   }, [isMobileMeetingViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
@@ -5681,7 +5683,6 @@ export default function CommunityPage() {
         // even if signing its display URL takes longer or fails afterward.
         attachmentAcceptedByServer = true;
         setAttachmentFile((current) => current === submittedFile ? null : current);
-        setAttachmentPreviewUrl(null);
         let attachmentUrl: string | null = null;
         if (row.attachment_path) {
           const { data: signedAttachment } = await supabase.storage
@@ -5932,7 +5933,7 @@ export default function CommunityPage() {
         await loadMessages(channel.id);
       }
       shouldStickToBottomRef.current = true;
-    } catch (publishError) {
+    } catch {
       setPollError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo publicar la encuesta. Inténtalo de nuevo.");
     } finally {
       setPollSubmitting(false);
@@ -7316,7 +7317,6 @@ export default function CommunityPage() {
                   </div>
                 )
               ) : (
-                // eslint-disable-next-line react-hooks/refs -- this render callback builds message JSX; ref reads remain inside event handlers/effects.
                 visibleMessages.map((message, index) => {
                     const repliedMessage = message.reply_to_message_id
                     ? messageById.get(message.reply_to_message_id) ?? null

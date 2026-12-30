@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -189,31 +190,38 @@ async function captureCreatorPoster(videoUrl: string): Promise<string> {
   }
 }
 
+const subscribeToNothing = () => () => undefined;
+
+function readStoredPoster(cacheKey: string): string | null {
+  try {
+    const cached = window.localStorage.getItem(cacheKey);
+    return cached?.startsWith("data:image/") ? cached : null;
+  } catch {
+    // Storage may be unavailable; extraction still works for this visit.
+    return null;
+  }
+}
+
 function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prioritize: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [cachedPoster, setCachedPoster] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
   const [fallbackFailed, setFallbackFailed] = useState(false);
 
-  useEffect(() => {
+  const cacheKey = creatorPosterCacheKey(item);
+  const videoPreviewUrl = item.video_preview_url;
+  const sourceKey = [cacheKey, item.thumbnail_url, item.thumbnail_fallback_url, videoPreviewUrl].join("|");
+  const [shownSource, setShownSource] = useState(sourceKey);
+  if (shownSource !== sourceKey) {
+    setShownSource(sourceKey);
     setCachedPoster(null);
     setUsingFallback(false);
     setFallbackFailed(false);
+  }
+  const storedPoster = useSyncExternalStore(subscribeToNothing, () => readStoredPoster(cacheKey), () => null);
 
-    if (item.thumbnail_url) return;
-
-    const cacheKey = creatorPosterCacheKey(item);
-    try {
-      const cached = window.localStorage.getItem(cacheKey);
-      if (cached?.startsWith("data:image/")) {
-        setCachedPoster(cached);
-        return;
-      }
-    } catch {
-      // Storage may be unavailable; extraction still works for this visit.
-    }
-
-    if (!item.video_preview_url) return;
+  useEffect(() => {
+    if (item.thumbnail_url || storedPoster || !videoPreviewUrl) return;
 
     const container = containerRef.current;
     if (!container) return;
@@ -225,7 +233,7 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
       attempted = true;
       observer.disconnect();
 
-      void captureCreatorPoster(item.video_preview_url as string)
+      void captureCreatorPoster(videoPreviewUrl)
         .then((poster) => {
           if (cancelled) return;
           setCachedPoster(poster);
@@ -241,28 +249,21 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
       cancelled = true;
       observer.disconnect();
     };
-  }, [
-    item.id,
-    item.thumbnail_cache_scope,
-    item.thumbnail_url,
-    item.thumbnail_fallback_url,
-    item.video_preview_url,
-  ]);
+  }, [cacheKey, item.thumbnail_url, storedPoster, videoPreviewUrl]);
 
   const primaryImage = item.thumbnail_url;
   const fallbackImage = item.thumbnail_fallback_url;
   const src = primaryImage
     ? (usingFallback ? fallbackImage : primaryImage)
-    : cachedPoster;
+    : storedPoster ?? cachedPoster;
 
   return (
     <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#222222]">
       {src && !fallbackFailed ? (
-        <img
+        <Image unoptimized width={640} height={360}
           src={src}
           alt={"Miniatura de " + item.title}
           loading={prioritize ? "eager" : "lazy"}
-          decoding="async"
           fetchPriority={prioritize ? "high" : "low"}
           onError={() => {
             if (primaryImage && fallbackImage && !usingFallback) {
@@ -561,7 +562,7 @@ export default function CreatorStudioHome() {
   }
 
   useEffect(() => {
-    void loadContents();
+    void Promise.resolve().then(loadContents);
   }, [loadContents]);
 
   const counts = useMemo(() => ({

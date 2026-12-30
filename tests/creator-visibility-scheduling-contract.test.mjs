@@ -17,7 +17,7 @@ const [wizard, migration, cronMigration, explorer, detailPage, detailView, creat
   read("components/creator/CreatorPublicationEditor.tsx"),
   read("supabase/migrations/20261210144844_creator_publication_access_editor.sql"),
   read("supabase/migrations/20261210150050_creator_public_thumbnail_storage_api_cleanup.sql"),
-  read("supabase/migrations/20261210160000_creator_premium_profile_previews.sql"),
+  read("supabase/migrations/20261210153612_creator_premium_profile_previews.sql"),
 ]);
 
 testCase("visibility and student access are independent selections", () => {
@@ -50,13 +50,14 @@ testCase("only public free content is discoverable in the Explorer", () => {
   assert.match(explorer, /\.eq\("visibility", "public"\)/);
   assert.match(detailPage, /\.eq\("id", id\)\s*\.maybeSingle\(\)/);
   assert.match(detailView, /content\.publication_status === "published"[\s\S]*content\.access_type === "free"[\s\S]*content\.visibility !== "private"/);
-  assert.match(detailPage, /if \(content\.access_type === "premium"\) notFound\(\)/);
+  assert.match(detailPage, /contentAccess\.access_type === "premium" && !canPreviewPremium/);
+  assert.match(detailPage, /<PremiumCreatorContentGate/);
 });
 
 testCase("Premium videos publish directly to the teacher profile and stay out of Explorer", () => {
   assert.match(premiumProfileMigration, /when v_content\.content_type = 'course' and v_content\.access_type = 'premium' then 'published'/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);
-  assert.match(premiumProfileMigration, /drop constraint if exists creator_contents_premium_review/);
+  assert.match(premiumProfileMigration, /v_next_status := 'published'/);
   assert.match(wizard, /createBlurredPremiumThumbnail\(thumbnailToUpload\)/);
   assert.match(wizard, /set_creator_premium_preview_path/);
   assert.match(wizard, /Publicar video Premium/);
@@ -144,7 +145,10 @@ testCase("YouTube-style scheduling uses a compact date calendar, direct time inp
   assert.ok(wizard.includes("display: none;"));
   assert.doesNotMatch(wizard, /isScheduleZoneHelpOpen|scheduleTimeZone|UTC−5|Zona horaria/);
   assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));
-  assert.ok(wizard.includes("const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);"));
+  assert.ok(wizard.includes("const scheduleClock = useNow();"));
+  assert.match(wizard, /import \{ useNow \} from "@\/lib\/hooks\/use-now"/);
+  assert.match(wizard, /const minimumScheduleDate = scheduleClock === null[\s\S]*?new Date\(scheduleClock \+ 16 \* 60 \* 1000\)/);
+  assert.match(wizard, /scheduledAtDate\.getTime\(\) >= scheduleClock \+ 16 \* 60 \* 1000/);
   assert.doesNotMatch(wizard, /Seleccionar hora de publicación|Fecha rápida|label: "Mañana"|label: "Pasado mañana"/);
 });
 
@@ -155,9 +159,11 @@ testCase("access cards never shift or scale on hover", () => {
 });
 
 testCase("Premium video publishing is separate from Premium material review", () => {
-  assert.match(wizard, /submitContent\(contentType === "course" \? "normal" : "premium_review"\)/);
-  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Enviar a revisión"/);
-  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"[\s\S]*contentType === "course" \? "public"/);
+  assert.match(wizard, /async function submitContent\(intent: "normal" \| "premium_draft" = "normal"\)/);
+  assert.match(wizard, /const isPremiumDraft = access === "premium" && intent === "premium_draft"/);
+  assert.match(wizard, /isPremiumDraft \? "private" : "public"/);
+  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
+  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"\s*\? \(isPremiumDraft \? "private" : "public"\)/);
   assert.match(premiumProfileMigration, /content_type = 'course' and access_type = 'premium'/);
   assert.match(premiumProfileMigration, /access_type = 'free'[\s\S]*or \(content_type = 'course' and access_type = 'premium'\)/);
 });
@@ -172,7 +178,7 @@ testCase("Premium private saving leaves the content editable as a draft", () => 
 
 testCase("Premium videos publish without commercial review while pending materials remain visibly in review", () => {
   assert.match(creatorHome, /case "pending_review": return "En revisión"/);
-  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Enviar a revisión"/);
+  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Publicar material Premium"/);
   assert.match(premiumProfileMigration, /when v_content\.content_type = 'course' and v_content\.access_type = 'premium' then 'published'/);
 });
 

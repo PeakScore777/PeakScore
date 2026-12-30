@@ -683,7 +683,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [activePosterId, setActivePosterId] = useState<string | null>(null);
   const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
-  const [posterCollectionLoaded, setPosterCollectionLoaded] = useState(false);
+  const [, setPosterCollectionLoaded] = useState(false);
   const [posterCollectionLoadUnavailable, setPosterCollectionLoadUnavailable] = useState(false);
   const [posterCollectionRetryKey, setPosterCollectionRetryKey] = useState(0);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
@@ -1099,7 +1099,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (!(target instanceof Node)) return;
 
       // Capture phase makes dismissal reliable even when a child control stops bubbling.
-      const eventPath = event.composedPath();
       if (avatarMenuOpen && !avatarMenuAnchorRef.current?.contains(target)) setAvatarMenuOpen(false);
       if (statusEditorOpen && !statusModalRef.current?.contains(target)) setStatusEditorOpen(false);
       if (statusEmojiOpen && !statusEmojiFieldRef.current?.contains(target)) setStatusEmojiOpen(false);

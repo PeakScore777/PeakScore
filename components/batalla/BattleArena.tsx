@@ -376,6 +376,7 @@ export default function BattleArena() {
 
   useEffect(() => {
     if (areBattleAssetsReady && areRenderedBattleImagesReady && isEquippedAvatarReady) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- leave the loading gate only after all decoded assets are ready.
       setIsBattlePreparing(false);
     }
   }, [areBattleAssetsReady, areRenderedBattleImagesReady, isEquippedAvatarReady]);
@@ -613,33 +614,37 @@ export default function BattleArena() {
       }
     };
 
+    const audioPool = audioPoolRef.current;
+    const audioObjectUrls = audioObjectUrlsRef.current;
+    const preparedImages = preparedImagesRef.current;
     void prepareEverything();
 
     return () => {
       cancelled = true;
-      for (const audio of audioPoolRef.current.values()) {
+      for (const audio of audioPool.values()) {
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
       }
-      audioPoolRef.current.clear();
-      for (const objectUrl of audioObjectUrlsRef.current.values()) {
+      audioPool.clear();
+      for (const objectUrl of audioObjectUrls.values()) {
         URL.revokeObjectURL(objectUrl);
       }
-      audioObjectUrlsRef.current.clear();
-      preparedImagesRef.current.clear();
+      audioObjectUrls.clear();
+      preparedImages.clear();
     };
   }, []);
 
   useEffect(() => {
+    const audioPool = audioPoolRef.current;
     return () => {
       const currentAudio = selectionAudioRef.current;
       currentAudio?.pause();
       selectionAudioRef.current = null;
-      for (const audio of audioPoolRef.current.values()) {
+      for (const audio of audioPool.values()) {
         audio.pause();
       }
-      audioPoolRef.current.clear();
+      audioPool.clear();
     };
   }, []);
 

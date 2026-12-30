@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -215,6 +216,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   }, [item.id]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load comment records and publish the async result to the dialog.
     void loadComments();
   }, [loadComments]);
 
@@ -479,13 +481,12 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
         <article className="relative py-5">
           <div className="flex items-start gap-3">
-            <img
+            <Image unoptimized
               src={avatarUrls.get(comment.user_id) || "/avatars/default-user.png"}
               alt={"Foto de perfil de " + author}
               width={depth > 0 ? 36 : 40}
               height={depth > 0 ? 36 : 40}
               loading="lazy"
-              decoding="async"
               onError={(event) => {
                 event.currentTarget.onerror = null;
                 event.currentTarget.src = "/avatars/default-user.png";
@@ -648,13 +649,12 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
             </div>
           ) : visibleComments.length === 0 ? (
             <div className="relative top-20 flex min-h-[390px] flex-col items-center justify-center px-4 text-center">
-              <img
+              <Image unoptimized
                 src="/images/creator/nova-no-comments.webp"
                 alt="Nova esperando a que llegue el primer comentario"
                 width={220}
                 height={220}
                 loading="lazy"
-                decoding="async"
                 className="mb-4 h-auto max-h-[210px] w-[min(220px,60vw)] object-contain"
               />
               <h2 className={"text-sm font-bold text-[#dedede] " + (filter === "unanswered" ? "relative -left-2" : "")}>{filter === "hidden" ? "No hay comentarios ocultos" : filter === "unanswered" ? "Todo está respondido" : "Todavía no hay comentarios"}</h2>

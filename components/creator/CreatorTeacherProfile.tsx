@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowLeft, CalendarDays, Check, Eye, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Eye, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
@@ -1014,11 +1014,11 @@ export default function CreatorTeacherProfile({
               <span
                 role="tooltip"
                 className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 flex w-max min-w-[238px] -translate-y-1/2 translate-x-1.5 flex-nowrap items-center gap-1.5 rounded-xl border border-[#bd75f0]/70 bg-[linear-gradient(135deg,#35104f_0%,#210b35_100%)] pl-1.5 pr-3 py-2 text-white opacity-0 shadow-[0_10px_30px_rgba(93,26,143,.42)] transition-all duration-200 group-hover/verification:translate-x-0 group-hover/verification:opacity-100 group-focus-within/verification:translate-x-0 group-focus-within/verification:opacity-100">
-                <img
+                <Image unoptimized
                   src="/images/creator/video-icon.webp"
                   alt=""
-                  width="54"
-                  height="34"
+                  width={54}
+                  height={34}
                   className="h-[34px] w-[54px] shrink-0 rounded-md object-contain"
                 />
                 <span className="whitespace-nowrap text-[13px] font-extrabold leading-none">Profesor verificado</span>
@@ -1644,7 +1644,7 @@ export default function CreatorTeacherProfile({
               onPointerCancel={handleAvatarCropPointerUp}
             >
               {avatarCropUrl && (
-                <img
+                <Image unoptimized width={512} height={512}
                   src={avatarCropUrl}
                   alt="Vista previa del recorte"
                   draggable={false}

@@ -13,9 +13,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
   FileText,
-  Hash,
-  Eye,
-  ThumbsUp,
   LoaderCircle,
   Maximize,
   MoreVertical,
@@ -49,6 +46,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- this is the local transition frame for the new count prop.
     setFrame((current) => current.current === formatted
       ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
       : {
@@ -258,7 +256,9 @@ function CreatorVideoPlayer({
   useEffect(() => {
     autoPlayAttemptedRef.current = false;
     hasStartedPlaybackRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a different media source starts a fresh playback UI state.
     setPlaying(false);
+     
     setIsBuffering(true);
   }, [src]);
 
@@ -488,7 +488,7 @@ function CreatorVideoPlayer({
     handleMobileVideoTap(event.clientX);
   }
 
-  function handleVideoClick(event: React.MouseEvent<HTMLVideoElement>) {
+  function handleVideoClick() {
     // Ignore the synthetic click following any touch gesture. Keyboard and
     // mouse activation remain available on desktop.
     if (Date.now() - lastTouchPointerUpAtRef.current < 900) return;
@@ -922,10 +922,8 @@ const CLASS_RATINGS: ClassRating[] = [
 ];
 
 function CreatorClassReviewDialog({
-  onClose,
   onSubmit,
 }: {
-  onClose: () => void;
   onSubmit: (rating: number, suggestion: string) => Promise<void>;
 }) {
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
@@ -947,7 +945,10 @@ function CreatorClassReviewDialog({
   }, [suggestions]);
 
   useEffect(() => {
-    if (hasRequiredFields) setShowRequiredBorder(false);
+    if (hasRequiredFields) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- remove validation styling once the required review fields become complete.
+      setShowRequiredBorder(false);
+    }
   }, [hasRequiredFields]);
 
   function chooseRating(index: number) {
@@ -1875,13 +1876,12 @@ export default function PublishedCreatorContent({
                 title="Ver canal del profesor"
                 className="group hidden min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#923BD0] sm:flex"
               >
-                <img
+                <Image unoptimized
                   src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
                   alt={"Foto de perfil de " + (content.creator_name || "Profesor PeakScore")}
                   width={44}
                   height={44}
                   loading="lazy"
-                  decoding="async"
                   className="size-11 shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"
                 />
                 <div className="min-w-0">
@@ -1962,7 +1962,7 @@ export default function PublishedCreatorContent({
                     <Link key={item.id} href={"/explorador/" + item.id} prefetch className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
                       <span className="relative block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
-                          <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                          <Image unoptimized width={320} height={180} src={item.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           <span className="absolute inset-0 flex items-center justify-center bg-[#171717] text-white/70"><Video className="h-5 w-5" /></span>
                         )}
@@ -2020,13 +2020,12 @@ export default function PublishedCreatorContent({
               </div>
               <div className="mt-5 space-y-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <img
+                  <Image unoptimized
                     src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
                     alt=""
                     width={44}
                     height={44}
                     loading="lazy"
-                    decoding="async"
                     className="size-11 shrink-0 rounded-full border border-[#e2e2e2] bg-[#f2f2f2] object-cover"
                   />
                   <div className="min-w-0">
@@ -2052,7 +2051,6 @@ export default function PublishedCreatorContent({
 
       {classReviewOpen && (
         <CreatorClassReviewDialog
-          onClose={closeClassReview}
           onSubmit={submitClassRating}
         />
       )}

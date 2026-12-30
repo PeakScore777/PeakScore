@@ -13,6 +13,12 @@
 @font-face { font-family: "Omx Kalam"; font-weight: 400; font-display: swap; src: url("/fonts/omegax/kalam-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Omx Kalam"; font-weight: 700; font-display: swap; src: url("/fonts/omegax/kalam-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Omx Brush"; font-weight: 400 700; font-display: swap; src: url("/fonts/omegax/caveat-brush-latin-400-normal.woff2") format("woff2"); }
+/* Fuentes propias (OFL, licencias en public/licenses/fonts): el build no descarga nada. */
+@font-face { font-family: "Press Start 2P"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/press-start-2p-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Silkscreen"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/silkscreen-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Silkscreen"; font-style: normal; font-weight: 700; font-display: swap; src: url("./fonts/silkscreen-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/caveat-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-style: normal; font-weight: 700; font-display: swap; src: url("./fonts/caveat-latin-700-normal.woff2") format("woff2"); }
 
 :root {
   color-scheme: light;
@@ -20,8 +26,8 @@
   /* Local/system font stacks: no Google Fonts requests during dev or page render. */
   --font-geist-sans: Arial, Helvetica, sans-serif;
   --font-geist-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
-  --font-press-start: "Lucida Console", "Courier New", monospace;
-  --font-silkscreen: "Lucida Console", "Courier New", monospace;
+  --font-press-start: "Press Start 2P", "Lucida Console", "Courier New", monospace;
+  --font-silkscreen: "Silkscreen", "Lucida Console", "Courier New", monospace;
   --font-handwriting: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
   --font-omx-hand: "Omx Kalam", "Segoe Print", "Bradley Hand", cursive;
   --font-omx-brush: "Omx Brush", "Omx Kalam", "Segoe Print", cursive;

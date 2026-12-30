@@ -18,7 +18,6 @@ const ink = await load("../lib/ai/omegax-ink.ts");
 const proto = await load("../lib/ai/omegax-stream-protocol.ts");
 const engine = await read("../components/aprender/OmegaXStuddyClass.tsx");
 const css = await read("../app/globals.css");
-const layout = await read("../app/layout.tsx");
 
 test("colored ink: [rojo:…] and [azul:…] become plain text with colored ranges", () => {
   const parsed = ink.parseOmegaXInk("[rojo:Liberales] (Gaitán) vs. [azul:Conservadores] (El Gobierno)");
@@ -95,7 +94,7 @@ test("horizontal canvas of pages: columns grow to the right and the camera moves
 
 test("Studdy's cadence and hand: a visual per drawable subtopic; Caveat on the board", () => {
   assert.match(engine, /blocksWithoutImageRef\.current >= 1\) : blocksWithoutImageRef\.current >= 2;/);
-  assert.match(css, /font-family: "Omx Brush"/, "the hand of the board travels with the app"); void layout;
+  assert.match(css, /font-family: "Omx Brush"/, "the hand of the board travels with the app");
   assert.match(css, /\.omx-board \{ font-family: var\(--font-omx-hand\)/);
 });
 

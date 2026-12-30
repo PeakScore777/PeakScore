@@ -21,6 +21,11 @@ const ITEMS = [
     image: "/images/profile/sidebar/rangos.png",
   },
   {
+    label: "Tu racha",
+    href: "/perfil/racha",
+    image: "/dashboard/racha-pixel.webp",
+  },
+  {
     label: "Insignias",
     href: "/perfil/insignias",
     image: "/images/profile/sidebar/insignias.png",

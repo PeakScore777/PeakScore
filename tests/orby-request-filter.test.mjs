@@ -624,7 +624,7 @@ test("todas las rutas de Orby se mantienen en proveedores gratuitos sin fallback
   assert.ok(cloudflareVoiceSource.includes('"@cf/black-forest-labs/flux-1-schnell"') || cloudflareVoiceSource.includes('@cf/black-forest-labs/flux-1-schnell'));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareImage"));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareAnalysis"));
-  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences })"));
+  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences, model })"));
   assert.ok(!cloudflareImageRouteSource.includes("GoogleGenAI"));
   assert.ok(!cloudflareImageRouteSource.includes("GEMINI_API_KEY"));
   assert.ok(!cloudflareImageRouteSource.includes("gemini-nano-banana"));
@@ -7602,8 +7602,8 @@ test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exc
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
-  assert.match(layout, /import GlobalOrbyClassroomLauncher from/);
-  assert.match(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  // El lanzador global ya no se monta en el layout raíz; el componente conserva su contrato.
+  assert.doesNotMatch(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
   assert.doesNotMatch(layout, /createClient|auth\.getUser|auth\.getSession|isAuthenticated=\{Boolean\(user\)\}/);
   assert.match(launcher, /supabase\.auth\.getSession\(\)/);
   assert.match(launcher, /supabase\.auth\.onAuthStateChange/);
@@ -7704,7 +7704,7 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /klein4b:\s*"@cf\/black-forest-labs\/flux-2-klein-4b"/);
   assert.match(cloudflareVoiceSource, /CLOUDFLARE_IMAGE_MODEL/);
   assert.match(cloudflareVoiceSource, /modelKey === "klein4b"/);
-  assert.ok(cloudflareVoiceSource.includes('process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || "klein4b"'));
+  assert.ok(cloudflareVoiceSource.includes('process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || options.model || "klein4b"'));
   assert.match(cloudflareVoiceSource, /new FormData\(\)/);
   // Default 1024×768; the live class requests a faster 768×576 image.
   assert.match(cloudflareVoiceSource, /size: \{ width: number; height: number \} = \{ width: 1024, height: 768 \}/);

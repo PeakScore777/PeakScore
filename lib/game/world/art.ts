@@ -5,7 +5,7 @@
  * Nada de esto es una imagen descargada: sale de estas funciones.
  */
 import { CELL, EDIFICIOS, MAP_H, MAP_W, T, TILE, type ObjectKind, type WorldMap } from "./map";
-import { bayer, blob, dither, fbm, hash2, hex, makeCanvas, mix, noise2, outline, px, type Canvas2D } from "./pixel";
+import { bayer, blob, dither, fbm, hash2, hex, makeCanvas, mix, outline, px, type Canvas2D } from "./pixel";
 
 // --------------------------------------------------------------- Paletas
 
@@ -387,7 +387,7 @@ const boatFrames = new Map<string, Sprite>();
 function boatAsset(name: string, heading: number): Sprite | null {
   const meta = BOAT_ASSETS[name];
   if (!meta) return null;
-  let img = boatImages.get(name);
+  const img = boatImages.get(name);
   if (!img) {
     boatImages.set(name, "cargando");
     const next = new Image();

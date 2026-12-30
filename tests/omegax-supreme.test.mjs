@@ -11,7 +11,6 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
 const TRACE_SOURCE = (await readFile(new URL("../lib/ai/omegax-voice-trace.ts", import.meta.url), "utf8")).replace(/^export /gm, "");
-const inlineTrace = (text) => text.replace(/^import \{[^\n]*omegax-voice-trace";\n/m, () => TRACE_SOURCE + "\n");
 async function load(relativePath) {
   const source = (await readFile(new URL(relativePath, import.meta.url), "utf8"))
     .replace(/\r\n?/g, "\n")

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CheckCircle2, FileVideo, LoaderCircle, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, LoaderCircle, ShieldAlert, ShieldCheck } from "lucide-react";
 
 export type CreatorVideoAuditItem = {
   auditId: string;

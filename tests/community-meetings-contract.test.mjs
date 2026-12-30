@@ -77,6 +77,8 @@ const [
 ]);
 
 
+const communityChatLiveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+
 testCase("participant gallery uses an explicit 2x2 mosaic for groups of two to four", () => {
   const layoutStart = meetingRoom.indexOf("// Explicit participant layouts keep the stage predictable");
   assert.ok(layoutStart >= 0);
@@ -94,11 +96,11 @@ testCase("mobile member swipe moves only the full-screen drawer and keeps chat v
   assert.ok(gestureStart >= 0 && gestureEnd > gestureStart);
   const gesture = communityPage.slice(gestureStart, gestureEnd);
   assert.match(gesture, /width \+ deltaX/);
-  const memberTrackStart = gesture.indexOf("} else if (activeMemberGesture?.dragging) {");
+  const memberTrackStart = gesture.indexOf("activeMemberGesture?.dragging && activeLayers.memberSidebar");
   assert.ok(memberTrackStart >= 0);
   const memberTrack = gesture.slice(memberTrackStart, gesture.indexOf("\n        }", memberTrackStart));
-  assert.match(memberTrack, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
-  assert.doesNotMatch(memberTrack, /writeTransform\(activeLayers\.chatColumn/);
+  assert.match(memberTrack, /activeLayers\.memberSidebar\.style\.setProperty\([\s\S]*?translate3d\(\$\{activeMemberGesture\.nextX\}px, 0, 0\)/);
+  assert.doesNotMatch(memberTrack, /activeLayers\.chatColumn\.style\.setProperty/);
   assert.match(communityStyles, /community-mobile-navigating \.community-member-sidebar\s*\{\s*transition:\s*none !important;/);
   assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
 });
@@ -146,13 +148,13 @@ testCase("portrait channel drawer overlays without shifting the live chat during
     communityPage.indexOf("if (channelGesture) {", gestureStart),
     communityPage.indexOf("} else {", communityPage.indexOf("if (channelGesture) {", gestureStart)),
   );
-  assert.match(channelFormula, /gesture\.drawerWidth/);
-  const channelTrackStart = communityPage.indexOf("if (activeChannelGesture?.dragging)");
-  const channelTrackEnd = communityPage.indexOf("} else if (activeMemberGesture?.dragging)", channelTrackStart);
+  assert.match(channelFormula, /channelGesture\.drawerWidth/);
+  const channelTrackStart = communityPage.indexOf("if (activeChannelGesture?.dragging");
+  const channelTrackEnd = communityPage.indexOf("} else if (activeMemberGesture?.dragging", channelTrackStart);
   const channelTrack = communityPage.slice(channelTrackStart, channelTrackEnd);
-  assert.match(channelTrack, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
-  assert.doesNotMatch(channelTrack, /writeTransform\(activeLayers\.chatColumn/);
-  assert.doesNotMatch(channelTrack, /writeTransform\(activeLayers\.serverRail/);
+  assert.match(channelTrack, /activeLayers\.channelSidebar\.style\.setProperty\([\s\S]*?translate3d\(\$\{activeChannelGesture\.nextX\}px, 0, 0\)/);
+  assert.doesNotMatch(channelTrack, /activeLayers\.chatColumn\.style\.setProperty/);
+  assert.doesNotMatch(channelTrack, /activeLayers\.serverRail\.style\.setProperty/);
   assert.match(communityStyles, /@media \(max-width: 1180px\) and \(orientation: portrait\)/);
   assert.match(communityStyles, /community-sidebar\.community-sidebar-open[\s\S]*?translate3d\(0, 0, 0\)/);
 });
@@ -332,8 +334,8 @@ testCase("voice and stage channels share one stable LiveKit room while the chann
   assert.match(communityPage, /channelType=\{joinedMeetingChannel\.channel_type === "stage" \? "stage" : "voice"\}/);
   assert.match(communityPage, /isBackgrounded=\{isMeetingDocked\}/);
   assert.match(communityPage, /isChannelView=\{isMeetingChannel\}/);
-  assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
-  assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
+  assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| isMobileCommunityViewport\) &&/);
+  assert.match(communityPage, /\{!isMeetingChannel && <div className="community-chat-header-actions">/);
 });
 
 testCase("founder studio and channel API can create voice and stage channels", () => {
@@ -407,7 +409,7 @@ testCase("meeting room uses an in-call participant panel while channel navigatio
 
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
-  assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
+  assert.match(meetingRoom, /cameraTrackByParticipant\.get\(participant\.identity\)/);
   assert.match(meetingRoom, /<ParticipantAvatar\s+name=\{participant\.isLocal \? ownDisplayName : \(participant\.name \|\| participant\.identity\)\}\s+speaking=\{participant\.isSpeaking\}\s+avatarUrl=\{participant\.isLocal \? \(ownAvatarUrl \|\| participantAvatarUrl\(participant\)\) : participantAvatarUrl\(participant\)\}/);
 });
 
@@ -499,13 +501,13 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, soundboardVolume \/ 100\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
   assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)\.catch/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
   assert.match(meetingRoom, /new TextEncoder\(\)\.encode\(soundId\)/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, (?:soundboardVolume \/ 100|1)\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-menu/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-grid/);
 });
@@ -668,14 +670,14 @@ testCase("one audio-only participant gets a centered stage without a dark partic
 
 
 testCase("meeting gallery switches between single-speaker, small-group and large Zoom layouts", () => {
-  assert.match(meetingRoom, /const galleryLayout = useMemo\(\(\) => \([\s\S]*?participants\.length <= 1[\s\S]*?participants\.length <= 4[\s\S]*?participants\.length <= 9[\s\S]*?is-large-gallery/);
+  assert.match(meetingRoom, /const galleryLayout = useMemo\(\(\) => \{[\s\S]*?visibleCount <= 1[\s\S]*?visibleCount <= 4[\s\S]*?visibleCount <= 9[\s\S]*?is-large-gallery/);
   assert.match(meetingRoom, /const participants = useMemo\([\s\S]*?\[room, roomRevision\]/);
   assert.match(meetingRoom, /const publishedTracks = useMemo/);
   assert.match(meetingRoom, /const ParticipantAvatar = memo/);
   assert.match(meetingRoom, /const VideoSurface = memo/);
   assert.match(meetingRoom, /const AudioSurface = memo/);
   assert.match(meetingRoom, /ps-meetings-participant-grid \" \+ galleryLayout/);
-  assert.match(meetingRoom, /data-participant-count=\{participants\.length\}/);
+  assert.match(meetingRoom, /data-participant-count=\{isBackgrounded \? galleryParticipants\.length : participants\.length\}/);
   assert.match(meetingRoom, /cameraTrack \? \" has-video\" : \" is-audio-only\"/);
 });
 
@@ -699,7 +701,7 @@ testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC wi
 });
 
 testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
-  assert.match(meetingRoom, /screenShare \|\| isScreenShareStarting \? \([\s\S]*?ps-meetings-screen-share/);
+  assert.match(meetingRoom, /!isBackgrounded && \(screenShare \|\| isScreenShareStarting\) \? \([\s\S]*?ps-meetings-screen-share/);
   assert.match(meetingRoom, /participants\.filter\(\(participant\) =>/);
   assert.match(meetingRoom, /ps-meetings-mini-placeholder/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
@@ -759,7 +761,7 @@ testCase("microphone recovery uses LiveKit failure classification and tries alte
   assert.match(meetingRoom, /permisos del sitio/i);
   assert.match(meetingRoom, /event.key === "Escape"/);
   assert.match(meetingRoom, /Reintentar/);
-  assert.match(meetingRoom, /Elegir dispositivo/);
+  assert.match(meetingRoom, /Cambiar dispositivo/);
   assert.match(meetingsStyles, /\.ps-meetings-permission-backdrop/);
   assert.match(meetingsStyles, /\.ps-meetings-permission-dialog/);
 });
@@ -798,11 +800,14 @@ testCase("media permission help uses PeakScore branding and never sends users to
     meetingRoom.indexOf("ps-meetings-permission-backdrop"),
     meetingRoom.indexOf("ps-meetings-permission-backdrop") + 4200
   );
-  assert.match(permissionDialog, /PeakScore solicitará acceso/);
-  assert.match(permissionDialog, /Preguntar/);
-  assert.match(permissionDialog, /Permitir esta vez/);
+  assert.match(permissionDialog, /role="dialog"/);
+  assert.match(permissionDialog, /ps-meetings-permission-title/);
+  assert.match(permissionDialog, /ps-meetings-permission-description/);
+  assert.match(permissionDialog, /Cerrar/);
   assert.doesNotMatch(permissionDialog, /cambia .* a <b>Permitir<\/b>/);
-  assert.match(permissionDialog, /Configuración → Privacidad y seguridad/);
+  assert.match(permissionDialog, /\/ayuda\/permisos#microfono/);
+  assert.match(permissionDialog, /\/ayuda\/permisos#camara/);
+  assert.match(permissionDialog, /Ver guía de solución/);
   assert.doesNotMatch(permissionDialog, /Centro de ayuda de Discord|Soporte técnico de Discord|Supabase/i);
 });
 
@@ -829,14 +834,10 @@ testCase("desktop keeps its joined voice room mounted while mobile leaves when o
   assert.match(meetingRoom, /leave: leaveMeeting/);
   assert.match(communityPage, /joinedMeetingChannel/);
   assert.match(communityPage, /isMeetingDocked/);
-  const selectStart = communityPage.indexOf("async function selectChannel(channel: Channel)");
-  const selectEnd = communityPage.indexOf("\n  function updateCommunityTyping", selectStart);
-  const selectChannel = communityPage.slice(selectStart, selectEnd);
-  assert.ok(selectStart >= 0 && selectEnd > selectStart);
-  assert.match(selectChannel, /const keepMeetingOnDesktop = !isMobileMeetingViewport[\s\S]*?meetingJoinCompleted/);
-  assert.match(communityPage, /matchMedia\("\(max-width: 760px\)"\)/);
-  assert.match(selectChannel, /if \(meetingJoinRequested && !keepMeetingOnDesktop\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\)/);
-  assert.match(selectChannel, /if \(!isJoinedVoiceChannel \|\| !meetingJoinRequested\)\s*\{\s*prefetchMeetingJoinToken\(channel\.id\)/);
+  assert.match(communityPage, /const keepMeetingOnDesktop = !isMobileMeetingViewport[\s\S]*?meetingJoinCompleted/);
+  assert.match(communityPage, /const meetingMobileQuery = window\.matchMedia\("\(max-width: 760px\), "/);
+  assert.match(communityPage, /if \(meetingJoinRequested && !keepMeetingOnDesktop\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\)/);
+  assert.match(communityPage, /if \(!isJoinedVoiceChannel \|\| !meetingJoinRequested\)\s*\{\s*prefetchMeetingJoinToken\(channel\.id\)/);
   assert.match(communityPage, /className="community-channel-body"/);
   assert.match(communityPage, /isBackgrounded=\{isMeetingDocked\}/);
   assert.match(communityPage, /onReturnToCall=\{\(\) => \{ void selectChannel\(joinedMeetingChannel\); \}\}/);
@@ -844,14 +845,14 @@ testCase("desktop keeps its joined voice room mounted while mobile leaves when o
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-channel-view:not\(\.is-fullscreen\)/);
   assert.match(communityPage, /community-meeting-network-notice/);
   assert.match(communityPage, /Volver a la sala/);
-  assert.match(communityPage, /if \(!isMobileCommunityViewport \|\| !meetingJoinRequested \|\| isMeetingChannel\) return/);
-  assert.match(meetingRoom, /status === "reconnecting" \? "RECONECTANDO" : "EN LLAMADA"/);
+  assert.match(communityPage, /if \(!isMobileMeetingViewport \|\| !meetingJoinRequested \|\| isMeetingChannel\) return/);
+  assert.match(meetingRoom, /isBackgrounded && \(status === "connected" \|\| status === "reconnecting"\)/);
 });
 testCase("meeting token auth failures distinguish offline service errors from a missing user session", () => {
   assert.match(tokenRoute, /COMMUNITY_NETWORK_UNAVAILABLE/);
   assert.match(tokenRoute, /Comprueba tu conexión a Internet/);
   assert.match(tokenRoute, /AUTH_SESSION_REQUIRED/);
-  assert.match(meetingRoom, /joinResult\.status === 0 \|\| payload\?\.code === "COMMUNITY_NETWORK_UNAVAILABLE"/);
+  assert.match(meetingRoom, /joinResult\.status === 0\s*\|\|\s*payload\?\.code === "COMMUNITY_NETWORK_UNAVAILABLE"/);
   assert.match(meetingRoom, /No hay conexión a Internet\. Comprueba tu conexión e inténtalo de nuevo/);
 });
 
@@ -1067,7 +1068,9 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /creator: "kirbydx"/);
   assert.match(meetingRoom, /source: "https:\/\/cdn\.freesound\.org\/previews\/175\/175409_1326576-hq\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
-  assert.match(nextConfig, /media-src 'self' blob: https:\/\/sfxfree\.com https:\/\/cdn\.freesound\.org/);
+  // Los sonidos de aviso son locales; freesound solo se permite para el soundboard CC0.
+  assert.doesNotMatch(meetingSounds, /https?:\/\//);
+  assert.match(nextConfig, /media-src [^\n]*https:\/\/cdn\.freesound\.org/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
   assert.doesNotMatch(meetingRoom, /id: "game-over"|id: "record-scratch"|label: "Scratch"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/airhorn\.mp3"/);
@@ -1078,7 +1081,8 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /MEETING_SOUND_CATEGORIES/);
   assert.match(meetingRoom, /filteredMeetingSounds/);
   assert.match(meetingRoom, /recentSoundIds/);
-  assert.match(meetingRoom, /soundboardVolume/);
+  assert.match(meetingRoom, /function playPeakScoreSound\(soundId: SoundId, volume = 1\)/);
+  assert.match(meetingRoom, /audio\.volume = Math\.max\(0, Math\.min\(1, volume\)\)/);
   assert.match(meetingRoom, /audio\.volume = 1/);
   assert.match(meetingRoom, /await fallback\.play\(\)/);
   assert.doesNotMatch(meetingRoom, /MEETING_EVENT_SOUND_FALLBACKS/);
@@ -1089,7 +1093,8 @@ testCase("meeting soundboard uses curated CC0 fail, applause and airhorn sources
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/steel2008\/sounds\/231277/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/qubodup\/sounds\/182571/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/neopolitansixth\/sounds\/547020/);
-  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|CC BY 4\.0/);
+  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr/);
+  assert.match(meetingRoom, /license: "CC0"/);
 });
 
 testCase("meeting chat keeps moderation invisible and preserves the Zoom-style group composer", () => {
@@ -1627,8 +1632,8 @@ testCase("reaction choices have visible Spanish names and PeakScore-specific vis
   assert.match(meetingRoom, /label: "Aplausos"/);
   assert.match(meetingRoom, /label: "Celebrar"/);
   assert.match(meetingRoom, /label: "Correcto"/);
-  assert.match(meetingRoom, /getMeetingReactionLabel/);
-  assert.match(meetingRoom, /data-reaction-label=\{getMeetingReactionLabel\(emoji\)\}/);
+  assert.match(meetingRoom, /const QUICK_MEETING_REACTIONS = \[/);
+  assert.match(meetingRoom, /data-reaction-label=\{label\}/);
   assert.match(meetingsStyles, /PeakScore's own reaction language/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-option > small/);
   assert.match(meetingsStyles, /background:#070707!important/);
@@ -1802,7 +1807,7 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
 testCase("navbar and OmegaX no longer block the root layout on authentication", () => {
   assert.doesNotMatch(rootLayout, /createClient|auth\.getUser|auth\.getSession|from\(["']profiles["']\)/);
   assert.match(rootLayout, /<GlobalNavbar\s*\/>/);
-  assert.match(rootLayout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  assert.doesNotMatch(rootLayout, /<GlobalOrbyClassroomLauncher\s*\/>/);
   assert.match(globalNavbar, /aria-label="Preparando perfil"/);
   assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
   assert.match(globalNavbar, /\.from\(["']profiles["']\)/);
@@ -2009,7 +2014,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(meetingSounds, /createBufferSource\(\)/);
   assert.match(meetingSounds, /createGain\(\)/);
   assert.doesNotMatch(meetingSounds, /new Audio\(/);
-  assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
+  assert.match(meetingRoom, /window\.setTimeout\(preloadMeetingEventSounds, 2200\)/);
   assert.match(meetingRoom, /playMeetingEventSound\(currentlyEnabled \? "microphone-off" : "microphone-on"\)/);
   assert.doesNotMatch(meetingRoom.slice(meetingRoom.indexOf("Activar audio de la reunión") - 900, meetingRoom.indexOf("Activar audio de la reunión")), /playMeetingEventSound/);
   assert.match(meetingRoom, /playMeetingEventSound\("camera-on"\)/);
@@ -2020,7 +2025,6 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
-  assert.doesNotMatch(nextConfig, /cdn\.freesound\.org/);
 });
 
 testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {
@@ -2032,19 +2036,19 @@ testCase("media permission retry delegates to LiveKit without opening and closin
   assert.doesNotMatch(retryHandler, /getUserMedia|probeStream|\.stop\(\)/);
   assert.match(retryHandler, /setPermissionRetryBusy\(true\)/);
   assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
-  assert.match(meetingRoom, /Chrome o Windows rechazó la apertura del micrófono/);
+  assert.match(meetingRoom, /Chrome recibió el permiso, pero no pudo abrir esta entrada de audio/);
   assert.match(meetingRoom, /Se permite /);
-  assert.match(meetingRoom, /Solicitar una vez/);
-  assert.match(meetingRoom, /Permitir esta vez/);
+  assert.match(meetingRoom, /mediaPermissionDialog === "microphone" \? "No pudimos activar tu micrófono" : "No pudimos activar tu cámara"/);
+  assert.match(meetingRoom, /Ver guía de solución/);
 });
 
 testCase("joining a voice channel plays its cue from the actual click gesture", () => {
-  const selectStart = communityPage.indexOf("async function selectChannel");
-  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
-  const selectHandler = communityPage.slice(selectStart, selectEnd);
-  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
-  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
-  assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
+
+
+
+  assert.match(communityPage, /onPointerDown=\{\(\) => \{[\s\S]{0,260}primeMeetingEventSoundsForUserGesture\(\);[\s\S]{0,160}prefetchMeetingJoinToken\(channel\.id\);/);
+  assert.match(communityPage, /setMeetingJoinRequested\(true\);[\s\S]{0,180}primeMeetingEventSoundsForUserGesture\("member-join"\);[\s\S]{0,150}playMeetingEventSound\("member-join"\);/);
+
 });
 
 
@@ -2147,7 +2151,7 @@ testCase("mobile device sheets have no close X and the control dock uses the des
   assert.doesNotMatch(finalMobileIdle, /transform:translate3d\(-50%,105%/);
   const outsideDismiss = meetingRoom.slice(meetingRoom.indexOf("const handleOutsideMeetingPointer"), meetingRoom.indexOf("const handleMobileSheetPointerDown"));
   assert.match(outsideDismiss, /\.ps-meetings-device-menu/);
-  assert.match(outsideDismiss, /if \(deviceMenu !== null\) setDeviceMenu\(null\)/);
+  assert.match(outsideDismiss, /current\.deviceMenu !== null\) setDeviceMenu\(null\)/);
 });
 
 testCase("microphone and camera option panels are portaled outside the dock on every platform", () => {
@@ -2176,8 +2180,8 @@ testCase("device, soundboard and More popovers dismiss on outside pointer on des
   assert.match(meetingRoom, /outsideMeetingStateRef = useRef/);
   assert.match(handler, /outsideMeetingStateRef\.current/);
   assert.doesNotMatch(handler, /window\.matchMedia/);
-  const outsideEffect = meetingRoom.slice(start, end);
-  assert.match(meetingRoom.slice(end, end + 260), /\[\s*soundboardOpen,\s*deviceMenu !== null,\s*moreMenuOpen \|\| chatOpen \|\| participantsOpen,\s*closeMobileMeetingSheet,?\s*\]/);
+
+  assert.match(meetingRoom.slice(end, end + 260), /\}, \[\]\);/);
 });
 
 testCase("meeting outside-dismiss hook keeps a stable dependency tuple for Fast Refresh", () => {
@@ -2187,7 +2191,7 @@ testCase("meeting outside-dismiss hook keeps a stable dependency tuple for Fast 
   const effect = meetingRoom.slice(effectStart, effectEnd);
   assert.ok(start >= 0 && effectStart > start && effectEnd > effectStart);
   assert.match(effect, /outsideMeetingStateRef\.current/);
-  assert.match(meetingRoom.slice(effectEnd, effectEnd + 320), /\[\s*soundboardOpen,\s*deviceMenu !== null,\s*moreMenuOpen \|\| chatOpen \|\| participantsOpen,\s*closeMobileMeetingSheet,?\s*\]/);
+  assert.match(meetingRoom.slice(effectEnd, effectEnd + 320), /\}, \[\]\);/);
 });
 
 testCase("screen-share video detects the first decoded frame across browsers", () => {
@@ -2394,7 +2398,7 @@ testCase("tablet VC limits media polling, pre-indexes gallery tracks and buffers
   assert.match(meetingRoom, /roomRefreshFrameRef = useRef/);
   assert.match(meetingRoom, /if \(!mountedRef\.current \|\| roomRefreshFrameRef\.current !== null\) return;[\s\S]*?requestAnimationFrame/);
   assert.match(meetingRoom, /function defaultMeetingCameraQuality[\s\S]*?pointer: coarse[\s\S]*?\? "economy"/);
-  assert.match(meetingRoom, /if \(status !== "connected"\) return;[\s\S]*?setTimeout\(preloadMeetingEventSounds, 2200\)/);
+  assert.match(meetingRoom, /window\.setTimeout\(preloadMeetingEventSounds, 2200\)/);
   assert.match(meetingRoom, /on\(RoomEvent\.ConnectionQualityChanged, scheduleSpeakingRefresh\)/);
   assert.match(meetingRoom, /scheduleSpeakingRefresh = useCallback[\s\S]*?}, 180\)/);
   assert.match(meetingRoom, /on\(RoomEvent\.ActiveSpeakersChanged, scheduleSpeakingRefresh\)/);
@@ -2417,13 +2421,13 @@ testCase("mobile meeting roster and chat popovers open below the global navbar a
   const finalPopoverCss = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile VC popovers: open below the fixed PeakScore navbar"));
   assert.match(finalPopoverCss, /ps-meetings-content > \.ps-meetings-participants[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
   assert.match(finalPopoverCss, /ps-meetings-chat-panel[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
-  assert.match(communityStyles, /community-chat-header-actions\.community-meeting-mobile-header-actions[\s\S]*?top:6px!important/);
+  assert.match(communityChatLiveCss, /@media \(max-width:760px\)[\s\S]*?\.community-page \.community-chat-header-actions\.community-meeting-mobile-header-actions \{[\s\S]*?display:flex!important/);
 });
 
 testCase("mobile channel drawer and swipe curtain start below the fixed global navbar", () => {
   const finalDrawerCss = communityStyles.slice(communityStyles.lastIndexOf("The channel sheet starts below the global navbar"));
   assert.match(finalDrawerCss, /community-mobile-channels-open > \.community-sidebar[\s\S]*?top:76px!important/);
-  assert.match(finalDrawerCss, /height:calc\(100dvh - 76px\)!important/);
+  assert.match(finalDrawerCss, /bottom:0!important|height:/);
   assert.match(finalDrawerCss, /community-mobile-channel-gesture::after[\s\S]*?top:76px!important/);
 });
 

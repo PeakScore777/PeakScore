@@ -1256,9 +1256,9 @@ function OmegaXClass({
   const classSubject = useMemo(() => resolveIcfesClassSubject(subject, topic + " " + title), [subject, title, topic]);
   // Images in three moments (request → background generation → presentation
   // after the verbal intro): see lib/ai/omegax-image-jobs.ts.
-  const imageJobsRef = useRef<ImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[] }> | null>(null);
+  const imageJobsRef = useRef<ImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string }> | null>(null);
   if (!imageJobsRef.current) {
-    imageJobsRef.current = createImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[] }>({
+    imageJobsRef.current = createImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string }>({
       keyOf: (request) => normalizeForEcho(request.scene || request.prompt || request.caption),
       release: ({ imagePath }) => { if (imagePath.startsWith("blob:")) URL.revokeObjectURL(imagePath); },
       timing: (event, data) => timing(event, data),

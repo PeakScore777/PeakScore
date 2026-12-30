@@ -135,7 +135,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 const ahora = () => performance.now();
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-function MundoClanesBase({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar, piezas = [], laboratorio }: {
+function MundoClanesBase({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, nivelesPropias, onComprar, edificios, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar, piezas = [], laboratorio }: {
   /** Piezas del constructor del clan propio (misma lista que ve el editor). */
   piezas?: PiezaColocada[];
   /** Laboratorio de Reinos (solo visual): lo arma el envoltorio de abajo; null/ausente = mapa normal. */

@@ -1,5 +1,6 @@
-import { OMEGAX_HISTORY_STYLE, isHistoryScene, personajesClause, personajesEn } from "./omegax-personajes";
 import { ART_TEMPLATES, detectArtTemplate } from "./omegax-art-direction";
+import { OMEGAX_HISTORY_STYLE, isHistoryScene, personajesClause, personajesEn } from "./omegax-personajes";
+import { subjectPaletteClause } from "./omegax-subject-palettes";
 /**
  * OmegaX / Orby teaching illustrations.
  *
@@ -139,11 +140,21 @@ export function isMapScene(scene: string): boolean {
 }
 
 /** One sentence of subject-specific direction, or "" when the scene has no clear subject template. */
-function artDirectionClause(scene: string): string {
+function artDirectionClause(scene: string, hasColorKey = false): string {
   const id = detectArtTemplate(scene);
   const seed = ART_TEMPLATES[id];
   if (!seed.match.test(scene)) return "";
-  return "Direction: " + [seed.perspective, seed.framing, seed.lighting, seed.depth, seed.palette].join("; ") + ".";
+  // A subject colour key (arteries red, veins blue...) replaces the template's generic palette line.
+  const palette = hasColorKey ? [] : [seed.palette];
+  return "Direction: " + [seed.perspective, seed.framing, seed.lighting, seed.depth, ...palette].join("; ") + ".";
+}
+
+/**
+ * With a colour key the house palette phrase ("ochre, terracotta, sage green...") is removed from the scene
+ * style: two palettes in one prompt make the model average them (a pink heart, a beige trench).
+ */
+function withoutHousePalette(style: string): string {
+  return style.replace(/ in a warm, harmonious palette \([^)]*\)/, ", using exactly the colors of the color key,").replace(/, muted palette of [^,]*, slate blue, olive and dusty rose with one saturated accent colour/, ", using exactly the colors of the color key");
 }
 
 export type OrbyIllustrationVariant = "orby" | "omegax-class";
@@ -249,24 +260,48 @@ export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief, varian
  */
 function buildOmegaXClassPrompt(brief: OrbyIllustrationBrief): string {
   const scene = stripWritingProps(brief.scene).replace(/[.\s]+$/, "");
+  const elements = brief.elements.map((element) => stripWritingProps(element.description).replace(/[.\s]+$/, "")).filter(Boolean);
+  // The subject's own colours (arteries red, veins blue, Entente blue vs Central Powers red...), bilingual match.
+  const colorKey = subjectPaletteClause([scene, ...elements].join(" "));
   const history = brief.mode !== "specimen" && !isMapScene(scene) && isHistoryScene(scene), people = history ? personajesEn(scene) : [];
-  const styleText = isMapScene(scene) ? OMEGAX_CLASS_MAP_STYLE : brief.mode === "specimen" ? OMEGAX_CLASS_SPECIMEN_STYLE : history ? OMEGAX_HISTORY_STYLE : OMEGAX_CLASS_SCENE_STYLE;
+  const baseStyle = isMapScene(scene) ? OMEGAX_CLASS_MAP_STYLE : brief.mode === "specimen" ? OMEGAX_CLASS_SPECIMEN_STYLE : history ? OMEGAX_HISTORY_STYLE : OMEGAX_CLASS_SCENE_STYLE;
+  const suffixOf = (style: string) => " " + style + ". " + OMEGAX_CLASS_NO_TEXT + ".";
+  const trimTo = (text: string, max: number) => (text.length > max ? text.slice(0, max).replace(/[;,]?\s*\S*$/, "") + "." : text);
+
   // Who it is comes first: what an image model reads first weighs most, and it is never trimmed.
   const parts: string[] = [...(people.length ? [personajesClause(people)] : []), scene + "."];
-  const elements = brief.elements.map((element) => stripWritingProps(element.description).replace(/[.\s]+$/, "")).filter(Boolean);
   if (elements.length) {
     parts.push("Composition: " + brief.elements
       .map((element, index) => (elements[index] ?? "") + " " + REGION_PHRASE[element.region])
       .filter((item) => item.trim().length > 3)
       .join("; ") + ".");
   }
-  // Art direction: the subject's own camera, light, depth and palette (a history scene is not framed like a cell plate).
-  const direction = people.length ? "" : artDirectionClause(scene);
-  if (direction) parts.push(direction);
-  const suffix = " " + styleText + ". " + OMEGAX_CLASS_NO_TEXT + ".";
   let prompt = parts.join(" ");
+  let styleText = baseStyle;
+
+  // The colour key goes in WHOLE or not at all (a half-cut colour list is worse than none) and has priority over
+  // the tail of a long scene: the scene is trimmed first to make room. With a key, the house palette phrase leaves
+  // the style so two palettes do not fight.
+  let keyAdded = false;
+  if (colorKey) {
+    const keyedStyle = withoutHousePalette(baseStyle);
+    const roomForScene = MAX_PROMPT_RICH - suffixOf(keyedStyle).length - colorKey.length - 1;
+    if (roomForScene >= Math.min(prompt.length, 220)) {
+      prompt = trimTo(prompt, roomForScene) + " " + colorKey;
+      styleText = keyedStyle;
+      keyAdded = true;
+    }
+  }
+  const suffix = suffixOf(styleText);
   const room = MAX_PROMPT_RICH - suffix.length;
-  if (prompt.length > room) prompt = prompt.slice(0, room).replace(/[;,]?\s*\S*$/, "") + ".";
+
+  // Art direction: the subject's own camera, light and depth (a history scene is not framed like a cell plate).
+  const direction = people.length ? "" : artDirectionClause(scene, keyAdded);
+  if (direction) {
+    if (!keyAdded) prompt += " " + direction; // trimmed below when too long, as before
+    else if (prompt.length + 1 + direction.length <= room) prompt += " " + direction; // never cut into the colour key
+  }
+  if (prompt.length > room) prompt = trimTo(prompt, room);
   return prompt + suffix;
 }
 

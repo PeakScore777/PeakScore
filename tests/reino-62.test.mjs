@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 import { createRequire } from "node:module";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 // Royal Kingdom 6.2: NPC civiles, fauna, casas, apoyo de objetos, jardines vs cultivos. Son pruebas sobre el modelo y sobre los PNG reales
 // (siluetas opacas medidas con sharp); NO son capturas del navegador.

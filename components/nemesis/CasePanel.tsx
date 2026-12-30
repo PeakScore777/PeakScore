@@ -49,6 +49,8 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
   const [text, setText] = useState(saved.defence ?? "");
   const [partial, setPartial] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  /** Looking at the evidence again without leaving the question. */
+  const [peek, setPeek] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<BoardHint | null>(null);
@@ -76,7 +78,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
 
   const pick = useCallback(
     (i: number) => {
-      if (!asking || solved || picks.includes(i) || paused) return;
+      if (!asking || peek || solved || picks.includes(i) || paused) return;
       const after = [...picks, i];
       const all: CaseRecord["picks"] = second ? [record.picks[0], after] : [after, record.picks[1]];
       stage.mark(OPTION_REGIONS[i].id);
@@ -87,7 +89,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
       stage.say(line.text, line.emotion);
       save({ ...record, picks: all });
     },
-    [asking, solved, picks, paused, second, record, stage, q, file, save],
+    [asking, peek, solved, picks, paused, second, record, stage, q, file, save],
   );
   const pickRef = useRef(pick);
   useEffect(() => {
@@ -103,7 +105,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
   useEffect(() => {
     let alive = true;
     const last = (list: number[]) => (list.length ? list[list.length - 1] : null);
-    const scene = caseScene(file, VIEW[at], { tried: tried ? tried.split(",").map(Number) : [], thesis: at === "counter" ? thesis : undefined, counter: at === "counter" ? counter : undefined, scores: scores as CaseScores | undefined, points, answers: [last(answers[0]), last(answers[1])] }, narrow);
+    const scene = caseScene(file, peek ? (second ? "deepen" : "evidence") : VIEW[at], { tried: tried ? tried.split(",").map(Number) : [], thesis: at === "counter" ? thesis : undefined, counter: at === "counter" ? counter : undefined, scores: scores as CaseScores | undefined, points, answers: [last(answers[0]), last(answers[1])] }, narrow);
     const put = (o?: Parameters<TaskStage["show"]>[1]) => alive && stage.show(scene, narrow && at !== "accusation" ? { ...o, frame: "half" } : o);
     const speak = (line: string, emotion: NemesisEmotion, c: Parameters<TaskStage["cue"]>[0]) => {
       if (!alive) return;
@@ -129,6 +131,10 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
           return put({ seconds: 3.2 });
         case "question":
         case "question2":
+          if (peek) {
+            stage.cue({ gesture: "point-board", look: "board", listening: false });
+            return put({ seconds: 0.8 });
+          }
           put({ seconds: tried ? 0.4 : 2.4, frame: "board" });
           stage.cue({ gesture: "hands-behind", look: "player", listening: !tried });
           if (!narrow) stage.regions(OPTION_REGIONS, (id) => pickRef.current("ABCD".indexOf(id)));
@@ -155,7 +161,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
       alive = false;
       window.clearTimeout(t);
     };
-  }, [file, stage, at, second, tried, counter, thesis, scores, points, answers, narrow]);
+  }, [file, stage, at, second, tried, counter, thesis, scores, points, answers, narrow, peek]);
 
   // the model may point at the evidence while it objects; the action is checked before it is drawn
   useEffect(() => {
@@ -190,6 +196,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
 
   const go = (to: CaseStage) => {
     setNote(null);
+    setPeek(false);
     save({ ...record, stage: to });
   };
   const send = async () => {
@@ -220,6 +227,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
   const finish = () => {
     const r = evaluateCase(file, record.picks, record.defence ?? "");
     setNote(null);
+    setPeek(false);
     save({ ...record, stage: "resolution", scores: r.scores, points: r.points, missed: r.missed });
   };
   const close = () => {
@@ -250,7 +258,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
   const button = (label: string, onClick: () => void) => <button ref={next} type="button" className={styles.primary} onClick={onClick}>{label}</button>;
   return (
     <section className={styles.dock} data-stage={at} data-writing={at === "defence"} aria-label={`Caso: ${file.title}`}>
-      <p className={styles.note} role="status">{thinking ? "Nemesis está leyendo tu respuesta…" : note ?? (asking && solved && !picks.includes(q.correct) ? `${en ? "The answer is" : "La respuesta es"} ${"ABCD"[q.correct]}. ${q.why}` : asking && !solved ? <span className={styles.wideOnly}>Toca una opción en la pizarra, o pulsa A, B, C o D</span> : "")}</p>
+      <p className={styles.note} role="status">{thinking ? "Nemesis está leyendo tu respuesta…" : note ?? (asking && solved && !picks.includes(q.correct) ? `${en ? "The answer is" : "La respuesta es"} ${"ABCD"[q.correct]}. ${q.why}` : asking && !solved && !peek ? <span className={styles.wideOnly}>Toca una opción en la pizarra, o pulsa A, B, C o D</span> : "")}</p>
       {asking ? (
         <div className={styles.sheet}>
           <p>{q.prompt}</p>
@@ -278,6 +286,7 @@ function Panel({ file, campaign, stage, paused, fetchImpl, change, onDone }: Cas
       <div className={styles.actions}>
         {at === "accusation" ? button("Ver la evidencia", () => go("evidence")) : null}
         {at === "evidence" ? button("Ver la pregunta", () => go("question")) : null}
+        {asking && !narrow ? <button type="button" className={styles.secondary} onClick={() => { stage.hush(); setPeek(!peek); }}>{peek ? "Volver a la pregunta" : "Ver la evidencia"}</button> : null}
         {at === "question" ? (solved ? button("Defender mi respuesta", () => go("defence")) : null) : null}
         {at === "defence" ? (
           <>

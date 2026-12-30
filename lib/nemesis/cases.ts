@@ -269,13 +269,21 @@ export const AUTHORED_CASES: CaseFile[] = [
 
 const AUTHORED = new Map(AUTHORED_CASES.map((c) => [c.id, c]));
 
-/** Any case by its id. The generated ones ("template:seed") are rebuilt, always the same. */
+const built = new Map<string, CaseFile>();
+
+/** Any case by its id. A generated one ("template:seed") is built once: the panel depends on getting the same object every time. */
 export function getCase(id: string | null | undefined): CaseFile | undefined {
   if (!id) return undefined;
   const written = AUTHORED.get(id);
   if (written) return written;
   const [template, seed] = id.split(":");
-  return isTemplate(template) && /^\d{1,9}$/.test(seed ?? "") ? buildCase(template, Number(seed)) : undefined;
+  if (!isTemplate(template) || !/^\d{1,9}$/.test(seed ?? "")) return undefined;
+  const known = built.get(id);
+  if (known) return known;
+  if (built.size > 60) built.clear();
+  const made = buildCase(template, Number(seed));
+  built.set(id, made);
+  return made;
 }
 
 /** One case before each chapter: the five written ones fixed, the others drawn without repeating a template. */

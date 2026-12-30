@@ -35,6 +35,16 @@ function hero(e: Evidence): BoardOp[] {
   ];
 }
 
+/** The names on a picture, moved to where a smaller, cropped copy shows the same places. */
+function marksOn(e: Extract<Evidence, { k: "photo" }>, b: Box, at: number): BoardOp[] {
+  const k = Math.max(b.w / BOARD_W, b.h / BOARD_H);
+  const spot = ([x, y]: readonly [number, number]): [number, number] => [b.x + b.w / 2 + (x - BOARD_W / 2) * k, b.y + b.h / 2 + (y - BOARD_H / 2) * k];
+  return e.marks.flatMap((m, i): BoardOp[] => {
+    const [x, y] = spot(m.at);
+    return x < b.x || x > b.x + b.w * 0.75 || y < b.y + 40 || y > b.y + b.h - 40 ? [] : [label(m.text, x, y, at + i * 0.1, 27, m.color ?? "white")];
+  });
+}
+
 /** `stacked`: one piece over the other, for a screen that only holds half of the wall. */
 export function evidenceOps(list: Evidence[], box: Box, from = 0, stacked = false): BoardOp[] {
   const weight = (e: Evidence) => (e.k === "web" ? 1.9 : e.k === "document" ? 1.3 : e.k === "photo" ? 0.9 : 1);
@@ -53,7 +63,7 @@ export function evidenceOps(list: Evidence[], box: Box, from = 0, stacked = fals
     const at = from + i * 0.24;
     switch (e.k) {
       case "photo":
-        return [{ t: "photo", src: e.src, ...b, at, dur: 0.2 }, label(e.title, b.x + 14, b.y + b.h - 18, at + 0.12, 18)];
+        return [{ t: "photo", src: e.src, ...b, at, dur: 0.2 }, label(e.title, b.x + 14, b.y + b.h - 18, at + 0.12, 18), ...(list.length === 1 ? marksOn(e, b, at + 0.2) : [])];
       case "chart":
         return [{ t: "chart", kind: e.type, title: e.title, unit: e.unit, labels: e.labels, values: e.values, ...(e.mark ? { mark: e.mark } : {}), ...b, at, dur: 0.5, point: true }];
       case "table":

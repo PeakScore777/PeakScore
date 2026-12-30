@@ -55,6 +55,6 @@ test("cualquier tema de historia pide ilustración; el mapa, la matemática y la
 });
 test("una escena de historia de la pizarra se pinta si hay cuota, con la escena vieja solo de respaldo", () => {
   const state = { ...mod.createPlanEnforcementState(), paint: paintHistory }, p = mod.planVisualStrategy({ topic: "El Bogotazo" }), sc = { a: "science", id: "g", kind: "scene", items: ["sarajevo"] };
-  const r = mod.enforceVisualPlan(p, sc, state); assert.equal(r.action.a, "image"); assert.match(r.action.scene, /Sarajevo/); assert.equal(paintHistory("scene", ["gaitan"]), null, "it already has its picture"); assert.ok(r.action.scene.length <= 1000); assert.deepEqual(r.fallback, sc);
+  const r = mod.enforceVisualPlan(p, sc, state); assert.equal(r.action.a, "image"); assert.match(r.action.scene, /Sarajevo/); assert.equal(paintHistory("scene", ["gaitan"]).key, "gaitan-1948", "sin dibujo hecho a mano: se genera completa"); assert.ok(r.action.scene.length <= 1000); assert.deepEqual(r.fallback, sc);
   assert.equal(mod.enforceVisualPlan(p, sc, { ...state, paint: undefined }).action.a, "science"); assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "c", kind: "cell" }, state).action.a, "science");
 });

@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 /**
+ * NOTA: la clase ya NO necesita este script: genera cada imagen de historia completa, de una vez, con la ficha JSON
+ * (lib/ai/omegax-image-spec.ts). Esto solo sirve para precargar láminas por capas si algún día se quiere.
+ *
  * OMEGAX · ILUSTRACIONES DE HISTORIA con FLUX.2 Klein 9B en Cloudflare Workers AI (cuota diaria gratuita).
  *   npm run ilustraciones -- septima-1948              genera una escena (sin nombre: las que falten, hasta agotar --max, 4)
  *   npm run ilustraciones -- septima-1948 --otra       la vuelve a pintar con otra semilla

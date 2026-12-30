@@ -1,7 +1,8 @@
 /**
  * The image request as JSON, the way FLUX.2 asks for it (docs.bfl.ai/guides/usecases_t2i_json_prompting): scene, subjects with
  * position and action, style, colour palette in hex, lighting, camera. The class writes a small SPEC; this module checks it,
- * fixes the faces of documented people from the character bible, and compiles it into the prompt string the model receives.
+ * and compiles it into the prompt string the model receives. The class model writes every face itself; the character bible
+ * (omegax-personajes.ts) only fills in when it wrote too little.
  *
  * What is known and what is not: Black Forest Labs documents JSON prompts for FLUX.2 and says the model also reads the same
  * content flattened into prose. Whether Klein (the Workers AI model) follows the JSON better than the prose has NOT been
@@ -71,7 +72,7 @@ export function sanitizeImageSpec(raw: unknown): ImageSpec | null {
     const who = clean(s.who, 90), position = clean(s.position, 60);
     if (who.length < 3 || !position) return [];
     const role: SpecRole = s.role === "protagonist" || s.role === "crowd" ? s.role : "secondary";
-    return [{ who, role, position, age: optional(s.age, 30), look: optional(s.look, 220), clothing: optional(s.clothing, 180), pose: optional(s.pose, 120), action: optional(s.action, 140), expression: optional(s.expression, 70) }];
+    return [{ who, role, position, age: optional(s.age, 30), look: optional(s.look, 420), clothing: optional(s.clothing, 240), pose: optional(s.pose, 120), action: optional(s.action, 140), expression: optional(s.expression, 70) }];
   });
   if (moment.length < 12 || place.length < 3 || !subjects.length) return null;
   // One protagonist: a scene with several competes with itself.
@@ -116,8 +117,12 @@ const MAX_JSON = 3_400;
 
 function subjectDescription(subject: SpecSubject, reference?: number): string {
   const person = personOf(subject);
-  const head = person ? `${person.name}, ${person.imagined ? "faithful to written descriptions of him" : "faithful to his documented portraits"}` : subject.who;
-  const body = person ? person.looks : [subject.age, subject.look, subject.clothing].filter(Boolean).join(", ");
+  const age = subject.age && (/^\d+$/.test(subject.age) ? `aged ${subject.age}` : subject.age);
+  const own = [age, subject.look, subject.clothing].filter(Boolean).join(", ");
+  // The class model knows who the person is and writes the face itself (the spec asks for it). The bible only fills in when
+  // the class wrote too little, so the same name always gets a face and never a blank.
+  const head = person ? `${person.name}, faithful to his documented portraits` : subject.who;
+  const body = person ? ((subject.look?.length ?? 0) >= 40 ? own : person.looks) : own;
   const photo = reference ? `the person in reference image ${reference} (keep the exact face, hairline and features), redrawn as an ink and watercolour illustration; ` : "";
   return `${photo}${head}${body ? ": " + body : ""}`;
 }
@@ -156,11 +161,10 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   };
   if (format === "json") {
     const json = JSON.stringify(body);
+    // Too long for a clean JSON string: the same content as prose, never a JSON cut in half.
     if (json.length <= MAX_JSON) return json;
-    // Too long: the scenery shortens first, never the subjects or the style.
-    return JSON.stringify({ ...body, background: undefined, subjects: body.subjects.slice(0, 6) }).slice(0, MAX_JSON);
   }
   const people = subjects.map((s) => `${s.description} (${s.position}${s.action ? "; " + s.action : ""})`).join(". ");
   const things = objects.length ? ` Objects: ${spec.props.join(", ")}.` : "";
-  return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${WORDLESS}.`.slice(0, 1_900);
+  return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${WORDLESS}.`.slice(0, MAX_JSON);
 }

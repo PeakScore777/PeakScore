@@ -39,13 +39,16 @@ test("los colores se convierten a hexadecimal y los desconocidos se descartan", 
   assert.deepEqual(sanitizeImageSpec({ ...RAW, palette: ["umber", "arcoíris", "olive"] }).palette, ["umber", "olive"]);
   assert.deepEqual(sanitizeImageSpec({ ...RAW, palette: ["umber"] }).palette, [], "una paleta de un color se ignora");
 });
-test("la persona documentada recibe su ficha, no la que invente la clase", () => {
-  const spec = sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], look: "tall blond man with a beard", age: "20" }, ...RAW.subjects.slice(1)] });
-  const out = JSON.parse(compileSpec(spec, { format: "json" }));
-  assert.match(out.subjects[0].description, /Jorge Eliécer Gaitán/); assert.match(out.subjects[0].description, /forehead.*combed straight back/);
-  assert.doesNotMatch(out.subjects[0].description, /blond|beard/);
-  assert.match(out.subjects[0].description, /olive-tan/); assert.doesNotMatch(out.subjects[0].description, /dark brown|broad nose|full lips/);
-  assert.equal(personOf(spec.subjects[1]), undefined);
+test("el rostro lo escribe la clase; la ficha del sistema solo rellena cuando escribió muy poco", () => {
+  const largo = "fleshy broad face with a strong jaw, olive-tan skin, tall forehead, thick black hair combed straight back, heavy dark eyebrows, heavy-lidded eyes";
+  const propio = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], age: "48", look: largo, clothing: "grey double-breasted suit" }, ...RAW.subjects.slice(1)] }), { format: "json" }));
+  assert.match(propio.subjects[0].description, /Jorge Eliécer Gaitán/); assert.match(propio.subjects[0].description, /aged 48, fleshy broad face.*grey double-breasted suit/);
+  assert.doesNotMatch(propio.subjects[0].description, /forty-five|pocket square/, "no se pisa lo que escribió la clase");
+  const corto = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], look: "tall blond man" }, ...RAW.subjects.slice(1)] }), { format: "json" }));
+  assert.match(corto.subjects[0].description, /forty-five/); assert.doesNotMatch(corto.subjects[0].description, /blond/);
+  const sin = JSON.parse(compileSpec(sanitizeImageSpec(RAW), { format: "json" }));
+  assert.match(sin.subjects[0].description, /olive-tan/); assert.doesNotMatch(sin.subjects[0].description, /dark brown|broad nose|full lips/);
+  assert.equal(personOf(sanitizeImageSpec(RAW).subjects[1]), undefined);
 });
 test("el JSON compilado sigue el esquema de FLUX.2 y no contiene negaciones", () => {
   const spec = sanitizeImageSpec(RAW), text = compileSpec(spec, { format: "json" }), out = JSON.parse(text);
@@ -56,9 +59,14 @@ test("el JSON compilado sigue el esquema de FLUX.2 y no contiene negaciones", ()
   assert.ok(text.length <= 3400);
   assert.doesNotMatch(text, /\b(no|not|never|without|avoid|don't)\b/i, "FLUX.2 no tiene prompt negativo: todo se dice en positivo");
 });
+test("una ficha enorme nunca produce un JSON cortado", () => {
+  const largo = "x".repeat(400), muchos = Array.from({ length: 5 }, (_, i) => ({ who: "figure number " + i, role: i ? "secondary" : "protagonist", position: "center", look: largo, clothing: largo, action: largo }));
+  const text = compileSpec(sanitizeImageSpec({ ...RAW, subjects: muchos, props: Array.from({ length: 6 }, () => largo) }), { format: "json" });
+  assert.ok(text.length <= 3400); if (text.startsWith("{")) assert.doesNotThrow(() => JSON.parse(text));
+});
 test("el formato en prosa dice lo mismo y cabe en el límite", () => {
   const prose = compileSpec(sanitizeImageSpec(RAW), { format: "prose" });
-  assert.match(prose, /Jorge Eliécer Gaitán/); assert.match(prose, /#8a5a3b/); assert.match(prose, /1948/); assert.ok(prose.length <= 1900); assert.doesNotMatch(prose, /^\{/);
+  assert.match(prose, /Jorge Eliécer Gaitán/); assert.match(prose, /#8a5a3b/); assert.match(prose, /1948/); assert.ok(prose.length <= 3400); assert.doesNotMatch(prose, /^\{/);
   assert.doesNotMatch(prose, /\b(no|not|never|without)\b/i);
 });
 test("el tercer personaje documentado se dibuja anónimo para no mezclar rostros", () => {

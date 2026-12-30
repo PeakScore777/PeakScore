@@ -19,12 +19,13 @@ if not os.path.exists(timed):   # the durations are inside the network: this onl
     m.graph.output.append(onnx.helper.make_tensor_value_info("duration", onnx.TensorProto.INT64, None)); onnx.save(m, timed)
 k = Kokoro(timed, f"{tts}/voices-v1.0.bin")
 voice = k.get_voice_style("ef_dora")
+english = voice * .45 + k.get_voice_style("af_kore") * .55   # the same woman in English: half her own timbre, half a native one
 # colder and slower the more it hurts; the calm of the threat is the slowest
 SPEED = {"neutral": 1.00, "angry": 1.07, "sad": .90, "remorse": .88, "vengeance": .86}
 PITCH = .955            # a little lower than the original voice
 LAG = 0.0
 V = {}                  # one letter per mouth shape, see lib/nemesis/recorded.ts
-for letter, phones in {"P": "pbmβ", "F": "fv", "T": "θ", "D": "tdðɾl", "K": "kgɣxqh", "C": "ʧʤʃʒʝɟ", "S": "sz", "N": "nŋɲ", "R": "rɹ", "a": "aæɑɐʌ", "e": "eɛəɜ", "i": "iɪj", "o": "oɔ", "u": "uʊw"}.items():
+for letter, phones in {"P": "pbmβ", "F": "fv", "T": "θð", "D": "tdɾlɫ", "K": "kgɣxqh", "C": "ʧʤʃʒʝɟʎ", "S": "sz", "N": "nŋɲ", "R": "rɹ", "a": "aæɑɐʌAI", "e": "eɛəɜᵊ", "i": "iɪj", "o": "oɔOYW", "u": "uʊw"}.items():
     for p in phones: V[p] = letter
 index_path = f"{out}/index.json"
 index = json.load(open(index_path)) if os.path.exists(index_path) else {}
@@ -32,7 +33,7 @@ os.makedirs(out, exist_ok=True)
 for n, l in enumerate(lines):
     path = f"{out}/{l['key']}.mp3"
     if l["key"] in index and os.path.exists(path): continue
-    audio, rate, timing = k.create_timed(l["text"].replace("«", "").replace("»", "").replace("—", ","), voice, speed=SPEED[l["emotion"]], lang="es-419", sentence_pause=.42, clause_pause=.12)
+    audio, rate, timing = k.create_timed(l["text"].replace("«", "").replace("»", "").replace("—", ","), english if l.get("lang") == "en" else voice, speed=SPEED[l["emotion"]], lang="en-us" if l.get("lang") == "en" else "es-419", sentence_pause=.42, clause_pause=.12)
     letters, starts = "", []
     last = 0.0
     for t in timing:

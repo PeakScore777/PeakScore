@@ -2,7 +2,7 @@
  * The board is a persistent DOCUMENT, not a render of the model's last answer.
  * Every change is one operation on one identified element:
  *
- *   ADD, UPDATE, MOVE, ANNOTATE, ANIMATE, ARCHIVE, REMOVE, NEW_PAGE
+ *   ADD, UPDATE, MOVE, ANNOTATE, ANIMATE, ARCHIVE, REMOVE
  *
  * Rules (enforced here, not asked of the model):
  *  - an operation only ever touches the element it names; adding at the right
@@ -22,7 +22,6 @@ export type BoardDoc = {
   type: "title" | "write" | "science" | "sketch" | "image" | "diagram" | "plot" | "table" | "question" | "annotation";
   content: unknown;
   /** Column and vertical slot chosen by the layout engine, never by the model. */
-  page: number;
   zone: number;
   y: number;
   width: number;
@@ -40,30 +39,28 @@ export type BoardState = {
   readonly owner: string;
   readonly elements: ReadonlyMap<string, BoardDoc>;
   readonly applied: ReadonlySet<string>;
-  readonly pages: number;
 };
 
 export type BoardOp =
   | { op: "ADD"; opId: string; element: Omit<BoardDoc, "state" | "annotations" | "layer"> & Partial<Pick<BoardDoc, "layer">> }
   | { op: "UPDATE"; opId: string; id: string; patch: Partial<Pick<BoardDoc, "content" | "concept" | "region" | "layer">> }
-  | { op: "MOVE"; opId: string; id: string; page: number; zone: number; y: number; width?: number; height?: number }
+  | { op: "MOVE"; opId: string; id: string; zone: number; y: number; width?: number; height?: number }
   | { op: "ANNOTATE"; opId: string; id: string; annotation: { id: string; text: string } }
   | { op: "ANIMATE"; opId: string; id: string; animation: string }
   | { op: "ARCHIVE"; opId: string; id: string }
   | { op: "REMOVE"; opId: string; id: string }
-  | { op: "NEW_PAGE"; opId: string }
   | { op: "RESET"; opId: string; owner: string };
 
 const UNREMOVABLE = new Set<BoardDoc["type"]>(["title", "science", "sketch", "image", "diagram", "plot", "table", "question"]);
 
 export function createBoard(owner: string): BoardState {
-  return { owner, elements: new Map(), applied: new Set(), pages: 1 };
+  return { owner, elements: new Map(), applied: new Set() };
 }
 
 const withElement = (state: BoardState, doc: BoardDoc, opId: string): BoardState => {
   const elements = new Map(state.elements);
   elements.set(doc.id, doc);
-  return { ...state, elements, applied: new Set(state.applied).add(opId), pages: Math.max(state.pages, doc.page + 1) };
+  return { ...state, elements, applied: new Set(state.applied).add(opId) };
 };
 
 export function applyBoardOp(state: BoardState, op: BoardOp): BoardState {
@@ -79,14 +76,12 @@ export function applyBoardOp(state: BoardState, op: BoardOp): BoardState {
     case "RESET":
       // The one global erase: only the owning class can ask for it.
       return op.owner === state.owner ? { ...createBoard(state.owner), applied: new Set([op.opId]) } : done(state);
-    case "NEW_PAGE":
-      return done({ ...state, pages: state.pages + 1 });
   }
   const target = state.elements.get(op.id);
   if (!target) return done(state);
   switch (op.op) {
     case "UPDATE": return withElement(state, { ...target, ...op.patch }, op.opId);
-    case "MOVE": return withElement(state, { ...target, page: op.page, zone: op.zone, y: op.y, width: op.width ?? target.width, height: op.height ?? target.height }, op.opId);
+    case "MOVE": return withElement(state, { ...target, zone: op.zone, y: op.y, width: op.width ?? target.width, height: op.height ?? target.height }, op.opId);
     case "ANNOTATE": return withElement(state, { ...target, annotations: target.annotations.some((item) => item.id === op.annotation.id) ? target.annotations : [...target.annotations, op.annotation] }, op.opId);
     case "ANIMATE": return withElement(state, { ...target, animation: op.animation }, op.opId);
     case "ARCHIVE": return withElement(state, { ...target, state: "archived" }, op.opId);

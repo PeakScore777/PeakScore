@@ -4,7 +4,7 @@
  * OMEGAX BOARD LAB — /dev/omegax-board
  * Runs the REAL class engine (OmegaXStuddyClass) against a SCRIPTED tutor: the
  * model's stream is replaced by fixed NDJSON blocks, so the board behaviour
- * (placement, pages, persistence, camera) can be checked in a browser without
+ * (placement, continuity, persistence, camera) can be checked in a browser without
  * Gemini. This is not a voice test. Development only; not linked anywhere.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -335,6 +335,21 @@ LESSONS.regreso = { key: "regreso", subject: "Ciencias Naturales", topic: "La c�
   [{ a: "write", id: "r2", style: "heading", text: "El núcleo" }, { a: "say", text: "El núcleo guarda el ADN." }, { a: "point", target: "rc", part: "nucleo" }, { a: "say", text: "Y controla qué genes se leen." }],
   [{ a: "write", id: "r3", style: "heading", text: "El aparato de Golgi" }, { a: "say", text: "El Golgi recibe proteínas del retículo." }, { a: "point", target: "rc", part: "golgi", zoom: true }, { a: "say", text: "Las modifica, las empaca y las envía a su destino." }],
 ].map((block) => block.map(line).join("")) };
+// "?scenario=historia&imagen=ok|falla|cuota": history told with pictures that arrive whole. The picture is a TEST CARD made here (a JPEG,
+// like the provider's), never an output of the image model: it shows where a picture lands, its name pills, and what happens without it.
+const FICHA = (moment: string, who: string, position: string) => ({ v: 1, framing: "scene", moment, setting: { place: "downtown Bogotá", year: "1948" }, subjects: [{ who, role: "protagonist", position, look: "broad face, olive-tan skin, dark hair combed straight back", clothing: "grey double-breasted suit" }] });
+LESSONS.historia = { key: "historia", subject: "Ciencias Sociales", topic: "Jorge Eliécer Gaitán", title: "Jorge Eliécer Gaitán", blocks: [
+  [{ a: "write", id: "g0", style: "text", text: "El 9 de abril de 1948, el asesinato de Gaitán desencadenó el Bogotazo." }, { a: "say", text: "Eso pasó el 9 de abril de 1948, pero antes hay que conocer al hombre." }, { a: "say", text: "Miren esta imagen de Gaitán en el balcón." }, { a: "image", id: "g1", mode: "scene", caption: "Gaitán ante la multitud", prompt: "Gaitán en el balcón", spec: FICHA("Gaitán speaks from a balcony to a large crowd", "Jorge Eliécer Gaitán", "center foreground") }, { a: "say", text: "Hablaba para los trabajadores, los estudiantes y los campesinos." }],
+  [{ a: "newcol" }, { a: "write", id: "h1", style: "heading", text: "Causa y detonante" }, { a: "write", id: "h2", style: "warn", text: "El asesinato fue el detonante, no la causa estructural." }, { a: "say", text: "Ojo con esto para el ICFES." }],
+  [{ a: "newcol" }, { a: "write", id: "i1", style: "heading", text: "Bogotá ese día" }, { a: "science", id: "hb", kind: "history" }, { a: "say", text: "La ciudad entera cambió en unas horas." }],
+  [{ a: "newcol" }, { a: "write", id: "j1", style: "heading", text: "Lo que vino después" }, { a: "write", id: "j2", style: "text", text: "La Violencia se extendió y en 1953 Rojas Pinilla tomó el poder." }, { a: "say", text: "Y así llegamos a los años cincuenta." }],
+].map((block) => block.map(line).join("")) };
+function testCard(): string {
+  const canvas = document.createElement("canvas"); canvas.width = 1152; canvas.height = 864;
+  const c = canvas.getContext("2d")!; const sky = c.createLinearGradient(0, 0, 0, 864); sky.addColorStop(0, "#c9d3dd"); sky.addColorStop(0.6, "#efe3cc"); sky.addColorStop(1, "#b9a98c");
+  c.fillStyle = sky; c.fillRect(0, 0, 1152, 864); c.fillStyle = "#6f6a60"; c.font = "600 54px system-ui"; c.textAlign = "center"; c.fillText("IMAGEN DE PRUEBA", 576, 700); c.font = "400 30px system-ui"; c.fillText("no la hizo el modelo", 576, 748);
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
 LESSONS.F = LESSONS.fis;
 LESSONS.G = LESSONS.soc;
 function lessonFromUrl(): Lesson {
@@ -398,6 +413,11 @@ function installScriptedTutor(): boolean {
     }
     // "&voz=1" lets the request for a line of voice go out: with a key it is Gemini's; the browser test answers it with a synthetic one.
     if (url.includes("/api/orby/voice-speech") && new URLSearchParams(window.location.search).get("voz") === "1") return real(input, init);
+    if (url.includes("/api/orby/generate-image") && new URLSearchParams(window.location.search).get("imagen")) {
+      const how = new URLSearchParams(window.location.search).get("imagen"), answer = (body: object, status: number) => new Promise<Response>((done) => window.setTimeout(() => done(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })), 1_500));
+      if (how === "ok") return answer({ imageDataUrl: testCard(), labels: [] }, 200);
+      return how === "cuota" ? answer({ error: "Se agotó la cuota gratuita diaria de imágenes de OmegaX.", code: "FREE_QUOTA_EXCEEDED", category: "quota", transient: false }, 429) : answer({ error: "OmegaX no pudo preparar la imagen esta vez.", category: "decode", transient: false }, 502);
+    }
     if (url.includes("/api/orby/")) return Promise.resolve(new Response("{}", { status: 503 }));
     return real(input, init);
   };

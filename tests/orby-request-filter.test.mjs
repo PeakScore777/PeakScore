@@ -624,7 +624,7 @@ test("todas las rutas de Orby se mantienen en proveedores gratuitos sin fallback
   assert.ok(cloudflareVoiceSource.includes('"@cf/black-forest-labs/flux-1-schnell"') || cloudflareVoiceSource.includes('@cf/black-forest-labs/flux-1-schnell'));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareImage"));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareAnalysis"));
-  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences, model })"));
+  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model })"));
   assert.ok(!cloudflareImageRouteSource.includes("GoogleGenAI"));
   assert.ok(!cloudflareImageRouteSource.includes("GEMINI_API_KEY"));
   assert.ok(!cloudflareImageRouteSource.includes("gemini-nano-banana"));
@@ -7711,7 +7711,7 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /form\.set\("width", width\)/);
   assert.match(cloudflareVoiceSource, /schnell:\s*"@cf\/black-forest-labs\/flux-1-schnell"/);
   assert.match(cloudflareImageRouteSource, /model: generated\.model/);
-  assert.ok(cloudflareImageRouteSource.includes('const mimeType = "image/png"'));
+  assert.ok(cloudflareImageRouteSource.includes('const mimeType = header.mime;'), "the format is read from the file");
   assert.doesNotMatch(cloudflareImageRouteSource, /CLOUDFLARE_IMAGE_MODEL/);
 });
 

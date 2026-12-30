@@ -1,4 +1,3 @@
-import { isPicture } from "@/lib/ai/drawing/painted";
 import { personajesEn } from "@/lib/ai/omegax-personajes";
 import { chooseModality, scienceKindFor, type ScienceKindName } from "@/lib/ai/omegax-modality";
 
@@ -33,7 +32,7 @@ export type ResourcePlan = {
   reason: string;
 };
 
-const HISTORY_EVENT = /\b(bogotazo|9 de abril|gait[aá]n|independencia|batalla de boyac[aá]|guerra de los mil d[ií]as|separaci[oó]n de panam[aá]|regeneraci[oó]n|hegemon[ií]a|rep[uú]blica liberal|la violencia|frente nacional|constituci[oó]n de 1991|conflicto armado|proceso de paz|revoluci[oó]n (francesa|industrial|rusa)|primera guerra mundial|segunda guerra mundial|guerra fr[ií]a|descolonizaci[oó]n|imperialismo|edad media|renacimiento|grecia|roma\b|civilizaci[oó]n)/i;
+const HISTORY_EVENT = /\b(bogotazo|trincheras?|9 de abril|gait[aá]n|independencia|batalla de boyac[aá]|guerra de los mil d[ií]as|separaci[oó]n de panam[aá]|regeneraci[oó]n|hegemon[ií]a|rep[uú]blica liberal|la violencia|frente nacional|constituci[oó]n de 1991|conflicto armado|proceso de paz|revoluci[oó]n (francesa|industrial|rusa)|primera guerra mundial|segunda guerra mundial|guerra fr[ií]a|descolonizaci[oó]n|imperialismo|edad media|renacimiento|grecia|roma\b|civilizaci[oó]n)/i;
 const GEOGRAPHY = /\b(mapa|relieve|clima|regi[oó]n|regiones|frontera|coordenadas|escala|migraci[oó]n|urbanizaci[oó]n|geopol[ií]tic\w*)\b/i;
 const MATH_EXACT = /\b(funci[oó]n|gr[aá]fic[ao]|plano cartesiano|par[aá]bola|ecuaci[oó]n|inecuaci[oó]n|pendiente|dominio|rango|histograma|diagrama de barras|diagrama circular|media|mediana|moda|probabilidad|tabla de valores|regla de tres|porcentaje|fracci[oó]n|recta num[eé]rica|[aá]rea|per[ií]metro|volumen|trigonometr[ií]a|seno|coseno)\b/i;
 const STATISTICS = /\b(histogramas?|diagramas? (de barras|circular(es)?)|media|mediana|moda|promedio|percentil(es)?|varianza|estad[ií]stica|fracci[oó]n(es)?|porcentajes?|recta num[eé]rica|dispersi[oó]n|correlaci[oó]n)(?![\p{L}\d])/iu;
@@ -78,9 +77,7 @@ export function planResource(input: { topic: string; subject?: string; request?:
   }
   if (subject === "sociales") {
     if (GEOGRAPHY.test(text) && !HISTORY_EVENT.test(text)) return make("mapa", "svg", "map", "Un mapa enseña con datos espaciales reales, escala, norte y leyenda: no se pinta ni se dibuja a ojo.");
-    const own = kind === "history" ? "bogota-1948" : kind === "trench" ? "trench-1916" : null;
-    if (own && isPicture(own)) return make("escena-ilustrada", "svg", "painted-art", "La pizarra tiene su propia escena de este hecho: la dibuja, la señala y la explica; fechas y causas van en notas y en una línea de tiempo.", { rasterAllowed: false });
-    if (own || HISTORY_EVENT.test(text) || personajesEn(text).length) return make("escena-ilustrada", "raster", "runtime-image", "La historia se cuenta con escenas ilustradas: una por momento, con su personaje, su época y su lugar; fechas y causas van en notas y en una línea de tiempo, y el territorio en un mapa.", kind ? { fallbackKind: kind } : {});
+    if (HISTORY_EVENT.test(text) || personajesEn(text).length) return make("escena-ilustrada", "raster", "runtime-image", "La historia se cuenta con escenas ilustradas: una por momento, con su personaje, su época y su lugar; fechas y causas van en notas y en una línea de tiempo, y el territorio en un mapa.", kind ? { fallbackKind: kind } : {});
     return make("diagrama-tecnico", "svg", "diagram", "Instituciones, poderes, causas y consecuencias son relaciones: diagrama con texto real (no una imagen decorativa).");
   }
   if (subject === "ciencias") {

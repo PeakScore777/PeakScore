@@ -53,8 +53,11 @@ test("cualquier tema de historia pide ilustración; el mapa, la matemática y la
   for (const t of ["La vida de Simón Bolívar", "La batalla de Boyacá", "El Bogotazo", "La Revolución Francesa", "Policarpa Salavarrieta"]) assert.equal(e(t), "runtime-image", t);
   assert.equal(e("El relieve de Colombia"), "map"); assert.equal(e("la función cuadrática", "Matemáticas"), "plot"); assert.equal(e("la célula animal", "Ciencias Naturales"), "painted-art");
 });
-test("una escena de historia de la pizarra se pinta si hay cuota, con la escena vieja solo de respaldo", () => {
+test("una escena de historia se pinta completa siempre: la escena por capas no vuelve ni de respaldo", () => {
   const state = { ...mod.createPlanEnforcementState(), paint: paintHistory }, p = mod.planVisualStrategy({ topic: "El Bogotazo" }), sc = { a: "science", id: "g", kind: "scene", items: ["sarajevo"] };
-  const r = mod.enforceVisualPlan(p, sc, state); assert.equal(r.action.a, "image"); assert.match(r.action.scene, /Sarajevo/); assert.equal(paintHistory("scene", ["gaitan"]).key, "gaitan-1948", "sin dibujo hecho a mano: se genera completa"); assert.ok(r.action.scene.length <= 1000); assert.deepEqual(r.fallback, sc);
-  assert.equal(mod.enforceVisualPlan(p, sc, { ...state, paint: undefined }).action.a, "science"); assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "c", kind: "cell" }, state).action.a, "science");
+  const r = mod.enforceVisualPlan(p, sc, state); assert.equal(r.action.a, "image"); assert.match(r.action.scene, /Sarajevo/); assert.equal(paintHistory("scene", ["gaitan"]).key, "gaitan-1948", "sin dibujo hecho a mano: se genera completa"); assert.ok(r.action.scene.length <= 1000); assert.equal(r.fallback, undefined);
+  for (const old of [{ kind: "history" }, { kind: "trench" }, { kind: "scene", items: ["corte"] }, { kind: "scene", items: ["gaitan"] }, { kind: "scene", items: ["posguerra"] }]) assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "h", ...old }, state).action.a, "image", JSON.stringify(old));
+  assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "d", kind: "scene", items: ["domino"] }, state).action.kind, "timeline"); assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "k", kind: "scene", items: ["corazon"] }, state).action.kind, "scene", "el corazón sí es un dibujo de la pizarra");
+  const ficha = { a: "image", id: "g1", mode: "scene", caption: "Gaitán", prompt: "asesinato de Gaitán en el Bogotazo", spec: { v: 1 } }; assert.equal(mod.enforceVisualPlan(p, ficha, state).action, ficha, "la ficha de Gemini pasa tal cual");
+  assert.equal(mod.enforceVisualPlan(p, { a: "science", id: "c", kind: "cell" }, state).action.a, "science");
 });

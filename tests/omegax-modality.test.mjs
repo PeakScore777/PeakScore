@@ -91,7 +91,7 @@ test("the plan fixes the strategy of each class: cell, construction, comparison,
   assert.equal(planVisualStrategy({ topic: "Mitosis" }).strategy, "animated-process");
   assert.equal(planVisualStrategy({ topic: "Un circuito eléctrico" }).strategy, "animated-process");
   const bogota = planVisualStrategy({ topic: "El Bogotazo" });
-  assert.equal(bogota.kind, "history", "an historical event is told with its illustrated scene, not with a bare timeline");
+  assert.equal(bogota.kind, null, "history has no recipe of the board"); assert.match(visualPlanDirective(bogota), /"spec"/);
   assert.notEqual(bogota.kind, "timeline");
   assert.match(visualPlanDirective(bogota), /obligatoria/);
 });

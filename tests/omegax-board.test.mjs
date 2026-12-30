@@ -98,20 +98,20 @@ test("a schematic drawing already delivered does not trigger a redundant illustr
 });
 
 // ── Board ─────────────────────────────────────────────────────────────────
-const geometry = { zones: 3, pageHeight: 800, gap: 16 };
+const geometry = { zones: 3, boardHeight: 800, gap: 16 };
 function stack(id, place, height) {
-  return { id, page: place.page, zone: place.zone, span: place.span, y: place.y, height, reserved: height };
+  return { id, zone: place.zone, span: place.span, y: place.y, height, reserved: height };
 }
 
 test("a class uses left, centre, lower left and right by free space — not a fixed column order", () => {
   const stacks = [];
   const add = (id, height, extra = {}) => {
-    const place = layout.placeStack(stacks, { height, currentPage: 0, ...extra }, geometry);
+    const place = layout.placeStack(stacks, { height, ...extra }, geometry);
     stacks.push({ ...stack(id, place, height), ...(extra.closed ? { closed: true } : {}) });
     return place;
   };
   const a = add("left-top", 300);
-  assert.deepEqual([a.page, a.zone, a.y], [0, 0, 0]);
+  assert.deepEqual([a.zone, a.y], [0, 0]);
   const b = add("centre", 420);
   assert.deepEqual([b.zone, b.y], [1, 0]);
   const c = add("right", 200);
@@ -124,32 +124,32 @@ test("a class uses left, centre, lower left and right by free space — not a fi
 });
 
 test("continuations stay below their note when there is room, without jumping zones", () => {
-  const first = { id: "s1", page: 0, zone: 0, span: 1, y: 0, height: 200, reserved: 200 };
+  const first = { id: "s1", zone: 0, span: 1, y: 0, height: 200, reserved: 200 };
   assert.equal(layout.canAppend([first], first, 300, geometry), true);
   assert.equal(layout.canAppend([first], first, 700, geometry), false, "does not overflow the page");
-  const blocker = { id: "s2", page: 0, zone: 0, span: 1, y: 260, height: 100, reserved: 100 };
+  const blocker = { id: "s2", zone: 0, span: 1, y: 260, height: 100, reserved: 100 };
   assert.equal(layout.canAppend([first, blocker], first, 100, geometry), false, "never runs into a later stack");
   assert.equal(layout.canAppend([first], { ...first, closed: true }, 50, geometry), false, "drawings and finished questions take no more notes");
   assert.match(engine, /if \(current && \(element\.style !== "heading" \|\| underTitle\) && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
 });
 
 test("large drawings go across two zones only when a pair has room; otherwise one zone, no reserved columns", () => {
-  const wide = layout.placeStack([], { height: 300, wideHeight: 520, preferWide: true, currentPage: 0 }, geometry);
+  const wide = layout.placeStack([], { height: 300, wideHeight: 520, preferWide: true }, geometry);
   assert.equal(wide.span, 2);
   const busy = [
-    { id: "a", page: 0, zone: 0, span: 1, y: 0, height: 700, reserved: 700 },
-    { id: "b", page: 0, zone: 1, span: 1, y: 0, height: 700, reserved: 700 },
+    { id: "a", zone: 0, span: 1, y: 0, height: 700, reserved: 700 },
+    { id: "b", zone: 1, span: 1, y: 0, height: 700, reserved: 700 },
   ];
-  const single = layout.placeStack(busy, { height: 300, wideHeight: 520, preferWide: true, currentPage: 0 }, geometry);
-  assert.deepEqual([single.page, single.zone, single.span], [0, 2, 1], "fits in the free right zone instead of a new page");
+  const single = layout.placeStack(busy, { height: 300, wideHeight: 520, preferWide: true }, geometry);
+  assert.deepEqual([single.zone, single.span], [2, 1], "fits in the free column on screen instead of going on");
   assert.doesNotMatch(engine, /reserveWideSlot|reservedColsRef|currentColRef/, "the old column reservation is gone");
 });
 
-test("placed stacks never move: a new page only when nothing fits", () => {
-  const full = [0, 1, 2].map((zone) => ({ id: "z" + zone, page: 0, zone, span: 1, y: 0, height: 780, reserved: 780 }));
+test("placed stacks never move: the board goes on to the right only when nothing fits", () => {
+  const full = [0, 1, 2].map((zone) => ({ id: "z" + zone, zone, span: 1, y: 0, height: 780, reserved: 780 }));
   const before = JSON.stringify(full);
-  const next = layout.placeStack(full, { height: 200, currentPage: 0 }, geometry);
-  assert.deepEqual([next.page, next.zone, next.y], [1, 0, 0]);
+  const next = layout.placeStack(full, { height: 200 }, geometry);
+  assert.deepEqual([next.zone, next.y], [3, 0], "the very next column: no blank stretch and no page");
   assert.equal(JSON.stringify(full), before);
   // Writing finishes before the next note starts (notes wait for the previous one).
   assert.match(engine, /await lastWriteRef\.current;\n\s+if \(action\.style === "heading"\) await waitForArt\(generation\);\n[^\n]+sayingBlockRef\.current\) await lastSpeechRef\.current;\n\s+if \(generation !== generationRef\.current\) break;\n\s+\/\/ NEVER WRITING IN SILENCE/);
@@ -157,14 +157,14 @@ test("placed stacks never move: a new page only when nothing fits", () => {
 
 // ── Questions ─────────────────────────────────────────────────────────────
 test("a long question with four options is placed whole where it fits (centre or across two zones)", () => {
-  const left = { id: "notes", page: 0, zone: 0, span: 1, y: 0, height: 560, reserved: 560 };
+  const left = { id: "notes", zone: 0, span: 1, y: 0, height: 560, reserved: 560 };
   // Does not fit under the notes on the left → the centre takes it.
-  const centre = layout.placeStack([left], { height: 520, currentPage: 0 }, geometry);
-  assert.deepEqual([centre.page, centre.zone, centre.y], [0, 1, 0]);
+  const centre = layout.placeStack([left], { height: 520 }, geometry);
+  assert.deepEqual([centre.zone, centre.y], [1, 0]);
   // A very long one goes wide (text not squeezed) when two zones have room.
-  const wide = layout.placeStack([left], { height: 760, wideHeight: 430, preferWide: true, currentPage: 0 }, geometry);
-  assert.deepEqual([wide.page, wide.zone, wide.span], [0, 1, 2]);
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: height > geometry\.pageHeight \* 0\.55, question: questionId \}\);/);
+  const wide = layout.placeStack([left], { height: 760, wideHeight: 430, preferWide: true }, geometry);
+  assert.deepEqual([wide.zone, wide.span], [1, 2]);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: height > geometry\.boardHeight \* 0\.55, question: questionId \}\);/);
   assert.match(engine, /const parts = \[action, \.\.\.await gatherQuestion\(action, questionId, generation\)\];/);
 });
 
@@ -235,37 +235,37 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
 // 1. Title and first note.
 test("the first note goes right under the title, in the same zone — whatever the title's height", () => {
   // TITLE_STACK is open (not closed) and reserves its height before it is measured.
-  assert.match(engine, /const TITLE_STACK: BoardStack = \{ id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 \}/);
+  assert.match(engine, /const TITLE_STACK: BoardStack = \{ id: "s-title", zone: 0, span: 1, y: 0, height: 0, reserved: 64 \}/);
   assert.match(engine, /const underTitle = current\?\.id === TITLE_STACK\.id && !elementsRef\.current\.some/);
   for (const titleHeight of [0, 48, 64, 120]) {
-    const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: titleHeight, reserved: 64 };
+    const title = { id: "s-title", zone: 0, span: 1, y: 0, height: titleHeight, reserved: 64 };
     for (const note of [40, 96, 260]) {
       assert.equal(layout.canAppend([title], title, note, geometry), true, `title ${titleHeight}px + note ${note}px`);
       // The note starts below whichever is larger: measured title or reservation.
       const top = Math.max(titleHeight, 64) + geometry.gap;
-      assert.ok(top + note <= geometry.pageHeight);
+      assert.ok(top + note <= geometry.boardHeight);
       assert.ok(top >= titleHeight, "never over the title");
     }
   }
   // A fresh board: nothing placed yet, the title stack is the only one.
-  assert.equal(layout.lastBoardPage([]), 0);
+  assert.equal(layout.lastColumn([]), 0);
 });
 
 // 2. Stacks of varied heights on boards of varied widths never overlap.
-test("stacks of mixed heights and widths never overlap, never leave the page, never move", () => {
+test("stacks of mixed heights and widths never overlap, never run off the board, never move", () => {
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const zones of [2, 3, 4]) {
-    const g = { zones, pageHeight: 800, gap: 16 };
+    const g = { zones, boardHeight: 800, gap: 16 };
     const stacks = [];
     for (let i = 0; i < 40; i += 1) {
       const height = Math.round(40 + rand() * 520);
       const preferWide = rand() < 0.25;
-      const place = layout.placeStack(stacks, { height, wideHeight: Math.round(height * 0.6), preferWide, currentPage: 0 }, g);
+      const place = layout.placeStack(stacks, { height, wideHeight: Math.round(height * 0.6), preferWide }, g);
       const used = place.height ?? height;
-      assert.ok(place.y + used <= g.pageHeight, "inside the page");
-      assert.ok(place.zone + place.span <= zones, "inside the board");
-      const placed = { id: "s" + i, page: place.page, zone: place.zone, span: place.span, y: place.y, height: used, reserved: used };
+      assert.ok(place.y + used <= g.boardHeight, "inside the board");
+      assert.ok(place.zone <= (stacks.length ? layout.lastColumn(stacks) + 1 : 0), "goes on right where the board ends: no blank stretch");
+      const placed = { id: "s" + i, zone: place.zone, span: place.span, y: place.y, height: used, reserved: used };
       const snapshot = JSON.stringify(stacks);
       for (const other of stacks) assert.equal(layout.stacksOverlap(placed, other), false, `${zones} zones: s${i} × ${other.id}`);
       stacks.push(placed);
@@ -277,15 +277,15 @@ test("stacks of mixed heights and widths never overlap, never leave the page, ne
 // 3. Questions whole and readable, even on a narrow board.
 test("a Saber 11 question is never split: it fits whole in one zone or across two, on any width", () => {
   for (const zones of [1, 2, 3]) {
-    const g = { zones, pageHeight: 800, gap: 16 };
-    const busy = [{ id: "n", page: 0, zone: 0, span: 1, y: 0, height: 500, reserved: 500 }];
-    const place = layout.placeStack(busy, { height: 640, wideHeight: 420, preferWide: zones > 1, currentPage: 0, question: "q1" }, g);
+    const g = { zones, boardHeight: 800, gap: 16 };
+    const busy = [{ id: "n", zone: 0, span: 1, y: 0, height: 500, reserved: 500 }];
+    const place = layout.placeStack(busy, { height: 640, wideHeight: 420, preferWide: zones > 1, question: "q1" }, g);
     const used = place.height ?? 640;
-    assert.ok(place.y + used <= g.pageHeight, `${zones} zones: the whole question fits on its page`);
+    assert.ok(place.y + used <= g.boardHeight, `${zones} zones: the whole question fits on its page`);
     assert.equal(layout.stacksOverlap({ id: "q", ...place, height: used, reserved: used }, busy[0]), false);
   }
   // Nothing new is appended to a question's stack: it is closed when complete.
-  const question = { id: "q", page: 0, zone: 1, span: 1, y: 0, height: 300, reserved: 300, closed: true, question: "q1" };
+  const question = { id: "q", zone: 1, span: 1, y: 0, height: 300, reserved: 300, closed: true, question: "q1" };
   assert.equal(layout.canAppend([question], question, 40, geometry), false);
 });
 
@@ -294,7 +294,7 @@ test("the camera follows the teacher and stops on a column edge, never cutting a
   assert.match(engine, /let edge = Math\.max\(0, Math\.ceil\(\(right \+ margin - viewWidth\) \/ pitch\)\);/);
   assert.match(engine, /return Math\.round\(edge \* pitch \* camera\.boardScale\);/);
   // One long row of equal columns: no blank strip between screens.
-  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ \(stack\.page \* zoneCount \+ stack\.zone\) \* columnPitch;/);
+  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ stack\.zone \* columnPitch;/);
   assert.equal(layout.questionReadingMs("¿Cuál?") >= 8_000, true);
 });
 
@@ -574,13 +574,13 @@ test("voice dedupe drops repeats and stock transitions, but keeps explanations t
 
 // ── Opening sequences, drawing placement and OmegaX art direction ─────────
 const illustration = await load("../lib/ai/orby-illustration.ts");
-const g3 = { zones: 3, pageHeight: 800, gap: 16 };
-const titleStack = () => ({ id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 48, reserved: 64 });
+const g3 = { zones: 3, boardHeight: 800, gap: 16 };
+const titleStack = () => ({ id: "s-title", zone: 0, span: 1, y: 0, height: 48, reserved: 64 });
 
 // Simulates the engine's rule: opening drawing under the current open stack,
 // its explanation under the drawing, everything else with the organizer.
 function placeDrawing(stacks, anchor, height) {
-  const place = layout.placeBelow(stacks, anchor, height, g3) ?? layout.placeStack(stacks, { height, currentPage: 0 }, g3);
+  const place = layout.placeBelow(stacks, anchor, height, g3) ?? layout.placeStack(stacks, { height }, g3);
   const stack = { id: "img", ...place, height: 0, reserved: place.height, closed: true };
   stacks.push(stack);
   return stack;
@@ -622,7 +622,7 @@ test("the loading slot is the final slot: reserved before generation, the pictur
   const drawing = placeDrawing(stacks, stacks[0], 300);
   const before = JSON.stringify(drawing);
   for (let i = 0; i < 6; i += 1) {
-    const p = layout.placeStack(stacks, { height: 200, currentPage: 0 }, g3);
+    const p = layout.placeStack(stacks, { height: 200 }, g3);
     stacks.push({ id: "n" + i, ...p, reserved: p.height });
   }
   assert.equal(JSON.stringify(drawing), before);
@@ -633,11 +633,11 @@ test("after the opening the organizer still spreads the class over the columns",
   placeDrawing(stacks, stacks[0], 300);
   const zones = new Set();
   for (let i = 0; i < 8; i += 1) {
-    const p = layout.placeStack(stacks, { height: 220, currentPage: 0 }, g3);
+    const p = layout.placeStack(stacks, { height: 220 }, g3);
     const s = { id: "n" + i, ...p, reserved: p.height };
     for (const other of stacks) assert.equal(layout.stacksOverlap(s, other), false);
     stacks.push(s);
-    if (p.page === 0) zones.add(p.zone);
+    if (p.zone < 3) zones.add(p.zone);
   }
   assert.deepEqual([...zones].sort(), [0, 1, 2], "all three columns are used");
   // Too tall to fit under the anchor → organizer, never off the page.
@@ -697,39 +697,39 @@ const proto2 = await load("../lib/ai/omegax-stream-protocol.ts");
 const clientSource = await read("../components/aprender/orby-illustration-client.ts");
 const css = await read("../app/globals.css");
 
-function openingBoard(width, pageHeight) {
+function openingBoard(width, boardHeight) {
   const cols = layout.boardColumns(width);
-  return { cols, g: { zones: cols.zones, pageHeight, gap: 16 } };
+  return { cols, g: { zones: cols.zones, boardHeight, gap: 16 } };
 }
 
 test("A at 1366×768: theory fills most of the column → the drawing stays under it (smaller) or moves down, never sideways", () => {
   const { cols, g } = openingBoard(1366, 600);
   const drawing = Math.round(cols.columnWidth * 0.8) + 36;
-  const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 64, reserved: 64 + 16 + 180 };
+  const title = { id: "s-title", zone: 0, span: 1, y: 0, height: 64, reserved: 64 + 16 + 180 };
   // The old path: placeBelow fails and the organizer picks the empty centre/right zone.
   assert.equal(layout.placeBelow([title], title, drawing, g), null, "it really does not fit at full size");
-  const old = layout.placeStack([title], { height: drawing, currentPage: 0 }, g);
+  const old = layout.placeStack([title], { height: drawing }, g);
   assert.notEqual(old.zone, 0, "this was the bug: same page, another zone");
   const fixed = layout.placeInReadingOrder([title], title, drawing, g);
-  assert.deepEqual([fixed.page, fixed.zone], [0, 0], "same column, right under the theory");
+  assert.deepEqual([fixed.zone], [0], "same column, right under the theory");
   assert.equal(fixed.y, title.reserved + g.gap);
-  assert.ok(fixed.height < drawing && fixed.y + fixed.height <= g.pageHeight, "a smaller slot that fits the page");
-  // No room left at all → next page, same column, top.
+  assert.ok(fixed.height < drawing && fixed.y + fixed.height <= g.boardHeight, "a smaller slot that fits the page");
+  // No room left at all → the top of the next free column.
   const full = { ...title, reserved: 560 };
   const next = layout.placeInReadingOrder([full], full, drawing, g);
-  assert.deepEqual([next.page, next.zone, next.y], [1, 0, 0]);
+  assert.deepEqual([next.zone, next.y], [1, 0], "the very next column");
 });
 
 test("B: title → drawing → theory at 1920×1080 and 1366×768; the slot never changes once reserved", () => {
   for (const [w, h] of [[1920, 900], [1366, 600]]) {
     const { cols, g } = openingBoard(w, h);
-    const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 64, reserved: 64 };
+    const title = { id: "s-title", zone: 0, span: 1, y: 0, height: 64, reserved: 64 };
     const height = Math.round(cols.columnWidth * 0.8) + 36;
     const place = layout.placeInReadingOrder([title], title, height, g);
-    assert.deepEqual([place.page, place.zone, place.y], [0, 0, 80], w + ": directly under the title");
+    assert.deepEqual([place.zone, place.y], [0, 80], w + ": directly under the title");
     const drawing = { id: "img", ...place, height: 0, reserved: place.height, closed: true };
-    const theory = layout.placeBelow([title, drawing], drawing, 120, g) ?? layout.placeStack([title, drawing], { height: 120, currentPage: 0 }, g);
-    if (theory.page === 0 && theory.zone === 0) assert.equal(theory.y, drawing.y + drawing.reserved + g.gap, "the theory under the picture");
+    const theory = layout.placeBelow([title, drawing], drawing, 120, g) ?? layout.placeStack([title, drawing], { height: 120 }, g);
+    if (theory.zone === 0) assert.equal(theory.y, drawing.y + drawing.reserved + g.gap, "the theory under the picture");
     // Loading surface and picture share the slot height.
     assert.equal(layout.drawingHeight(drawing, h), Math.min(Math.round(h * 0.9), Math.max(160, drawing.reserved - 36)));
   }
@@ -775,7 +775,7 @@ test("no generic card: the class never invents an image from a heading («Silenc
 test("caption, scene and narration match: one image per concrete moment; the narration goes with the request", () => {
   const prompt = proto2.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(prompt, /UNA IMAGEN = UN MOMENTO CONCRETO/);
-  assert.match(prompt, /ferretería de época con machetes y varillas/);
+  assert.match(prompt, /gente ante una ferretería de época con la puerta abierta/);
   assert.match(prompt, /el "caption" nombra esa misma acción/);
   assert.match(prompt, /es mejor que una imagen que contradiga la explicación/);
   assert.match(engine, /const narration = lastSayRef\.current;/);
@@ -1042,24 +1042,24 @@ test("the clock is announced to screen readers and shows a low-time state", () =
 
 // ── Drawing scale and scientific labels ──────────────────────────────────
 test("a drawing worth seeing big takes two zones under its theory, without changing column", () => {
-  const g = { zones: 3, pageHeight: 900, gap: 16 };
-  const theory = { id: "s1", page: 0, zone: 0, span: 1, y: 0, height: 200, reserved: 200 };
+  const g = { zones: 3, boardHeight: 900, gap: 16 };
+  const theory = { id: "s1", zone: 0, span: 1, y: 0, height: 200, reserved: 200 };
   // Before: placeBelow copied the anchor's span → one narrow column.
   assert.equal(layout.placeBelow([theory], theory, 300, g).span, 1);
   const wide = layout.placeInReadingOrder([theory], theory, 300, g, undefined, { height: 420, preferred: true });
-  assert.deepEqual([wide.page, wide.zone, wide.span, wide.y], [0, 0, 2, 216], "two zones, same column start, under the theory");
+  assert.deepEqual([wide.zone, wide.span, wide.y], [0, 2, 216], "two zones, same column start, under the theory");
   assert.equal(wide.height, 420);
   // The neighbouring zone busy at that height → one zone, still under the theory.
-  const busy = [theory, { id: "s2", page: 0, zone: 1, span: 1, y: 180, height: 400, reserved: 400 }];
+  const busy = [theory, { id: "s2", zone: 1, span: 1, y: 180, height: 400, reserved: 400 }];
   const narrow = layout.placeInReadingOrder(busy, theory, 300, g, undefined, { height: 420, preferred: true });
   assert.deepEqual([narrow.zone, narrow.span, narrow.y], [0, 1, 216]);
   // One zone only (phone): never wider than the board.
-  const phone = { zones: 1, pageHeight: 900, gap: 16 };
+  const phone = { zones: 1, boardHeight: 900, gap: 16 };
   const small = layout.placeInReadingOrder([theory], theory, 300, phone, undefined, { height: 420, preferred: true });
   assert.deepEqual([small.zone, small.span], [0, 1], "no widening with a single zone");
   assert.equal(layout.placeBelow([theory], theory, 300, phone, 2), null, "a two-zone slot never leaves the board");
   // Notes after the drawing continue below it.
-  const drawing = { id: "img", page: 0, zone: 0, span: 2, y: 216, height: 0, reserved: 420, closed: true };
+  const drawing = { id: "img", zone: 0, span: 2, y: 216, height: 0, reserved: 420, closed: true };
   const after = layout.placeBelow([theory, drawing], drawing, 120, g);
   assert.deepEqual([after.zone, after.span, after.y], [0, 2, 216 + 420 + g.gap]);
   assert.match(engine, /placeInReadingOrder\(stacksRef\.current, request\.below, request\.height, geometry, undefined,\n\s+request\.wideHeight \? \{ height: request\.wideHeight, preferred: Boolean\(request\.preferWide\), span: request\.wideSpan \} : undefined\)/);

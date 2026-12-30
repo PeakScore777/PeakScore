@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { ART_HERO_SIZE, detectArtTemplate, pngSize } from "@/lib/ai/omegax-art-direction";
+import { ART_HERO_SIZE, detectArtTemplate, imageInfo } from "@/lib/ai/omegax-art-direction";
 import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
-import { compileSpec, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
+import { calmPrompt, compileSpec, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
 import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -229,7 +229,9 @@ export async function POST(request: Request) {
     const heroTemplate = fast && assistantName === "OmegaX" && process.env.OMEGAX_HERO_IMAGES !== "0"
       && ["historical-scene", "ecosystem"].includes(detectArtTemplate(brief.scene));
     const history = fast && assistantName === "OmegaX" && brief.mode !== "specimen" && isHistoryScene(brief.scene), people = history ? personajesEn(brief.scene) : [];
-    // History is painted by the finer model at just under one megapixel (its price jumps after it).
+    // A scene is painted by Klein 4B (about 105 neurons: dozens a day). Only the portrait of one person goes to the finer
+    // Klein 9B (about 1,364: five a day would use up everything), at just under one megapixel (its price jumps after it).
+    const portrait = history && spec?.framing === "subject";
     const size = history ? { width: 1152, height: 864 } : heroTemplate ? { width: ART_HERO_SIZE.width, height: ART_HERO_SIZE.height } : { width: 1024, height: 768 };
     const briefMs = usedBrief ? Date.now() - briefStarted : 0;
     let cacheUse: "hit" | "shared" | "miss" = "miss";
@@ -243,23 +245,31 @@ export async function POST(request: Request) {
     const generateStarted = Date.now();
     const generated = await cachedIllustration(cacheKey, async () => {
       const kept = await readKept(cacheKey); if (kept) return kept;
-      const paint = (model?: "klein9b") => generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences, model });
+      const send = (text: string, model?: "klein9b") => generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model });
+      // The provider's filter refuses some history (fires, weapons) even without gore: once, the same moment is asked for in calmer words.
+      const paint = (model?: "klein9b") => send(prompt, model).catch((error: unknown) => {
+        const calmer = calmPrompt(prompt);
+        if (!(error instanceof CloudflareWorkersAIError) || error.kind !== "CONTENT_REJECTED" || calmer === prompt) throw error;
+        console.warn("[Orby Image Generation] Refused by the content filter; asking once more in calmer words.", { correlationId: error.correlationId });
+        return send(calmer, model);
+      });
       // The finer model costs about thirteen times more: when the day's free budget has no room for it, the light one paints the scene.
-      const made = !history ? await paint() : await paint("klein9b").catch((error: unknown) => { if (error instanceof CloudflareWorkersAIError && (error.code === "DAILY_BUDGET_EXCEEDED" || error.kind === "MODEL_NOT_FOUND" || error.kind === "PAID_PLAN_REQUIRED")) return paint(); throw error; });
-      if (history) await keep(cacheKey, made); return made;
+      const made = !portrait ? await paint() : await paint("klein9b").catch((error: unknown) => { if (error instanceof CloudflareWorkersAIError && (error.code === "DAILY_BUDGET_EXCEEDED" || error.kind === "MODEL_NOT_FOUND" || error.kind === "PAID_PLAN_REQUIRED")) return paint(); throw error; });
+      if (history && imageInfo(Buffer.from(made.image, "base64"))) await keep(cacheKey, made); return made;
     }, (use) => { cacheUse = use; });
     const generateMs = Date.now() - generateStarted;
     // Stage timings (no prompt, no student data): brief, generation, cache.
-    console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse });
+    console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse, model: generated.model, promptChars: prompt.length, promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 10) });
     const imageData = generated.image;
-    // Technical gate: a PNG smaller than what was asked for (or not a PNG) is rejected, not shown.
-    const header = pngSize(Buffer.from(imageData.slice(0, 64), "base64"));
+    // Technical gate: a picture smaller than what was asked for (or a file that is not a picture) is rejected, not shown.
+    const bytes = Buffer.from(imageData, "base64");
+    const header = imageInfo(bytes);
     if (!header || header.width < generated.width * 0.9 || header.height < generated.height * 0.9) {
-      console.error("[Orby Image Generation] Rejected by the technical gate.", { model: generated.model, asked: [generated.width, generated.height], got: header });
+      console.error("[Orby Image Generation] Rejected by the technical gate.", { model: generated.model, asked: [generated.width, generated.height], got: header, bytes: bytes.length, firstBytes: bytes.subarray(0, 12).toString("hex") });
       return NextResponse.json({ error: `${assistantName} descartó la imagen porque no tenía la resolución pedida.`, code: "IMAGE_REJECTED_RESOLUTION", category: "decode", stage: "generate", transient: true }, { status: 502 });
     }
-    // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
-    const mimeType = "image/png";
+    // The format is read from the file itself: Cloudflare documents "Base64 string" and not which kind.
+    const mimeType = header.mime;
     if (!imageData || imageData.length > 12_000_000) {
       console.error("[Orby Image Generation] Model returned no usable image.", { stage: "generate", model: generated.model });
       return NextResponse.json({ error: `${assistantName} no pudo preparar la imagen esta vez.`, code: "IMAGE_EMPTY_OUTPUT", category: "decode", stage: "generate", transient: false }, { status: 502 });
@@ -319,7 +329,7 @@ export async function POST(request: Request) {
       : kind === "AUTH_FAILED" ? "auth"
       : kind === "PERMISSION_DENIED" || kind === "PAID_PLAN_REQUIRED" ? "permission"
       : kind === "MODEL_DEPRECATED" || kind === "MODEL_NOT_FOUND" ? "model"
-      : kind === "INVALID_REQUEST" ? "validation"
+      : kind === "INVALID_REQUEST" || kind === "CONTENT_REJECTED" ? "validation"
       : kind === "EMPTY_OUTPUT" ? "decode"
       : cf?.code === "DAILY_BUDGET_NOT_READY" || cf?.code === "FREE_TIER_NOT_CONFIRMED" || cf?.code === "API_TOKEN_MISSING" || cf?.code === "ACCOUNT_ID_INVALID" ? "configuration"
       : "connection";

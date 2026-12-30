@@ -88,7 +88,7 @@ async function requestCloudflare<T>(stage: CloudflareStage, model: string, send:
     const providerCode = typeof envelope?.errors?.[0]?.code === "number" ? envelope.errors[0].code : undefined;
     const message = typeof envelope?.errors?.[0]?.message === "string" ? envelope.errors[0].message : "";
     const kind = response.ok && envelope?.success !== false ? "EMPTY_OUTPUT" : classifyCloudflareFailure({ status: response.status, providerCode, message });
-    console.error("[Orby Cloudflare] Inference request rejected.", cloudflareLogFields({ stage, model, status: response.status, providerCode, kind, correlationId, attempt }));
+    console.error("[Orby Cloudflare] Inference request rejected.", { ...cloudflareLogFields({ stage, model, status: response.status, providerCode, kind, correlationId, attempt }), ...(stage === "image" ? { says: message.slice(0, 160) } : {}) });
     if (attempt === 1 && isTransientCloudflareFailure(kind)) {
       await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS));
       continue;
@@ -213,6 +213,9 @@ const CLOUDFLARE_IMAGE_MODELS = {
   klein9b: "@cf/black-forest-labs/flux-2-klein-9b",
 } as const;
 
+/** Longest prompt any caller builds (compileSpec stops at 3,400). */
+const MAX_IMAGE_PROMPT = 4_000;
+
 export type CloudflareImageModelKey = keyof typeof CLOUDFLARE_IMAGE_MODELS;
 
 /**
@@ -227,7 +230,9 @@ export async function generateWithCloudflareImage(
   size: { width: number; height: number } = { width: 1024, height: 768 },
   options: { references?: Array<{ purpose: string; data: Uint8Array; mime: string }>; seed?: number; /** The class picks the finer model for history; the environment still rules when it names one. */ model?: "klein4b" | "klein9b" } = {},
 ): Promise<{ image: string; model: string; width: number; height: number; reservedNeurons: number }> {
-  const normalized = prompt.trim().slice(0, 1800);
+  // Never cut here: half a JSON is not a prompt. The callers already keep their prompts short.
+  const normalized = prompt.trim();
+  if (normalized.length > MAX_IMAGE_PROMPT) throw new CloudflareWorkersAIError("IMAGE_PROMPT_TOO_LONG");
   if (!normalized) throw new CloudflareWorkersAIError("EMPTY_IMAGE_PROMPT");
 
   const modelKey = (process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || options.model || "klein4b") as CloudflareImageModelKey;

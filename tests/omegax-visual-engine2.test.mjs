@@ -113,7 +113,7 @@ test("resource plan: each subject gets the technology it needs", () => {
   const p = (topic, subject) => plan.planResource({ topic, subject });
   const bogota = p("El Bogotazo", "Ciencias Sociales");
   assert.deepEqual([bogota.family, bogota.format, bogota.engine], ["escena-ilustrada", "raster", "runtime-image"]);
-  assert.equal(bogota.rasterAllowed, true, "history is told with painted scenes"); assert.equal(bogota.fallbackKind, "history");
+  assert.equal(bogota.rasterAllowed, true, "history is told with painted scenes"); assert.equal(bogota.fallbackKind, undefined, "nothing drawn in layers takes its place");
   assert.equal(p("La batalla de Boyacá", "Ciencias Sociales").engine, "runtime-image", "any event of history gets its scene");
   assert.match(bogota.reason, /línea de tiempo/);
   const fn = p("la función cuadrática y su parábola", "Matemáticas");
@@ -137,16 +137,16 @@ test("resource plan: each subject gets the technology it needs", () => {
 test("the planner makes the board draw: a picture or a sketch of something it can draw becomes its own drawing", () => {
   const state = modality.createPlanEnforcementState(), planned = modality.planVisualStrategy({ topic: "El Bogotazo" });
   for (const action of [{ a: "image", id: "e1", mode: "scene", caption: "9 de abril de 1948: Bogotá en llamas", prompt: "disturbios del Bogotazo" }, { a: "sketch", id: "e2", title: "Bogotazo", parts: [] }, { a: "science", id: "e3", kind: "history" }]) {
-    const out = modality.enforceVisualPlan(planned, action, state); assert.equal(out.action.a, "science"); assert.equal(out.action.kind, "history");
+    const out = modality.enforceVisualPlan(planned, action, state); assert.equal(out.action, action.a === "science" ? out.action : action, "history is not turned into a plate of the board");
   }
-  assert.match(modality.visualPlanDirective(planned), /science kind "history"/);
-  assert.equal(modality.scienceKindFor("la guerra de trincheras"), "trench");
+  assert.match(modality.visualPlanDirective(planned), /"spec"/);
+  assert.equal(modality.scienceKindFor("la guerra de trincheras"), null);
   assert.equal(modality.enforceVisualPlan(modality.planVisualStrategy({ topic: "la célula animal" }), { a: "image", id: "c1", mode: "specimen", caption: "Célula animal", prompt: "célula animal" }, state).action.a, "science");
 });
 
 test("the class wires the resource directive and the diagram carries no raster layer", async () => {
   const cls = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
-  assert.match(cls, /fallbackScienceRef/);
+  assert.doesNotMatch(cls, /fallbackScienceRef/);
   assert.match(cls, /resourceDirective\(planResource\(/);
   const diagram = await readFile(new URL("../components/aprender/OmegaXScienceDiagram.tsx", import.meta.url), "utf8");
   assert.match(diagram, /<OmegaXLiveDrawing/);
@@ -161,8 +161,7 @@ test("coverage inventory is honest: curated means a validated asset; schematics 
   assert.ok(rows.length >= 60);
   for (const row of rows.filter((item) => item.level === "curada")) assert.deepEqual(assets.validateAsset(assets.assetFor(row.asset)), [], row.topic);
   assert.equal(by("la célula animal").level, "curada");
-  assert.equal(by("El Bogotazo").level, "curada");
-  assert.equal(by("El Bogotazo").asset, "bogota-1948");
+  assert.equal(by("El Bogotazo").level, "generada", "history is generated in the class");
   assert.equal(by("la estructura atómica").level, "esquema", "an atom made of shapes is a schematic, not an illustration");
   assert.equal(by("el circuito eléctrico con un bombillo").level, "curada");
   assert.equal(by("el circuito eléctrico con un bombillo").animated, true);

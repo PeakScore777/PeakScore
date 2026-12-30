@@ -140,7 +140,7 @@ test("board orders are resolved on the drawing that is there", () => {
 });
 
 const NOW = Date.UTC(2026, 11, 27, 15);
-const klass = (over = {}) => ({ v: 1, lesson: "lesson:cie:mitosis:mitosis", owner: "ana", savedAt: NOW - 86_400_000, topic: "Mitosis", title: "Mitosis", subject: "Ciencias", geometry: { zones: 2, columnWidth: 500, pageHeight: 600 }, elements: [{ id: "title", kind: "title", stack: "s" }, { id: "h", kind: "write", stack: "s", text: "Metafase" }], stacks: [{ id: "s" }], currentStack: "s", belowDrawing: "", concept: "Metafase", taught: [], transcript: "", blockIndex: 3, heard: { text: "Los cromosomas se alinean", full: "Los cromosomas se alinean en el ecuador.", complete: false }, unsaid: ["Luego viene la anafase."], pendingQuestion: "", brain: {}, chat: [], ...over });
+const klass = (over = {}) => ({ v: 1, lesson: "lesson:cie:mitosis:mitosis", owner: "ana", savedAt: NOW - 86_400_000, topic: "Mitosis", title: "Mitosis", subject: "Ciencias", geometry: { zones: 2, columnWidth: 500, boardHeight: 600 }, elements: [{ id: "title", kind: "title", stack: "s" }, { id: "h", kind: "write", stack: "s", text: "Metafase" }], stacks: [{ id: "s" }], currentStack: "s", belowDrawing: "", concept: "Metafase", taught: [], transcript: "", blockIndex: 3, heard: { text: "Los cromosomas se alinean", full: "Los cromosomas se alinean en el ecuador.", complete: false }, unsaid: ["Luego viene la anafase."], pendingQuestion: "", brain: {}, chat: [], ...over });
 const memoryStorage = (limit = Infinity) => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, getItem: (k) => m.get(k) ?? null, removeItem: (k) => void m.delete(k), setItem(k, v) { let size = v.length; for (const [q, w] of m) if (q !== k) size += w.length; if (size > limit) throw new Error("QuotaExceededError"); m.set(k, v); } }; };
 test("checkpoint: comes back identical, only to its owner and its lesson", () => {
   const store = memoryStorage();
@@ -212,4 +212,14 @@ test("wiring: the brain is used by the class, not only by its tests", async () =
   assert.match(route, /knowledge: knowledgeDirective\(/);
   assert.match(state, /supabase\.auth\.getUser\(\)/); assert.doesNotMatch(state, /supabaseAdmin/);
   assert.match(sql, /enable row level security/); assert.equal((sql.match(/auth\.uid\(\)\) = user_id/g) ?? []).length, 5);
+});
+
+test("a class saved with pages comes back on the continuous board, without the layered history scene", () => {
+  const read = Object.values(cp).find((f) => typeof f === "function" && f.name === "readCheckpoint");
+  const old = { ...klass(), geometry: { zones: 3, columnWidth: 500, pageHeight: 600 }, stacks: [{ id: "s", page: 0, zone: 0, span: 1 }, { id: "b", page: 1, zone: 2, span: 1 }], elements: [{ id: "title", kind: "title", stack: "s" }, { id: "n", kind: "write", stack: "b", text: "x" }, { id: "h", kind: "science", stack: "b", science: { request: { kind: "history" } } }], brain: { page: 1 } };
+  const now = read(old, NOW);
+  assert.deepEqual(now.stacks.map((s) => [s.zone, "page" in s]), [[0, false], [5, false]]);
+  assert.deepEqual(now.geometry, { zones: 3, columnWidth: 500, boardHeight: 600 });
+  assert.deepEqual(now.elements.map((e) => e.id), ["title", "n"]);
+  assert.equal(now.brain.column, 3);
 });

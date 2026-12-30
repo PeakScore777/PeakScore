@@ -179,14 +179,14 @@ for (const c of CLASSES) {
     assert.ok(s.plan.segments.every((x) => x.state === "done" || x.state === "skipped"), "the class ends with every segment closed");
     assert.equal(s.log.at(-1).event, "class-finished");
     const md = S.exportClassMarkdown({ plan: s.plan, elements: [
-      { id: "t", kind: "title", page: 0, text: c.topic },
-      { id: "d", kind: "drawing", page: 0, text: "dibujo", caption: "Ilustración del tema" },
-      { id: "q", kind: "question", page: 1, text: "¿Cuál opción?" },
-      { id: "a", kind: "answer", page: 1, text: "La C" },
-      { id: "n", kind: "annotation", page: 1, text: "Ojo con el conector" },
+      { id: "t", kind: "title", text: c.topic },
+      { id: "d", kind: "drawing", text: "dibujo", caption: "Ilustración del tema" },
+      { id: "q", kind: "question", text: "¿Cuál opción?" },
+      { id: "a", kind: "answer", text: "La C" },
+      { id: "n", kind: "annotation", text: "Ojo con el conector" },
     ] });
     assert.match(md, new RegExp("# " + c.topic.slice(0, 10)));
-    assert.match(md, /Página 1/); assert.match(md, /Página 2/);
+    assert.doesNotMatch(md, /Página/);
     assert.match(md, /> Ilustración: Ilustración del tema/);
     assert.match(md, /\*\*Tu respuesta:\*\* La C/);
     assert.match(md, /Qué dominar/);

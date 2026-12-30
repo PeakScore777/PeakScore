@@ -311,3 +311,36 @@ export function pngSize(bytes: Uint8Array): { width: number; height: number } | 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
+
+export type ImageInfo = { mime: "image/png" | "image/jpeg" | "image/webp"; width: number; height: number };
+
+/**
+ * What a generated file really is, read from its own bytes. The provider only documents "Base64 string", not the format, and a
+ * JPEG was being thrown away as "not a PNG" after paying for it. A JPEG keeps its size in the SOF segment, which can come after
+ * a long EXIF or ICC block, so this needs the whole file and not its first bytes.
+ */
+export function imageInfo(bytes: Uint8Array): ImageInfo | null {
+  const png = pngSize(bytes);
+  if (png) return { mime: "image/png", ...png };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    for (let at = 2; at + 9 < bytes.length;) {
+      if (bytes[at] !== 0xff) return null;
+      const marker = bytes[at + 1];
+      if (marker === 0xff) { at += 1; continue; }
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { mime: "image/jpeg", width: view.getUint16(at + 7), height: view.getUint16(at + 5) };
+      if (marker === 0xda || marker === 0xd9) return null;
+      at += 2 + view.getUint16(at + 2);
+    }
+    return null;
+  }
+  if (bytes.length >= 30 && tag(0) === "RIFF" && tag(8) === "WEBP") {
+    const kind = tag(12), u24 = (at: number) => bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16);
+    if (kind === "VP8X") return { mime: "image/webp", width: u24(24) + 1, height: u24(27) + 1 };
+    if (kind === "VP8 ") return { mime: "image/webp", width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
+    if (kind === "VP8L") { const b = view.getUint32(21, true); return { mime: "image/webp", width: (b & 0x3fff) + 1, height: ((b >>> 14) & 0x3fff) + 1 }; }
+  }
+  return null;
+}

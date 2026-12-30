@@ -14,11 +14,11 @@ const ops = await load("../lib/ai/omegax-board-ops.ts");
 const layout = await load("../lib/ai/omegax-board-layout.ts");
 const { applyBoardOp, createBoard, visibleElements, boardHistory } = ops;
 
-const doc = (id, type, extra = {}) => ({ id, type, content: id, page: 0, zone: 0, y: 0, width: 570, height: 100, region: "main", concept: "mitosis", ...extra });
+const doc = (id, type, extra = {}) => ({ id, type, content: id, zone: 0, y: 0, width: 570, height: 100, region: "main", concept: "mitosis", ...extra });
 let n = 0;
 const op = (value) => ({ opId: "op" + ++n, ...value });
 
-test("CRITICAL PERSISTENCE: left side survives the right side, a question, an update and a second page (A–K)", () => {
+test("CRITICAL PERSISTENCE: left side survives the right side, a question, an update and the board going on (A–K)", () => {
   let board = createBoard("class-1");
   board = applyBoardOp(board, op({ op: "ADD", element: doc("title", "title", { region: "header" }) }));            // A
   board = applyBoardOp(board, op({ op: "ADD", element: doc("def", "write", { y: 106 }) }));                       // B
@@ -32,11 +32,9 @@ test("CRITICAL PERSISTENCE: left side survives the right side, a question, an up
   board = applyBoardOp(board, op({ op: "UPDATE", id: "q1", patch: { content: "pregunta actualizada" } }));                           // I
   assert.equal(board.elements.get("q1").content, "pregunta actualizada");
   for (const id of ["title", "def", "metafase", "ciclo", "celula"]) assert.equal(board.elements.get(id).state, "visible", "J: " + id);
-  board = applyBoardOp(board, op({ op: "NEW_PAGE" }));                                                                                 // K
-  board = applyBoardOp(board, op({ op: "ADD", element: doc("p2", "write", { page: 1 }) }));
-  assert.equal(board.pages, 2);
+  board = applyBoardOp(board, op({ op: "ADD", element: doc("p2", "write", { zone: 3 }) }));                                                            // K
   assert.equal(visibleElements(board).length, 7);
-  assert.deepEqual(["title", "def", "metafase"].map((id) => JSON.stringify(board.elements.get(id))), left, "first page intact");
+  assert.deepEqual(["title", "def", "metafase"].map((id) => JSON.stringify(board.elements.get(id))), left, "the first columns are intact");
 });
 
 test("operations are idempotent and an UPDATE touches only its element", () => {
@@ -68,38 +66,38 @@ test("there is no implicit clear: REMOVE refuses drawings, tables, questions and
   assert.equal(applyBoardOp(board, op({ op: "RESET", owner: "class-1" })).elements.size, 0);
 });
 
-test("a fourth concept opens a new PAGE at full size: no zoom-out, the first page stays reachable", () => {
+test("a fourth concept goes on in the next column: no pages, no zoom-out, the first ones stay where they were", () => {
   const cols = layout.boardColumns(1918);
   assert.equal(cols.zones, 3);
-  const g = { zones: 3, pageHeight: 860, gap: 16 };
+  const g = { zones: 3, boardHeight: 860, gap: 16 };
   const stacks = [];
   for (let i = 0; i < 4; i += 1) {
     const place = layout.placeInFreshColumn(stacks, 300, g);
-    stacks.push({ id: "s" + i, page: place.page, zone: place.zone, span: 1, y: place.y, height: 0, reserved: place.height });
+    stacks.push({ id: "s" + i, zone: place.zone, span: 1, y: place.y, height: 0, reserved: place.height });
   }
-  assert.deepEqual(stacks.map((stack) => [stack.page, stack.zone]), [[0, 0], [0, 1], [0, 2], [1, 0]]);
+  assert.deepEqual(stacks.map((stack) => stack.zone), [0, 1, 2, 3]);
   const pitch = cols.columnWidth + cols.columnGap;
-  assert.equal(layout.pageAtScroll(0, pitch, 3), 0);
-  assert.equal(layout.pageAtScroll(3 * pitch, pitch, 3), 1, "scrolling a whole page shows page 2");
-  assert.equal(layout.pageFirstColumn(1, 3), 3);
+  assert.equal(layout.columnAtScroll(0, pitch), 0);
+  assert.equal(layout.columnAtScroll(pitch, pitch), 1, "the camera moves one column at a time");
+  assert.equal(layout.newestFrom(stacks, 3), 1, "the newest three columns are 1, 2 and 3");
 });
 
 test("regions: header, main illustration, explanation, notes, active question and kept context", () => {
   const r = layout.regionOf;
-  assert.equal(r({ kind: "title" }, 0, 0), "header");
-  assert.equal(r({ kind: "science" }, 0, 0), "main");
-  assert.equal(r({ kind: "write", style: "text" }, 0, 0), "explain");
-  assert.equal(r({ kind: "write", style: "warn" }, 0, 0), "notes");
-  assert.equal(r({ kind: "write", style: "question" }, 0, 0), "question");
-  assert.equal(r({ kind: "write", group: "q1" }, 0, 0), "question");
-  assert.equal(r({ kind: "science" }, 0, 1), "kept", "anything on an earlier page is kept context");
+  assert.equal(r({ kind: "title" }, false), "header");
+  assert.equal(r({ kind: "science" }, false), "main");
+  assert.equal(r({ kind: "write", style: "text" }, false), "explain");
+  assert.equal(r({ kind: "write", style: "warn" }, false), "notes");
+  assert.equal(r({ kind: "write", style: "question" }, false), "question");
+  assert.equal(r({ kind: "write", group: "q1" }, false), "question");
+  assert.equal(r({ kind: "science" }, true), "kept", "what the camera left behind is kept context");
 });
 
-test("region budget reports how much of the page each region takes and how much is free", () => {
-  const g = { zones: 3, pageHeight: 800, columnWidth: 570, columnGap: 56 };
+test("region budget reports how much of the screen each region takes and how much is free", () => {
+  const g = { zones: 3, boardHeight: 800, columnWidth: 570, columnGap: 56 };
   const stacks = [
-    { id: "a", page: 0, zone: 0, span: 2, y: 0, height: 560, reserved: 560 },
-    { id: "b", page: 0, zone: 2, span: 1, y: 0, height: 240, reserved: 240 },
+    { id: "a", zone: 0, span: 2, y: 0, height: 560, reserved: 560 },
+    { id: "b", zone: 2, span: 1, y: 0, height: 240, reserved: 240 },
   ];
   const budget = layout.regionBudget(stacks, (stack) => stack.id === "a" ? "main" : "question", g, 0);
   assert.ok(budget.main > 0.3 && budget.main < 0.55, "illustration " + budget.main);
@@ -110,7 +108,7 @@ test("region budget reports how much of the page each region takes and how much 
 test("the real tutor is governed by the board document: no second system", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   // Every operation of the module is used by the engine, not only by tests.
-  for (const op of ["ADD", "UPDATE", "MOVE", "ANNOTATE", "ANIMATE", "ARCHIVE", "REMOVE", "NEW_PAGE", "RESET"]) assert.ok(engine.includes('op: "' + op + '"'), op);
+  for (const op of ["ADD", "UPDATE", "MOVE", "ANNOTATE", "ANIMATE", "ARCHIVE", "REMOVE", "RESET"]) assert.ok(engine.includes('op: "' + op + '"'), op);
   assert.match(engine, /applyBoardOp\(boardDocRef\.current/);
   // Duplicates are dropped by opId before anything is painted.
   assert.match(engine, /boardDocRef\.current\.applied\.has\(addOpId\)\) return;/);
@@ -118,16 +116,16 @@ test("the real tutor is governed by the board document: no second system", async
   assert.match(engine, /boardDocRef\.current\.elements\.get\(element\.id\)\?\.state \?\? "visible"\) === "visible"/);
   assert.match(engine, /dispatchBoard\(\{ op: "REMOVE"/);
   assert.doesNotMatch(engine, /setElements\(\(current\) => current\.filter\(/);
-  // No zoom-out as the answer to a full board; pages and a pager instead.
+  // No zoom-out and no pages as the answer to a full board: it goes on to the right.
   assert.doesNotMatch(engine, /boardFitScale/);
-  assert.match(engine, /<BoardPager/);
+  assert.doesNotMatch(engine, /BoardPager|omx-pager|NEW_PAGE|Página/);
   assert.match(engine, /data-omx-region=/);
 });
 
-test("the camera moves by page, and only when the stack is not already visible", async () => {
+test("the camera moves only as far as needed, and only when the stack is not already visible", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(engine, /already on screen: the camera does NOT move/);
-  assert.match(engine, /pageStart = stack\.page \* camera\.zones \* pitch/);
+  assert.match(engine, /Going on: only as far as needed/);
 });
 
 test("STRESS: 3,000 consecutive operations (repeated, out of order, hostile) keep every drawing, title and question, and stay fast", () => {

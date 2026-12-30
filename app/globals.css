@@ -14745,7 +14745,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-diagram-node { opacity: 0; animation: omx-char-in 1ms linear forwards; }
 
 /* Subtitles: no box behind, close to the bottom like Studdy. */
-.omx-subtitle { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, 56vw); text-align: center; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; z-index: 2; }
+.omx-subtitle { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, 56vw); text-align: center; font-family: Inter, system-ui, sans-serif; font-size: 18px; font-weight: 500; line-height: 1.5; z-index: 2; }
 .omx-subtitle p { margin: 0; background: none; box-shadow: none; }
 /* Rolling subtitles: the active line at the bottom, older lines above it fading.
    Lines keep their DOM node (keyed by id), so a new line slides the others up
@@ -14781,7 +14781,9 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-countdown-phase { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #7b7363; }
 @keyframes omx-pulse { 50% { transform: scale(1.06); } }
 .omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
-.omx-spoken { color: #1f1f1f; }
+.omx-kw { color: #1f1f1f; border-radius: 6px; transition: color 90ms linear, opacity 120ms linear; }
+.omx-kw.is-next { opacity: .38; }
+.omx-kw.is-now { color: #7a3d00; background: #ffe08a; box-shadow: 0 0 0 2px #ffe08a; }
 .omx-pending { color: #9a968e; }
 .omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
 .omx-error { margin-top: 4px !important; font-size: 13px; color: #c62828; }
@@ -15826,21 +15828,11 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 /* The student is talking or typing (or the class is paused): the drawing freezes in place. */
 .omx-sci-wrap[data-paused="true"] svg * { animation-play-state: paused !important; }
 
-/* Page indicator + overview map of the OmegaX board. */
-/* In the free corner at the top on every screen: at the bottom it took a whole strip away from the drawings. */
-.omx-pager { position: absolute; left: 14px; top: 12px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 253, 248, 0.94); border: 1px solid #e4dfd2; box-shadow: 0 2px 10px rgba(43, 42, 51, 0.12); font: 600 14px/1 system-ui, sans-serif; color: #2b2a33; }
-.omx-pager-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #cfc9b8; background: #fff; font-size: 20px; line-height: 1; }
-.omx-pager-btn:disabled { opacity: 0.35; }
-.omx-pager-label { min-width: 104px; text-align: center; }
-.omx-minimap { display: block; }
-
-.omx-history-wrap { position: relative; display: inline-flex; }
-.omx-history-btn { width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; }
-.omx-history { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; margin: 0; padding: 6px; list-style: none; width: min(420px, 86vw); max-height: 50vh; overflow: auto; background: #fffdf8; border: 1px solid #cfc9b8; border-radius: 12px; box-shadow: 0 8px 24px rgba(43, 42, 51, 0.16); }
-.omx-history button { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; width: 100%; text-align: left; padding: 8px; border-radius: 8px; background: transparent; color: #1d1d1b; font-size: 15px; line-height: 1.35; }
-.omx-history button:hover { background: #f4f1ea; }
-.omx-history button b { grid-row: span 2; color: #b7791f; }
-.omx-history button em { font-style: normal; font-size: 13px; color: #6b665a; }
+/* The board is one surface: it is dragged, and one tap returns to where the class is writing. */
+.omx-board[data-dragging="true"] { cursor: grabbing; user-select: none; }
+.omx-back-to-class { position: absolute; right: 24px; top: 50%; z-index: 40; padding: 10px 16px; border-radius: 999px; border: 1px solid #cfc9b8; background: #fffdf8; color: #1d1d1b; font: 600 15px Inter, system-ui, sans-serif; box-shadow: 0 2px 10px rgba(40, 32, 16, .14); }
+.omx-pill .omx-annotated-text { font-family: Inter, system-ui, sans-serif; font-weight: 500; }
+.omx-back-to-class:hover { background: #f4f1ea; }
 
 /* Credit line under an adapted illustration (licence: CC BY). Black, small, never hidden. */
 .omx-sci-credit { text-align: center; margin: 4px 2px 0; font-size: 11.5px; line-height: 1.3; color: #1d1b16; opacity: 0.75; }
@@ -15987,14 +15979,11 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-annotated-key b { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 6px; border-radius: 50%; background: #2b2b2b; color: #fff; font-size: 12.5px; }
 .omx-annotated-key .is-pointed { color: #d4425a; font-weight: 700; }
 
-/* Phone: the pager sits in the free corner at the top and the spoken line above the buttons, so nothing covers anything. */
+/* Phone: the spoken line sits above the buttons, so nothing covers anything. */
 @media (max-width: 767px) {
   .omx-subtitle { bottom: 80px; }
-  .omx-pager { max-width: calc(100vw - 132px); }
   /* The board's own drawing uses the margins of the column too: on a phone every pixel of width is size. */
   .omx-science-item[data-art="true"] { margin-inline: -14px; width: calc(100% + 28px); max-width: none; }
-  /* The overview does not fit beside the exit button: arrows and page number are enough here. */
-  .omx-pager .omx-minimap { display: none; }
 }
 
 /* ── OmegaX: simulations of the board and the "continue where you left it" card ── */

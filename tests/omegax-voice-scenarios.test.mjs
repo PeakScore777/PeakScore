@@ -161,3 +161,53 @@ test("the trace never stores the text that was spoken", async () => {
   assert.equal(/ultrasecreta|contrase/i.test(dump), false);
   assert.match(dump, /"fp":"[0-9a-f]{8}"/);
 });
+
+const fire = (ms) => { const due = timers.filter((timer) => timer.ms === ms); timers.length = 0; for (const timer of due.slice(-1)) timer.fn(); };
+
+test("the line ends with «generation complete», without waiting for the «turn complete» that comes seconds later", async () => {
+  const { voice, feed } = newVoice();
+  timers.length = 0;
+  const line = voice.stream("La mitosis produce dos células hijas idénticas.");
+  feed({ ...audio(tone()), ...heard("La mitosis produce dos células hijas") });
+  feed({ generationComplete: true });
+  feed(heard(" idénticas."));
+  assert.equal(line.heard, "La mitosis produce dos células hijas idénticas.", "the last piece of transcript still counts");
+  fire(180);
+  assert.equal(await line.finished, true);
+  assert.equal(line.stalled, false);
+});
+
+test("the late «turn complete» of the previous line does not end the next one", async () => {
+  const { voice, feed } = newVoice();
+  timers.length = 0;
+  const one = voice.stream("Primera frase de la clase."), two = voice.stream("Segunda frase de la clase.");
+  feed({ ...audio(tone()), ...heard("Primera frase de la clase.") });
+  feed({ generationComplete: true });
+  fire(180);
+  assert.equal(await one.finished, true);
+  fire(120);
+  feed({ interrupted: true });
+  assert.equal(two.done, false);
+  feed({ ...audio(tone(2400, 5000, 8)), ...heard("Segunda frase de la clase.") });
+  feed({ turnComplete: true });
+  assert.equal(await two.finished, true);
+});
+
+test("said in full and no end mark at all: 1.2 s of silence ends it as finished, and nothing is read again", async () => {
+  const { voice, feed } = newVoice();
+  timers.length = 0;
+  const line = voice.stream("Una frase corta.");
+  feed({ ...audio(tone(48_000)), ...heard("Una frase corta.") });
+  feed(audio(tone(2400, 5000, 21)));
+  fire(1_200);
+  assert.equal(await line.finished, true);
+  assert.equal(line.remainingText(), "");
+});
+
+test("a line cut without transcript resumes at the next clause, never on words already said", () => {
+  const line = new mod.OmegaXLiveLine("Gaitán hablaba en la plaza y la gente lo seguía, porque prometía un país distinto para todos");
+  const perWord = (2 * 24_000 * 60) / (130 * OmegaXLiveVoice.pace) * OmegaXLiveVoice.readingFactor;
+  line.push(new Uint8Array(Math.round(perWord * 7.6)));
+  line.stalled = true;
+  assert.equal(line.remainingText(), "porque prometía un país distinto para todos");
+});

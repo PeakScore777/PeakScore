@@ -257,9 +257,9 @@ export function feedbackFor(args: { correct: boolean; chosen: string; why: strin
 
 /* ───────────── export ───────────── */
 
-export type ExportElement = { id: string; kind: "title" | "note" | "drawing" | "question" | "answer" | "annotation"; page: number; text: string; caption?: string };
+export type ExportElement = { id: string; kind: "title" | "note" | "drawing" | "question" | "answer" | "annotation"; text: string; caption?: string };
 
-/** Educational export (Markdown): what was taught, drawn and asked, by page. Not a screenshot of the browser. */
+/** Educational export (Markdown): what was taught, drawn and asked, in the order of the class. Not a screenshot of the browser. */
 export function exportClassMarkdown(args: { plan: LessonPlan; elements: ExportElement[]; segmentId?: string }): string {
   const { plan, elements } = args;
   const lines: string[] = [`# ${plan.topic}`, "", `**Objetivo:** ${plan.objective}`, ""];
@@ -270,17 +270,13 @@ export function exportClassMarkdown(args: { plan: LessonPlan; elements: ExportEl
     for (const element of elements.filter((item) => item.id.includes(segment.concept.toLowerCase().replace(/[^a-z0-9]+/g, "-")) )) lines.push("- " + element.text);
     return lines.join("\n");
   }
-  const pages = [...new Set(elements.map((item) => item.page))].sort((a, b) => a - b);
-  for (const page of pages) {
-    lines.push(`## Página ${page + 1}`, "");
-    for (const element of elements.filter((item) => item.page === page)) {
-      if (element.kind === "drawing") lines.push(`> Ilustración: ${element.caption ?? element.text}`);
-      else if (element.kind === "question") lines.push(`**Pregunta:** ${element.text}`);
-      else if (element.kind === "answer") lines.push(`**Tu respuesta:** ${element.text}`);
-      else if (element.kind === "annotation") lines.push(`_Anotación:_ ${element.text}`);
-      else lines.push(element.text);
-      lines.push("");
-    }
+  for (const element of elements) {
+    if (element.kind === "drawing") lines.push(`> Ilustración: ${element.caption ?? element.text}`);
+    else if (element.kind === "question") lines.push(`**Pregunta:** ${element.text}`);
+    else if (element.kind === "answer") lines.push(`**Tu respuesta:** ${element.text}`);
+    else if (element.kind === "annotation") lines.push(`_Anotación:_ ${element.text}`);
+    else lines.push(element.text);
+    lines.push("");
   }
   lines.push("## Qué dominar", "", ...plan.mastery.map((item) => "- " + item), "");
   return lines.join("\n");

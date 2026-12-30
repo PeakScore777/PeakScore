@@ -38,8 +38,7 @@ export function scienceKindFor(topic: string): ScienceKindName | null {
   if (/\b(agua|h2o|enlace covalente|mol[eé]cula|polaridad)\b/i.test(topic) && /\b(mol[eé]cula|enlace|polar|h2o)\b/i.test(topic)) return "molecule";
   if (/\b(vectores?|resultante|componentes)\b/i.test(topic)) return "vector";
   if (/\b(pit[aá]goras|tri[aá]ngulo rect[aá]ngulo|hipotenusa|catetos?)\b/i.test(topic)) return "pythagoras";
-  if (/\b(bogotazo|9 de abril de 1948|asesinato de (jorge eli[eé]cer )?gait[aá]n)\b/i.test(topic)) return "history";
-  if (/\b(trincheras?|guerra de posiciones|tierra de nadie)\b/i.test(topic) || (/\bescena\b/i.test(topic) && /\bprimera guerra mundial\b/i.test(topic))) return "trench";
+  // History has no recipe on purpose: it is an illustration generated whole ("image" with its JSON spec), never a scene built in layers.
   if (/\b(l[ií]nea de tiempo|cronolog[ií]a|secuencia hist[oó]rica)\b/i.test(topic)) return "timeline";
   if (/\b(tesis|argumento|estructura argumentativa|premisas?)\b/i.test(topic)) return "argument";
   if (/\bneuronas?\b/i.test(topic)) return "neuron";
@@ -76,6 +75,8 @@ export type StrategyPlan = {
   beats: string[];
 };
 
+/** What is told with pictures of people and places of another time. */
+export const HISTORY_SCENE = /\b(bogotazo|9 de abril|gait[aá]n|sim[oó]n bol[ií]var|bol[ií]var|policarpa|rojas pinilla|napole[oó]n|independencia|batalla|guerra|trincheras?|la violencia|frente nacional|dictadura|revoluci[oó]n (francesa|industrial|rusa|mexicana|cubana)|la conquista|la colonia|virreinato|asesinato de)(?![\p{L}])/iu;
 const COMPARE = /\b(frente a|versus|vs\.?|diferencias? entre|semejanzas|compar(a|ar|ando)|animal y (la )?vegetal|vegetal y (la )?animal|procariota[s]?.*eucariota|eucariota[s]?.*procariota|mitosis.*meiosis|meiosis.*mitosis|longitudinal.*transversal|transversal.*longitudinal|uniforme.*acelerado|acelerado.*uniforme)\b/i;
 const SOLVE = /\b(resuelv\w+|resolver|ejercicio|problema|calcul\w+|halla\w*|construy\w+ la gr[aá]fica|dibuja un tri[aá]ngulo|suma de vectores|diagrama de fuerzas|esquematiz\w+ las fuerzas)\b/i;
 const BY_PARTS = /\b(por partes|desde cero|paso a paso|constru[iy]\w+|dib[uú]jal[ao] (poco a poco|por etapas)|ar(m|mo)al[ao]|c[oó]mo se forma)\b/i;
@@ -101,11 +102,8 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
   if (kind === "pythagoras") {
     return { strategy: "progressive-build", kind, action: {}, reason: "Es una construcción: cada elemento aparece cuando el razonamiento lo necesita.", beats: ["triángulo", "cuadrados sobre los catetos", "cuadrado sobre la hipotenusa", "relación entre áreas"] };
   }
-  if (kind === "history" || kind === "trench") {
-    const byParts = BY_PARTS.test(text) && !WHOLE_FIRST.test(text), beats = kind === "history"
-      ? ["dibuja la escena completa (reconstrucción ilustrativa)", "contexto: Bogotá en 1948 (point en catedral, capitolio, cerros)", "causas y antecedentes en notas cortas", "los hechos del 9 de abril (point en tranvia, edificios, humo, multitud)", "otras escenas con id propio: scene gaitan, septima, ruinas", "consecuencias en una línea de tiempo aparte", "pregunta de lectura crítica"]
-      : ["dibuja la trinchera completa (reconstrucción ilustrativa)", "para qué sirve cada parte (point en sacos, alambre, escalon, periscopio)", "la vida de los soldados (point en tablas, refugio, soldados)", "por qué el frente se estancó", "mapa de frentes o cronología aparte", "pregunta de lectura crítica"];
-    return { strategy: byParts ? "progressive-build" : "complete-guided", kind, action: byParts ? { reveal: "build" } : {}, reason: "Un hecho histórico se enseña con su escena dibujada por la pizarra como elemento principal: es una reconstrucción, no una fotografía; la línea de tiempo y las notas la complementan.", beats };
+  if (kind === null && HISTORY_SCENE.test(text)) {
+    return { strategy: "complete-guided", kind: null, action: {}, reason: "Un hecho histórico se enseña con ilustraciones completas, una por momento, pedidas con \"image\" y su ficha \"spec\".", beats: ["la escena del momento que se está contando (image con spec)", "contexto y causas en notas cortas", "otra escena para el siguiente momento", "consecuencias en un diagram o una timeline", "pregunta"] };
   }
   if (kind === "cell" || kind === "neuron" || kind === "mitochondria") {
     const prior = input.prior ?? "algo";
@@ -157,7 +155,7 @@ export function interpretStudentVisualRequest(text: string): StudentVisualIntent
 
 /** Table injected in the tutor prompt so the model picks the modality the same way the code does. */
 export const OMEGAX_MODALITY_PROMPT = [
-  "CUÁNDO DIBUJAR (no dibujes solo porque haya espacio): una estructura que se reconoce → dibujo (science kind cell, history, trench…, o draw si no existe); algo que cambia en el tiempo → proceso animado por pasos (science mitosis…); relaciones entre ideas → diagrama; funciones, datos o fuerzas → plot/incline/table; lugares y fechas → mapa o línea de tiempo; una definición, un razonamiento o una lectura → sin dibujo: la voz y una nota corta bastan.",
+  "CUÁNDO DIBUJAR (no dibujes solo porque haya espacio): una estructura que se reconoce → dibujo (science kind cell, neuron…, o draw si no existe); algo que cambia en el tiempo → proceso animado por pasos (science mitosis…); relaciones entre ideas → diagrama; funciones, datos o fuerzas → plot/incline/table; lugares y fechas → mapa o línea de tiempo; una definición, un razonamiento o una lectura → sin dibujo: la voz y una nota corta bastan.",
 ,
   "CÓMO ENSEÑAR LO QUE DIBUJAS (no todo se dibuja igual; elige antes de empezar según concepto, nivel y conocimientos previos): (A) ilustración completa y luego explicación guiada = una estructura que se reconoce y el estudiante ya conoce algo: dibuja la pieza entera y recórrela con point (la ilustración se queda en el pizarrón, no la reconstruyas); (B) construcción progresiva = el estudiante parte de cero o pide verla por partes, o es una construcción matemática: {\"a\":\"science\",\"id\":\"c\",\"kind\":\"cell\",\"reveal\":\"build\",\"step\":1} y vuelve a enviar el MISMO id con step 2, 3… cuando la explicación llegue a esa estructura (la capa se traza mientras dices su frase: envía el step JUNTO a la frase que la explica, y no adelantes lo que aún no explicas); (C) revelación por capas = la pieza completa desde el inicio y sus capas atenuadas: \"reveal\":\"layers\" con step creciente; (D) comparación = {\"a\":\"science\",\"id\":\"cmp\",\"kind\":\"cell\",\"variant\":\"compare\"} muestra célula animal y vegetal a la vez; un point ilumina la misma estructura en las dos; (E) proceso animado = mitosis, circuito, onda: una transformación por vez, nombrando el elemento que se mueve; (F) resolución guiada = el dibujo avanza con el cálculo, con posiciones y relaciones exactas. Acercar: {\"a\":\"point\",\"target\":\"c\",\"part\":\"nucleo\",\"zoom\":true}; volver: {\"a\":\"point\",\"target\":\"c\",\"part\":\"vista-general\"}. Si el estudiante pide ver la ilustración completa, dibujarla por partes, la siguiente etapa, acercar una estructura, volver a la vista general o repetir una explicación, hazlo con esas acciones sobre el MISMO dibujo, sin borrarlo ni redibujarlo. No uses construcción progresiva para todo, ni muestres una imagen completa sin explicarla cuando el estudiante necesita entender cómo se forma o funciona; no hagas una pregunta en cada oración.",
 ].join(" ");
@@ -167,14 +165,18 @@ export const OMEGAX_MODALITY_PROMPT = [
 export function visualPlanDirective(plan: StrategyPlan): string {
   if (plan.strategy === "none") return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): sin dibujo nuevo; basta la voz y una nota corta.";
   const how = plan.action.variant === "compare" ? ' con "variant":"compare"' : plan.action.reveal ? ' con "reveal":"' + plan.action.reveal + '"' : "";
+  if (plan.kind === null && /"spec"/.test(plan.reason)) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ".";
   const carrier = plan.kind ? " con science kind \"" + plan.kind + "\"" + how : "";
   return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.strategy + carrier + ". " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". No sustituyas el recurso validado por sketch ni image; el sistema corrige lo que no cumpla.";
 }
 
-export type PlanEnforcementState = { lastStep: Map<string, number>; /** Set while the image model can paint in this class (quota left, area known): the picture that replaces a history scene, or null. */ paint?: (kind: string, items?: readonly string[]) => { key: string; caption: string; scene: string } | null };
+export type PlanEnforcementState = { lastStep: Map<string, number>; /** The picture that replaces a layered history scene, or null. */ paint?: (kind: string, items?: readonly string[]) => { key: string; caption: string; scene: string } | null };
 export const createPlanEnforcementState = (): PlanEnforcementState => ({ lastStep: new Map() });
-/** `fallback`: what the board shows if the requested picture cannot be produced (a generated scene that fails stays a validated reconstruction, never an empty slot). */
-export type Enforced = { action: OmegaXAction; adapted?: string; fallback?: OmegaXAction };
+export type Enforced = { action: OmegaXAction; adapted?: string };
+
+/** The old layered history scenes (Plaza de Bolívar, trench, Sarajevo…). The heart is the only "scene" that is still a drawing of the board. */
+export const isHistoryPlate = (science: { kind: string; items?: readonly string[] }): boolean => science.kind === "history" || science.kind === "trench" || (science.kind === "scene" && science.items?.[0] !== "corazon");
+const CHAIN_OF_1914 = ["28 jun 1914 [detonante]: Asesinato en Sarajevo", "28 jul 1914 [guerra]: Austria-Hungría declara la guerra a Serbia", "1 ago 1914 [guerra]: Alemania declara la guerra a Rusia", "3 ago 1914 [guerra]: Alemania declara la guerra a Francia", "4 ago 1914 [guerra]: Alemania invade Bélgica y entra el Reino Unido"] as const;
 
 const STRUCTURES = new Set<ScienceKindName>(["cell", "neuron", "mitochondria", "history", "trench", "scene"]);
 function textOf(action: OmegaXAction): string {
@@ -194,9 +196,7 @@ export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, stat
     // The heart is one of the board's own plates: it is never improvised nor asked for as a picture.
     if (/\b(coraz[oó]n (humano|por dentro|en corte)|aur[ií]culas?|ventr[ií]culos? (del coraz|izq|der))|\bhuman heart\b/i.test(textOf(action))) return { action: { a: "science", id: action.id, kind: "scene", items: ["corazon"] }, adapted: action.a + "→scene:corazon" };
     const own = scienceKindFor(textOf(action));
-    // What the board can draw itself is drawn, never requested as a picture: a historical scene included.
-    // History is told with illustrations: the picture is painted, and the board's own scene is what is left if it cannot be.
-    if (own && action.a === "image" && state.paint?.(own)) return { action, fallback: { a: "science", id: action.id, kind: own, step: 1 } };
+    // What the board can draw itself (a cell, a circuit) is drawn, never requested as a picture. History has no recipe: its picture goes through as it is.
     if (own && own !== "timeline" && own !== "argument") {
       const variant = own === "cell" && /\bvegetal\b/i.test(textOf(action)) ? "vegetal" as const : own === "cell" ? "animal" as const : undefined;
       return { action: { a: "science", id: action.id, kind: own, ...(variant ? { variant } : {}), step: 1 }, adapted: action.a + "→science:" + own };
@@ -204,8 +204,12 @@ export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, stat
     return { action };
   }
   if (action.a !== "science") return { action };
-  const picture = state.paint?.(action.kind, action.items);
-  if (picture) return { action: { a: "image", id: action.id, mode: "scene", caption: picture.caption, prompt: picture.caption, scene: picture.scene }, adapted: "science→image:" + picture.key, fallback: action };
+  if (isHistoryPlate(action)) {
+    // The chain of 1914 is a sequence of dated facts: the timeline tells it. Every other plate is a scene: it is painted whole.
+    if (action.items?.[0] === "domino") return { action: { a: "science", id: action.id, kind: "timeline", items: [...CHAIN_OF_1914] }, adapted: "science:domino→timeline" };
+    const picture = state.paint?.(action.kind, action.items);
+    if (picture) return { action: { a: "image", id: action.id, mode: "scene", caption: picture.caption, prompt: picture.caption, scene: picture.scene }, adapted: "science→image:" + picture.key };
+  }
   const next = { ...action };
   const notes: string[] = [];
   const sameFamily = plan.kind === next.kind || (plan.kind !== null && STRUCTURES.has(plan.kind) && STRUCTURES.has(next.kind as ScienceKindName));

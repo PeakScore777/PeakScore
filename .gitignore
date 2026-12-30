@@ -56,3 +56,6 @@ __pycache__/
 
 # fotos de referencia de personajes: no se versionan (licencia sin revisar)
 /referencias-personajes/
+
+# Imágenes de historia que la clase guarda en el computador del dueño
+/.omegax-ilustraciones/

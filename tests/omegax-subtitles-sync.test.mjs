@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import ts from "typescript";
 
-// Subtitles follow the voice: they show only what has been spoken, finish each
-// segment complete, never repeat a line or keep a stale one, and never cut a
-// word. These run the real module with a simulated voice clock (synthetic:
+// Subtitles follow the voice: the phrase being said is whole on screen
+// and the word that is sounding is marked (karaoke). Never a stale line, never
+// a word cut in half. These run the real module with a simulated voice clock (synthetic:
 // no Gemini Live, no real audio).
 
 const require = createRequire(import.meta.url);
@@ -15,101 +15,57 @@ const run = (code, deps = {}) => { const m = { exports: {} }; new Function("modu
 const read = async (path) => readFile(new URL(path, import.meta.url), "utf8");
 const sub = run(compile(await read("../lib/ai/omegax-subtitles.ts")));
 
-/** The line as the voice reveals it: `spoken` grows by whole-word steps, like the transcript chunks do. */
-function speak(text) {
-  let state = []; let id = 1;
-  state = sub.pushSubtitle(state, text, id).state;
-  const frames = [];
-  const words = text.split(/(\s+)/);
-  let spoken = 0;
-  for (let i = 0; i < words.length; i += 1) {
-    spoken += words[i].length;
-    if (i % 2 === 0 || i === words.length - 1) { state = sub.progressSubtitle(state, id, spoken); frames.push(sub.visibleSubtitle(state[0])); }
-  }
-  return { state, frames };
-}
 const SEGMENTS = [
   "Fíjate cómo los cromosomas se alinean justo en el ecuador de la célula.",
   "En la anafase las cromátidas hermanas se separan y cada polo recibe un juego completo de cromosomas, es decir, una copia idéntica de cada uno de los cromosomas que había al principio.",
-  "La citocinesis completa la separación del citoplasma y puede empezar antes de que termine la telofase.",
+  "Eso pasó el 9 de abril de 1948, pero con disparos en el centro y el país entero cambiando para siempre.",
 ];
+const shown = (text, spoken) => sub.karaokeSubtitle({ id: 1, text, spoken });
 
-test("the final frame of every segment is the complete closing sentence", () => {
-  for (const text of SEGMENTS) {
-    const { frames } = speak(text);
-    const last = frames[frames.length - 1];
-    assert.ok(text.endsWith(last), "the last frame is the tail of the sentence: " + last);
-    assert.match(last, /[.!?]$/, "ends with its punctuation");
-    assert.ok(last.split(/\s+/).length >= 2, "never a lone trailing word");
-  }
-});
+test("nothing is shown before the first sound", () => assert.equal(shown(SEGMENTS[0], 0), null));
 
-test("no frame ever shows an unspoken word, and a word is never cut in half", () => {
+test("every word is whole at any moment, and exactly one is sounding until the end", () => {
   for (const text of SEGMENTS) {
-    const { frames } = speak(text);
     const vocabulary = new Set(text.split(/\s+/));
-    for (const frame of frames) for (const word of frame.split(/\s+/).filter(Boolean)) assert.ok(vocabulary.has(word), "whole word: " + word);
+    for (let spoken = 1; spoken <= text.length; spoken += 1) {
+      const words = shown(text, spoken);
+      for (const word of words) assert.ok(vocabulary.has(word.text), word.text);
+      assert.equal(words.filter((word) => word.state === "now").length, spoken < text.length ? 1 : 0);
+      // Said, then the one that sounds, then what comes: never mixed.
+      assert.match(words.map((word) => word.state[0] === "s" ? "s" : word.state === "now" ? "o" : "n").join(""), /^s*o?n*$/);
+    }
+    assert.ok(shown(text, text.length).every((word) => word.state === "said"));
   }
 });
 
-test("whatever fraction has been spoken, the text shown comes only from what was spoken", () => {
-  const text = SEGMENTS[0];
-  for (let spoken = 1; spoken <= text.length; spoken += 1) {
-    const shown = sub.visibleSubtitle({ id: 1, text, spoken });
-    assert.ok(text.slice(0, spoken).includes(shown) || shown === "", spoken + " " + shown);
+test("the marked word is the one at that point of the sentence and it never goes backwards", () => {
+  for (const text of SEGMENTS) {
+    let last = -1;
+    const starts = [...text.matchAll(/\S+/g)];
+    for (let spoken = 1; spoken < text.length; spoken += 1) {
+      const at = starts.findLastIndex((match) => match.index < spoken);
+      assert.equal(shown(text, spoken).find((word) => word.state === "now").text, starts[at][0]);
+      assert.ok(at >= last); last = at;
+    }
   }
-  assert.equal(sub.visibleSubtitle({ id: 1, text, spoken: 0 }), "");
 });
 
-test("progress never goes backwards (a late partial does not erase words already shown)", () => {
+test("phrases cover the sentence once, in order, up to 12 words, and none is a lone word", () => {
+  for (const text of SEGMENTS) {
+    const words = text.split(/\s+/), phrases = sub.karaokePhrases(words);
+    assert.equal(phrases.flatMap(([from, to]) => words.slice(from, to)).join(" "), text);
+    for (const [from, to] of phrases) assert.ok(to - from >= 2 && to - from <= 14, text.slice(0, 20) + " " + (to - from));
+  }
+  assert.deepEqual(sub.karaokePhrases(["Hola."]), [[0, 1]]);
+});
+
+test("progress never goes backwards, one active line, and a double announcement reuses it", () => {
   let state = sub.pushSubtitle([], SEGMENTS[0], 1).state;
   state = sub.progressSubtitle(state, 1, 40);
-  const before = sub.visibleSubtitle(state[0]);
-  state = sub.progressSubtitle(state, 1, 12);
-  assert.equal(sub.visibleSubtitle(state[0]), before);
-  state = sub.progressSubtitle(state, 1, 9999);
-  assert.equal(state[0].spoken, SEGMENTS[0].length);
-});
-
-test("one active line: a new segment replaces the previous one (no stale phrase underneath)", () => {
-  let state = sub.pushSubtitle([], SEGMENTS[0], 1).state;
-  state = sub.progressSubtitle(state, 1, SEGMENTS[0].length);
-  state = sub.pushSubtitle(state, SEGMENTS[1], 2).state;
-  assert.equal(state.length, 1);
-  assert.equal(state[0].id, 2);
-  assert.equal(sub.visibleSubtitle(state[0]), "");
-  // Progress addressed to the old line is ignored.
-  state = sub.progressSubtitle(state, 1, 30);
-  assert.equal(sub.visibleSubtitle(state[0]), "");
-});
-
-test("a duplicate announcement of the sentence being spoken reuses the line; after it finished, it is a new line", () => {
-  let state = sub.pushSubtitle([], SEGMENTS[0], 1).state;
-  state = sub.progressSubtitle(state, 1, 20);
+  assert.equal(sub.progressSubtitle(state, 1, 12)[0].spoken, 40);
   const again = sub.pushSubtitle(state, SEGMENTS[0], 2);
-  assert.equal(again.id, 1);
-  assert.equal(again.state.length, 1);
-  state = sub.progressSubtitle(state, 1, SEGMENTS[0].length);
-  const replay = sub.pushSubtitle(state, SEGMENTS[0], 3);
-  assert.equal(replay.id, 3);
-});
-
-test("an interruption mid-line: the line keeps what was said, complete words only, and the next line starts clean", () => {
-  let state = sub.pushSubtitle([], SEGMENTS[1], 1).state;
-  const cut = SEGMENTS[1].indexOf("polo") + 4;
-  state = sub.progressSubtitle(state, 1, cut);
-  const shown = sub.visibleSubtitle(state[0]);
-  assert.match(shown, /polo$/);
-  state = sub.pushSubtitle(state, "Claro, vamos con la telofase.", 2).state;
-  assert.equal(sub.visibleSubtitle(state[0]), "");
-  assert.equal(state.length, 1);
-});
-
-test("long sentences are windowed to the latest words but the window never exceeds 14 words and always includes the newest word", () => {
-  const text = SEGMENTS[1];
-  for (let spoken = 10; spoken <= text.length; spoken += 7) {
-    const shown = sub.visibleSubtitle({ id: 1, text, spoken });
-    assert.ok(shown.split(/\s+/).length <= 14);
-    assert.ok(text.slice(0, spoken).trim().endsWith(shown) || !shown);
-  }
+  assert.equal(again.id, 1); assert.equal(again.state.length, 1);
+  state = sub.pushSubtitle(state, SEGMENTS[1], 2).state;
+  assert.equal(state.length, 1); assert.equal(sub.karaokeSubtitle(state[0]), null);
+  assert.equal(sub.progressSubtitle(state, 1, 30)[0].spoken, 0, "progress of the old line is ignored");
 });

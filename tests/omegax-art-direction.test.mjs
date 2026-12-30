@@ -144,3 +144,13 @@ test("plot analysis: vertex, roots, intersections and intercepts come from the f
   assert.ok(points.length <= 8);
   assert.equal(plotLib.analyzePlot([{ f: mathLib.compileOmegaXFunction("2*x+1") }], [-5, 5], [-5, 5]).some((p) => p.kind === "vertex"), false, "a line has no vertex");
 });
+
+test("imageInfo reads what the provider really sent: PNG, JPEG (also after a long header) and WebP; anything else is refused", async () => {
+  const { default: sharp } = await import("sharp");
+  const base = () => sharp({ create: { width: 1152, height: 864, channels: 3, background: "#cdbb9d" } });
+  for (const [mime, bytes] of [["image/png", await base().png().toBuffer()], ["image/jpeg", await base().jpeg().toBuffer()], ["image/jpeg", await base().jpeg({ progressive: true }).withMetadata().toBuffer()], ["image/webp", await base().webp().toBuffer()], ["image/webp", await base().webp({ lossless: true }).toBuffer()]]) {
+    assert.deepEqual(dir.imageInfo(bytes), { mime, width: 1152, height: 864 });
+  }
+  assert.equal(dir.imageInfo(Buffer.from("no soy una imagen, soy un texto cualquiera")), null);
+  assert.equal(dir.imageInfo(new Uint8Array([0xff, 0xd8, 0xff])), null);
+});

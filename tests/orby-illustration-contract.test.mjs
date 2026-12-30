@@ -290,11 +290,11 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si el estudiante te llama con otro nombre/);
 });
 
-test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
+test("Studdy board flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Positioned stacks (spatial organizer) and a camera that respects reading.
   // Studdy's infinite canvas: one long row of equal columns, the camera slides sideways.
-  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ \(stack\.page \* zoneCount \+ stack\.zone\) \* columnPitch;/);
+  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ stack\.zone \* columnPitch;/);
   assert.match(engine, /const stackTop = \(stack: BoardStack\) => topPadding \+ stack\.y;/);
   assert.match(engine, /board\.scrollTo\(\{ left: target, behavior: reducedMotion \? "auto" : "smooth" \}\);/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);

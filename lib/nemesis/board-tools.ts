@@ -117,7 +117,7 @@ const ZONES = 3;
 const COL = 494;
 const GAP = 23;
 const TOP = 74;
-const GEOMETRY: BoardGeometry = { zones: ZONES, pageHeight: 530, gap: 18 };
+const GEOMETRY: BoardGeometry = { zones: ZONES, boardHeight: 530, gap: 18 };
 const LAYER: Record<ActionType, number> = { set_title: LAYERS.text, show_image: LAYERS.picture, write_note: LAYERS.note, show_chart: LAYERS.chart, show_table: LAYERS.chart, show_question: LAYERS.interactive, highlight: LAYERS.highlight, draw_arrow: LAYERS.note, connect: LAYERS.diagram, reveal: LAYERS.frame, hide: LAYERS.frame, erase: LAYERS.frame, clear_board: LAYERS.frame };
 const SECONDS: Partial<Record<ActionType, number>> = { show_chart: 1.4, show_table: 1.1, show_question: 1.6, write_note: 1.2, show_image: 0.7 };
 const MAX_QUEUE = 8;
@@ -192,7 +192,7 @@ export class BoardConductor {
       const spot = this.room(w, h);
       const box = { x: 36 + spot.zone * (COL + GAP), y: TOP + spot.y, w: COL * w + GAP * (w - 1), h };
       const ops = make(box);
-      this.items.set(n, { ops, box, stack: { id: n, page: 0, zone: spot.zone, span: w, y: spot.y, height: h, reserved: h }, hidden: false, kind: type, count });
+      this.items.set(n, { ops, box, stack: { id: n, zone: spot.zone, span: w, y: spot.y, height: h, reserved: h }, hidden: false, kind: type, count });
       await show(ops, box);
       return { ok: true as const, element: n };
     };
@@ -305,8 +305,8 @@ export class BoardConductor {
   private room(span: 1 | 2 | 3, height: number): { zone: number; y: number } {
     for (;;) {
       const stacks = [...this.items.values()].flatMap((i) => (i.stack && !i.hidden ? [i.stack] : []));
-      const spot = placeStack(stacks, span === 1 ? { height, currentPage: 0 } : { height, wideHeight: height, preferWide: true, wideOnly: true, wideSpan: span, currentPage: 0 }, GEOMETRY);
-      if (spot.page === 0) return spot;
+      const spot = placeStack(stacks, span === 1 ? { height } : { height, wideHeight: height, preferWide: true, wideOnly: true, wideSpan: span }, GEOMETRY);
+      if (spot.zone + span <= ZONES) return spot;
       const oldest = [...this.items].find(([, i]) => i.stack && !i.hidden);
       if (!oldest) return { zone: 0, y: 0 };
       this.drop(oldest[0]);

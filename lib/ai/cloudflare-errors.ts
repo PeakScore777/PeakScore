@@ -13,6 +13,7 @@ export type CloudflareFailureKind =
   | "PAID_PLAN_REQUIRED"   // 5035: model needs Workers Paid (never enabled here)
   | "MODEL_NOT_FOUND"      // 5007, 3042, 404
   | "MODEL_DEPRECATED"     // 5028, 410: model retired
+  | "CONTENT_REJECTED"     // 3030: the provider's content filter refused the prompt (reported for FLUX; not in Cloudflare's table)
   | "INVALID_REQUEST"      // 400, 3003, 5004, 413/3006
   | "QUOTA_EXCEEDED"       // 3036: daily free 10,000 neurons used up
   | "RATE_LIMITED"         // 429 without a capacity code
@@ -34,6 +35,7 @@ export function isTransientCloudflareFailure(kind: CloudflareFailureKind): boole
 export function classifyCloudflareFailure(input: { status?: number; providerCode?: number; message?: string }): CloudflareFailureKind {
   const { status = 0, providerCode, message = "" } = input;
   switch (providerCode) {
+    case 3030: return "CONTENT_REJECTED";
     case 3036: return "QUOTA_EXCEEDED";
     case 3040: return "CAPACITY_UNAVAILABLE";
     case 5035: return "PAID_PLAN_REQUIRED";

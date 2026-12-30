@@ -176,8 +176,8 @@ test("maps in the product carry no GPL data and name every country the lesson co
   }
   assert.match(vis.MAP_PRESETS["regiones-colombia"].note, /didáctica aproximada.*no son límites oficiales/);
 });
-test("the trench is drawn by the board: the photograph it used to paste is no longer placed", () => {
+test("the trench is painted whole: neither the photograph nor the layered scene is placed", () => {
   const a = proto.sanitizeOmegaXAction({ a: "image", id: "f", photo: "trinchera-somme-1916" });
-  assert.deepEqual(a, { a: "science", id: "f", kind: "trench" });
+  assert.equal(a.a, "image"); assert.equal(a.photo, undefined); assert.match(a.scene, /First World War/);
   assert.equal(proto.sanitizeOmegaXAction({ a: "image", id: "f", photo: "inventada" }), null);
 });

@@ -5,8 +5,10 @@
  *
  * Versioned: a checkpoint of another version or with a broken shape is ignored, never half-restored.
  */
+import { isHistoryPlate } from "./omegax-modality";
+
 export const CHECKPOINT_VERSION = 1;
-export type Geometry = { zones: number; columnWidth: number; pageHeight: number };
+export type Geometry = { zones: number; columnWidth: number; boardHeight: number };
 export type LastHeard = { /** What sounded (or was shown, with the voice off). */ text: string; /** The whole sentence it belongs to. */ full: string; complete: boolean };
 export type Checkpoint<E = Record<string, unknown>, S = Record<string, unknown>> = {
   v: typeof CHECKPOINT_VERSION; lesson: string; owner: string; savedAt: number;
@@ -29,6 +31,19 @@ export const MAX_BYTES = 200_000;
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+/**
+ * Classes saved before the board was one continuous surface: their pieces were on numbered pages of `zones` columns, and history was a
+ * scene drawn in layers. The place becomes the column it already had in the row, and those scenes are left out.
+ */
+function modernize(c: Checkpoint): Checkpoint {
+  const old = c.geometry as Geometry & { pageHeight?: number };
+  const geometry: Geometry = { zones: old.zones, columnWidth: old.columnWidth, boardHeight: old.boardHeight ?? old.pageHeight ?? 0 };
+  const stacks = (c.stacks as Array<{ page?: number; zone?: number }>).map(({ page, ...stack }) => (typeof page === "number" ? { ...stack, zone: page * old.zones + (stack.zone ?? 0) } : stack));
+  const elements = c.elements.filter((e) => { const request = (e as { science?: { request?: { kind?: string; items?: string[] } } }).science?.request; return !request?.kind || !isHistoryPlate({ kind: request.kind, items: request.items }); });
+  const { page, ...brain } = c.brain as { page?: unknown };
+  return { ...c, geometry, stacks, elements, brain: typeof page === "number" ? { ...brain, column: page * old.zones } : brain };
+}
+
 export function readCheckpoint(raw: unknown, now: number): Checkpoint | null {
   let value = raw;
   if (typeof raw === "string") { try { value = JSON.parse(raw); } catch { return null; } }
@@ -42,7 +57,7 @@ export function readCheckpoint(raw: unknown, now: number): Checkpoint | null {
   const ids = c.elements.map((e) => (e as { id?: unknown }).id);
   // Every element must live in a stack that exists, once: otherwise the board would come back with holes.
   if (!c.elements.every((e) => typeof (e as { id?: unknown }).id === "string" && stacks.has((e as { stack?: unknown }).stack)) || new Set(ids).size !== ids.length) return null;
-  return c;
+  return modernize(c);
 }
 /** Worth offering only when something was really taught. */
 export const worthResuming = (c: Checkpoint) => c.elements.length > 1 && c.blockIndex > 0 && Boolean(c.heard.text || c.concept);
@@ -89,7 +104,7 @@ export function storableElement<E extends { image?: { src?: string; status: stri
   if (!image || (image.status === "ready" && image.src && !/^(?:blob|data):/.test(image.src)) || image.status === "failed") return element;
   return { ...element, image: { ...image, src: undefined, status: "failed", error: "el dibujo no se guardó al cerrar la clase.", retryable: true } };
 }
-export const sameGeometry = (a: Geometry, b: Geometry) => a.zones === b.zones && Math.abs(a.columnWidth - b.columnWidth) < 2 && Math.abs(a.pageHeight - b.pageHeight) < 24;
+export const sameGeometry = (a: Geometry, b: Geometry) => a.zones === b.zones && Math.abs(a.columnWidth - b.columnWidth) < 2 && Math.abs(a.boardHeight - b.boardHeight) < 24;
 
 /** What the memory can PROVE about the class: heard means two whole sentences sounded; proved means he answered right. */
 export type Recap = { heard: string[]; proved: string[]; pending: string[]; mistake: string; zoom: string };
@@ -150,21 +165,21 @@ export function mergeMastery<R extends { right: number; wrong: number; seen: num
 
 /**
  * A class of hours does not fit whole in the account. What is trimmed first is what costs least to lose: retired pieces, then
- * the oldest pages. What the tutor knows (brain, last sentence, pending question) is never cut.
+ * the oldest columns. What the tutor knows (brain, last sentence, pending question) is never cut.
  */
 export function fitCheckpoint(c: Checkpoint, max = MAX_BYTES): Checkpoint | null {
   const size = (x: Checkpoint) => new TextEncoder().encode(JSON.stringify(x)).length;
   if (size(c) <= max) return c;
-  type Piece = { id: string; stack: string; kind?: string; archived?: boolean }; type Place = { id: string; page: number };
+  type Piece = { id: string; stack: string; kind?: string; archived?: boolean }; type Place = { id: string; zone: number };
   let next: Checkpoint = { ...c, elements: (c.elements as Piece[]).filter((e) => !e.archived), chat: c.chat.slice(-20) };
   while (size(next) > max) {
     const places = next.stacks as Place[], pieces = next.elements as Piece[];
     const titled = pieces.find((e) => e.kind === "title")?.stack;
-    const used = [...new Set(places.filter((s) => s.id !== titled).map((s) => s.page))].sort((a, b) => a - b);
+    const used = [...new Set(places.filter((s) => s.id !== titled).map((s) => s.zone))].sort((a, b) => a - b);
     if (used.length < 2) return null;
-    const drop = new Set(places.filter((s) => s.id !== titled && s.page === used[0]).map((s) => s.id));
-    // The page that leaves takes its place with it, so the board has no blank screens.
-    const stacks = places.filter((s) => !drop.has(s.id)).map((s) => (s.id === titled ? s : { ...s, page: s.page - used[1] + Math.max(1, used[0]) }));
+    const drop = new Set(places.filter((s) => s.id !== titled && s.zone === used[0]).map((s) => s.id));
+    // The column that leaves takes its place with it, so the board has no blank stretch.
+    const stacks = places.filter((s) => !drop.has(s.id)).map((s) => (s.id === titled ? s : { ...s, zone: s.zone - used[1] + Math.max(1, used[0]) }));
     next = { ...next, stacks, elements: pieces.filter((e) => !drop.has(e.stack)), belowDrawing: drop.has(next.belowDrawing) ? "" : next.belowDrawing };
   }
   return next;

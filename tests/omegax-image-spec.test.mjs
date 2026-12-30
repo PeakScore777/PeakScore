@@ -140,3 +140,17 @@ test("Rojas Pinilla tiene su ficha y las fichas de ejemplo son válidas y caben"
   }
   assert.equal(sanitizeImageSpec(JSON.parse(await readFile(new URL("../scripts/ilustraciones/fichas/rojas-pinilla-retrato.json", import.meta.url), "utf8"))).framing, "subject");
 });
+
+test("calmer words keep a JSON prompt valid and leave out what a content filter refuses", async () => {
+  const { calmPrompt } = await import("../lib/ai/omegax-image-spec.ts");
+  const prompt = JSON.stringify({ scene: "Rioters with rifles before a burning streetcar", style: "medium shot, soft watercolor" });
+  const calm = JSON.parse(calmPrompt(prompt));
+  assert.doesNotMatch(calm.scene, /riot|rifle|burning/i); assert.equal(calm.style, "medium shot, soft watercolor");
+});
+
+test("the teacher never points at a picture that is not there", async () => {
+  const talk = await import("../lib/ai/omegax-image-talk.ts");
+  for (const line of ["Miren esta belleza de escena: el tranvía volcado.", "Fíjate bien en la imagen: el tranvía.", "¡Claro que sí! Vamos a ver el rostro de Gaitán.", "Vamos a ilustrar ese momento exacto.", "En esta ilustración está Gaitán."]) assert.equal(talk.pointsAtPicture(line), true, line);
+  for (const line of ["Eso pasó el 9 de abril de 1948.", "Mira, nunca confundas causa y detonante.", "La escena política estaba dividida.", "Observa la diferencia entre los dos partidos."]) assert.equal(talk.pointsAtPicture(line), false, line);
+  assert.match(talk.pictureFailedLine(true), /gratis/); assert.equal(talk.pointsAtPicture(talk.pictureFailedLine(false)), false);
+});

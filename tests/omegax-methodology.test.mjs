@@ -76,12 +76,12 @@ test("memory: it travels with the block and stays bounded", () => {
 });
 
 test("board: a new subtopic opens the column to the right of the last one, at the top", () => {
-  const geometry = { zones: 3, pageHeight: 900, gap: 16 };
-  const stacks = [{ id: "a", page: 0, zone: 0, span: 1, y: 0, height: 300, reserved: 300 }, { id: "b", page: 0, zone: 1, span: 1, y: 0, height: 200, reserved: 200 }];
-  assert.deepEqual(layout.placeInFreshColumn(stacks, 400, geometry), { page: 0, zone: 2, span: 1, y: 0, height: 400 });
-  stacks.push({ id: "c", page: 0, zone: 2, span: 1, y: 0, height: 100, reserved: 100 });
+  const geometry = { zones: 3, boardHeight: 900, gap: 16 };
+  const stacks = [{ id: "a", zone: 0, span: 1, y: 0, height: 300, reserved: 300 }, { id: "b", zone: 1, span: 1, y: 0, height: 200, reserved: 200 }];
+  assert.deepEqual(layout.placeInFreshColumn(stacks, 400, geometry), { zone: 2, span: 1, y: 0, height: 400 });
+  stacks.push({ id: "c", zone: 2, span: 1, y: 0, height: 100, reserved: 100 });
   const next = layout.placeInFreshColumn(stacks, 5000, geometry);
-  assert.deepEqual([next.page, next.zone, next.y, next.height], [1, 0, 0, 900]);
+  assert.deepEqual([next.zone, next.y, next.height], [3, 0, 900]);
 });
 
 test("wiring: the server forwards teaching and intent to the prompt", async () => {

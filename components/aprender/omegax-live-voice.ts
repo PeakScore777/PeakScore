@@ -78,6 +78,9 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
     for (const listener of this.listeners) listener();
   }
 
+  /** The transcript covers the whole sentence and the audio is long enough to hold it (the transcript can run ahead). */
+  get said(): boolean { return this.completeAtBytes !== null && this.bytes >= measuredBytes(this) * 0.7; }
+
   /** Transcript received after the sentence was fully said. */
   heardAfter = "";
   /**
@@ -99,7 +102,7 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
    * when Live sent its transcript, from how much of the sentence it covers.
    */
   get spokenFraction(): number {
-    const byAudio = this.bytes / Math.max(1, expectedBytes(this));
+    const byAudio = this.bytes / Math.max(1, measuredBytes(this));
     const byHeard = this.heard ? spokenCoverage(this.text, this.heard) : 0;
     return Math.min(1, Math.max(byAudio, byHeard));
   }
@@ -112,7 +115,10 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
   remainingText(): string {
     if (!this.stalled) return "";
     const words = this.text.split(/\s+/).filter(Boolean);
-    const from = Math.max(0, Math.min(words.length, Math.round(words.length * Math.min(0.95, this.spokenFraction))));
+    let from = Math.max(0, Math.min(words.length, Math.round(words.length * Math.min(0.95, this.spokenFraction))));
+    // Without a transcript the position is an estimate: starting at the next clause sounds like going on, and starting a word too
+    // early sounds like a repeat. The clause must be near, or too much would be lost.
+    if (!this.heard && from > 0) for (let at = from; at < Math.min(words.length - 3, from + 4); at += 1) if (/[,.;:!?…]$/.test(words[at - 1])) { from = at; break; }
     const tail = words.slice(from);
     return tail.length >= 3 && from > 0 ? tail.join(" ") : tail.length >= 3 ? this.text : "";
   }
@@ -316,11 +322,20 @@ function startsAgain(sentence: string, after: string): boolean {
 const FIRST_CHUNK_TIMEOUT_MS = 4_000;
 /** Audio started but then stopped arriving for this long. */
 const STALL_TIMEOUT_MS = 5_000;
+/** The whole sentence is already in the transcript and in the audio: this much silence means it ended. */
+const SAID_TIMEOUT_MS = 1_200;
+/** After "generation complete", the last transcript pieces may still be on their way. */
+const LAST_PIECES_MS = 180;
 
 /** Bytes a calm single reading of the line takes at the chosen pace (130 wpm × pace). */
 function expectedBytes(line: OmegaXLiveLine): number {
   const seconds = 0.6 + wordCount(line.text) / ((130 * OmegaXLiveVoice.pace) / 60);
   return Math.round(seconds * line.sampleRate) * 2;
+}
+
+/** The same, corrected with how fast this voice has really read the finished lines of the class. */
+function measuredBytes(line: OmegaXLiveLine): number {
+  return expectedBytes(line) * OmegaXLiveVoice.readingFactor;
 }
 
 /** After a line ends, anything still arriving for it is late; the next line waits this long. */
@@ -354,6 +369,9 @@ export class OmegaXLiveVoice {
 
   /** Reading pace chosen in the class menu; applies to every session opened after the change. */
   static pace = 1.15;
+
+  /** Real length of the finished lines over the expected one (1 = as expected). Measured, so a cut line resumes where it stopped. */
+  static readingFactor = 1;
 
   /** Who is teaching: the voice of the sessions opened from now on. */
   static tutor = "abril";
@@ -490,6 +508,8 @@ export class OmegaXLiveVoice {
         // never read again from the start); the class reads only the missing
         // tail with the fallback voice, and this session is closed.
         current.stalled = true;
+        // Everything was said and only the end mark is missing: that is a finished line, not a broken session.
+        if (current.said) { OmegaXLiveVoice.trace.record("turn-complete", current.ids, { bytes: current.bytes, spoken: 100, by: "silence" }); this.endLine(current); return; }
         const remaining = current.remainingText();
         console.warn("[OmegaX Voice] GEMINI_LIVE audio stalled mid-line.", {
           sinceLastChunkMs: current.lastChunkAt ? Date.now() - current.lastChunkAt : null,
@@ -521,7 +541,7 @@ export class OmegaXLiveVoice {
       for (const line of this.queue.splice(0)) line.end(false);
       if (!this.current) this.close();
     }
-    const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean; interrupted?: boolean } | undefined;
+    const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean; generationComplete?: boolean; interrupted?: boolean } | undefined;
     if (!content) return;
     if (!this.current) {
       // A turn that already ended (or was cancelled): its late transcript or
@@ -548,7 +568,7 @@ export class OmegaXLiveVoice {
       if (line.completeAtBytes === null) {
         line.heard += transcript;
         if (OmegaXLiveVoice.acting && [line.how.note, line.how.before].some((extra) => extra && noteWasRead(extra, line.text, line.heard))) { OmegaXLiveVoice.acting = false; OmegaXLiveVoice.trace.record("note-read", line.ids, {}); console.warn("[OmegaX Voice] GEMINI_LIVE read aloud an acting note or the sentence before; both are off for this class."); }
-        if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
+        if (spokenCoverage(line.text, line.heard) >= 0.9) { line.completeAtBytes = line.bytes; if (line.chunks.length) this.armTimer(line.said ? SAID_TIMEOUT_MS : STALL_TIMEOUT_MS); }
       } else {
         line.heardAfter += transcript;
       }
@@ -588,7 +608,7 @@ export class OmegaXLiveVoice {
       }
       line.push(bytes);
       OmegaXLiveVoice.trace.record("audio", line.ids, { bytes: bytes.byteLength });
-      this.armTimer(STALL_TIMEOUT_MS);
+      this.armTimer(line.said ? SAID_TIMEOUT_MS : STALL_TIMEOUT_MS);
       // The echo is cut as soon as its audio starts arriving, not when the
       // turn ends: by then the student may already have heard it.
       if (line.echo) {
@@ -615,24 +635,45 @@ export class OmegaXLiveVoice {
     }
     // The provider says it was interrupted before any audio: nothing to wait
     // for, and the session is not reused.
-    if (content.interrupted && !line.chunks.length) {
+    if (content.interrupted && !line.chunks.length && !this.turnEndOwed) {
       OmegaXLiveVoice.trace.record("interrupted", line.ids, { chunks: 0 });
       this.draining = true;
       this.finish(true);
       return;
     }
+    // "Generation complete" is the end of the audio. "Turn complete" comes later: Live assumes the audio is being listened to in real
+    // time and waits for that long, so waiting for it left the class silent for seconds after every sentence.
+    if (content.generationComplete && !content.turnComplete && line.chunks.length) {
+      OmegaXLiveVoice.trace.record("turn-complete", line.ids, { bytes: line.bytes, spoken: Math.round(line.spokenFraction * 100), by: "generation" });
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => { if (this.current === line) { this.turnEndOwed = true; this.endLine(line); } }, LAST_PIECES_MS);
+      return;
+    }
+    // The end mark of the PREVIOUS line, arriving once the next one was already sent: it ends nothing.
+    if (this.turnEndOwed && !line.chunks.length && (content.turnComplete || content.interrupted)) { this.turnEndOwed = false; return; }
     if (content.turnComplete || (content.interrupted && line.chunks.length)) {
       OmegaXLiveVoice.trace.record(content.interrupted ? "interrupted" : "turn-complete", line.ids, { bytes: line.bytes, spoken: Math.round(line.spokenFraction * 100) });
-      // The echo is the last stretch of audio, after a pause: drop it.
-      if (line.echo) {
-        const echoAt = line.lastPauseAfter(expectedBytes(line) * 0.6);
-        if (echoAt !== null) {
-          console.info("[OmegaX Voice] GEMINI_LIVE echo cut.", { cutMs: Math.round((echoAt / (line.sampleRate * 2)) * 1000) });
-          line.cut(echoAt);
-        }
-      }
-      this.finish();
+      this.endLine(line);
     }
+  }
+
+  /** "Turn complete" still to come for a line that already ended. */
+  private turnEndOwed = false;
+
+  /** The line was read to its end: an echo is dropped and its real pace is learned. */
+  private endLine(line: OmegaXLiveLine) {
+    // The echo is the last stretch of audio, after a pause: drop it.
+    if (line.echo) {
+      const echoAt = line.lastPauseAfter(expectedBytes(line) * 0.6);
+      if (echoAt !== null) {
+        console.info("[OmegaX Voice] GEMINI_LIVE echo cut.", { cutMs: Math.round((echoAt / (line.sampleRate * 2)) * 1000) });
+        line.cut(echoAt);
+      }
+    } else if (line.said && wordCount(line.text) >= 6) {
+      const real = Math.max(0.5, Math.min(1.6, line.bytes / Math.max(1, expectedBytes(line))));
+      OmegaXLiveVoice.readingFactor = OmegaXLiveVoice.readingFactor * 0.7 + real * 0.3;
+    }
+    this.finish();
   }
 
   private finish(stalled = false) {

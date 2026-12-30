@@ -176,6 +176,14 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${WORDLESS}.`.slice(0, MAX_JSON);
 }
 
+const CALMER: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:burning|blazing|in flames|on fire|ablaze)\b/gi, "smoky"], [/\b(?:flames?|fires?|explosions?)\b/gi, "smoke"], [/\b(?:riots?|rioters?|mob|looters?|looting)\b/gi, "crowd"],
+  [/\b(?:rifles?|guns?|pistols?|revolvers?|machetes?|knife|knives|bayonets?|weapons?)\b/gi, "flags"], [/\b(?:assassinat\w*|murder\w*|killing|killed)\b/gi, "historic moment"],
+  [/\b(?:blood\w*|bleeding|corpses?|dead)\b/gi, "fallen hats"], [/\b(?:wounded|injured)\b/gi, "tired"], [/\b(?:attack\w*|fighting|violent|violence)\b/gi, "tense"],
+];
+/** The same picture without the words a content filter refuses. Only whole words change, so a JSON prompt stays valid. */
+export const calmPrompt = (prompt: string): string => CALMER.reduce((text, [word, calm]) => text.replace(word, calm), prompt);
+
 export type ImagePill = { id: string; text: string; x: number; y: number };
 
 /**

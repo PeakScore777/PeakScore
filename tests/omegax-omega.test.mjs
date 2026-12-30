@@ -55,7 +55,7 @@ test("«muéstrame esa parte» means the part that is pointed", () => {
 });
 
 const NOW = Date.UTC(2026, 11, 28);
-const klass = (brain, over = {}) => ({ v: 1, lesson: "lesson:a:b:c", owner: "ana", savedAt: NOW - 3 * 86_400_000, topic: "La célula", title: "La célula", subject: "Ciencias", geometry: { zones: 2, columnWidth: 500, pageHeight: 600 }, elements: [{ id: "title", kind: "title", stack: "s0" }], stacks: [{ id: "s0", page: 0 }], currentStack: "s0", belowDrawing: "", concept: "Aparato de Golgi", taught: [], transcript: "", blockIndex: 5, heard: { text: "El Golgi empaca.", full: "El Golgi empaca.", complete: true }, unsaid: [], pendingQuestion: "", brain, chat: [], ...over });
+const klass = (brain, over = {}) => ({ v: 1, lesson: "lesson:a:b:c", owner: "ana", savedAt: NOW - 3 * 86_400_000, topic: "La célula", title: "La célula", subject: "Ciencias", geometry: { zones: 2, columnWidth: 500, boardHeight: 600 }, elements: [{ id: "title", kind: "title", stack: "s0" }], stacks: [{ id: "s0", zone: 0, span: 1 }], currentStack: "s0", belowDrawing: "", concept: "Aparato de Golgi", taught: [], transcript: "", blockIndex: 5, heard: { text: "El Golgi empaca.", full: "El Golgi empaca.", complete: true }, unsaid: [], pendingQuestion: "", brain, chat: [], ...over });
 test("return: only what was heard is «ya vimos», only what was proved is mastery", () => {
   const c = klass({ heardOf: { "La membrana": 4, "El núcleo": 2, "Los ribosomas": 1, "Aparato de Golgi": 3 }, session: { understood: ["La membrana"], errors: [] }, teaching: { route: ["La membrana", "El núcleo", "Aparato de Golgi", "Mitocondrias", "Lisosomas"], done: [0, 1], current: 2 } }, { elements: [{ id: "title", kind: "title", stack: "s0" }, { id: "a", kind: "science", stack: "s0", pointedLabel: "Aparato de Golgi" }] });
   const story = C.resumeCard(c, NOW).story.join(" ");
@@ -98,14 +98,14 @@ test("route: finished or abandoned routes give way to a new one; a reworded outl
   const next = TM.reduceOmegaXTeaching(m, plan(["Fotosíntesis", "Respiración"]));
   assert.deepEqual([next.route[0], next.current, next.done.length], ["Fotosíntesis", -1, 0]);
 });
-test("very long class: the copy for the account is trimmed by the oldest pages and stays valid", () => {
-  const stacks = [{ id: "s0", page: 0 }], elements = [{ id: "title", kind: "title", stack: "s0" }];
-  for (let i = 1; i <= 900; i += 1) { stacks.push({ id: "s" + i, page: Math.floor(i / 4) }); elements.push({ id: "e" + i, kind: "write", stack: "s" + i, text: "Nota " + i + " " + "contenido ".repeat(30), archived: i % 9 === 0 }); }
+test("very long class: the copy for the account is trimmed by the oldest columns and stays valid", () => {
+  const stacks = [{ id: "s0", zone: 0, span: 1 }], elements = [{ id: "title", kind: "title", stack: "s0" }];
+  for (let i = 1; i <= 900; i += 1) { stacks.push({ id: "s" + i, zone: Math.floor(i / 4), span: 1 }); elements.push({ id: "e" + i, kind: "write", stack: "s" + i, text: "Nota " + i + " " + "contenido ".repeat(30), archived: i % 9 === 0 }); }
   const big = klass({ heardOf: { X: 3 } }, { stacks, elements, currentStack: "s900" }), small = C.fitCheckpoint(big, 100_000);
   assert.ok(new TextEncoder().encode(JSON.stringify(small)).length <= 100_000);
   assert.ok(C.readCheckpoint(small, NOW)); assert.deepEqual(small.brain, big.brain);
   assert.equal(small.elements.at(-1).id, "e899"); assert.ok(small.elements.some((e) => e.kind === "title"));
-  const pages = [...new Set(small.stacks.map((s) => s.page))].sort((a, b) => a - b);
-  assert.deepEqual(pages, pages.map((_, i) => i), "no blank screens");
+  const pages = [...new Set(small.stacks.map((s) => s.zone))].sort((a, b) => a - b);
+  assert.deepEqual(pages, pages.map((_, i) => i), "no blank stretch");
   assert.equal(C.fitCheckpoint(klass({}), 100_000).elements.length, 1);
 });

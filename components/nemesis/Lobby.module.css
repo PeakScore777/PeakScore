@@ -69,6 +69,10 @@
 .archiveHead { display: flex; align-items: baseline; gap: 24px; margin-bottom: 18px; color: var(--mute); font-size: 19px; }
 .back { padding: 6px 0; border: 0; background: none; color: var(--amber); font: 600 24px "Nemesis", sans-serif; text-transform: uppercase; cursor: pointer; }
 .back:focus-visible, .records button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.areas { margin-bottom: 18px; font-size: 19px; line-height: 1.35; }
+.areas summary { min-height: 32px; cursor: pointer; }
+.areas ul { display: grid; gap: 6px; margin: 6px 0; padding-left: 20px; }
+.areas p { margin: 0; color: var(--mute); font-size: 17px; }
 .archiveBody { display: grid; grid-template-columns: minmax(200px, 270px) 1fr; gap: 34px; }
 .records { max-height: 44vh; margin: 0; padding: 0; overflow: auto; list-style: none; scrollbar-width: thin; }
 .records button { display: grid; grid-template-columns: 64px 1fr; width: 100%; padding: 7px 0; border: 0; background: none; color: #c4ccd0; font: 400 20px/1.2 "Nemesis", sans-serif; text-align: left; cursor: pointer; }

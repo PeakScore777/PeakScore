@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NemesisAudio } from "@/lib/nemesis/audio";
-import { completeBeat, createCampaign, markIntroDone, setEmotion } from "@/lib/nemesis/campaign";
+import { completeBeat, createCampaign, markIntroDone, pendingCase, setEmotion } from "@/lib/nemesis/campaign";
 import { CampaignStore, type FetchLike, type SaveStatus } from "@/lib/nemesis/persistence";
 import { probeGpu } from "@/lib/nemesis/probe";
 import { chooseTier, classifyDevice, lowerTier, tierFromProbe, type QualityTier } from "@/lib/nemesis/quality";
@@ -13,13 +13,18 @@ import { SpeechEngine } from "@/lib/nemesis/speech";
 import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
 import Lobby from "./Lobby";
 import { RoomHud, type RoomSettings } from "./RoomHud";
-import type { StageHud, StageInput } from "./three/RoomStage";
+import type { DirectorTask } from "@/lib/nemesis/director";
+import type { StageControl, StageHud, StageInput, TaskStage } from "./three/RoomStage";
 import styles from "./Room.module.css";
 
 const RoomStage = dynamic(() => import("./three/RoomStage"), { ssr: false });
 const Debate = dynamic(() => import("./Debate"), { ssr: false });
+const CasePanel = dynamic(() => import("./CasePanel"), { ssr: false });
 
-type Screen = "lobby" | "room" | "debate";
+type Screen = "lobby" | "room";
+type OpenTask = { stage: TaskStage; kind: "case"; id: string } | { stage: TaskStage; kind: "debates" } | { stage: TaskStage; kind: "lab" };
+/** The laboratory (app/dev/nemesis/live-lab) puts its own panel in the same room. The campaign never passes it. */
+export type LabPanel = (stage: TaskStage, audio: NemesisAudio) => React.ReactNode;
 const SETTINGS_KEY = "peakscore:nemesis:settings:v1";
 const DEFAULTS: RoomSettings = { sensitivity: 1, volume: 0.5, voice: true, assist: true, subtitles: true, tier: "auto" };
 const HUD: StageHud = { phase: "idle", line: "", chapter: "", voice: "recorded", prompt: null, canSkip: false };
@@ -48,9 +53,9 @@ function detectTier(): QualityTier {
   return tierFromProbe(guess, probeGpu(storage), classifyDevice(info));
 }
 
-export type NemesisExperienceProps = { userId: string; start?: Screen; seed?: CampaignState | null; fetchImpl?: FetchLike; tier?: QualityTier };
+export type NemesisExperienceProps = { userId: string; start?: Screen; seed?: CampaignState | null; fetchImpl?: FetchLike; tier?: QualityTier; lab?: LabPanel };
 
-export default function NemesisExperience({ userId, start = "lobby", seed, fetchImpl, tier: forced }: NemesisExperienceProps) {
+export default function NemesisExperience({ userId, start = "lobby", seed, fetchImpl, tier: forced, lab }: NemesisExperienceProps) {
   const router = useRouter();
   const [screen, setScreen] = useState<Screen>(start);
   const [campaign, setCampaign] = useState<CampaignState | null>(seed ?? null);
@@ -147,15 +152,14 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
     if (live.current) update(f(live.current));
   }, [update]);
 
-  const enter = useCallback((c: CampaignState) => setScreen(c.phase === "challenges" ? "debate" : "room"), []);
   const begin = useCallback(() => {
     const c = createCampaign();
     update(c);
-    enter(c);
-  }, [update, enter]);
+    setScreen("room");
+  }, [update]);
   const resume = useCallback(() => {
-    if (live.current) enter(live.current);
-  }, [enter]);
+    if (live.current) setScreen("room");
+  }, []);
   const lobby = useCallback((archive = false) => {
     setOpenArchive(archive);
     kit?.speech.cancel();
@@ -166,7 +170,6 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
 
   const tier: QualityTier = settings.tier === "auto" ? (auto ?? "medium") : settings.tier;
   if (!kit || !auto) return <main className={styles.screen}><p className={styles.loading}>Cargando…</p></main>;
-  if (screen === "debate" && campaign) return <Debate campaign={campaign} tier={tier} speech={kit.speech} audio={kit.audio} fetchImpl={kit.fetch} onChange={update} onExit={() => lobby()} saveText={SAVE[status]} />;
   if (screen === "room" && campaign)
     return (
       <Room
@@ -180,9 +183,10 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
         onTier={(t) => settings.tier === "auto" && setAuto(t)}
         onSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))}
         change={change}
+        update={update}
+        lab={lab}
         onExit={() => lobby()}
         onArchive={() => lobby(true)}
-        onEnd={() => setScreen("debate")}
       />
     );
   return <Lobby campaign={campaign} loading={loading} saveStatus={status} tier={tier} openArchive={openArchive} audio={kit.audio} onContinue={resume} onNew={begin} onExit={() => router.push("/aprender")} />;
@@ -190,7 +194,7 @@ export default function NemesisExperience({ userId, start = "lobby", seed, fetch
 
 function Room(props: {
   campaign: CampaignState;
-  kit: { audio: NemesisAudio; speech: SpeechEngine };
+  kit: { audio: NemesisAudio; speech: SpeechEngine; fetch: FetchLike };
   tier: QualityTier;
   touch: boolean;
   settings: RoomSettings;
@@ -201,11 +205,12 @@ function Room(props: {
   change: (f: (c: CampaignState) => CampaignState) => void;
   onExit: () => void;
   onArchive: () => void;
-  onEnd: () => void;
+  update: (c: CampaignState) => void;
+  lab?: LabPanel;
 }) {
-  const { campaign, kit, tier, touch, settings, change, onExit, onArchive, onEnd } = props;
+  const { campaign, kit, tier, touch, settings, change, update, lab, onExit, onArchive } = props;
   // the stage starts from the save once; afterwards the director owns the position
-  const place = (c: CampaignState) => ({ introDone: c.introDone, chapterIndex: c.chapterIndex, beatIndex: c.beatIndex, emotion: c.emotion });
+  const place = (c: CampaignState) => ({ introDone: c.introDone, chapterIndex: c.chapterIndex, beatIndex: c.beatIndex, emotion: c.emotion, debates: c.phase === "challenges" });
   // take: a new number builds the stage again from the last scene that was saved
   const [stage, setStage] = useState(() => ({ take: 0, resume: place(campaign) }));
   const [recovering, setRecovering] = useState(false);
@@ -215,7 +220,10 @@ function Room(props: {
   const [paused, setPaused] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const input = useRef<StageInput>({ forward: 0, strafe: 0, run: false, jump: false, lookX: 0, lookY: 0 });
-  const control = useRef<{ skip: () => void; interact: () => void; debug: () => unknown } | null>(null);
+  const control = useRef<StageControl | null>(null);
+  const [task, setTask] = useState<OpenTask | null>(null);
+  const [over, setOver] = useState(false);
+  const taskRef = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const hudRef = useRef(hud);
   useEffect(() => {
@@ -253,13 +261,13 @@ function Room(props: {
         setPaused(true);
         return;
       }
-      if (e.repeat) return;
+      if (e.repeat || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
       if (e.code === "Space") {
         if (e.target instanceof HTMLButtonElement) return;
         e.preventDefault();
         input.current.jump = true;
       } else if (e.code === "KeyE") interact();
-      else if (e.code === "Enter" && !(e.target instanceof HTMLButtonElement)) control.current?.skip();
+      else if (e.code === "Enter" && !taskRef.current && !(e.target instanceof HTMLButtonElement)) control.current?.skip();
       if (e.code.startsWith("Arrow")) e.preventDefault();
       keys.add(e.code);
       apply();
@@ -277,7 +285,9 @@ function Room(props: {
     const press = (e: PointerEvent) => {
       kit.audio.unlock();
       if (e.pointerType !== "mouse") return;
+      if (control.current?.pointer(e.clientX, e.clientY, true)) return;
       dragging = true;
+      if (taskRef.current) return; // during a case the pointer belongs to the board; dragging still looks around
       try {
         const lock = el?.requestPointerLock?.() as unknown as Promise<void> | undefined;
         lock?.catch?.(() => undefined);
@@ -290,12 +300,12 @@ function Room(props: {
       if (document.pointerLockElement === el || dragging) {
         input.current.lookX += e.movementX;
         input.current.lookY += e.movementY;
-      }
+      } else if (taskRef.current) setOver(Boolean(control.current?.pointer(e.clientX, e.clientY, false)));
     };
     let locked = false;
     const lockChange = () => {
       const now = document.pointerLockElement === el;
-      if (locked && !now) setPaused(true); // Esc releases the mouse: that is the pause key
+      if (locked && !now && !taskRef.current) setPaused(true); // Esc releases the mouse: that is the pause key
       locked = now;
     };
     const blur = () => document.hidden && setPaused(true);
@@ -335,23 +345,50 @@ function Room(props: {
     kit.audio.stopRoom();
     setRecovering(true);
     setHud(HUD);
+    setTask(null);
+    taskRef.current = false;
     onTier(lowerTier(tier));
     window.setTimeout(() => setStage((s) => ({ take: s.take + 1, resume: place(latest.current) })), 700);
   }, [kit, onTier, tier]);
   const onIntroDone = useCallback(() => change(markIntroDone), [change]);
   const onBeatDone = useCallback((id: string) => change((c) => completeBeat(c, id)), [change]);
   const onEmotion = useCallback((e: NemesisEmotion) => change((c) => (c.emotion === e ? c : setEmotion(c, e))), [change]);
-  const onStoryEnd = useCallback(() => leave(onEnd), [leave, onEnd]);
+  const onStoryEnd = useCallback(() => leave(onExit), [leave, onExit]);
+  const onTask = useCallback(
+    (what: DirectorTask, room: TaskStage) => {
+      if (lab) {
+        taskRef.current = true;
+        setTask({ stage: room, kind: "lab" });
+        return;
+      }
+      const id = what.kind === "case" ? pendingCase(latest.current, what.before) : null;
+      if (what.kind === "case" && !id) {
+        window.setTimeout(() => control.current?.finishTask(), 0);
+        return;
+      }
+      document.exitPointerLock?.();
+      taskRef.current = true;
+      setTask(id ? { stage: room, kind: "case", id } : { stage: room, kind: "debates" });
+    },
+    [lab],
+  );
+  const endTask = useCallback(() => {
+    taskRef.current = false;
+    setOver(false);
+    setTask(null);
+    control.current?.finishTask();
+  }, []);
   const stageSettings = useMemo(() => ({ sensitivity: settings.sensitivity, assist: settings.assist }), [settings.sensitivity, settings.assist]);
 
   return (
-    <main className={styles.screen} data-ready={ready && !recovering} data-leaving={leaving}>
+    <main className={styles.screen} data-ready={ready && !recovering} data-leaving={leaving} data-task={task ? task.kind : undefined} data-touching={over}>
       <div className={styles.canvas} ref={host}>
         {failed ? null : (
           <RoomStage
             key={stage.take}
             tier={tier}
             resume={stage.resume}
+            variant={campaign.startedAt % 3}
             paused={paused}
             settings={stageSettings}
             input={input}
@@ -364,6 +401,7 @@ function Room(props: {
             onIntroDone={onIntroDone}
             onBeatDone={onBeatDone}
             onEmotion={onEmotion}
+            onTask={onTask}
             onStoryEnd={onStoryEnd}
             control={control}
           />
@@ -390,9 +428,17 @@ function Room(props: {
           onPause={setPaused}
           onSkip={() => control.current?.skip()}
           onInteract={interact}
+          onTap={(x, y) => control.current?.pointer(x, y, true)}
           onExit={() => leave(onExit)}
         />
       )}
+      {task && !recovering && !leaving ? (
+        <div className={styles.task} data-paused={paused}>
+          {task.kind === "case" ? <CasePanel key={task.id} caseId={task.id} campaign={campaign} stage={task.stage} paused={paused} fetchImpl={kit.fetch} change={change} onDone={endTask} /> : null}
+          {task.kind === "debates" ? <Debate campaign={campaign} stage={task.stage} speech={kit.speech} fetchImpl={kit.fetch} onChange={update} onExit={() => leave(onExit)} /> : null}
+          {task.kind === "lab" && lab ? lab(task.stage, kit.audio) : null}
+        </div>
+      ) : null}
       <div className={styles.curtain} aria-hidden="true" />
     </main>
   );

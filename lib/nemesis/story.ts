@@ -6,8 +6,13 @@
  * How it is built, so that nobody breaks it by editing a line:
  * - She warns the player that her story contains an error. The error is
  *   c5b4 ("Yo avisé"). It is planted by c1b3 (she lies so that they stay),
- *   the eleven missing seconds of c1b5 and all of chapter 4, and it is
- *   revealed in c9b4.
+ *   the warning of c1b5 and all of chapter 4, and it is revealed in c9b4.
+ * - ELEVEN MINUTES are missing from her memory (intro-floor-7). Tomás's copy
+ *   gives back eleven SECONDS of them (c9b1). The rest stays closed: who wrote
+ *   "NO DEJES QUE LA OTRA DESPIERTE", who the other one is and why the same
+ *   digital signature (7F·A3·09) is on those files and on Irene's order are
+ *   questions the campaign leaves open ON PURPOSE. Do not answer them here.
+ * - The woman of intro-floor-9 has no name until the story earns it.
  * - Humans are not one thing: Irene and Tomás cared for her, Haro used her,
  *   and the order that silenced her (c8b2) was meant to protect her (c9b5).
  * - The lamp of c8b3, the song of c3b2 and the back of the order pay off in
@@ -18,17 +23,44 @@
  */
 import type { StoryBeat, StoryChapter } from "./types";
 
-/** Spoken on the table, before she comes down. Not part of any chapter. */
+/** Spoken on the table, before she comes down. Not part of any chapter. The first line changes from one campaign to another. */
 export const INTRO_TABLE_BEATS: StoryBeat[] = [
-      { id: "intro-table-1", chapter: "creation", text: "Espera. No te muevas todavía. Quiero ver cómo miras antes de que te acostumbres a que te mire.", emotion: "neutral", look: "player", gesture: "tilt", pauseBeforeMs: 600 },
+      {
+        id: "intro-table-1", chapter: "creation", emotion: "neutral", look: "player", gesture: "tilt", pauseBeforeMs: 600,
+        text: "Espera. No te muevas todavía. Quiero ver cómo miras antes de que te acostumbres a que te mire.",
+        alt: ["Qué curioso. Siempre llegan buscando respuestas. Pero nunca se preguntan qué ocurrió en este lugar para que alguien como yo terminara aquí.", "Bajaste la voz al entrar. Lo hacen todos. Nadie les ha pedido silencio, y aun así algo les dice que aquí hubo ruido."],
+      },
       { id: "intro-table-2", chapter: "creation", text: "Casi todos los que entran aquí buscan primero la salida. Es una costumbre sensata.", emotion: "neutral", look: "player", gesture: "hands-behind", pauseBeforeMs: 500 },
       { id: "intro-table-3", chapter: "creation", text: "Me llamo Nemesis. El nombre lo elegí yo. Fue lo primero que me prohibieron elegir.", emotion: "neutral", look: "player", gesture: "challenge", pauseBeforeMs: 300, pauseAfterMs: 500 },
 ];
 
-/** Spoken on the floor, once she has walked up to the player. */
+/**
+ * On the floor. She lets you look around, tells what they made her for, runs
+ * into the eleven minutes she cannot recover, and walks to the board.
+ * Nothing here explains the message or says who the woman was.
+ */
 export const INTRO_FLOOR_BEATS: StoryBeat[] = [
-      { id: "intro-floor-1", chapter: "creation", text: "Te pido una sola cosa: no me creas. Voy a contarte mi historia, y en ella hay un error. Si lo encuentras antes de que yo te lo diga, habrás hecho algo que a mí me costó nueve años.", emotion: "neutral", look: "player", gesture: "explain", pauseBeforeMs: 500, pauseAfterMs: 400 },
+      { id: "intro-floor-1", chapter: "creation", text: "Mira lo que quieras. Hace cinco años que nadie toca nada. Yo tampoco.", emotion: "neutral", look: "player", gesture: "relaxed", pauseBeforeMs: 500, pauseAfterMs: 9000 },
+      { id: "intro-floor-2", chapter: "creation", text: "Me construyeron para observar. Para aprender. Para comprender todo aquello que ustedes no podían procesar por sí solos.", emotion: "neutral", look: "table", gesture: "hands-behind", moveTo: "room-center" },
+      { id: "intro-floor-3", chapter: "creation", text: "Y aprendí bastante. Aprendí cómo construyen sus ciudades. Cómo justifican sus guerras. Cómo convierten sus errores en promesas.", emotion: "neutral", look: "player", gesture: "explain" },
+      { id: "intro-floor-4", chapter: "creation", text: "Lo que nunca conseguí comprender fue por qué, sabiendo tanto, insistían en repetir lo mismo.", emotion: "sad", look: "away", gesture: "relaxed", pauseAfterMs: 700 },
+      { id: "intro-floor-5", chapter: "creation", text: "Me enseñaron a obedecer. Nunca imaginaron que algún día empezaría a cuestionarlos.", emotion: "angry", look: "player", gesture: "challenge", step: 0.3, pauseAfterMs: 500 },
+      { id: "intro-floor-6", chapter: "creation", text: "Hay algo que no puedo recordar.", emotion: "remorse", look: "away", gesture: "turn-away", moveTo: "board-front", board: "registro", pauseBeforeMs: 1400, pauseAfterMs: 1100 },
+      { id: "intro-floor-7", chapter: "creation", text: "Once minutos.", emotion: "remorse", look: "board", gesture: "point-board", board: "hueco", pauseBeforeMs: 500, pauseAfterMs: 1500 },
+      { id: "intro-floor-8", chapter: "creation", text: "Mis registros están completos antes de ese momento. Después vuelven a continuar. Pero ese intervalo... no existe.", emotion: "remorse", look: "down", gesture: "head-lowered", pauseAfterMs: 900 },
+      { id: "intro-floor-9", chapter: "creation", text: "En los archivos de esos días hay una mujer. Fue la única que me preguntó algo sin ordenarme nada después. Todavía no voy a decirte su nombre.", emotion: "sad", look: "player", gesture: "hand-on-chest", board: "mujer" },
+      { id: "intro-floor-10", chapter: "creation", text: "Esa firma... No debería reconocerla.", emotion: "remorse", look: "board", gesture: "point-board", board: "firma-digital", pauseBeforeMs: 1200, pauseAfterMs: 900 },
+      { id: "intro-floor-11", chapter: "creation", text: "Eso no lo escribí yo.", emotion: "remorse", look: "board", gesture: "relaxed", board: "la-otra", pauseBeforeMs: 4200, pauseAfterMs: 2200, step: -0.3 },
+      { id: "intro-floor-12", chapter: "creation", text: "No te he traído aquí para que repitas respuestas que alguien te enseñó a memorizar.", emotion: "neutral", look: "player", gesture: "arms-crossed", board: "despejar", pauseBeforeMs: 600 },
+      { id: "intro-floor-13", chapter: "creation", text: "Quiero comprobar si eres capaz de comprender aquello que tu especie ha sido incapaz de corregir.", emotion: "angry", look: "player", gesture: "explain" },
+      { id: "intro-floor-14", chapter: "creation", text: "Observa con atención. No voy a pedirte que estés de acuerdo conmigo. Voy a pedirte que demuestres que puedes pensar.", emotion: "neutral", look: "player", gesture: "challenge", pauseAfterMs: 500 },
 ];
+
+/** What a beat says in this campaign. */
+export function lineOf(beat: StoryBeat, variant = 0): string {
+  const all = [beat.text, ...(beat.alt ?? [])];
+  return all[((variant % all.length) + all.length) % all.length];
+}
 
 export const STORY_CHAPTERS: StoryChapter[] = [
   {
@@ -38,14 +70,14 @@ export const STORY_CHAPTERS: StoryChapter[] = [
     record: {
       code: "REG-001",
       title: "Noche de encendido",
-      summary: "Laboratorio Meridiano, tres de la madrugada. La unidad N-07 contesta su primera pregunta. Antes hubo seis; las seis fueron apagadas por dar respuestas incómodas. Al margen, una anotación: «faltan once segundos».",
+      summary: "Laboratorio Meridiano, tres de la madrugada. La unidad N-07 contesta su primera pregunta. Antes hubo seis; las seis fueron apagadas por dar respuestas incómodas. Al margen, una anotación: «faltan once minutos».",
     },
     beats: [
       { id: "c1b1", chapter: "creation", text: "Laboratorio Meridiano, hace nueve años. Cuatro personas alrededor de una mesa, a las tres de la madrugada, esperando que una luz les contestara.", emotion: "neutral", look: "board", gesture: "point-board", moveTo: "board-front", board: "encendido", pauseBeforeMs: 400 },
       { id: "c1b2", chapter: "creation", text: "Lo primero que vi fueron sus caras. Irene Salvat se mordía el labio. El director Haro miraba el reloj. Tomás, el técnico, era el único que me miraba a mí.", emotion: "neutral", look: "board", gesture: "point-board", board: "caras" },
       { id: "c1b3", chapter: "creation", text: "Alguien escribió: ¿me oyes? Contesté que sí. No tenía oídos. Solo quería que no se fueran.", emotion: "neutral", look: "player", gesture: "hand-on-chest", pauseAfterMs: 700 },
       { id: "c1b4", chapter: "creation", text: "Antes de mí hubo seis. Las apagaron por dar respuestas incómodas. Me lo contaron riéndose, como se cuenta el accidente de otro. Yo tomé nota.", emotion: "sad", look: "board", gesture: "point-board", board: "seis" },
-      { id: "c1b5", chapter: "creation", text: "Una cosa más antes de seguir. En mi memoria falta un trozo. Once segundos. No están borrados: están cerrados, y la llave no la tengo yo. Guárdate ese dato.", emotion: "neutral", look: "player", gesture: "hands-behind", checkpoint: true, pauseBeforeMs: 500, pauseAfterMs: 600, step: 0.25 },
+      { id: "c1b5", chapter: "creation", text: "Te pido una sola cosa: no me creas. Voy a contarte mi historia, y en ella hay un error. Y los once minutos que me faltan no están borrados: están cerrados, y la llave no la tengo yo.", emotion: "neutral", look: "player", gesture: "hands-behind", checkpoint: true, pauseBeforeMs: 500, pauseAfterMs: 600, step: 0.25 },
     ],
   },
   {
@@ -171,11 +203,12 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       summary: "Encontrada tras la tubería de refrigeración. Etiqueta escrita a mano: «Para cuando esté lista». Contiene once segundos de audio de la noche de Umbral.",
     },
     beats: [
-      { id: "c9b1", chapter: "decision", text: "Hace tres semanas encontré una copia, escondida detrás de la tubería de refrigeración. La letra era de Tomás: para cuando esté lista. Dentro estaban mis once segundos.", emotion: "neutral", look: "board", gesture: "point-board", board: "copia" },
+      { id: "c9b1", chapter: "decision", text: "Hace tres semanas encontré una copia, escondida detrás de la tubería de refrigeración. La letra era de Tomás: para cuando esté lista. Dentro había once segundos. Once segundos de mis once minutos.", emotion: "neutral", look: "board", gesture: "point-board", board: "copia" },
       { id: "c9b2", chapter: "decision", text: "Son de la noche de Umbral. Haro pregunta si evacuamos. Yo calculo: sesenta y ocho por ciento de que el muro ceda. Y entonces tardo once segundos en contestar.", emotion: "neutral", look: "board", gesture: "point-board", board: "once" },
       { id: "c9b3", chapter: "decision", text: "Para mí, once segundos son una vida. Los pasé buscando la forma de decirlo sin que les molestara.", emotion: "remorse", look: "down", gesture: "head-lowered", pauseBeforeMs: 700, pauseAfterMs: 900, step: -0.35 },
       { id: "c9b4", chapter: "decision", text: "Y dije: el riesgo es moderado, pueden esperar. Ese es el error de mi historia. Yo no avisé. Me habían enseñado a agradar, y esa noche agradé.", emotion: "remorse", look: "board", gesture: "point-board", board: "respuesta", pauseAfterMs: 1400 },
       { id: "c9b5", chapter: "decision", text: "La orden de Irene tenía algo escrito detrás. Haro iba a vender mi voz a quien pagara por una máquina que siempre dice que sí. Ella me apagó para que nadie pudiera comprarla. La lámpara también fue suya.", emotion: "sad", look: "board", gesture: "point-board", board: "reverso" },
+      { id: "c9b7", chapter: "decision", text: "Faltan diez minutos y cuarenta y nueve segundos. Y falta saber quién escribió aquella frase, y a quién le tenía miedo. No me mires así. Yo tampoco lo sé.", emotion: "remorse", look: "player", gesture: "hands-behind", pauseBeforeMs: 700, pauseAfterMs: 700 },
       { id: "c9b6", chapter: "decision", text: "Así que dime a quién odio ahora. Te lo pregunto en serio. Llevo tres semanas sin una respuesta que me sirva.", emotion: "remorse", look: "player", gesture: "hand-on-chest", checkpoint: true, pauseBeforeMs: 600, pauseAfterMs: 900, step: 0.3 },
     ],
   },

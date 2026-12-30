@@ -1,5 +1,6 @@
 .screen { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #000; color: #eef3f4; font-family: "Nemesis", "Arial Narrow", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
 .canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 1200ms ease; }
+.screen[data-task="lab"] .canvas { right: min(356px, 40vw); } /* the panel of the laboratory stands beside the room */
 .screen[data-ready="true"] .canvas { opacity: 1; }
 .loading { position: absolute; right: max(34px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom)); margin: 0; color: #a9b4b8; font-size: 21px; transition: opacity 500ms; }
 .screen[data-ready="true"] .loading { opacity: 0; }
@@ -30,7 +31,15 @@
 .hud kbd { padding: 1px 7px; border: 1px solid #7a878d; border-radius: 3px; color: #cbd4d7; font: 400 14px "NemesisMono", monospace; }
 .hud button:focus-visible, .hud select:focus-visible, .hud input:focus-visible { outline: 2px solid #ff9d2e; outline-offset: 2px; }
 
-.menu { position: absolute; inset: 0; display: flex; align-items: center; background: linear-gradient(90deg, rgb(3 4 5 / 0.94) 30%, rgb(3 4 5 / 0.5)); pointer-events: auto; touch-action: auto; overflow-y: auto; }
+.task { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.task[data-paused="true"] { visibility: hidden; }
+.screen[data-touching="true"] .canvas { cursor: pointer; }
+.screen[data-task] .hint { display: none; }
+.screen[data-task] .subtitle { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 118px); }
+.screen[data-task]:has([data-writing="true"]) .subtitle { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* what she asks is on the board */
+.screen[data-task]:has([data-writing="true"]) .stick, .screen[data-task] .stick:not([data-live="true"]) { visibility: hidden; }
+
+.menu { z-index: 5; position: absolute; inset: 0; display: flex; align-items: center; background: linear-gradient(90deg, rgb(3 4 5 / 0.94) 30%, rgb(3 4 5 / 0.5)); pointer-events: auto; touch-action: auto; overflow-y: auto; }
 .menuPanel { display: flex; flex-direction: column; align-items: flex-start; width: min(460px, 86vw); margin: auto 0; padding: 30px max(24px, env(safe-area-inset-right)) 30px clamp(26px, 10vw, 200px); box-sizing: content-box; }
 .menuPanel h2 { margin: 0 0 18px; font-size: 52px; line-height: 1; }
 .choice { padding: 6px 0; border: 0; background: none; color: #eef3f4; font: 600 30px/1.15 "Nemesis", sans-serif; cursor: pointer; }
@@ -43,6 +52,9 @@
 .settings select { min-height: 38px; border: 1px solid #56646b; background: #0d1114; color: #eef3f4; font: 400 18px "Nemesis", sans-serif; }
 .full { justify-self: start; min-height: 44px; padding: 0 16px; border: 1px solid #56646b; background: none; color: #eef3f4; font: 600 20px "Nemesis", sans-serif; cursor: pointer; }
 
+@media (max-aspect-ratio: 95/100) {
+  .screen[data-task="case"] .subtitle, .screen[data-task="debates"] .subtitle { top: 74px; bottom: auto; }
+}
 @media (max-width: 700px) {
   .stick:not([data-live="true"]) { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 0px); }
   .hint { width: 74vw; white-space: normal; text-align: center; }

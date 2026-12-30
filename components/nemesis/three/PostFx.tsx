@@ -19,7 +19,7 @@ const GRADE = {
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5; float r2 = dot(d, d);
-      vec2 off = d * r2 * 0.010;
+      vec2 off = d * r2 * 0.004;
       vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
       c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
       c *= 1.0 - uVignette * smoothstep(0.12, 0.62, r2 * 1.35);

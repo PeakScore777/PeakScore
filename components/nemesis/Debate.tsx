@@ -1,38 +1,33 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ensureChallengeRecord, finishChallenge, isCampaignComplete, saveChallenge } from "@/lib/nemesis/campaign";
-import { AREA_LABEL, getChallenge } from "@/lib/nemesis/challenges";
-import { MAX_ANSWER_CHARS, STAGE_LABEL, advance, checkAnswer, isStudentTurn, issueVerdict, receiveAnswer, receiveCounter, receiveSecond } from "@/lib/nemesis/debate";
-import type { NemesisAudio } from "@/lib/nemesis/audio";
+import { debateScene } from "@/lib/nemesis/debate-board";
+import { getChallenge } from "@/lib/nemesis/challenges";
+import { MAX_ANSWER_CHARS, advance, checkAnswer, isStudentTurn, issueVerdict, receiveAnswer, receiveCounter, receiveSecond } from "@/lib/nemesis/debate";
 import { dictationAvailable, startDictation } from "@/lib/nemesis/dictation";
-import { EMOTION_PROFILES } from "@/lib/nemesis/emotion";
-import { RUBRIC_LABEL, counterFor, evaluateLocally, extractThesis, verdictLine, weightedRatio } from "@/lib/nemesis/evaluation";
-import { NemesisLive, liveAvailable, type LiveState } from "@/lib/nemesis/live";
+import { counterFor, evaluateLocally, extractThesis, verdictLine, weightedRatio } from "@/lib/nemesis/evaluation";
 import type { FetchLike } from "@/lib/nemesis/persistence";
-import type { QualityTier } from "@/lib/nemesis/quality";
-import type { SpeechEngine, VoiceSource } from "@/lib/nemesis/speech";
+import type { SpeechEngine } from "@/lib/nemesis/speech";
 import { FINAL_RECORD, closingLine } from "@/lib/nemesis/story";
-import { CHALLENGE_STAGES, RUBRIC_KEYS, type CampaignState, type Challenge, type GestureId, type ChallengeRecord, type NemesisEmotion, type RubricKey, type RubricScores } from "@/lib/nemesis/types";
-import styles from "./Debate.module.css";
-
-const InkPortrait = dynamic(() => import("./three/InkPortrait"), { ssr: false });
+import { type CampaignState, type GestureId, type ChallengeRecord, type NemesisEmotion, type RubricKey, type RubricScores } from "@/lib/nemesis/types";
+import type { TaskStage } from "./three/RoomStage";
+import { useNarrow } from "./useNarrow";
+import styles from "./Task.module.css";
 
 type Reply = { source: "model" | "local"; thesis?: string; counter?: string; evidenceRequest?: string; line?: string; scores: RubricScores; notes: Partial<Record<RubricKey, string>>; emotion: NemesisEmotion; evasive: boolean };
 
 export type DebateProps = {
   campaign: CampaignState;
-  tier: QualityTier;
+  /** The room she is in: the debate happens on its board. */
+  stage: TaskStage;
   speech: SpeechEngine;
-  audio: NemesisAudio;
   fetchImpl: FetchLike;
   onChange: (next: CampaignState) => void;
   onExit: () => void;
-  saveText: string;
 };
 
-export default function Debate({ campaign, tier, speech, audio, fetchImpl, onChange, onExit, saveText }: DebateProps) {
+export default function Debate({ campaign, stage: room, speech, fetchImpl, onChange, onExit }: DebateProps) {
   // the debate on screen stays until its verdict has been read, even though the campaign already points at the next one
   const [id, setId] = useState<string | null>(campaign.currentChallenge ?? campaign.challengeOrder.find((c) => !campaign.challenges[c]?.completedAt) ?? null);
   const challenge = id ? getChallenge(id) : undefined;
@@ -47,7 +42,7 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
   const [listening, setListening] = useState(false);
   const mic = useRef<{ stop: () => void } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const heading = useRef<HTMLParagraphElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
   const canDictate = useMemo(() => dictationAvailable(), []);
 
   const says = useMemo((): string => {
@@ -61,6 +56,7 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
       default: return challenge.context;
     }
   }, [challenge, record, stage]);
+  const narrow = useNarrow();
   const spokenByHer = stage === "provocation" || stage === "counter" || stage === "evidence" || stage === "verdict";
   // what her body does at each moment of the debate
   const act: GestureId = stage === "provocation" ? "explain" : stage === "counter" ? "challenge" : stage === "evidence" ? "tilt" : stage === "answer" || stage === "second" ? "hands-behind" : stage === "verdict" ? (record?.verdict?.emotion === "angry" || record?.verdict?.emotion === "vengeance" ? "arms-crossed" : "relaxed") : "relaxed";
@@ -69,55 +65,48 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
     return verdictLine(weightedRatio(record.verdict.scores), record.verdict.emotion, record.verdict.scores.thesis <= 1.5 && record.verdict.scores.criticalThinking <= 1.5);
   }, [stage, says, record]);
 
-  const [shown, setShown] = useState(0);
-  const [voicing, setVoicing] = useState("");
-  const [source, setSource] = useState<VoiceSource>("recorded");
-  // Gemini Live: only for the adult testers the server lets in
-  const [canLive, setCanLive] = useState(false);
-  const [liveState, setLiveState] = useState<LiveState>("closed");
-  const [liveSays, setLiveSays] = useState("");
-  const live = useRef<NemesisLive | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void liveAvailable(fetchImpl).then((ok) => alive && setCanLive(ok));
-    return () => {
-      alive = false;
-      live.current?.close();
-    };
-  }, [fetchImpl]);
-  const voice = useCallback(
-    (line: string, emotion: NemesisEmotion, key: string) => {
-      setVoicing(key);
-      speech.speak(line, { ...EMOTION_PROFILES[emotion].voice, emotion, onProgress: (_p, c) => { setShown((was) => (Math.abs(c - was) > 5 ? c : was)); setSource(speech.source); }, onEnd: () => setVoicing("") });
-    },
-    [speech],
-  );
   const lineKey = `${id}:${stage}:${spoken}`;
+  const drawn = useRef("");
   const said = useRef("");
+  const number = challenge ? campaign.challengeOrder.indexOf(challenge.id) + 1 : 0;
+  // the board shows the stage, she says it, and her body takes the pose of that moment
+  const feeling = stage === "verdict" ? (record?.verdict?.emotion ?? mood) : mood;
   useEffect(() => {
-    if (!spokenByHer || !spoken || thinking || said.current === lineKey) return;
-    const t = window.setTimeout(() => {
-      said.current = lineKey;
-      setShown(0);
-      voice(spoken, stage === "verdict" ? (record?.verdict?.emotion ?? mood) : mood, lineKey);
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [lineKey, spoken, spokenByHer, thinking, voice, stage, record, mood]);
+    if (!challenge || !record || thinking) return;
+    const fresh = said.current !== lineKey;
+    if (fresh || drawn.current !== `${lineKey}${narrow}`) {
+      drawn.current = `${lineKey}${narrow}`;
+      room.show(debateScene(challenge, record, number, campaign.challengeOrder.length, narrow), { voice: fresh && spokenByHer && stage !== "verdict", seconds: 2.6, frame: narrow ? "half" : stage === "verdict" ? "board" : "both" });
+    }
+    if (!fresh) return;
+    said.current = lineKey;
+    room.cue({ emotion: feeling, gesture: act, look: stage === "context" ? "board" : "player", listening: isStudentTurn(stage) });
+    if (spokenByHer && spoken) room.say(spoken, feeling);
+    else room.hush();
+  }, [challenge, record, thinking, lineKey, room, number, campaign.challengeOrder.length, spokenByHer, stage, feeling, act, spoken, narrow]);
   useEffect(() => () => {
-    speech.cancel();
+    room.hush();
     mic.current?.stop();
-  }, [speech]);
+  }, [room]);
   const finished = !challenge && isCampaignComplete(campaign);
   useEffect(() => {
     if (!finished) return;
-    const t = window.setTimeout(() => voice(closingLine(campaign.score), "remorse", "closing"), 900);
+    room.show({ id: "final", ops: [
+      { t: "para", text: `${FINAL_RECORD.code}. ${FINAL_RECORD.title}`, x: 60, y: 40, w: narrow ? 700 : 1000, h: 44, at: 0, dur: 0.1, size: 32, weight: 600, color: "amber" },
+      { t: "para", text: FINAL_RECORD.summary, x: 60, y: 110, w: narrow ? 700 : 1480, h: 400, at: 0.12, dur: 0.8, size: 38, color: "white" },
+      { t: "label", text: `${campaign.score} de ${campaign.maxScore}`, x: narrow ? 760 : 1540, y: 590, at: 0.9, dur: 0.1, size: 40, anchor: "end", color: "amber" },
+    ] }, { seconds: 9, ...(narrow ? { frame: "half" as const } : {}) });
+    const t = window.setTimeout(() => {
+      room.cue({ emotion: "remorse", gesture: "hand-on-chest", look: "player" });
+      room.say(closingLine(campaign.score), "remorse");
+    }, 900);
     return () => window.clearTimeout(t);
-  }, [finished, campaign.score, voice]);
+  }, [finished, campaign.score, campaign.maxScore, room, narrow]);
   useEffect(() => {
     if (stage === "provocation" || stage === "context") speech.prepare(challenge ? [challenge.provocation, challenge.fallbackEvidence] : []);
   }, [challenge, stage, speech]);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    (isStudentTurn(stage) ? box.current : next.current)?.focus({ preventScroll: true });
   }, [stage, id]);
 
   const ask = useCallback(
@@ -148,25 +137,11 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
     [challenge, fetchImpl, campaign.grudges, campaign.argumentMemory],
   );
 
-  if (!challenge || !record) {
-    const complete = isCampaignComplete(campaign);
-    return (
-      <main className={styles.screen}>
-        <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion="remorse" speech={speech} live={live} act={act} tier={tier} /></div>
-        <section className={styles.panel}>
-          <p className={styles.her}>{complete ? closingLine(campaign.score) : "No queda ningún debate pendiente."}</p>
-          {complete ? <article className={styles.letter}><h2>{FINAL_RECORD.code} · {FINAL_RECORD.title}</h2><p>{FINAL_RECORD.summary}</p></article> : null}
-          <p className={styles.total}>{campaign.score}<small> de {campaign.maxScore}</small></p>
-          <div className={styles.actions}><button type="button" className={styles.primary} onClick={onExit}>Volver al menú</button></div>
-        </section>
-      </main>
-    );
-  }
+  if (!challenge || !record) return <section className={styles.dock}><div className={styles.actions}><button type="button" className={styles.primary} onClick={onExit}>Volver al menú</button></div></section>;
 
   const commit = (rec: ChallengeRecord) => onChange(saveChallenge(campaign, rec));
   const go = () => {
-    speech.cancel();
-    setVoicing("");
+    room.hush();
     commit(advance(record));
   };
   const send = async () => {
@@ -177,10 +152,10 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
       return;
     }
     mic.current?.stop();
-    live.current?.close();
     setMessage(null);
     setThinking(true);
-    speech.cancel();
+    room.hush();
+    room.cue({ gesture: "tilt", look: "player", listening: true });
     const second = stage === "second";
     const reply = await ask(second ? "verdict" : "counter", check.text, record);
     setLocal(reply.source === "local");
@@ -204,7 +179,8 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
       mic.current?.stop();
       return;
     }
-    speech.cancel(); // she stops talking when you start
+    room.hush(); // she stops talking when you start
+    room.cue({ listening: true, look: "player" });
     setMessage(null);
     mic.current = startDictation({
       onText: (done, p) => {
@@ -219,124 +195,47 @@ export default function Debate({ campaign, tier, speech, audio, fetchImpl, onCha
     });
     setListening(Boolean(mic.current));
   };
-  /** She answers out loud, on the spot; what the student says also becomes their written answer, which is what is evaluated. */
-  const talk = () => {
-    if (live.current && liveState !== "closed") {
-      live.current.close();
-      return;
-    }
-    audio.unlock();
-    speech.cancel();
-    setMessage(null);
-    setLiveSays("");
-    const session = new NemesisLive(audio.voiceOutput, {
-      onState: setLiveState,
-      onHeard: (heard, done) => {
-        setPartial(done ? "" : heard);
-        if (done && heard) setText((t) => `${t}${t && !t.endsWith(" ") ? " " : ""}${heard}`.slice(0, MAX_ANSWER_CHARS));
-      },
-      onSaid: setLiveSays,
-      onEnd: (reason) => {
-        live.current = null;
-        setPartial("");
-        if (reason) setMessage(reason);
-      },
-    });
-    live.current = session;
-    setLiveState("connecting");
-    void session.open(fetchImpl, { mode: "adversarial", emotion: mood, challengeId: challenge.id, stage, answers: [...record.attempts.map((a) => a.text), text].filter(Boolean), counter: record.counter, memory: campaign.argumentMemory.slice(-4).map((m) => m.position), board: [] });
-  };
   const following = campaign.challengeOrder.find((c) => c !== id && !campaign.challenges[c]?.completedAt) ?? null;
-  const step = CHALLENGE_STAGES.indexOf(stage) + 1;
-  const number = campaign.challengeOrder.indexOf(challenge.id) + 1;
   const turn = isStudentTurn(stage);
-  const visible = spokenByHer && voicing === lineKey ? shown : spoken.length;
+  const status = thinking ? "Nemesis está pensando…" : partial || message || "";
 
   return (
-    <main className={styles.screen} data-mood={mood}>
-      <div className={styles.slash} aria-hidden="true" />
-      <div className={styles.portrait} aria-hidden="true"><InkPortrait emotion={stage === "verdict" ? (record.verdict?.emotion ?? mood) : mood} speech={speech} live={live} act={act} tier={tier} /></div>
-
-      <header className={styles.head}>
-        <button type="button" className={styles.exit} onClick={onExit}>Salir al menú</button>
-        {voicing && source !== "recorded" ? <span>{source === "browser" ? "Voz del navegador" : "Sin audio: solo texto"}</span> : null}
-        <span>{saveText}</span>
-        <span className={styles.score}>{campaign.score} / {campaign.maxScore}</span>
-      </header>
-
-      <section className={styles.panel} data-stage={stage}>
-        <p className={styles.meta}>Debate {number} de {campaign.challengeOrder.length} · {AREA_LABEL[challenge.area]}{challenge.simulation ? " · Simulación" : ""}</p>
-        <h1 className={styles.title}>{challenge.title}</h1>
-        <div className={styles.rail} role="img" aria-label={`Paso ${step} de ${CHALLENGE_STAGES.length}: ${STAGE_LABEL[stage].toLowerCase()}`}>
-          {CHALLENGE_STAGES.map((s, i) => <i key={s} data-on={i < step} data-now={i === step - 1} />)}
-          <span>{STAGE_LABEL[stage].toLowerCase()}</span>
-        </div>
-
+    <section className={styles.dock} data-writing={turn} aria-label={`Debate: ${challenge.title}`}>
+      <p className={styles.note} role="status">{status}</p>
+      {stage === "verdict" && record.verdict ? <div className={styles.sheet}><p>{record.verdict.summary}</p></div> : null}
+      {turn ? (
+        <>
+          {challenge.facts.length ? (
+            <details className={styles.facts}>
+              <summary>Datos que puedes usar</summary>
+              <ul>{challenge.facts.map((f) => <li key={f.claim}>{f.claim} <cite>{f.source}</cite></li>)}</ul>
+            </details>
+          ) : null}
+          <div className={styles.answer}>
+            <label htmlFor="nemesis-answer">{stage === "second" ? "Tu segunda respuesta: corrige, refuerza o cambia de argumento" : "Tu respuesta: qué concluyes, por qué, y qué falla en lo que ella dijo"}</label>
+            <textarea id="nemesis-answer" ref={box} value={text} maxLength={MAX_ANSWER_CHARS} disabled={thinking} onChange={(e) => { setText(e.target.value); setMessage(null); }} />
+          </div>
+        </>
+      ) : null}
+      <div className={styles.actions}>
         {turn ? (
           <>
-            <p ref={heading} tabIndex={-1} className={styles.reminder}>{stage === "second" ? record.evidenceRequest : challenge.position}</p>
-            {challenge.data ? <Figures data={challenge.data} /> : null}
-            {liveState !== "closed" ? <p className={styles.live} role="status"><b>Gemini Live</b> {liveState === "connecting" ? "Conectando…" : liveSays || "Te escucha. Puedes interrumpirla cuando quieras."}</p> : null}
-            <div className={styles.answer}>
-              <label htmlFor="nemesis-answer">{stage === "second" ? "Tu segunda respuesta. Corrige, refuerza o cambia de argumento." : "Tu respuesta. Qué concluyes, por qué, y qué falla en lo que ella dijo."}</label>
-              <textarea id="nemesis-answer" ref={box} value={text} maxLength={MAX_ANSWER_CHARS} disabled={thinking} onChange={(e) => { setText(e.target.value); setMessage(null); }} placeholder="Escribe aquí tu argumento" aria-describedby="nemesis-answer-help" />
-              <p id="nemesis-answer-help" className={styles.help}><span>{partial || message || ""}</span><span>{text.length} / {MAX_ANSWER_CHARS}</span></p>
-            </div>
-            {challenge.facts.length ? (
-              <details className={styles.facts}>
-                <summary>Datos que puedes usar</summary>
-                <ul>{challenge.facts.map((f) => <li key={f.claim}>{f.claim} <cite>{f.source}</cite></li>)}</ul>
-              </details>
-            ) : null}
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={() => void send()} disabled={thinking}>{thinking ? "Nemesis está pensando…" : "Responder"}</button>
-              {canDictate ? <button type="button" className={styles.secondary} onClick={dictate} aria-pressed={listening} disabled={thinking}>{listening ? "Dejar de dictar" : "Responder hablando"}</button> : null}
-              {canLive ? <button type="button" className={styles.secondary} onClick={talk} aria-pressed={liveState !== "closed"} disabled={thinking}>{liveState === "closed" ? "Discutir en voz alta (Gemini Live)" : "Terminar la conversación"}</button> : null}
-            </div>
+            {canDictate ? <button type="button" className={styles.secondary} onClick={dictate} aria-pressed={listening} disabled={thinking}>{listening ? "Dejar de dictar" : "Responder hablando"}</button> : null}
+            <button type="button" className={styles.primary} onClick={() => void send()} disabled={thinking}>Responder</button>
           </>
-        ) : stage === "verdict" && record.verdict ? (
+        ) : stage === "verdict" ? (
           <>
-            <p ref={heading} tabIndex={-1} className={styles.her}>{spoken.slice(0, visible)}</p>
-            <div className={styles.result}>
-              <p className={styles.points}>{record.points}<small> de {record.maxPoints}</small></p>
-              <dl className={styles.rubric}>
-                {RUBRIC_KEYS.map((k) => (
-                  <div key={k} data-mark={k === record.verdict?.strongest ? "best" : k === record.verdict?.weakest ? "worst" : undefined}>
-                    <dt>{RUBRIC_LABEL[k]}</dt>
-                    <dd style={{ ["--v" as string]: (record.verdict?.scores[k] ?? 0) / 5 }}>{(record.verdict?.scores[k] ?? 0).toFixed(1)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <p className={styles.why}>{record.verdict.summary}</p>
-            {local ? <p className={styles.honest}>Esta evaluación la hizo el analizador local: revisa qué trampas señalaste y cómo encadenas las razones. No comprueba si cada dato es cierto y puede equivocarse. No puntúa de qué lado estás.</p> : null}
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={() => { speech.cancel(); setText(""); setMood(campaign.emotion); setId(following); }}>{following ? "Siguiente debate" : "Ver resultado final"}</button>
-              <button type="button" className={styles.secondary} onClick={onExit}>Salir al menú</button>
-            </div>
+            {local ? <span className={styles.honest}>Evaluó el analizador local: mira qué trampas viste y cómo razonas. No comprueba si cada dato es cierto.</span> : null}
+            <button type="button" className={styles.secondary} onClick={onExit}>Salir al menú</button>
+            <button type="button" ref={next} className={styles.primary} onClick={() => { room.hush(); setText(""); setMood(campaign.emotion); setId(following); }}>{following ? "Siguiente debate" : "Ver el final"}</button>
           </>
         ) : (
           <>
-            <p ref={heading} tabIndex={-1} className={spokenByHer ? styles.her : styles.context} aria-live="polite">
-              {stage === "counter" && record.thesis ? <span className={styles.thesis}>Entendí que defiendes esto: «{record.thesis}»</span> : null}
-              {spokenByHer ? <>{spoken.slice(0, visible)}<span className={styles.unsaid}>{spoken.slice(visible)}</span></> : says}
-            </p>
-            {stage === "context" && challenge.data ? <Figures data={challenge.data} /> : null}
-            {stage === "counter" && local ? <p className={styles.honest}>Contraargumento preparado para este debate.</p> : null}
-            <div className={styles.actions}><button type="button" className={styles.primary} onClick={go}>{stage === "position" ? "Preparar mi respuesta" : stage === "evidence" ? "Responder otra vez" : "Continuar"}</button></div>
+            {stage === "counter" && local ? <span className={styles.honest}>Contraargumento preparado para este debate</span> : null}
+            <button type="button" ref={next} className={styles.primary} onClick={go}>{stage === "position" ? "Preparar mi respuesta" : stage === "evidence" ? "Responder otra vez" : "Continuar"}</button>
           </>
         )}
-      </section>
-    </main>
-  );
-}
-
-function Figures({ data }: { data: NonNullable<Challenge["data"]> }) {
-  return (
-    <table className={styles.figures}>
-      <caption>{data.caption}</caption>
-      <thead><tr>{data.headers.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-      <tbody>{data.rows.map(([name, ...cells]) => <tr key={name}><th scope="row">{name}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
-    </table>
+      </div>
+    </section>
   );
 }

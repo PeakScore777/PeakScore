@@ -2,12 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { describeProgress, isCampaignComplete, lockedRecordCount, unlockedRecords } from "@/lib/nemesis/campaign";
+import { areaProgress, describeProgress, isCampaignComplete, lockedRecordCount, unlockedRecords } from "@/lib/nemesis/campaign";
 import type { SaveStatus } from "@/lib/nemesis/persistence";
 import type { QualityTier } from "@/lib/nemesis/quality";
 import type { CampaignState, NemesisEmotion } from "@/lib/nemesis/types";
 import type { NemesisAudio } from "@/lib/nemesis/audio";
 import { PAPERS } from "@/lib/nemesis/archive";
+import { CASE_AREA_LABEL } from "@/lib/nemesis/cases";
 import { Wordmark } from "./Wordmark";
 import styles from "./Lobby.module.css";
 
@@ -55,6 +56,7 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
   const open = records[record];
   const papers = open && open.code !== "REG-500" ? PAPERS[open.chapterId] : [];
   const locked = lockedRecordCount(campaign ?? { chaptersDone: [] });
+  const areas = campaign ? areaProgress(campaign).filter((a) => a.done) : [];
   const complete = campaign ? isCampaignComplete(campaign) : false;
 
   const leave = useCallback(
@@ -77,7 +79,7 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
     base.push({
       id: "new",
       label: "Nueva campaña",
-      note: campaign ? "Reemplaza tu campaña actual. Te pediré confirmación." : "Diez capítulos, diez debates. Empieza en la sala.",
+      note: campaign ? "Reemplaza tu campaña actual. Te pediré confirmación." : "Diez capítulos, diez casos y diez debates. Empieza en la sala.",
       disabled: loading,
       run: () => {
         if (campaign) {
@@ -183,6 +185,19 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
               <button type="button" className={styles.back} onClick={() => setView("menu")}>Volver</button>
               <span>{records.length} de {records.length + locked} registros</span>
             </div>
+            {areas.length ? (
+              <details className={styles.areas}>
+                <summary>Cómo vas en las pruebas de Saber 11</summary>
+                <ul>
+                  {areas.map((a) => (
+                    <li key={a.area}>
+                      <b>{CASE_AREA_LABEL[a.area]}: {a.mean} de 100</b> en {a.done === 1 ? "un caso" : `${a.done} casos`}.{a.hard.length ? ` Te faltó ver: ${a.hard.join("; ").toLowerCase()}.` : ""}
+                    </li>
+                  ))}
+                </ul>
+                <p>Orienta lo que conviene practicar. No predice tu puntaje del examen.</p>
+              </details>
+            ) : null}
             {records.length === 0 ? (
               <p className={styles.empty}>Todavía no has recuperado ningún registro. Cada capítulo que escuches en la sala abre uno.</p>
             ) : (
@@ -219,6 +234,7 @@ export default function Lobby({ campaign, loading, saveStatus, tier, openArchive
         <dl className={styles.status} aria-label="Estado de la campaña">
           {([
             ["Historia", campaign.chaptersDone.length, 10],
+            ["Casos", Object.values(campaign.cases ?? {}).filter((c) => c.completedAt).length, campaign.casePlan?.length ?? 10],
             ["Debates", Object.values(campaign.challenges).filter((c) => c.completedAt).length, campaign.challengeOrder.length],
             ["Puntos", campaign.score, campaign.maxScore],
           ] as const).map(([name, value, of]) => (

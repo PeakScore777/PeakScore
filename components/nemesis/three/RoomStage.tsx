@@ -4,18 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { NemesisAudio } from "@/lib/nemesis/audio";
-import { getScene, pointTargetAt, scenesAfterBeat, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
-import { allPlayedBeats, type DirectorEffect, type DirectorPhase, type DirectorState, type FxId } from "@/lib/nemesis/director";
+import { BOARD_H, BOARD_W, getScene, pointTargetAt, scenesAfterBeat, scenesBeforeBeat, type BoardScene } from "@/lib/nemesis/board-script";
+import { BoardConductor } from "@/lib/nemesis/board-tools";
+import type { BoardRegion } from "@/lib/nemesis/case-board";
+import { allPlayedBeats, type DirectorEffect, type DirectorPhase, type DirectorState, type DirectorTask, type FxId } from "@/lib/nemesis/director";
 import { EMOTION_PROFILES } from "@/lib/nemesis/emotion";
 import { QUALITY_PROFILES, type QualityTier } from "@/lib/nemesis/quality";
 import { ANCHORS, BOARD, DOORS, PLAYER, TABLE, blocked, boardToWorld, planPath } from "@/lib/nemesis/room-layout";
 import type { SpeechEngine, VoiceSource } from "@/lib/nemesis/speech";
-import { STORY_CHAPTERS } from "@/lib/nemesis/story";
+import { INTRO_FLOOR_BEATS, STORY_CHAPTERS } from "@/lib/nemesis/story";
 import { BoardRenderer } from "@/lib/nemesis/three/board-renderer";
 import { DirectorRunner } from "@/lib/nemesis/three/bus";
 import { EmitterFx } from "@/lib/nemesis/three/emitter";
 import { PlayerBody } from "@/lib/nemesis/three/player";
-import type { AnchorId, NemesisEmotion } from "@/lib/nemesis/types";
+import type { VoiceProvider } from "@/lib/nemesis/voice-provider";
+import type { AnchorId, GestureId, LookTarget, NemesisEmotion } from "@/lib/nemesis/types";
 import { AdaptiveResolution, openingDpr } from "./AdaptiveResolution";
 import { PostFx } from "./PostFx";
 import { RackLights, RoomModel, type RoomMood } from "./RoomModel";
@@ -26,9 +29,36 @@ export type StageHud = { phase: DirectorPhase; line: string; chapter: string; vo
 export type StageInput = { forward: number; strafe: number; run: boolean; jump: boolean; lookX: number; lookY: number };
 export type StageSettings = { sensitivity: number; assist: boolean };
 
+/**
+ * What a case, a debate or the laboratory can do in the room. They never touch
+ * three.js: they put things on the board, give her a line and a gesture, and
+ * hear which part of the glass was touched.
+ */
+/** "half": the left half of the wall, all that a tall screen can show in a readable size. */
+export type BoardFrame = "board" | "both" | "half";
+export type TaskStage = {
+  /** Loads pictures before talking about them. false: at least one did not arrive. */
+  load: (srcs: string[]) => Promise<boolean>;
+  /** Puts a scene on the board. It is drawn in `seconds`, or as fast as she talks. `frame`: what the camera has to hold. */
+  show: (scene: BoardScene | null, o?: { seconds?: number; voice?: boolean; frame?: BoardFrame }) => void;
+  /** Parts of the glass that answer to the pointer. */
+  regions: (list: BoardRegion[], onPick: ((id: BoardRegion["id"]) => void) | null) => void;
+  mark: (id: BoardRegion["id"] | null) => void;
+  cue: (c: { emotion?: NemesisEmotion; gesture?: GestureId; look?: LookTarget; listening?: boolean }) => void;
+  say: (text: string, emotion: NemesisEmotion, onEnd?: () => void) => void;
+  hush: () => void;
+  /** The board in the hands of the AI. */
+  conductor: BoardConductor;
+  /** A live voice moves her mouth instead of the recorded one. */
+  voice: (provider: VoiceProvider | null) => void;
+};
+type TaskState = { scene: BoardScene | null; clock: number; seconds: number; voice: boolean; frame: BoardFrame; regions: BoardRegion[]; onPick: ((id: BoardRegion["id"]) => void) | null; hot: BoardRegion | null; picked: BoardRegion | null; provider: VoiceProvider | null; heard: number };
+
 export type RoomStageProps = {
   tier: QualityTier;
-  resume: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion: NemesisEmotion };
+  resume: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion: NemesisEmotion; debates?: boolean };
+  /** Which first lines this campaign hears. */
+  variant: number;
   paused: boolean;
   settings: StageSettings;
   input: React.RefObject<StageInput>;
@@ -42,14 +72,41 @@ export type RoomStageProps = {
   onIntroDone: () => void;
   onBeatDone: (id: string) => void;
   onEmotion: (e: NemesisEmotion) => void;
+  /** The story waits for a case or for the debates: same room, same Nemesis. */
+  onTask: (task: DirectorTask, stage: TaskStage) => void;
   onStoryEnd: () => void;
   /** The stage hands out its remote control: skip a line, interact. */
-  control: React.RefObject<{ skip: () => void; interact: () => void; debug: () => unknown } | null>;
+  control: React.RefObject<StageControl | null>;
+};
+
+export type StageControl = {
+  skip: () => void;
+  finishTask: () => void;
+  /** Pointer over the room, in screen pixels. Returns the part of the board it touches. */
+  pointer: (x: number, y: number, click: boolean) => BoardRegion["id"] | null;
+  debug: () => unknown;
 };
 
 const FX_SECONDS: Record<FxId, number> = { activation: 5.2, "materialize-table": 3.8, "dematerialize-table": 2.4, "materialize-floor": 2.8, handoff: 1.8 };
 /** Where a still player ends up: beside the table, with her standing on the left and the whole board opening to the right. */
 const VIEW_SPOT = { x: -2.78, z: -0.35 };
+/** To read a case the wall is seen straight on, over the table. A tall screen needs to be closer. */
+const READ_SPOT = { x: -0.35, z: 0.64 };
+const NEAR_SPOT = { x: -1.6, z: -2.55 };
+const corners = (w: number) => [[0, 0], [w, 0], [0, 626], [w, 626]].map(([x, y]) => boardToWorld(x, y));
+const CORNERS = corners(1600);
+const HALF = corners(804);
+/** Vertical field of view that holds the four corners of the wall, seen from a place and with a direction. */
+function holdBoard(x: number, z: number, eye: number, yaw: number, pitch: number, aspect: number, points = CORNERS): number {
+  let t = 0;
+  for (const c of points) {
+    const [dx, dy, dz] = [c.x - x, c.y - eye, z - c.z];
+    const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    const depth = Math.max(0.5, ahead * Math.cos(pitch) + dy * Math.sin(pitch));
+    t = Math.max(t, Math.abs(dy * Math.cos(pitch) - ahead * Math.sin(pitch)) / depth, Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) / depth / aspect);
+  }
+  return THREE.MathUtils.radToDeg(2 * Math.atan(t * 1.045));
+}
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -112,6 +169,9 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
   const emitter = useMemo(() => new EmitterFx(particles), [particles]);
   useEffect(() => () => board.dispose(), [board]);
   useEffect(() => () => emitter.dispose(), [emitter]);
+  const glass = useRef<THREE.Mesh>(null);
+  const taskRef = useRef<TaskState>({ scene: null, clock: 0, seconds: 2, voice: false, frame: "both", regions: [], onPick: null, hot: null, picked: null, provider: null, heard: 0 });
+  const conductor = useMemo(() => new BoardConductor({ add: (ops, sec) => board.add(ops, sec), remove: (ops) => board.remove(ops), load: (src) => board.load(src) }), [board]);
   const s = useRef({
     body: new PlayerBody(),
     runner: null as DirectorRunner | null,
@@ -125,6 +185,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     gather: 0,
     fov: 62,
     route: null as Array<{ x: number; z: number }> | null,
+    goal: null as { x: number; z: number } | null,
     prompt: null as InteractId | null,
     lastPen: 0,
     walkStep: 0,
@@ -138,6 +199,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
       const st = s.current;
       const { audio, speech, onHud } = p.current;
       if (!a) return;
+      const task = taskRef.current;
       switch (e.k) {
         case "phase":
           onHud({ phase: e.phase });
@@ -207,12 +269,16 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
           p.current.onEmotion(e.value);
           break;
         case "beat-start": {
-          if (e.list !== "story") break;
-          const beat = STORY_CHAPTERS[state.chapterIndex]?.beats.find((b) => b.id === e.beatId);
+          const beat = (e.list === "story" ? STORY_CHAPTERS[state.chapterIndex]?.beats : e.list === "intro-floor" ? INTRO_FLOOR_BEATS : [])?.find((b) => b.id === e.beatId);
+          if (e.list === "intro-table") break;
           const next = getScene(beat?.board) ?? null;
+          if (e.list === "intro-floor" && !next) {
+            // the prologue leaves on the wall what it has found
+            break;
+          }
           st.scene = next;
           board.setScene(next, next && next.clear !== false ? [] : scenesBeforeBeat(e.beatId), scenesAfterBeat(e.beatId, 2));
-          onHud({ chapter: `${state.chapterIndex + 1}. ${STORY_CHAPTERS[state.chapterIndex]?.title ?? ""}` });
+          onHud({ chapter: e.list === "intro-floor" ? "" : `${state.chapterIndex + 1}. ${STORY_CHAPTERS[state.chapterIndex]?.title ?? ""}` });
           break;
         }
         case "speak": {
@@ -248,6 +314,61 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
         case "intro-done":
           p.current.onIntroDone();
           break;
+        case "task": {
+          st.scene = null;
+          onHud({ line: "", canSkip: false, chapter: "" });
+          const api: TaskStage = {
+            load: async (srcs) => (await Promise.all(srcs.map((src) => board.load(src)))).every(Boolean),
+            show: (scene, o = {}) => {
+              Object.assign(task, { scene, clock: 0, seconds: o.seconds ?? 2.2, voice: o.voice ?? false, frame: o.frame ?? "both", regions: [], onPick: null, hot: null, picked: null });
+              board.setScene(scene, []);
+            },
+            regions: (list, onPick) => Object.assign(task, { regions: list, onPick, hot: null, picked: null }),
+            mark: (id) => {
+              task.picked = task.regions.find((r) => r.id === id) ?? null;
+              board.light(task.hot, task.picked);
+            },
+            cue: (c) => {
+              if (c.emotion) {
+                if ((c.emotion === "angry" || c.emotion === "vengeance") && a.emotion !== c.emotion) audio.anger();
+                a.setEmotion(c.emotion);
+                p.current.onEmotion(c.emotion);
+              }
+              if (c.gesture) a.setGesture(c.gesture);
+              if (c.look) st.look = c.look;
+              if (c.listening !== undefined) a.setListening(c.listening);
+            },
+            say: (text, emotion, onEnd) => {
+              a.setListening(false);
+              a.setSpeaking(true);
+              task.heard = 0;
+              onHud({ line: text });
+              speech.speak(text, {
+                ...EMOTION_PROFILES[emotion].voice,
+                emotion,
+                onProgress: (progress) => (task.heard = Math.max(task.heard, progress)),
+                onEnd: () => {
+                  task.heard = 1;
+                  a.setSpeaking(false);
+                  onHud({ voice: speech.source, line: "" });
+                  onEnd?.();
+                },
+              });
+            },
+            hush: () => {
+              speech.cancel();
+              a.setSpeaking(false);
+              onHud({ line: "" });
+            },
+            conductor,
+            voice: (provider) => {
+              task.provider = provider;
+              if (!provider) a.setSpeaking(false);
+            },
+          };
+          p.current.onTask(e.task, api);
+          break;
+        }
         case "hold":
           speech.pause(e.on);
           audio.suspend(e.on);
@@ -256,7 +377,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
           break;
       }
     },
-    [actor, board],
+    [actor, board, conductor],
   );
 
   // Curtain up: once the room and the character are both there.
@@ -267,6 +388,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     actor.setKeyLight(-0.45, 0.72, 0.52);
     actor.setLookTarget(v.current.look);
     let alive = true;
+    const ray = new THREE.Raycaster();
     void warmUp(gl, scene, camera).then(() => {
       if (!alive) return;
       st.runner = new DirectorRunner(stage);
@@ -278,11 +400,34 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     }
     control.current = {
       skip: () => st.runner?.send({ type: "SKIP" }),
-      interact: () => undefined,
+      finishTask: () => {
+        const t = taskRef.current;
+        t.provider = null;
+        t.regions = [];
+        t.onPick = null;
+        board.light(null, null);
+        actor.setListening(false);
+        st.runner?.send({ type: "TASK_DONE" });
+      },
+      pointer: (x, y, click) => {
+        const t = taskRef.current;
+        if (!t.regions.length || !glass.current) return null;
+        const box = gl.domElement.getBoundingClientRect();
+        ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), camera);
+        const uv = ray.intersectObject(glass.current, false)[0]?.uv;
+        const [bx, by] = uv ? [uv.x * BOARD_W, (1 - uv.y) * BOARD_H] : [-1, -1];
+        const hit = t.regions.find((r) => bx >= r.x && bx <= r.x + r.w && by >= r.y && by <= r.y + r.h) ?? null;
+        if (hit !== t.hot) {
+          t.hot = hit;
+          board.light(hit, t.picked);
+        }
+        if (hit && click) t.onPick?.(hit.id);
+        return hit?.id ?? null;
+      },
       debug: () => ({ state: st.runner?.state, actor, player: st.body, board, stage: st, info: gl.info.render, gl, scene }),
     };
       onReady();
-      st.runner.send({ type: "START", resume });
+      st.runner.send({ type: "START", resume, variant: p.current.variant });
     });
     return () => {
       alive = false;
@@ -315,30 +460,49 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     }
     const cinematic = state && state.phase !== "idle";
     const portrait = size.width / size.height < 0.95;
-    const idle = settings.assist && body.idle > (state?.phase === "activation" ? 0.2 : 2.2);
+    const task = taskRef.current;
+    const working = state?.phase === "task";
+    const shown = working ? (task.voice ? task.heard : clamp01(task.clock / task.seconds)) : (state?.speech ?? 0);
+    if (working && !held) task.clock += dt;
+    const idle = settings.assist && body.idle > (working ? 0.9 : 0) && body.idle > (state?.phase === "activation" ? 0.2 : 2.2);
 
     // ---- what the scene is about right now ----
     let wantFov = portrait ? 72 : 62;
     let strength = 1.5;
     if (actor && state && cinematic) {
       actor.eyePosition(k.eye);
-      const drawing = state.phase === "story" && st.scene !== null && state.status !== "moving";
+      const drawing = (((state.phase === "story" || state.phase === "greet") && Boolean(st.scene?.ops.length)) || (working && (task.scene !== null || conductor.focus !== null))) && state.status !== "moving";
       if (state.phase === "activation" || !st.visible) k.focus.lerp(k.point.set(0, 1.75, TABLE.centerZ), 1 - Math.exp(-dt * 2.5));
       else if (drawing) {
         const at = actor.root.position;
         const angle = (x: number, z: number) => Math.atan2(x - body.x, body.z - z);
         const right = angle(BOARD.centerX + BOARD.width / 2, BOARD.z);
-        const left = Math.min(angle(BOARD.centerX - BOARD.width / 2, BOARD.z), actor.walking ? 9 : angle(at.x, at.z) - 0.10);
+        const left = Math.min(angle(BOARD.centerX - BOARD.width / 2, BOARD.z), actor.walking || (working && task.frame === "board") ? 9 : angle(at.x, at.z) - 0.10);
         const aspect = size.width / size.height;
         if (portrait) {
+          if (working && task.frame === "half") {
+            // first her face, while she starts to talk; then what she put on the wall
+            if (actor.speaking && task.clock < 2.6) {
+              k.focus.lerp(k.point.copy(k.eye).setY(k.eye.y - 0.1), 1 - Math.exp(-dt * 3));
+              wantFov = 40;
+            } else {
+              const c = boardToWorld(402, 535); // low, so that the wall stays over the panel
+              k.focus.lerp(k.point.set(c.x, c.y, c.z), 1 - Math.exp(-dt * 2.6));
+              const [dx, dz] = [k.point.x - body.x, body.z - k.point.z];
+              wantFov = Math.min(96, holdBoard(body.x, body.z, PLAYER.eyeHeight, Math.atan2(dx, dz), Math.atan2(k.point.y - PLAYER.eyeHeight, Math.hypot(dx, dz)), aspect, HALF));
+            }
+          } else {
           // a tall screen cannot hold the wall: it follows the pen, and she stays at the edge of the frame
-          const pen = boardToWorld(board.pen.x, board.pen.y);
+          const part = working ? (task.picked ?? task.hot) : null;
+          const pen = part ? boardToWorld(part.x + part.w / 2, part.y + part.h / 2) : boardToWorld(board.pen.x, board.pen.y);
           k.focus.lerp(k.point.set(THREE.MathUtils.lerp(at.x - 0.1, pen.x, board.pen.active ? 0.36 : 0.24), 2.0, BOARD.z), 1 - Math.exp(-dt * 1.2));
           wantFov = 76;
+          }
         } else {
           const mid = (left + right) / 2;
           k.focus.lerp(k.point.set(body.x + Math.sin(mid) * 6, 1.98, body.z - Math.cos(mid) * 6), 1 - Math.exp(-dt * 2));
-          wantFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.min(1.3, (right - left) * 0.53)) / aspect)), 34, 68);
+          const wide = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.min(1.3, (right - left) * 0.53)) / aspect));
+          wantFov = THREE.MathUtils.clamp(working ? Math.max(wide, holdBoard(body.x, body.z, PLAYER.eyeHeight, mid, Math.atan2(1.98 - PLAYER.eyeHeight, 6), aspect)) : wide, 34, 72);
         }
       } else if (st.fx && st.fx.id !== "handoff") {
         // the whole body has to be in the frame while it is built or undone
@@ -355,10 +519,13 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
       if (idle && !held) {
         body.assist(k.focus.x, k.focus.y, k.focus.z, dt, strength);
         // a player who lets go is walked to the place with the best view
-        if (state.phase === "story" && body.idle > 3) {
-          const far = Math.hypot(VIEW_SPOT.x - body.x, VIEW_SPOT.z - body.z);
+        const spot = !working || (!portrait && task.frame === "both") ? VIEW_SPOT : portrait ? NEAR_SPOT : READ_SPOT;
+        if ((state.phase === "story" || (state.phase === "greet" && st.scene !== null) || working) && body.idle > (working ? 0.9 : 3)) {
+          const far = Math.hypot(spot.x - body.x, spot.z - body.z);
           if (far > 0.25) {
-            st.route ??= planPath(body, VIEW_SPOT, PLAYER.radius + 0.04);
+            if (st.goal !== spot) st.route = null;
+            st.goal = spot;
+            st.route ??= planPath(body, spot, PLAYER.radius + 0.04);
             const t = st.route[0];
             if (t) {
               const dx = t.x - body.x;
@@ -417,7 +584,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
         if (actor && id.startsWith("materialize")) actor.setReveal(1);
         st.runner?.send({ type: "FX_DONE", id });
       }
-    } else if (state?.phase === "story") st.lit += (0.86 - st.lit) * (1 - Math.exp(-dt * 0.8));
+    } else if (state?.phase === "story" || working) st.lit += (0.86 - st.lit) * (1 - Math.exp(-dt * 0.8));
     st.gather += (gatherGoal - st.gather) * (1 - Math.exp(-dt * 4));
     if (st.pause && !held) {
       st.pause.left -= dt;
@@ -430,12 +597,18 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
 
     // ---- Nemesis ----
     if (actor) {
-      speech.update(run, actor.visemes);
+      const provider = working ? task.provider : null;
+      if (provider) {
+        provider.mouth(actor.visemes);
+        actor.setSpeaking(provider.state === "speaking");
+        actor.setListening(provider.state === "listening");
+      } else speech.update(run, actor.visemes);
       let voice = 0;
       for (const w of Object.values(actor.visemes)) voice = Math.max(voice, w ?? 0);
       actor.setVoiceLevel(actor.uniforms.uVoice.value + (voice - actor.uniforms.uVoice.value) * (1 - Math.exp(-dt * 14)));
-      const target = state?.phase === "story" ? pointTargetAt(st.scene ?? undefined, state.speech) : null;
-      const speaking = state?.status === "speaking";
+      const near = conductor.focus && working && !task.scene ? { anchor: [conductor.focus.x, conductor.focus.y] as [number, number] } : null;
+      const target = near ?? (working ? pointTargetAt(task.scene ?? undefined, shown) : state ? pointTargetAt(st.scene ?? undefined, state.speech) : null);
+      const speaking = working ? actor.speaking : state?.status === "speaking";
       if (target && speaking && actor.gesture === "point-board" && !actor.walking) {
         const w = boardToWorld(target.anchor[0], target.anchor[1]);
         actor.setPointTarget(k.point.set(w.x, w.y, w.z));
@@ -455,7 +628,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
       actor.setVisible(st.visible);
       if (!held) {
         // a turned body follows the player when they walk around her
-        if (!actor.walking && st.visible && state?.phase !== "story") {
+        if (!actor.walking && st.visible && state?.phase !== "story" && !working && st.scene === null) {
           const want = Math.atan2(body.x - actor.root.position.x, body.z - actor.root.position.z);
           const d = Math.atan2(Math.sin(want - actor.root.rotation.y), Math.cos(want - actor.root.rotation.y));
           if (Math.abs(d) > 0.5) actor.setYaw(actor.root.rotation.y + d * (1 - Math.exp(-dt * 1.4)));
@@ -484,7 +657,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
 
     // ---- board ----
     if (state) {
-      board.update(state.speech, st.time, gl);
+      board.update(shown, st.time, gl);
       if (board.pen.active && !held && st.time - st.lastPen > 0.19) {
         st.lastPen = st.time;
         audio.draw();
@@ -515,7 +688,7 @@ function Director(props: RoomStageProps & { moodRef: React.RefObject<RoomMood>; 
     <>
       <primitive object={emitter.group} />
       {actor ? <primitive object={actor.root} /> : null}
-      <mesh position={[BOARD.centerX, BOARD.centerY, BOARD.z + 0.004]} geometry={boardGeo} material={board.material} renderOrder={1} />
+      <mesh ref={glass} position={[BOARD.centerX, BOARD.centerY, BOARD.z + 0.004]} geometry={boardGeo} material={board.material} renderOrder={1} />
     </>
   );
 }

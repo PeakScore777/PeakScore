@@ -618,6 +618,7 @@ export class NemesisActor {
   private solveFeet(dt: number) {
     if (this.walkBlend > 0.06) {
       this.feet.Left = this.feet.Right = null;
+      this.solveWalk(dt);
       return;
     }
     const hold = 1 - this.walkBlend / 0.06;
@@ -694,6 +695,62 @@ export class NemesisActor {
       const along = (la * la - lb * lb + d * d) / (2 * d);
       const out = Math.sqrt(Math.max(0, la * la - along * along));
       const knee = h.clone().addScaledVector(dir, along).addScaledVector(pole, out);
+      foot.getWorldQuaternion(this.footQ);
+      this.aim(`${S}UpLeg`, `${S}Leg`, knee.sub(h).normalize(), 1);
+      this.aim(`${S}Leg`, `${S}Foot`, goal.clone().sub(low.getWorldPosition(this.kneeP)).normalize(), 1);
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(this.q2).invert().multiply(this.footQ));
+      foot.updateMatrixWorld(true);
+    }
+  }
+
+  /**
+   * The take of the walk marches: bent legs and high knees. She walks tall. The
+   * hips rise until the leg that carries her is almost straight, and the other
+   * foot passes low. Where the feet land is not touched, so they do not slide.
+   */
+  private solveWalk(dt: number) {
+    const hips = this.bones.Hips;
+    const floor = this.root.position.y;
+    const w = Math.min(1, this.walkBlend / 0.35);
+    let room = 0.12;
+    for (const S of ["Left", "Right"] as const) {
+      const h = this.bones[`${S}UpLeg`].getWorldPosition(this.hipP);
+      const k = this.bones[`${S}Leg`].getWorldPosition(this.kneeP);
+      const a = this.bones[`${S}Foot`].getWorldPosition(this.ankP);
+      if (a.y - floor > 0.16) continue; // in the air
+      const reach = (h.distanceTo(k) + k.distanceTo(a)) * 0.985;
+      const flat = Math.hypot(a.x - h.x, a.z - h.z);
+      room = Math.min(room, Math.sqrt(Math.max(0, reach * reach - flat * flat)) - (h.y - a.y));
+    }
+    this.tall = damp(this.tall, Math.max(0, room), 9, dt);
+    if (hips.parent && this.tall > 0.0005) {
+      const centre = hips.getWorldPosition(this.hipP);
+      hips.position.copy(hips.parent.worldToLocal(centre.setY(centre.y + this.tall)));
+      hips.updateMatrixWorld(true);
+    }
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()));
+    for (const S of ["Left", "Right"] as const) {
+      const up = this.bones[`${S}UpLeg`];
+      const low = this.bones[`${S}Leg`];
+      const foot = this.bones[`${S}Foot`];
+      if (!foot?.parent) return;
+      const a = foot.getWorldPosition(this.ankP);
+      const shin = low.getWorldPosition(this.kneeP).distanceTo(a);
+      const toe = (this.bones[`${S}ToeBase`]?.getWorldPosition(this.poleP).y ?? 0) - this.tall;
+      const y = a.y - this.tall + Math.max(0, floor + 0.012 - toe);
+      const over = Math.max(0, y - floor - 0.13);
+      const goal = this.goalP.set(a.x, y - over * 0.5 * w, a.z);
+      const h = up.getWorldPosition(this.hipP);
+      const k = low.getWorldPosition(this.kneeP);
+      const la = h.distanceTo(k);
+      const dir = goal.clone().sub(h);
+      const d = Math.min(dir.length(), (la + shin) * 0.998);
+      dir.normalize();
+      const pole = this.poleP.copy(k).sub(h);
+      pole.addScaledVector(dir, -pole.dot(dir)).normalize().addScaledVector(front, 1.2);
+      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      const along = (la * la - shin * shin + d * d) / (2 * d);
+      const knee = h.clone().addScaledVector(dir, along).addScaledVector(pole, Math.sqrt(Math.max(0, la * la - along * along)));
       foot.getWorldQuaternion(this.footQ);
       this.aim(`${S}UpLeg`, `${S}Leg`, knee.sub(h).normalize(), 1);
       this.aim(`${S}Leg`, `${S}Foot`, goal.clone().sub(low.getWorldPosition(this.kneeP)).normalize(), 1);

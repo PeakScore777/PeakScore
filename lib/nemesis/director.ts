@@ -10,7 +10,7 @@
  *
  *   reduce(state, event) -> { state, effects }
  */
-import { INTRO_FLOOR_BEATS, INTRO_TABLE_BEATS, STORY_CHAPTERS, nextBeatPosition } from "./story";
+import { INTRO_FLOOR_BEATS, INTRO_TABLE_BEATS, STORY_CHAPTERS, lineOf, nextBeatPosition } from "./story";
 import type { AnchorId, GestureId, LookTarget, NemesisEmotion, StoryBeat } from "./types";
 
 export type DirectorPhase =
@@ -23,6 +23,7 @@ export type DirectorPhase =
   | "approach"
   | "greet"
   | "story"
+  | "task"
   | "handoff"
   | "done";
 
@@ -31,6 +32,8 @@ export type FxId = "activation" | "materialize-table" | "dematerialize-table" | 
 export type BeatStatus = "none" | "moving" | "pause-before" | "speaking" | "pause-after";
 
 export type BeatList = "intro-table" | "intro-floor" | "story";
+
+export type DirectorTask = { kind: "case"; before: number } | { kind: "debates" };
 
 export type DirectorState = {
   phase: DirectorPhase;
@@ -52,15 +55,20 @@ export type DirectorState = {
   gesture: GestureId;
   waitingFx: FxId | null;
   currentBeatId: string | null;
+  task: DirectorTask | null;
+  /** Which first lines this campaign hears. */
+  variant: number;
 };
 
 export type DirectorEvent =
-  | { type: "START"; resume?: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion?: NemesisEmotion } }
+  | { type: "START"; resume?: { introDone: boolean; chapterIndex: number; beatIndex: number; emotion?: NemesisEmotion; debates?: boolean }; variant?: number }
   | { type: "FX_DONE"; id: FxId }
   | { type: "ARRIVED"; anchor: AnchorId }
   | { type: "PAUSE_DONE"; token: number }
   | { type: "SPEECH_PROGRESS"; token: number; progress: number }
   | { type: "SPEECH_END"; token: number }
+  /** The case or the debates that the stage was asked for are over. */
+  | { type: "TASK_DONE" }
   | { type: "SKIP" }
   | { type: "HOLD"; on: boolean };
 
@@ -80,6 +88,8 @@ export type DirectorEffect =
   | { k: "beat-start"; beatId: string; list: BeatList }
   | { k: "beat-done"; beatId: string; list: BeatList }
   | { k: "intro-done" }
+  /** The story waits: a case before a chapter, or the debates at the end. It is the same room. */
+  | { k: "task"; task: DirectorTask }
   | { k: "checkpoint"; reason: string }
   | { k: "hold"; on: boolean };
 
@@ -103,6 +113,8 @@ export function createDirector(): DirectorState {
     gesture: "none",
     waitingFx: null,
     currentBeatId: null,
+    task: null,
+    variant: 0,
   };
 }
 
@@ -131,6 +143,16 @@ const runFx = (d: Draft, id: FxId) => {
   d.state.waitingFx = id;
   d.effects.push({ k: "fx", id });
 };
+
+function runTask(d: Draft, task: DirectorTask): void {
+  const s = d.state;
+  s.task = task;
+  s.status = "none";
+  s.speech = 0;
+  s.currentBeatId = null;
+  phaseTo(d, "task");
+  d.effects.push({ k: "task", task });
+}
 
 /** Starts the beat the cursor points at, or finishes the list. */
 function beginBeat(d: Draft): void {
@@ -176,7 +198,7 @@ function startSpeech(d: Draft, beat: StoryBeat): void {
   s.token += 1;
   s.speech = 0;
   if (beat.step) d.effects.push({ k: "step", metres: beat.step });
-  d.effects.push({ k: "speak", beat, token: s.token });
+  d.effects.push({ k: "speak", beat: { ...beat, text: lineOf(beat, s.variant) }, token: s.token });
 }
 
 function finishBeat(d: Draft): void {
@@ -189,9 +211,11 @@ function finishBeat(d: Draft): void {
   if (s.list === "story") {
     const next = nextBeatPosition(s.chapterIndex, s.beatIndex);
     if (next) {
+      const chapter = next.chapterIndex !== s.chapterIndex;
       s.chapterIndex = next.chapterIndex;
       s.beatIndex = next.beatIndex;
-      beginBeat(d);
+      if (chapter) runTask(d, { kind: "case", before: next.chapterIndex });
+      else beginBeat(d);
     } else {
       endList(d);
     }
@@ -217,14 +241,12 @@ function endList(d: Draft): void {
     s.list = "story";
     s.introIndex = 0;
     d.effects.push({ k: "intro-done" }, { k: "checkpoint", reason: "intro-done" });
-    phaseTo(d, "story");
-    beginBeat(d);
+    runTask(d, { kind: "case", before: s.chapterIndex });
   } else if (list === "story") {
     s.list = null;
     s.actor = "floor";
-    phaseTo(d, "handoff");
     d.effects.push({ k: "checkpoint", reason: "story-complete" });
-    runFx(d, "handoff");
+    runTask(d, { kind: "debates" });
   }
 }
 
@@ -243,6 +265,7 @@ export function reduce(prev: DirectorState, event: DirectorEvent): Step {
     case "START": {
       if (s.phase !== "idle") return { state: prev, effects: [] };
       const resume = event.resume;
+      s.variant = event.variant ?? 0;
       if (resume?.introDone) {
         s.chapterIndex = resume.chapterIndex;
         s.beatIndex = resume.beatIndex;
@@ -250,6 +273,8 @@ export function reduce(prev: DirectorState, event: DirectorEvent): Step {
         s.emotion = resume.emotion ?? "neutral";
         s.actor = "floor";
         s.at = "board-front";
+        if (resume.debates) s.task = { kind: "debates" };
+        else if (resume.beatIndex === 0) s.task = { kind: "case", before: resume.chapterIndex };
         phaseTo(d, "story");
         d.effects.push({ k: "actor", mode: "floor" }, { k: "place", at: "board-front" }, { k: "emotion", value: s.emotion });
         // He fades in where he stood; the beat starts when he is visible again.
@@ -292,11 +317,26 @@ export function reduce(prev: DirectorState, event: DirectorEvent): Step {
           s.status = "moving";
           d.effects.push({ k: "look", target: "player" }, { k: "move", to: "player-front" });
         } else {
-          // resume: he is back on the floor, continue the story
-          beginBeat(d);
+          // resume: she is back on the floor; what was left open comes first
+          if (s.task) runTask(d, s.task);
+          else beginBeat(d);
         }
       } else if (event.id === "handoff") {
         phaseTo(d, "done");
+      }
+      return d;
+    }
+
+    case "TASK_DONE": {
+      if (s.phase !== "task" || !s.task) return { state: prev, effects: [] };
+      const over = s.task;
+      s.task = null;
+      if (over.kind === "debates") {
+        phaseTo(d, "handoff");
+        runFx(d, "handoff");
+      } else {
+        phaseTo(d, "story");
+        beginBeat(d);
       }
       return d;
     }

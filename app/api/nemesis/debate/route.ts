@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { generateCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { isCloudflareWorkersAIFreeTierConfigured } from "@/lib/ai/provider-free-tier";
 import { getContentLengthError, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { caseAsChallenge, getCase } from "@/lib/nemesis/cases";
 import { CHALLENGE_BY_ID, TIER_TONE } from "@/lib/nemesis/challenges";
 import { checkAnswer } from "@/lib/nemesis/debate";
 import { evaluateLocally } from "@/lib/nemesis/evaluation";
@@ -65,7 +66,8 @@ export async function POST(request: Request) {
     return fail("BAD_REQUEST", 400);
   }
 
-  const challenge = typeof body.challengeId === "string" ? CHALLENGE_BY_ID[body.challengeId] : undefined;
+  const file = typeof body.challengeId === "string" ? getCase(body.challengeId.slice(0, 60)) : undefined;
+  const challenge = file ? caseAsChallenge(file) : typeof body.challengeId === "string" ? CHALLENGE_BY_ID[body.challengeId] : undefined;
   const action: DebateAction | null = body.action === "counter" || body.action === "verdict" ? body.action : null;
   if (!challenge || !action) return fail("BAD_REQUEST", 400);
   const answer = checkAnswer(typeof body.answer === "string" ? body.answer : "");
@@ -83,7 +85,8 @@ export async function POST(request: Request) {
     evidenceRequest: typeof body.evidenceRequest === "string" ? body.evidenceRequest.slice(0, 500) : undefined,
     memory: sanitizeMemory(body.memory),
     grudges,
-    tierTone: TIER_TONE[challenge.tier],
+    tierTone: file ? `Competencia Saber 11: ${file.competency}.` : TIER_TONE[challenge.tier],
+    english: file?.lang === "en",
   };
 
   const revised = action === "verdict";
@@ -110,6 +113,7 @@ export async function POST(request: Request) {
         scores,
         notes: { ...local.notes, ...parsed.notes },
         emotion: parsed.emotion,
+        ...(parsed.board ? { board: parsed.board } : {}),
         evasive: parsed.evasive || local.evasive,
       },
       { headers },

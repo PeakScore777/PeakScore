@@ -3,10 +3,12 @@
  * merged between devices and restored exactly. All transitions are pure.
  */
 import { CHALLENGES, orderChallenges, maxPointsFor } from "./challenges";
+import { getCase, planCases, CASE_AREAS, type CaseArea } from "./cases";
 import { FINAL_RECORD, STORY_CHAPTERS, beatAt, nextBeatPosition } from "./story";
 import {
   CAMPAIGN_MAX_SCORE,
   type CampaignState,
+  type CaseRecord,
   type ChallengeRecord,
   type ChapterId,
   type NemesisEmotion,
@@ -37,7 +39,38 @@ export function createCampaign(now = Date.now()): CampaignState {
     score: 0,
     maxScore: CAMPAIGN_MAX_SCORE,
     argumentMemory: [],
+    casePlan: planCases(now % 2_147_483_000),
+    cases: {},
   };
+}
+
+/** The case that has to be faced before a chapter, or null if it is done (or the campaign is past it). */
+export function pendingCase(state: CampaignState, before: number): string | null {
+  const id = state.casePlan?.[before];
+  if (!id || !getCase(id)) return null;
+  return state.cases?.[id]?.completedAt ? null : id;
+}
+
+export function caseRecord(state: CampaignState, caseId: string): CaseRecord {
+  return state.cases?.[caseId] ?? { caseId, stage: "accusation", picks: [[], []] };
+}
+
+/** Saves a case. When it closes, what the student defended joins the memory of the campaign. */
+export function saveCase(state: CampaignState, record: CaseRecord, now = Date.now()): CampaignState {
+  const clean: CaseRecord = { ...record, ...(record.defence ? { defence: record.defence.slice(0, MAX_ATTEMPT_CHARS) } : {}) };
+  const closed = Boolean(clean.completedAt) && !state.cases?.[clean.caseId]?.completedAt;
+  const argumentMemory = closed && clean.thesis ? [...state.argumentMemory, { challengeId: clean.caseId, position: clean.thesis.slice(0, 240), at: now }].slice(-MAX_MEMORY) : state.argumentMemory;
+  const weak = closed && (clean.points ?? 0) < 45;
+  return touch({ ...state, cases: { ...state.cases, [clean.caseId]: clean }, argumentMemory, grudges: Math.max(0, Math.min(6, state.grudges + (weak ? 1 : closed && (clean.points ?? 0) >= 80 ? -1 : 0))) }, now);
+}
+
+export type AreaProgress = { area: CaseArea; done: number; mean: number | null; hard: string[] };
+/** What this student shows in each test of Saber 11: only from finished cases, apart from the points of the debates. */
+export function areaProgress(state: Pick<CampaignState, "cases">): AreaProgress[] {
+  return CASE_AREAS.map((area) => {
+    const list = Object.values(state.cases ?? {}).filter((r) => r.completedAt && getCase(r.caseId)?.area === area);
+    return { area, done: list.length, mean: list.length ? Math.round(list.reduce((a, r) => a + (r.points ?? 0), 0) / list.length) : null, hard: [...new Set(list.flatMap((r) => r.missed ?? []))].slice(0, 4) };
+  });
 }
 
 const touch = (state: CampaignState, now: number): CampaignState => ({ ...state, seq: Math.max(state.seq + 1, now), updatedAt: now });
@@ -200,6 +233,9 @@ export function normalizeCampaign(state: CampaignState): CampaignState {
   const challenges = Object.fromEntries(Object.entries(state.challenges).filter(([id, c]) => challengeOrder.includes(id) && (known.has(id) || c.completedAt)));
   const chapterIndex = Math.min(state.chapterIndex, STORY_CHAPTERS.length - 1);
   const next = { ...state, chapterIndex, beatIndex: Math.min(state.beatIndex, STORY_CHAPTERS[chapterIndex].beats.length - 1), challengeOrder, challenges };
+  // campaigns from before the cases get a plan; the chapters already heard are not asked for again
+  if (!state.casePlan?.length || state.casePlan.length !== STORY_CHAPTERS.length || !state.casePlan.every((id) => getCase(id))) next.casePlan = planCases(state.startedAt % 2_147_483_000);
+  next.cases = Object.fromEntries(Object.entries(state.cases ?? {}).filter(([id, r]) => getCase(id) && Array.isArray(r?.picks)));
   next.currentChallenge = state.phase === "challenges" ? firstOpenChallenge(next) : null;
   next.score = recomputeScore(next);
   return JSON.stringify(next) === JSON.stringify(state) ? state : next;

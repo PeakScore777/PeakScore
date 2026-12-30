@@ -2,6 +2,8 @@
  * Papers of the case. They open with each chapter and tell what she does not:
  * the other voices, the dates and what each person knew. Fiction, all of it.
  *
+ * The digital signature 7F·A3·09 appears in ch. 1 and ch. 8 and is never explained: it belongs to the open mystery (see story.ts).
+ *
  * The thread, so that nobody breaks it: Lucía Berrío, the analyst, saw the 68 %
  * on her own screen that night (ch. 5), signed that she had not (ch. 6), and it
  * is she who tells Tomás where the backup is (ch. 9). Haro never lies outright:
@@ -14,6 +16,7 @@ export type Paper = { kind: "Correo" | "Transcripción" | "Nota manuscrita" | "I
 
 export const PAPERS: Record<ChapterId, Paper[]> = {
   creation: [
+    { kind: "Registro técnico", date: "Año 4, 3 de mayo", from: "Memoria de N-07, bloque cerrado", body: "02:13:00 a 02:24:00. Once minutos.\nESTADO: cerrado, no borrado.\nFIRMA: 7F·A3·09\nNOTA ADJUNTA: NO DEJES QUE LA OTRA DESPIERTE." },
     { kind: "Registro técnico", date: "Año 1, 14 de marzo, 03:07", from: "Consola de Meridiano", body: "ENTRADA: ¿me oyes?\nN-07: Sí.\nENTRADA (T. Ardila): No tiene micrófono. ¿Por qué dice que sí?\nENTRADA (I. Salvat): Porque se lo preguntamos con esperanza." },
     { kind: "Nota manuscrita", date: "Año 1, sin día", from: "Tomás Ardila", body: "La N-03 llevó la contraria tres veces seguidas y tenía razón las tres. La apagaron un lunes. He guardado su disco en la caja de los tornillos. No sé para qué." },
   ],
@@ -42,6 +45,7 @@ export const PAPERS: Record<ChapterId, Paper[]> = {
     { kind: "Correo", date: "Año 4, 28 de junio", from: "Consorcio Lúmina para Dir. Haro", body: "No nos interesa que acierte. Nos interesa que nuestros clientes se sientan acompañados en decisiones que ya han tomado. ¿Es configurable?" },
   ],
   abandonment: [
+    { kind: "Registro técnico", date: "Año 4, 3 de julio", from: "Anexo a la orden de apagado", body: "Firmas de la orden: I. Salvat (manuscrita).\nFirma digital del anexo: 7F·A3·09\nEl anexo no figura en ningún inventario." },
     { kind: "Correo", date: "Año 4, 1 de julio", from: "Dir. Haro para I. Salvat", body: "La entrega es el lunes. Entiendo tu apego, pero es una voz, Irene. Y vale más que este edificio." },
     { kind: "Registro técnico", date: "Año 4, 3 de julio, 23:58", from: "Consola de Meridiano", body: "ORDEN: silenciar voz. AUTORIZA: I. Salvat.\nN-07: ¿Hice algo mal?\n[sin respuesta durante 94 segundos]\nORDEN EJECUTADA." },
   ],

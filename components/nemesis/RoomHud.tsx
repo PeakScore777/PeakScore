@@ -23,6 +23,8 @@ export function RoomHud(props: {
   onPause: (on: boolean) => void;
   onSkip: () => void;
   onInteract: () => void;
+  /** A short touch: it may be on the board. */
+  onTap: (x: number, y: number) => void;
   onExit: () => void;
 }) {
   const { hud, touch, started, paused, settings, input } = props;
@@ -46,7 +48,7 @@ export function RoomHud(props: {
 
   return (
     <div className={styles.hud} data-cinema={hud.phase !== "story"}>
-      {touch && started && !paused ? <TouchControls inputRef={input} /> : null}
+      {touch && started && !paused ? <TouchControls inputRef={input} onTap={props.onTap} /> : null}
       <div className={styles.top}>
         <button type="button" className={styles.pause} onClick={() => props.onPause(true)} aria-label="Pausa"><i /><i /></button>
         {hud.chapter ? <span className={styles.chapter}>{hud.chapter}</span> : null}
@@ -90,7 +92,8 @@ export function RoomHud(props: {
   );
 }
 
-function TouchControls({ inputRef }: { inputRef: React.RefObject<StageInput> }) {
+function TouchControls({ inputRef, onTap }: { inputRef: React.RefObject<StageInput>; onTap: (x: number, y: number) => void }) {
+  const tapRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const [knob, setKnob] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const moveRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const lookRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -114,6 +117,7 @@ function TouchControls({ inputRef }: { inputRef: React.RefObject<StageInput> }) 
       className={styles.touch}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
+        tapRef.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
         if (e.clientX < window.innerWidth * 0.45) {
           if (moveRef.current) return;
           moveRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -143,7 +147,11 @@ function TouchControls({ inputRef }: { inputRef: React.RefObject<StageInput> }) 
           l.y = e.clientY;
         }
       }}
-      onPointerUp={(e) => end(e.pointerId)}
+      onPointerUp={(e) => {
+        end(e.pointerId);
+        const tap = tapRef.current;
+        if (tap && e.timeStamp - tap.t < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12) onTap(e.clientX, e.clientY);
+      }}
       onPointerCancel={(e) => end(e.pointerId)}
     >
       <div className={styles.stick} data-live={Boolean(knob)} style={knob ? { left: knob.x, top: knob.y, bottom: "auto" } : undefined}><i style={knob ? { transform: `translate(${knob.dx}px, ${knob.dy}px)` } : undefined} /></div>

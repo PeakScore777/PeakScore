@@ -45,6 +45,8 @@ export type StoryBeat = {
   chapter: ChapterId;
   /** What Nemesis says. Spanish, in his voice. Also the subtitle. */
   text: string;
+  /** Other first lines: which one is heard depends on the campaign. */
+  alt?: string[];
   emotion: NemesisEmotion;
   look: LookTarget;
   gesture: GestureId;
@@ -164,6 +166,23 @@ export type ChallengeRecord = {
   completedAt?: number;
 };
 
+export type CaseStage = "accusation" | "evidence" | "question" | "defence" | "counter" | "deepen" | "question2" | "resolution";
+
+export type CaseRecord = {
+  caseId: string;
+  stage: CaseStage;
+  /** Options chosen in each question, in order: the first is what counts most. */
+  picks: [number[], number[]];
+  defence?: string;
+  thesis?: string;
+  counter?: string;
+  scores?: Record<string, number>;
+  points?: number;
+  /** Ideas the defence did not touch: what this student finds hard. */
+  missed?: string[];
+  completedAt?: number;
+};
+
 export type CampaignPhase = "lobby" | "story" | "challenges" | "archive";
 
 export type CampaignState = {
@@ -190,6 +209,9 @@ export type CampaignState = {
   currentChallenge: string | null;
   score: number;
   maxScore: number;
+  /** Id of the case that comes before each chapter. Missing in campaigns older than the cases. */
+  casePlan?: string[];
+  cases?: Record<string, CaseRecord>;
   /** Short quotes of what the student argued, newest last (campaign memory). */
   argumentMemory: Array<{ challengeId: string; position: string; at: number }>;
 };

@@ -168,7 +168,7 @@ test("realistic illustrations: scenes are painted, never assembled from shapes",
   const system = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(system, /JAMÁS armes con "sketch" algo que no sea un esquema/);
   assert.match(system, /SOLO para esquemas/);
-  assert.match(system, /Nunca escribas nombres propios de personas reales en la scene/);
+  assert.match(system, /Personas: solo figuras históricas documentadas y fallecidas hace décadas/);
   assert.match(system, /HÍBRIDO: "image" specimen con "labels"/);
   assert.match(proto.buildOmegaXTurnPrompt({ event: "continue", subject: "Sociales", topic: "Bogotazo", lessonSection: "x", imagesAvailable: false, blockIndex: 1 }), /NO se imita con figuras/);
 });

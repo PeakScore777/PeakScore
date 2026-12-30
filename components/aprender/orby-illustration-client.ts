@@ -34,6 +34,8 @@ export async function createOrbyTeachingIllustration(input: {
   signal: AbortSignal;
   /** English scene + labels already written by the class model (skips the server brief). */
   scene?: string;
+  /** The picture as a JSON spec (lib/ai/omegax-image-spec.ts); the server compiles it for the model. */
+  spec?: unknown;
   labels?: Array<{ text: string; region: string; part: string }>;
   /** Smaller, faster image for the live class. */
   fast?: boolean;
@@ -68,6 +70,7 @@ export async function createOrbyTeachingIllustration(input: {
             prompt: input.prompt,
             context: input.context ?? "",
             ...(input.scene ? { scene: input.scene, labels: input.labels ?? [] } : {}),
+            ...(input.spec ? { spec: input.spec } : {}),
             ...(input.fast ? { fast: true, source: "omegax-class" } : {}),
             ...(input.mode ? { mode: input.mode } : {}),
           }),

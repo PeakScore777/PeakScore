@@ -53,3 +53,6 @@ scripts/arte3d/__pycache__/
 /art/creatures/*.blend
 /art/creatures/*.blend1
 __pycache__/
+
+# fotos de referencia de personajes: no se versionan (licencia sin revisar)
+/referencias-personajes/

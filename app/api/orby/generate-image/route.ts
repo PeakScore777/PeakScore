@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { ART_HERO_SIZE, detectArtTemplate, pngSize } from "@/lib/ai/omegax-art-direction";
 import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
+import { compileSpec, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
+import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isHistoryScene, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
+import { isHistoryScene, OMEGAX_HISTORY_STYLE, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
 import path from "node:path";
 import { CloudflareWorkersAIError, generateCloudflareIllustrationBrief, generateWithCloudflareImage, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import {
+  OMEGAX_CLASS_SCENE_STYLE,
   ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT,
   buildFallbackOrbyIllustrationBrief,
   buildOrbyIllustrationBriefUserPrompt,
@@ -169,9 +172,11 @@ export async function POST(request: Request) {
     // own stream: use them directly and skip the extra brief call (~2-4 s).
     // The live class asks for a realistic full scene or an atlas-style specimen.
     const mode = body.mode === "scene" || body.mode === "specimen" ? body.mode : undefined;
-    let brief: OrbyIllustrationBrief | null = body.scene === undefined ? null : sanitizeOrbyIllustrationBrief({
+    // The class may send the picture as a JSON spec (omegax-image-spec.ts); it is checked here and compiled below, once the references are known.
+    const spec = mode !== "specimen" && body.spec !== undefined ? sanitizeImageSpec(body.spec) : null;
+    let brief: OrbyIllustrationBrief | null = body.scene === undefined && !spec ? null : sanitizeOrbyIllustrationBrief({
       mode,
-      scene: body.scene,
+      scene: spec ? specToScene(spec) : body.scene,
       elements: Array.isArray(body.labels)
         // Each label carries its own English "part" so Spanish never reaches the pixels.
         ? body.labels.slice(0, 6).map((label: { text?: unknown; region?: unknown; part?: unknown }) => ({
@@ -206,7 +211,7 @@ export async function POST(request: Request) {
     if (!brief) brief = buildFallbackOrbyIllustrationBrief(topic, studentPrompt);
     if (mode && !brief.mode) brief = { ...brief, mode };
     // OmegaX classes get their own hand-drawn textbook art direction; Orby keeps its style.
-    const prompt = buildOrbyIllustrationPrompt(brief, assistantName === "OmegaX" ? "omegax-class" : "orby");
+    let prompt = buildOrbyIllustrationPrompt(brief, assistantName === "OmegaX" ? "omegax-class" : "orby");
     const labels = getOrbyIllustrationLabels(brief);
 
     const fast = body.fast === true;
@@ -226,11 +231,15 @@ export async function POST(request: Request) {
     const history = fast && assistantName === "OmegaX" && brief.mode !== "specimen" && isHistoryScene(brief.scene), people = history ? personajesEn(brief.scene) : [];
     // History is painted by the finer model at just under one megapixel (its price jumps after it).
     const size = history ? { width: 1152, height: 864 } : heroTemplate ? { width: ART_HERO_SIZE.width, height: ART_HERO_SIZE.height } : { width: 1024, height: 768 };
-    const cacheKey = (fast ? `class-${size.width}x${size.height}|` : "default|") + prompt;
     const briefMs = usedBrief ? Date.now() - briefStarted : 0;
     let cacheUse: "hit" | "shared" | "miss" = "miss";
     // References: only the registry's reviewed, licensed files, each with a purpose (none are registered yet).
-    const loadedReferences = await loadReferenceBytes(referencesFor(brief.scene));
+    const registryRefs = await loadReferenceBytes(referencesFor(brief.scene));
+    // Photos of documented people (only on the machine that has them): the model copies the face from the photo.
+    const characterRefs = spec && brief.mode !== "specimen" ? await loadCharacterReferences(spec, registryRefs.length) : { refs: [], indices: {} };
+    const loadedReferences = [...registryRefs, ...characterRefs.refs].slice(0, 4);
+    if (spec && brief.mode !== "specimen") prompt = compileSpec(spec, { style: history ? OMEGAX_HISTORY_STYLE : OMEGAX_CLASS_SCENE_STYLE, references: characterRefs.indices });
+    const cacheKey = (fast ? `class-${size.width}x${size.height}|` : "default|") + prompt + (characterRefs.refs.length ? "|photos:" + characterRefs.refs.length : "");
     const generateStarted = Date.now();
     const generated = await cachedIllustration(cacheKey, async () => {
       const kept = await readKept(cacheKey); if (kept) return kept;

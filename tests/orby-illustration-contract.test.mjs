@@ -249,7 +249,7 @@ test("faster class: no thinking delay, one-step images in memory on the board co
   const title = await readFile(new URL("../app/api/orby/class-title/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(title, /maxOutputTokens: 300/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
-  assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
+  assert.match(image, /body\.scene === undefined && !spec \? null : sanitizeOrbyIllustrationBrief/);
   assert.match(image, /`class-\$\{size\.width\}x\$\{size\.height\}\|`/);
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);

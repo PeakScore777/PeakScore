@@ -1344,6 +1344,7 @@ function OmegaXClass({
       context: (current.caption + (narration ? ". Lo que se está explicando: " + narration : "")).slice(0, 600),
       signal,
       scene: current.scene,
+      spec: current.spec,
       labels: current.labels,
       mode: current.mode,
       fast: true,

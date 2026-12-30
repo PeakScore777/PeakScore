@@ -5,7 +5,7 @@ import { compileSpec, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-ima
 import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isHistoryScene, OMEGAX_HISTORY_STYLE, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
+import { isHistoryScene, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
 import path from "node:path";
 import { CloudflareWorkersAIError, generateCloudflareIllustrationBrief, generateWithCloudflareImage, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import {
@@ -238,7 +238,7 @@ export async function POST(request: Request) {
     // Photos of documented people (only on the machine that has them): the model copies the face from the photo.
     const characterRefs = spec && brief.mode !== "specimen" ? await loadCharacterReferences(spec, registryRefs.length) : { refs: [], indices: {} };
     const loadedReferences = [...registryRefs, ...characterRefs.refs].slice(0, 4);
-    if (spec && brief.mode !== "specimen") prompt = compileSpec(spec, { style: history ? OMEGAX_HISTORY_STYLE : OMEGAX_CLASS_SCENE_STYLE, references: characterRefs.indices });
+    if (spec && brief.mode !== "specimen") prompt = compileSpec(spec, { style: history ? undefined : OMEGAX_CLASS_SCENE_STYLE, references: characterRefs.indices });
     const cacheKey = (fast ? `class-${size.width}x${size.height}|` : "default|") + prompt + (characterRefs.refs.length ? "|photos:" + characterRefs.refs.length : "");
     const generateStarted = Date.now();
     const generated = await cachedIllustration(cacheKey, async () => {

@@ -123,7 +123,7 @@ test("hybrid image: labels point at the exact part, sit beside the image and nev
 test("class engine wiring: two engines, wide slots, cancellable images, engine rules in the prompt", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /case "plot":\n\s+case "incline":/);
-  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode \} \}\);/);
+  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode, \.\.\.\(action\.spec \? \{ pills: pillsFromSpec\(action\.spec\) \} : \{\}\) \} \}\);/);
   assert.match(engine, /const controller = new AbortController\(\);/);
   assert.match(engine, /imageJobs\?\.cancelAll\(\);/, "unmount cancels every pending illustration");
   assert.match(engine, /if \(controller\.signal\.aborted\) return;/, "a stale result never lands on the board");

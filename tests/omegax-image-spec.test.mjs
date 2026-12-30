@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-const { compileSpec, hexOf, personOf, sanitizeImageSpec, specToScene } = await import("../lib/ai/omegax-image-spec.ts");
+const { compileSpec, hexOf, personOf, pillsFromSpec, placePill, sanitizeImageSpec, specToScene } = await import("../lib/ai/omegax-image-spec.ts");
 const { loadCharacterReferences } = await import("../lib/ai/omegax-referencias-personajes.ts");
 const { PERSONAJES } = await import("../lib/ai/omegax-personajes.ts");
 const proto = await import("../lib/ai/omegax-stream-protocol.ts");
@@ -42,7 +42,7 @@ test("los colores se convierten a hexadecimal y los desconocidos se descartan", 
 test("el rostro lo escribe la clase; la ficha del sistema solo rellena cuando escribió muy poco", () => {
   const largo = "fleshy broad face with a strong jaw, olive-tan skin, tall forehead, thick black hair combed straight back, heavy dark eyebrows, heavy-lidded eyes";
   const propio = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], age: "48", look: largo, clothing: "grey double-breasted suit" }, ...RAW.subjects.slice(1)] }), { format: "json" }));
-  assert.match(propio.subjects[0].description, /Jorge Eliécer Gaitán/); assert.match(propio.subjects[0].description, /aged 48, fleshy broad face.*grey double-breasted suit/);
+  assert.match(propio.subjects[0].description, /Jorge Eliécer Gaitán/); assert.match(propio.subjects[0].description, /grey double-breasted suit, aged 48, fleshy broad face/);
   assert.doesNotMatch(propio.subjects[0].description, /forty-five|pocket square/, "no se pisa lo que escribió la clase");
   const corto = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], look: "tall blond man" }, ...RAW.subjects.slice(1)] }), { format: "json" }));
   assert.match(corto.subjects[0].description, /forty-five/); assert.doesNotMatch(corto.subjects[0].description, /blond/);
@@ -54,7 +54,7 @@ test("el JSON compilado sigue el esquema de FLUX.2 y no contiene negaciones", ()
   const spec = sanitizeImageSpec(RAW), text = compileSpec(spec, { format: "json" }), out = JSON.parse(text);
   for (const k of ["scene", "subjects", "style", "color_palette", "lighting", "background", "composition", "camera"]) assert.ok(out[k], k);
   assert.ok(out.color_palette.every((c) => /^#[0-9a-f]{6}$/.test(c)) && out.color_palette.length === 5);
-  assert.match(out.style, /ink linework/); assert.match(out.style, /left blank/);
+  assert.match(out.style, /soft digital watercolor.*simple fine line art/i); assert.doesNotMatch(out.style, /cross-hatching|gouache/); assert.equal(out.background, "republican facades and misty mountains"); assert.match(out.style, /left blank/);
   assert.equal(out.subjects.filter((s) => s.type === "prop").length, 2);
   assert.ok(text.length <= 3400);
   assert.doesNotMatch(text, /\b(no|not|never|without|avoid|don't)\b/i, "FLUX.2 no tiene prompt negativo: todo se dice en positivo");
@@ -103,4 +103,40 @@ test("la clase acepta la ficha y la deriva a escena; un specimen no", () => {
 });
 test("la ficha de Gaitán es la corregida y avisa que las demás no están verificadas", () => {
   assert.doesNotMatch(PERSONAJES.find((q) => q.id === "gaitan").looks, /brown skin|broad nose|full lips/);
+});
+
+test("una figura sola va sobre fondo blanco liso y una escena con fondo nebuloso", () => {
+  const solo = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, framing: "subject", subjects: [RAW.subjects[0]] }), { format: "json" }));
+  assert.equal(solo.background, "plain white background"); assert.match(solo.style, /plain white background/); assert.match(solo.composition, /single figure/);
+  const escena = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, setting: { ...RAW.setting, background: undefined } }), { format: "json" }));
+  assert.match(escena.background, /nebulous/); assert.match(escena.style, /hazy nebulous background/);
+  assert.equal(sanitizeImageSpec({ ...RAW, framing: "otra cosa" }).framing, "scene");
+});
+test("el vestuario va antes que la cara en el sujeto que describe la clase", () => {
+  const d = JSON.parse(compileSpec(sanitizeImageSpec({ ...RAW, subjects: [{ ...RAW.subjects[0], clothing: "grey double-breasted suit", look: "fleshy broad face with a strong jaw and heavy dark eyebrows" }] }), { format: "json" })).subjects[0].description;
+  assert.ok(d.indexOf("grey double-breasted suit") < d.indexOf("fleshy broad face"));
+});
+test("los nombres de las personas documentadas salen en píldoras, a lo sumo dos, cerca de donde la clase las puso", () => {
+  const spec = sanitizeImageSpec(RAW), pills = pillsFromSpec(spec);
+  assert.deepEqual(pills, [{ id: "p1", text: "Jorge Eliécer Gaitán", x: 76, y: 40 }]);
+  const tres = pillsFromSpec(sanitizeImageSpec({ ...RAW, subjects: ["Gaitán", "Bolívar", "Santander"].map((who) => ({ who, role: "secondary", position: "left background" })) }));
+  assert.equal(tres.length, 2); assert.ok(tres.every((p) => p.x === 24 && p.y === 52));
+  assert.deepEqual(pillsFromSpec(sanitizeImageSpec({ ...RAW, subjects: [RAW.subjects[1]] })), []);
+});
+test("la píldora queda dentro de la imagen aunque el nombre sea largo o esté en un borde", () => {
+  for (const x of [2, 50, 98]) for (const y of [10, 40, 70]) {
+    const p = placePill({ id: "p1", text: "Jorge Eliécer Gaitán", x, y }, 0);
+    assert.ok(p.cx - p.width / 2 >= 0 && p.cx + p.width / 2 <= 100 && p.cy >= 2 && p.cy <= 73, JSON.stringify(p));
+  }
+  assert.notEqual(placePill({ id: "a", text: "A", x: 50, y: 40 }, 0).color, placePill({ id: "b", text: "B", x: 50, y: 40 }, 1).color);
+});
+test("Rojas Pinilla tiene su ficha y las fichas de ejemplo son válidas y caben", async () => {
+  const { readFile } = await import("node:fs/promises");
+  assert.ok(personOf({ who: "General Gustavo Rojas Pinilla", role: "protagonist", position: "center" }));
+  for (const f of ["rojas-pinilla-1953", "rojas-pinilla-retrato"]) {
+    const spec = sanitizeImageSpec(JSON.parse(await readFile(new URL(`../scripts/ilustraciones/fichas/${f}.json`, import.meta.url), "utf8")));
+    assert.ok(spec, f); const text = compileSpec(spec, { format: "json" }); assert.doesNotThrow(() => JSON.parse(text)); assert.ok(text.length <= 3400);
+    assert.deepEqual(pillsFromSpec(spec).map((p) => p.text), ["Gustavo Rojas Pinilla"]);
+  }
+  assert.equal(sanitizeImageSpec(JSON.parse(await readFile(new URL("../scripts/ilustraciones/fichas/rojas-pinilla-retrato.json", import.meta.url), "utf8"))).framing, "subject");
 });

@@ -648,10 +648,10 @@ test("after the opening the organizer still spreads the class over the columns",
 test("OmegaX scenes use hand-drawn textbook art direction, never photorealism; maps get the atlas style", () => {
   const bogotazo = { mode: "scene", scene: "A Bogotá street in April 1948 with an overturned streetcar, people running, burning buildings and a newspaper stand with headlines and a political banner.", elements: [] };
   const prompt = illustration.buildOrbyIllustrationPrompt(bogotazo, "omegax-class");
-  assert.match(prompt, /Hand-drawn 2D illustration by a master animated-film artist/, "history has its own hand");
+  assert.match(prompt, /Soft digital watercolor illustration with simple fine line art/, "history has its own hand");
   assert.match(prompt, /watercolor/);
   assert.doesNotMatch(prompt, /cinematic digital painting|near-photographic|volumetric light|Hyper-detailed|rendered in 3D/i);
-  assert.doesNotMatch(prompt.split(" Hand-drawn")[0], /headlines|banner|newspaper/i, "writing-inviting props are made blank");
+  assert.doesNotMatch(prompt.split(" Soft digital")[0], /headlines|banner|newspaper/i, "writing-inviting props are made blank");
   assert.match(prompt, /plain blank/);
   assert.match(prompt, /no text, no letters, no numbers/);
   const map = illustration.buildOrbyIllustrationPrompt({ mode: "scene", scene: "A map of Colombia showing the Andes, the Magdalena river and the Caribbean coast.", elements: [] }, "omegax-class");

@@ -3,7 +3,7 @@
  * (lib/ai/drawing/library.ts): lo comprueba tests/omegax-ilustraciones.test.mjs. `partes` dice qué buscar en la imagen, en inglés.
  * `debe`: si no se ve, la imagen se rechaza. `aprobar`: retrata a una persona real y solo se enseña si el dueño la aprueba.
  */
-export const ESTILO = "Hand-drawn 2D illustration by a master animated-film artist, expressive character design with believable proportions and individual faces, confident dark-brown ink linework of varied thickness with light cross-hatching, rich watercolor and gouache washes on warm off-white paper, muted palette of umber, slate blue, olive and dusty rose with one saturated accent colour, soft directional light, three depth planes, hazy background that dissolves into blank paper at all edges, borderless and unframed.";
+export const ESTILO = "Soft digital watercolor illustration with simple fine line art and storybook cartoon character design, muted desaturated colors, visible paper texture, watercolor edge effect on the figures, expressive individual faces with believable proportions, cinematic high-contrast light, wide establishing shot with period clothing and vehicles, hazy nebulous background that fades into the paper at the edges.";
 export const CIERRE = "Every person is a different individual: different face, age, build, height, hat, clothing and pose, nobody repeated. Natural hands, readable gestures, period-accurate clothing. Not a photograph, not a 3D render, no thick cartoon outlines. No text, letters, numbers, signature or watermark. No blood, no wounds.";
 export const CATALOGO = {
   "septima-1948": {

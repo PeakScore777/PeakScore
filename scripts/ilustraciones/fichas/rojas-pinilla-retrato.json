@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "framing": "subject",
+  "moment": "General Gustavo Rojas Pinilla stands in his dress uniform, portrait",
+  "setting": {
+    "place": "neutral studio space",
+    "year": "1954"
+  },
+  "subjects": [
+    {
+      "who": "Gustavo Rojas Pinilla",
+      "role": "protagonist",
+      "position": "center",
+      "age": "53",
+      "look": "sturdy build, broad full face, short dark hair combed back",
+      "clothing": "dark olive Colombian army general's dress uniform with a peaked cap with gold braid, gold shoulder boards and a row of ribbons on the chest",
+      "pose": "standing straight, hands at his sides",
+      "expression": "serious, looking at the viewer"
+    }
+  ],
+  "props": [],
+  "camera": {
+    "distance": "full-body shot",
+    "angle": "eye level",
+    "focus": "the face"
+  },
+  "lighting": "soft even light",
+  "mood": "formal",
+  "palette": [
+    "olive",
+    "umber",
+    "cream"
+  ],
+  "accent": "gold"
+}

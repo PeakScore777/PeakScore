@@ -42,7 +42,7 @@ const { ESTILO } = await import("../scripts/ilustraciones/catalogo.mjs");
 test("Bolívar llega al modelo con su nombre y sus rasgos, en el estilo de historia, y nunca recortado", () => {
   const long = "Simón Bolívar at thirty-six leads his soldiers over a frozen mountain pass in 1819, " + "tired soldiers in torn cloaks, mules and mist, ".repeat(16);
   const out = ill.buildOrbyIllustrationPrompt({ scene: long.slice(0, 940), elements: [], mode: "scene" }, "omegax-class");
-  assert.ok(out.length <= 1800, String(out.length)); assert.match(out, /^Simón Bolívar, historical figure drawn true to his documented portraits/); assert.match(out, /receding curly black hair/); assert.match(out, /master animated-film artist/); assert.match(out, /no signatures/);
+  assert.ok(out.length <= 1800, String(out.length)); assert.match(out, /^Simón Bolívar, historical figure drawn true to his documented portraits/); assert.match(out, /receding curly black hair/); assert.match(out, /soft digital watercolor/i); assert.match(out, /no signatures/);
   assert.equal(ESTILO, per.OMEGAX_HISTORY_STYLE + ".");
   assert.deepEqual(per.personajesEn("the crowd in Plaza de Bolívar in 1948"), []); assert.equal(per.personajesEn("Bolívar")[0].id, "bolivar");
   assert.match(per.personajesClause(per.personajesEn("Policarpa")), /her documented/); assert.match(per.personajesCredit(per.personajesEn("Policarpa")), /imaginado/); assert.equal(per.personajesCredit([]), "");

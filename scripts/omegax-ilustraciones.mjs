@@ -21,11 +21,11 @@ const ANCHO = 1520, ALTO = 912, MP = Math.ceil(ANCHO * ALTO / 1_048_576);
 export const neuronas = (m, refs) => Math.ceil(m === "klein9b" ? 1363.64 + (MP - 1) * 181.82 + refs * 181.82 : 104.2 * MP + refs * 21.48);
 export function leerEnv(textos) { const env = {}; for (const t of textos) for (const l of t.split(/\r?\n/)) { const m = l.trim().match(/^(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*)$/); if (!m) continue; const v = m[2].trim(); env[m[1]] = /^(["']).*\1$/.test(v) ? v.slice(1, -1) : v.replace(/\s+#.*$/, ""); } return env; }
 
-export async function pintar({ env, modelo, prompt, semilla, referencia, pedir = fetch }) {
+export async function pintar({ env, modelo, prompt, semilla, referencia, referencias, ancho = ANCHO, alto = ALTO, pedir = fetch }) {
   const cuenta = (env.CLOUDFLARE_ACCOUNT_ID ?? "").match(/[a-f0-9]{32}/i)?.[0], token = (env.CLOUDFLARE_API_TOKEN ?? "").replace(/^bearer\s+/i, "").trim();
   if (!cuenta || !token) throw new Error("Faltan CLOUDFLARE_ACCOUNT_ID o CLOUDFLARE_API_TOKEN en .env.local. Compruébalo con: npm run doctor:omegax");
   if (env.PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED !== "true") throw new Error("PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED no es true: confirma primero que tu cuenta es Workers Free, para que nada pueda cobrarse.");
-  const f = new FormData(); f.set("prompt", prompt); f.set("width", String(ANCHO)); f.set("height", String(ALTO)); f.set("seed", String(semilla)); if (referencia) f.set("input_image_0", new Blob([referencia], { type: "image/png" }), "referencia.png");
+  const f = new FormData(); f.set("prompt", prompt); f.set("width", String(ancho)); f.set("height", String(alto)); f.set("seed", String(semilla)); if (referencia) f.set("input_image_0", new Blob([referencia], { type: "image/png" }), "referencia.png"); (referencias ?? []).slice(0, 4).forEach((r, i) => f.set("input_image_" + i, new Blob([r.data], { type: r.mime }), "referencia-" + i + ".png"));
   const r = await pedir(`https://api.cloudflare.com/client/v4/accounts/${cuenta}/ai/run/${MODELOS[modelo]}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: f, signal: AbortSignal.timeout(120_000) });
   const j = await r.json().catch(() => null), img = j?.result?.image; if (!r.ok || typeof img !== "string") throw new Error(`Cloudflare respondió ${r.status}: ${j?.errors?.[0]?.message ?? "sin imagen"}`);
   return Buffer.from(img, "base64");

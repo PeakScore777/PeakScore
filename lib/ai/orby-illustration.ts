@@ -154,7 +154,7 @@ function artDirectionClause(scene: string, hasColorKey = false): string {
  * style: two palettes in one prompt make the model average them (a pink heart, a beige trench).
  */
 function withoutHousePalette(style: string): string {
-  return style.replace(/ in a warm, harmonious palette \([^)]*\)/, ", using exactly the colors of the color key,").replace(/, muted palette of [^,]*, slate blue, olive and dusty rose with one saturated accent colour/, ", using exactly the colors of the color key");
+  return style.replace(/ in a warm, harmonious palette \([^)]*\)/, ", using exactly the colors of the color key,").replace(/, muted palette of [^,]*, slate blue, olive and dusty rose with one saturated accent colour/, ", using exactly the colors of the color key").replace(/, muted desaturated colors/, ", using exactly the colors of the color key");
 }
 
 export type OrbyIllustrationVariant = "orby" | "omegax-class";

@@ -25,6 +25,7 @@ import { isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X, Users } from "lucide-react";
 import { paintHistory } from "@/lib/ai/omegax-historia";
+import { pillsFromSpec, type ImagePill } from "@/lib/ai/omegax-image-spec";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
@@ -118,7 +119,7 @@ type BoardElement = {
   group?: string;
   /** The question it belonged to was retired: kept in the data, never painted. */
   archived?: boolean;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; note?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; note?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; /** Names in coloured pills over a scene (from the JSON spec; approximate). */ pills?: ImagePill[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
@@ -2991,7 +2992,7 @@ function OmegaXClass({
             const anchors = checkLabels(action.labels?.map((label) => ({ ...label })) ?? [], "class", action.caption);
             const photo = isArchivePhoto(action.photo) ? PHOTO_ARCHIVE[action.photo] : null;
             if (photo) { addElement({ id: action.id, kind: "image", image: { status: "ready", src: photo.src, caption: photo.caption, credit: photo.credit, anchors: [...photo.labels], mode: "scene" } }); await waitForBoard(400, generation); break; }
-            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode } });
+            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode, ...(action.spec ? { pills: pillsFromSpec(action.spec) } : {}) } });
             timing("image:slot", { id: action.id, generated: Boolean(imageJobsRef.current?.get(action.id)?.generatedAt) });
             startClassImage(action.id, action);
             await waitForBoard(400, generation);
@@ -3980,7 +3981,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
         ) : (
           // Hybrid: painting + SVG callouts in one container (they move together).
           image.credit ? <OmegaXArchivePhoto id={element.id} src={image.src ?? ""} caption={image.caption} credit={image.credit} labels={image.anchors ?? []} pointed={image.pointed} /> :
-          <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} credit={image.note} pointed={image.pointed} mode={image.mode}
+          <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} credit={image.note} pointed={image.pointed} mode={image.mode} pills={image.pills}
             labels={image.anchors?.length ? image.anchors : (image.labels ?? []).map((label, index) => ({ id: "l" + (index + 1), text: label.text, region: label.region, part: "" }))} />
         )}
         {circle}

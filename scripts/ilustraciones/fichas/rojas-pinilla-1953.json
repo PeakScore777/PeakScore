@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "framing": "scene",
+  "moment": "General Rojas Pinilla greets a large crowd in the Plaza de Bolívar in Bogotá, one hand raised",
+  "setting": {
+    "place": "Plaza de Bolívar in Bogotá with the neoclassical Capitolio behind",
+    "year": "1953",
+    "time": "midday",
+    "background": "the Capitolio columns and the cathedral towers fading into the paper, Andean mountains beyond"
+  },
+  "subjects": [
+    {
+      "who": "Gustavo Rojas Pinilla",
+      "role": "protagonist",
+      "position": "center foreground",
+      "age": "53",
+      "look": "sturdy build, broad full face, short dark hair combed back",
+      "clothing": "dark olive Colombian army general's dress uniform with a peaked cap with gold braid, gold shoulder boards and a row of ribbons on the chest",
+      "pose": "standing upright on a small platform, right hand raised in greeting",
+      "expression": "serious and confident"
+    },
+    {
+      "who": "officer in uniform",
+      "role": "secondary",
+      "position": "left midground",
+      "age": "40",
+      "look": "lean, clean-shaven, square jaw",
+      "clothing": "khaki army uniform with a peaked cap",
+      "action": "standing at attention"
+    },
+    {
+      "who": "crowd of workers, women with shawls, students, farmers in ruanas and men in felt hats",
+      "role": "crowd",
+      "position": "background filling the plaza",
+      "action": "cheering, a few waving small plain flags"
+    }
+  ],
+  "props": [
+    "small wooden platform",
+    "plain tricolor flags"
+  ],
+  "camera": {
+    "distance": "wide shot",
+    "angle": "slightly low angle",
+    "focus": "the general"
+  },
+  "lighting": "bright midday sun with long soft shadows",
+  "mood": "solemn, official",
+  "palette": [
+    "olive",
+    "umber",
+    "slate blue",
+    "cream"
+  ],
+  "accent": "gold"
+}

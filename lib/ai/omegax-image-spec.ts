@@ -9,7 +9,7 @@
  * tested here (the sandbox cannot reach Cloudflare), so both formats exist and one environment variable switches them.
  * FLUX.2 has no negative prompts: nothing here says "no X"; every wish is written as what the picture HAS.
  */
-import { OMEGAX_HISTORY_STYLE, PERSONAJES, type Personaje } from "./omegax-personajes";
+import { OMEGAX_HISTORY_SCENE_STYLE, OMEGAX_HISTORY_SUBJECT_STYLE, PERSONAJES, type Personaje } from "./omegax-personajes";
 import { stripWritingProps } from "./orby-illustration";
 
 export type SpecRole = "protagonist" | "secondary" | "crowd";
@@ -28,6 +28,8 @@ export type SpecSubject = {
 };
 export type ImageSpec = {
   v: 1;
+  /** "scene": wide shot with a hazy background; "subject": one figure on a plain white background. */
+  framing: "scene" | "subject";
   /** The one moment the picture shows: the sentence the teacher just said. */
   moment: string;
   setting: { place: string; year?: string; time?: string; background?: string };
@@ -81,6 +83,7 @@ export function sanitizeImageSpec(raw: unknown): ImageSpec | null {
   const palette = (Array.isArray(r.palette) ? r.palette : []).slice(0, 6).map((c) => clean(c, 24)).filter((c) => hexOf(c));
   return {
     v: 1,
+    framing: r.framing === "subject" ? "subject" : "scene",
     moment,
     setting: { place, year: optional(setting.year, 20), time: optional(setting.time, 60), background: optional(setting.background, 200) },
     subjects: single,
@@ -104,7 +107,7 @@ export function specToScene(spec: ImageSpec): string {
 }
 
 export type CompileOptions = {
-  /** The picture's look. History uses the ink-and-watercolour style. */
+  /** The picture's look. Without one, history uses the soft watercolor recipe for its framing. */
   style?: string;
   /** "json" (default) or "prose". OMEGAX_IMAGE_PROMPT_FORMAT overrides it. */
   format?: "json" | "prose";
@@ -118,18 +121,19 @@ const MAX_JSON = 3_400;
 function subjectDescription(subject: SpecSubject, reference?: number): string {
   const person = personOf(subject);
   const age = subject.age && (/^\d+$/.test(subject.age) ? `aged ${subject.age}` : subject.age);
-  const own = [age, subject.look, subject.clothing].filter(Boolean).join(", ");
+  const own = [subject.clothing, age, subject.look].filter(Boolean).join(", ");
   // The class model knows who the person is and writes the face itself (the spec asks for it). The bible only fills in when
   // the class wrote too little, so the same name always gets a face and never a blank.
   const head = person ? `${person.name}, faithful to his documented portraits` : subject.who;
   const body = person ? ((subject.look?.length ?? 0) >= 40 ? own : person.looks) : own;
-  const photo = reference ? `the person in reference image ${reference} (keep the exact face, hairline and features), redrawn as an ink and watercolour illustration; ` : "";
+  const photo = reference ? `the person in reference image ${reference} (keep the exact face, hairline and features), redrawn as a soft watercolor illustration; ` : "";
   return `${photo}${head}${body ? ": " + body : ""}`;
 }
 
 /** The prompt string for the model. */
 export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): string {
-  const style = (options.style ?? OMEGAX_HISTORY_STYLE).replace(/[.\s]+$/, "");
+  const subjectShot = spec.framing === "subject";
+  const style = (options.style ?? (subjectShot ? OMEGAX_HISTORY_SUBJECT_STYLE : OMEGAX_HISTORY_SCENE_STYLE)).replace(/[.\s]+$/, "");
   const format = options.format ?? (process.env.OMEGAX_IMAGE_PROMPT_FORMAT === "prose" ? "prose" : "json");
   const documented = new Set<number>();
   spec.subjects.forEach((s, i) => { if (personOf(s) && documented.size < 2) documented.add(i); });
@@ -147,7 +151,10 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   const palette = (spec.palette.length ? spec.palette : []).map((c) => hexOf(c)).filter((c): c is string => !!c);
   const colors = [...(palette.length ? palette : HOUSE_PALETTE), ...(spec.accent && hexOf(spec.accent) ? [hexOf(spec.accent)!] : palette.length ? [] : [HOUSE_ACCENT])];
   const scene = `${spec.moment.replace(/[.\s]+$/, "")}. Setting: ${spec.setting.place}${spec.setting.year ? ", " + spec.setting.year : ""}${spec.setting.time ? ", " + spec.setting.time : ""}`;
-  const composition = `one clear main subject, ${subjects.filter((s) => s.type === "figure" || s.type === "crowd").length} other figures each with a different face, hat and clothing; three depth planes; empty margins where the picture dissolves into the paper`;
+  const others = subjects.filter((s) => s.type === "figure" || s.type === "crowd").length;
+  const composition = subjectShot
+    ? "one single figure, centered, seen whole from head to feet, with generous empty white space around"
+    : `one clear main subject, ${others} other figures each with a different face, hat and clothing; three depth planes; the edges fade into the paper`;
   const body = {
     scene,
     subjects: [...subjects, ...objects],
@@ -155,7 +162,7 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
     color_palette: colors,
     lighting: spec.lighting,
     ...(spec.mood ? { mood: spec.mood } : {}),
-    background: spec.setting.background ?? "hazy distant buildings and hills dissolving into the blank paper",
+    background: subjectShot ? "plain white background" : spec.setting.background ?? "hazy nebulous background of distant buildings and hills",
     composition,
     camera: { angle: spec.camera.angle, distance: spec.camera.distance, ...(spec.camera.focus ? { focus: spec.camera.focus } : {}) },
   };
@@ -168,3 +175,34 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   const things = objects.length ? ` Objects: ${spec.props.join(", ")}.` : "";
   return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${WORDLESS}.`.slice(0, MAX_JSON);
 }
+
+export type ImagePill = { id: string; text: string; x: number; y: number };
+
+/**
+ * The names written on the picture, in coloured pills with an arrow, like Studdy's: one per documented person (at most two).
+ * The anchor comes from the words of "position", so it is APPROXIMATE (the class cannot see the finished picture): the caption
+ * of the board already says that the position of people and objects is approximate.
+ */
+export function pillsFromSpec(spec: ImageSpec): ImagePill[] {
+  const pills: ImagePill[] = [];
+  spec.subjects.forEach((subject, index) => {
+    const person = personOf(subject);
+    if (!person || pills.length >= 2) return;
+    const where = subject.position.toLowerCase();
+    const x = /left|izquierd/.test(where) ? 24 : /right|derech/.test(where) ? 76 : 50;
+    const y = /foreground|primer plano/.test(where) ? 40 : /background|fondo/.test(where) ? 52 : 46;
+    pills.push({ id: "p" + (index + 1), text: person.name, x, y });
+  });
+  return pills;
+}
+
+const PILL_COLORS = ["#f6e7a8", "#f3c6c6", "#cfe0f2", "#d5ead3"];
+
+/** Where a name pill sits: above its anchor, kept inside the picture (pure, tested). */
+export function placePill(pill: ImagePill, index: number): { width: number; cx: number; cy: number; ax: number; ay: number; color: string } {
+  const width = Math.min(46, pill.text.length * 1.7 + 4);
+  const cx = Math.max(width / 2 + 1, Math.min(100 - width / 2 - 1, pill.x));
+  const cy = Math.max(4.5, pill.y - 16);
+  return { width, cx, cy, ax: pill.x, ay: pill.y, color: PILL_COLORS[index % PILL_COLORS.length] };
+}
+

@@ -2,7 +2,7 @@
  * Historical people the class may draw. The image model gets the NAME and the looks that portraits and biographies of the time
  * document, so that Bolívar looks like Bolívar in every class. Only people who belong to history (dead for decades): anyone else
  * is drawn as an anonymous figure. An illustration, never a photograph, and nothing here proves the likeness: a person judges it.
- * Only Gaitán's entry was checked against a photograph; the others were written from memory and are unverified. A reference photo
+ * Only Gaitán's entry was checked against a photograph (Rojas Pinilla's is deliberately minimal: its author could not see his portraits); the others were written from memory and are unverified. A reference photo
  * in referencias-personajes/<id>.png (see omegax-referencias-personajes.ts) overrides all of it: the model copies the face from the photo.
  */
 export type Personaje = { id: string; name: string; match: RegExp; looks: string; /** No portrait from life survives: the class must say so. */ imagined?: boolean };
@@ -14,6 +14,7 @@ export const PERSONAJES: readonly Personaje[] = [
   p("policarpa", "Policarpa Salavarrieta", /\bpolicarpa\b|\bla pola\b/i, "young woman of about twenty, olive skin, long dark hair in a braid, proud steady gaze, simple long dress of the 1810s and a dark shawl", true),
   p("manuela", "Manuela Sáenz", /\bmanuela s[aá]enz\b/i, "woman in her late twenties, oval face, fair skin, black hair parted in the middle and gathered up, lively dark eyes, high-waisted dress of the 1820s with a sash"),
   p("gaitan", "Jorge Eliécer Gaitán", /\bgait[aá]n\b/i, "Colombian man of about forty-five, fuller fleshy face with a strong jaw, olive-tan mestizo complexion, a light warm brown, tall forehead with thick black hair combed straight back and receding at the temples, heavy dark eyebrows, heavy-lidded dark eyes, long straight prominent nose, thin lips, clean-shaven, double-breasted grey 1940s suit with wide peak lapels, white pocket square, white shirt and a dark knitted tie"),
+  p("rojas-pinilla", "Gustavo Rojas Pinilla", /\brojas pinilla\b/i, "Colombian army lieutenant general of about fifty-three, sturdy build, broad full face, short dark hair combed back, dark olive dress uniform with a peaked cap with gold braid, gold shoulder boards and ribbons on the chest"),
   p("uribe-uribe", "Rafael Uribe Uribe", /\buribe uribe\b/i, "slender man in his fifties, narrow face, receding short grey hair, large upturned moustache with pointed ends, sharp eyes, dark three-piece suit of the 1910s"),
   p("quesada", "Gonzalo Jiménez de Quesada", /\bjim[eé]nez de quesada\b/i, "Spanish man of about thirty, long bearded face, dark trimmed beard, steel morion helmet or dark cap, breastplate over a sixteenth-century doublet", true),
   p("colon", "Cristóbal Colón", /\bcrist[oó]bal col[oó]n\b|\bcolumbus\b/i, "tall man in his forties, long clean-shaven ruddy face, light eyes, greying reddish hair to the neck, dark cap and long fifteenth-century cloak", true),
@@ -30,7 +31,12 @@ export const personajesClause = (list: readonly Personaje[]): string => list.map
 /** What the board writes under a picture of a real person. */
 export const personajesCredit = (list: readonly Personaje[]): string => (!list.length ? "" : list.some((q) => q.imagined) ? "Ilustración. No se conserva un retrato hecho en vida: el rostro es imaginado." : "Ilustración basada en descripciones y retratos de la época.");
 
-/** One look for every history class: the drawing of an animated film over ink and watercolour. Same words as scripts/ilustraciones/catalogo.mjs. */
-export const OMEGAX_HISTORY_STYLE = "Hand-drawn 2D illustration by a master animated-film artist, expressive character design with believable proportions and individual faces, confident dark-brown ink linework of varied thickness with light cross-hatching, rich watercolor and gouache washes on warm off-white paper, muted palette of umber, slate blue, olive and dusty rose with one saturated accent colour, soft directional light, three depth planes, hazy background that dissolves into blank paper at all edges, borderless and unframed";
+/** One look for every history class, the recipe Studdy writes on its own board: soft digital watercolour over simple line art, muted tones, paper texture. Same words as scripts/ilustraciones/catalogo.mjs. */
+const HISTORY_LOOK = "Soft digital watercolor illustration with simple fine line art and storybook cartoon character design, muted desaturated colors, visible paper texture, watercolor edge effect on the figures, expressive individual faces with believable proportions";
+/** A scene (a street, a crowd, a battle): wide establishing shot, period clothing, hazy nebulous background. The recipe of Studdy's own board. */
+export const OMEGAX_HISTORY_SCENE_STYLE = HISTORY_LOOK + ", cinematic high-contrast light, wide establishing shot with period clothing and vehicles, hazy nebulous background that fades into the paper at the edges";
+/** One figure alone (a portrait): plain white background, like a sticker. */
+export const OMEGAX_HISTORY_SUBJECT_STYLE = HISTORY_LOOK + ", a single figure standing on a plain white background with a soft shadow at the feet";
+export const OMEGAX_HISTORY_STYLE = OMEGAX_HISTORY_SCENE_STYLE;
 const HISTORY = /\b(histor\w*|war|guerra|revolution|revoluci[oó]n|battle|batalla|independen\w+|colonial|colonia|conquest|conquista|empire|imperio|medieval|ancient|bogotazo|trench|treaty|congress of|(?:1[0-8]\d\d|19[0-8]\d)s?|(?:1[0-9]|sixteenth|seventeenth|eighteenth|nineteenth)(?:th)?[- ]century)\b/i;
 export const isHistoryScene = (scene: string): boolean => personajesEn(scene).length > 0 || HISTORY.test(scene);

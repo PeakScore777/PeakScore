@@ -74,6 +74,9 @@ export function createOmegaXQuestionLedger(now: () => number = () => Date.now())
      * the caller can take their elements off the board and stop their clocks.
      */
     open(input: { kind: OmegaXQuestionKind; text: string; elementIds?: readonly string[] }): { record: OmegaXQuestionRecord; archived: OmegaXQuestionRecord[] } {
+      // A Saber 11 question that waits for its answer is never replaced: the new one is refused.
+      const waiting = records.find((record) => record.status === "pending" && record.kind === "formal");
+      if (waiting) return { record: { ...waiting, elementIds: [...waiting.elementIds] }, archived: [] };
       const archived: OmegaXQuestionRecord[] = [];
       for (const record of records) if (record.status !== "archived") archived.push(archiveRecord(record, "replaced"));
       counter += 1;

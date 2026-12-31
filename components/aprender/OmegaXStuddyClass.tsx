@@ -53,7 +53,7 @@ import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, parseOmegaXOptions, type OmegaXFormalCheck, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isQuestionToStudent, parseOmegaXOptions, type OmegaXFormalCheck, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { createOmegaXQuestionLedger, type OmegaXQuestionRecord } from "@/lib/ai/omegax-question-ledger";
@@ -67,7 +67,11 @@ import { charsAt, heardWords, lineReducer, newLine, restOfLine, type LineEvent }
 import { cloudAfter, cloudMay, cloudOff, cloudReady, requestFailure, retryDelayMs } from "@/lib/ai/omegax-recovery";
 import { createClassEventLog, eventTypeOf } from "@/lib/ai/omegax-class-events";
 import type { FormalResult } from "@/lib/ai/omegax-question-feedback";
-import { checkQuestion, completeQuestion, MAX_QUESTION_TRIES, questionRedoDirective, type FullQuestion } from "@/lib/ai/omegax-question-contract";
+import { ahead, isWaiting, createClassPath, createGate, eventOf, mayAsk, objectiveOf, readClassPath, stageOf, walk, type ClassPath, type PathEvent } from "@/lib/ai/omegax-class-path";
+import { createQuestionLives, givesUp } from "@/lib/ai/omegax-question-life";
+import { mechanismFor, pictureFor, topicIntent } from "@/lib/ai/omegax-topic-intent";
+import { contagion } from "@/lib/ai/omegax-simulations";
+import { checkQuestion, completeQuestion, coveredByClass, MAX_QUESTION_TRIES, questionRedoDirective, type FullQuestion } from "@/lib/ai/omegax-question-contract";
 import { karaokeSubtitle, progressSubtitle, pushSubtitle, type SubtitleLine } from "@/lib/ai/omegax-subtitles";
 import { omegaXScienceError } from "@/lib/ai/omegax-science-check";
 import { classifyOmegaXStudentIntent, omegaXIntentLine } from "@/lib/ai/omegax-student-intent";
@@ -76,7 +80,7 @@ import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQu
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
 import { columnAtScroll, lastColumn, newestFrom, roomBelowNewest, regionOf, regionBudget, drawingCapFraction, mainShareOfView, placeInFreshColumn, boardColumns, canAppend, drawingHeight, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
-import { advance, compactPedagogy, createPedagogy, explanationQuality, startConcept, type Evidence } from "@/lib/ai/omegax-pedagogy";
+import { advance, createPedagogy, pedagogySupport, explanationQuality, startConcept, type Evidence } from "@/lib/ai/omegax-pedagogy";
 import { applyBoardOp, createBoard, type BoardOp, type BoardState } from "@/lib/ai/omegax-board-ops";
 
 const subscribeNever = () => () => {};
@@ -147,7 +151,12 @@ type BoardElement = {
 // Handwriting pace: a teacher writing on a board, not a printer.
 const CHAR_MS = 42;
 const TITLE_CHAR_MS = 40;
-const ANSWER_WAIT_MS = 10_000;
+/** A teacher waits. After this long he is told, once, that there is no hurry… */
+const ANSWER_WAIT_MS = 25_000;
+/** …and only after this much more silence the class answers a short question for him. A Saber 11 question waits for ever. */
+const ANSWER_LAST_CALL_MS = 60_000;
+/** A picture is ready before it is explained; past this the class goes on and the picture arrives when it can. */
+const PICTURE_WAIT_MS = 12_000;
 /** Time to answer a Saber 11 style question (1:15, as requested). */
 const ICFES_ANSWER_SECONDS = 75;
 const TYPING_GRACE_MS = 4_000;
@@ -161,8 +170,7 @@ const COPY_PAUSE_MS = 3_250;
 /** An ordinary note: she goes on talking almost at once (the note stays there to be copied). Three seconds of silence after every note felt like the class had died. */
 const NOTE_BREATH_MS = 500;
 /** The tutor and the subtitles live at the bottom of the board: nothing is written there, so nothing is ever covered. As tall as he is (`.omx-tutor` in the styles), minus the air over his hair. */
-/** Sentences the teacher says between two questions of his own. */
-const LINES_BETWEEN_QUESTIONS = 5;
+const STILL_YOURS = "Te toca: la pregunta sigue en la pizarra. Responde con la letra y por qué";
 const tutorRoom = ({ width, height }: { width: number; height: number }) => Math.max(118, Math.round((width < 1100 ? Math.min(176, Math.max(120, height * 0.15)) : Math.min(236, height * 0.225)) / 0.94) - 14);
 /** Voice pace: 1 is a calm dictation pace (130 wpm); the class default is 1.15. */
 const MIN_VOICE_RATE = 0.7;
@@ -454,14 +462,32 @@ function OmegaXClass({
   const redoRef = useRef({ directive: "", tries: 0, held: new Set<string>() });
   /** The reading text a question leans on when it is not its own (several questions about one text). */
   const sharedTextRef = useRef(new Map<string, string>());
+  /** The order of the class: what was heard, what was checked, and so what may be asked (omegax-class-path.ts). */
+  const pathRef = useRef<ClassPath>(null as never);
+  pathRef.current ??= createClassPath(topicIntent(topic).objectives);
+  const step = useCallback((event: PathEvent) => {
+    const before = stageOf(pathRef.current);
+    pathRef.current = walk(pathRef.current, event);
+    const after = stageOf(pathRef.current);
+    if (after !== before) timing("class:stage", { from: before, to: after, by: event.type });
+  }, []);
+  /** Every question goes one way, from draft to resolved; once it is visible nothing but its own end takes it off the board. */
+  const livesRef = useRef<ReturnType<typeof createQuestionLives>>(null as never);
+  livesRef.current ??= createQuestionLives();
+  /** The Saber 11 question that is on the board, with its notes: enough to put it back whole after an interruption or a reconnection. */
+  const onBoardQuestionRef = useRef<{ question: FullQuestion; notes: Array<{ id: string; text: string; style: string }>; text: string } | null>(null);
+  /** First block after a correction (0 = none): when it begins, what was being corrected is over. */
+  const movesOnRef = useRef(0);
+  /** Pictures and diagrams already used in this topic, so two ideas never share one. */
+  const usedScenesRef = useRef(new Set<string>());
+  const mechanismsRef = useRef(new Set<string>());
   /** The grade of an answer whose correction has not arrived yet: a request that failed does not lose it. */
   const gradedRef = useRef<FormalResult | null>(null);
-  /** Questions the class asks on its own (not in reply to him), and the sentences said since the last one. */
-  const pacedAsksRef = useRef(new WeakSet<OmegaXAction>());
-  const saidSinceAskRef = useRef(LINES_BETWEEN_QUESTIONS);
   const lastRequestRef = useRef<{ event: OmegaXClassEvent; message?: string } | null>(null);
   const retryTimerRef = useRef(0);
   const requestBlockRef = useRef<(event: OmegaXClassEvent, message?: string, retry?: boolean) => Promise<void>>(async () => undefined);
+  /** Blocks in a row that brought nothing usable. */
+  const hollowRef = useRef(0);
   /** The class could not go on by itself: a button to try again now. */
   const [stuck, setStuck] = useState(false);
   /** Whole sentences that really sounded, per concept: only this lets the tutor say "ya vimos". */
@@ -554,17 +580,21 @@ function OmegaXClass({
   const chatInset = chatOpen && viewport.width >= 1024 ? Math.min(420, viewport.width - 48) + 36 : 0;
   // Text and drawings keep their size: a board that outgrows the screen opens a new PAGE, it never zooms out.
   const boardScale = chatInset ? (viewport.width - chatInset) / viewport.width : 1;
-  const topPadding = viewport.width < 768 ? 64 : 72;
+  /** A phone on its side: whatever its width, it is laid out for its height. */
+  const lowScreen = viewport.height <= 520 && viewport.width >= 600;
+  const topPadding = lowScreen ? 42 : viewport.width < 768 ? 64 : 72;
   const [boardClientHeight, setBoardClientHeight] = useState(600);
   /** Usable height of the board: below the top bar, above the subtitles. */
   // On a phone the teacher (104 px) and two lines of subtitle with the "no voice" notice live under the board: nothing is written behind them. A tablet held upright keeps the teacher's height free too.
-  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 ? 172 : boardClientHeight < 560 ? 14 : Math.max(14, tutorRoom(viewport) - Math.max(0, viewport.height - boardClientHeight))));
+  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 && !lowScreen ? 172 : boardClientHeight < 560 ? 14 : Math.max(14, tutorRoom(viewport) - Math.max(0, viewport.height - boardClientHeight))));
   geometryRef.current = { zones: zoneCount, boardHeight: usableHeight, gap: 16, columnWidth, columnGap, bleed: viewport.width < 768 ? 28 : 0 };
   // ONE CONTINUOUS BOARD: equal columns that go on to the right, like Studdy's. The class writes in the next free one and the
   // camera slides just enough to show it, stopping on a column edge (nothing is cut in half at the left of the view).
   const columnPitch = columnWidth + columnGap;
   const stackLeft = (stack: BoardStack) => sidePadding + stack.zone * columnPitch;
   const stackTop = (stack: BoardStack) => topPadding + stack.y;
+  /** On a low screen (a phone on its side) a long question can be taller than the board: then the board also slides down, or its options could never be reached. */
+  const deepest = Math.ceil(stacks.reduce((low, stack) => Math.max(low, topPadding + stack.y + (stack.height || stack.reserved)), 0)), overflows = deepest > boardClientHeight + 4;
   const canvasWidth = sidePadding * 2 + Math.max(zoneCount, lastColumn(stacks) + 1) * columnPitch - columnGap;
   /** Latest board geometry for the camera (a stable callback reads it). */
   const cameraRef = useRef({ zones: zoneCount, sidePadding, columnWidth, columnGap, chatInset, boardScale });
@@ -624,6 +654,7 @@ function OmegaXClass({
   const followStack = useCallback((stack: BoardStack) => {
     const board = boardRef.current;
     if (!board || (lookingAtRef.current && stack.id !== lookingAtRef.current)) return;
+    if (stack.y === 0 && board.scrollTop > 0) board.scrollTop = 0;
     const target = cameraTargetFor(board, stack);
     if (target === null || Math.abs(target - board.scrollLeft) < 2) return;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -631,6 +662,27 @@ function OmegaXClass({
     board.scrollTo({ left: target, behavior: reducedMotion ? "auto" : "smooth" });
     window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
   }, []);
+  /**
+   * Where the class is: the question that waits for him, or the last thing written. Everything that moves the camera without writing
+   * (turning the screen, opening the chat, coming back, «Volver a la clase») goes here, so none of them leaves the question out of view.
+   */
+  const classHome = useCallback((): BoardStack | undefined => {
+    const asked = questionLedgerRef.current.pending()?.elementIds ?? [];
+    const seat = elementsRef.current.find((element) => !element.archived && asked.includes(element.id))?.stack;
+    const stacks = stacksRef.current;
+    return stacks.find((stack) => stack.id === seat) ?? stacks[stacks.length - 1];
+  }, []);
+  /** Twice: a scroll that started on the old width can end short; the second one does nothing when the place is already in view. */
+  const goHome = useCallback((fallback?: BoardStack) => {
+    for (const wait of [200, 1_000]) window.setTimeout(() => {
+      const waiting = Boolean(questionLedgerRef.current.pending()), home = waiting || !fallback ? classHome() : fallback;
+      if (!home || (wait > 200 && !waiting)) return;
+      if (waiting) lookingAtRef.current = "";
+      pendingFollowRef.current = null;
+      followStack(home);
+      setAway(false);
+    }, wait);
+  }, [classHome, followStack]);
 
   /** Height a note will take once written, measured before it is placed. */
   const measureNote = useCallback((text: string, style: OmegaXWriteStyle | undefined, width: number): number => {
@@ -710,9 +762,9 @@ function OmegaXClass({
   // Opening or closing the chat panel shifts and scales the canvas, and a
   // resize changes the columns: keep the newest stack in view.
   useEffect(() => {
-    const newest = stacksRef.current[stacksRef.current.length - 1];
-    if (newest && newest.id !== TITLE_STACK.id) followStack(newest);
-  }, [chatOpen, viewport, followStack]);
+    const home = classHome();
+    if (home && home.id !== TITLE_STACK.id) followStack(home);
+  }, [chatOpen, viewport, followStack, classHome]);
 
   // ── Speech ──
 
@@ -1116,18 +1168,33 @@ function OmegaXClass({
 
   // ── Board operations ──
   /**
+   * Takes elements off the board and gives their place back: what comes next is written there and no hole stays in the middle. They
+   * remain in the data and in the history.
+   */
+  const retireElements = useCallback((ids: ReadonlySet<string>) => {
+    for (const id of ids) dispatchBoard({ op: "ARCHIVE", id, opId: "arch:" + id });
+    const retire = (list: BoardElement[]) => list.map((element) => ids.has(element.id) ? { ...element, archived: true } : element);
+    elementsRef.current = retire(elementsRef.current);
+    setElements(retire);
+    const touched = new Set(elementsRef.current.filter((element) => ids.has(element.id)).map((element) => element.stack));
+    const alive = new Set(elementsRef.current.filter((element) => !element.archived).map((element) => element.stack));
+    stacksRef.current = stacksRef.current.filter((stack) => !touched.has(stack.id) || alive.has(stack.id)).map((stack) => (touched.has(stack.id) ? { ...stack, reserved: 0 } : stack));
+    if (!stacksRef.current.some((stack) => stack.id === currentStackRef.current)) currentStackRef.current = "";
+    if (!stacksRef.current.some((stack) => stack.id === belowDrawingRef.current)) belowDrawingRef.current = "";
+    setStacks(stacksRef.current);
+  }, [dispatchBoard]);
+  /**
    * Applies what the question ledger decided to the board: the elements of a
    * retired question stop being painted (they stay in the data and the
    * history), a formal question that was replaced loses its clock, and the one
    * question that is alive is marked. Called after every ledger change.
    */
   const syncQuestionBoard = useCallback((retired: OmegaXQuestionRecord[]) => {
-    const hidden = new Set(retired.flatMap((record) => record.elementIds));
+    // Whatever asked for it, a question that was seen and is not finished keeps its place.
+    const live = onBoardQuestionRef.current && livesRef.current.locked(onBoardQuestionRef.current.question.id) ? new Set(onBoardQuestionRef.current.notes.map((note) => note.id)) : null;
+    const hidden = new Set(retired.flatMap((record) => record.elementIds).filter((id) => !live?.has(id)));
     if (hidden.size) {
-      for (const id of hidden) dispatchBoard({ op: "ARCHIVE", id, opId: "arch:" + id });
-      const retire = (list: BoardElement[]) => list.map((element) => hidden.has(element.id) ? { ...element, archived: true } : element);
-      elementsRef.current = retire(elementsRef.current);
-      setElements(retire);
+      retireElements(hidden);
       timing("question:archived", { count: retired.length, reason: retired[0]?.archivedReason ?? "" });
     }
     // A pending formal question that another question replaced is over: its clock stops.
@@ -1139,7 +1206,7 @@ function OmegaXClass({
     const alive = questionLedgerRef.current.active();
     // A formal question already has its own framed column; the marker is for single notes.
     setActiveQuestionIds(alive && alive.kind !== "formal" ? alive.elementIds : []);
-  }, [dispatchBoard]);
+  }, [retireElements]);
 
   /**
    * Adds (or develops) an element. Placement is decided here, once, by the
@@ -1160,7 +1227,7 @@ function OmegaXClass({
     if (boardDocRef.current.applied.has(addOpId)) return;
     const existing = elementsRef.current.find((item) => item.id === element.id);
     // A question of the tutor written on the board replaces the one that was alive.
-    if (element.kind === "write" && element.style === "question" && !element.group && !existing && !element.bornAt) {
+    if (element.kind === "write" && element.style === "question" && !element.group && !existing && !element.bornAt && !livesRef.current.waiting()) {
       const questionText = element.text ?? "";
       const opened = questionLedgerRef.current.open({ kind: classifyOmegaXQuestion(questionText), text: questionText, elementIds: [element.id] });
       syncQuestionBoard(opened.archived);
@@ -1212,7 +1279,8 @@ function OmegaXClass({
         // A code-built science diagram reserves exactly the height its own
         // composition needs at this column width (never a guessed aspect).
         const scienceHeight = (width: number) => element.kind === "science" && element.science ? Math.min(cap, scienceReservedHeight(element.science.request.kind, { width: width - 8 + (element.science.request.art && geometry.bleed ? geometry.bleed + 8 : 0), maxHeight: cap }, element.science.request.items, element.science.request.art, element.science.request) + 8) : 0;
-        let height = fixedHeight || scienceHeight(single) || Math.min(cap, Math.round(single * aspect) + 36);
+        const plan = element.diagram ? layoutDiagram(element.diagram, single) : null, planned = plan ? Math.min(Math.round(geometry.boardHeight * 0.96), Math.round((single * plan.height) / plan.canvas) + 10) : 0;
+        let height = planned || fixedHeight || scienceHeight(single) || Math.min(cap, Math.round(single * aspect) + 36);
         // A painted science piece that opens under the title and the first note takes the room that is left on that page (never
         // less than 40 % of it), so it sits full width right there instead of dropping to a half-width cell.
         const openingAnchor = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind)) ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
@@ -1270,12 +1338,19 @@ function OmegaXClass({
         if (headed && isArt && element.science) { const own = (width: number) => Math.min(underHeading, scienceReservedHeight(element.science!.request.kind, { width: width - 8 + (geometry.bleed ? geometry.bleed + 8 : 0), maxHeight: underHeading }, element.science!.request.items, true, element.science!.request) + 8); height = own(single); wideHeight = own(wide); }
         // On a phone the drawing takes the room that is left on the page, or a whole new page: never a fraction of half a page.
         else if (geometry.zones === 1 && isArt && element.science) { const room = openingAnchor && freeUnder >= geometry.boardHeight * 0.72 ? freeUnder : Math.round(geometry.boardHeight * 0.98); height = Math.min(room, scienceReservedHeight(element.science.request.kind, { width: single - 8 + (geometry.bleed ? geometry.bleed + 8 : 0), maxHeight: room }, element.science.request.items, true, element.science.request) + 8); }
-        const stack = openStack({ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true });
+        // A PICTURE IS SEEN, NOT GUESSED: when what is left under the title or the heading would shrink it, it takes the next column
+        // whole and the theory goes on beside it, in the column where it was.
+        const home = ((element.kind === "image" && !isPhoto) || element.kind === "sim") && geometry.zones >= 2 ? stacksRef.current.find((item) => item.id === currentStackRef.current && !item.closed) : undefined;
+        const full = Math.min(Math.round(geometry.boardHeight * 0.98), Math.round(single * (element.image?.pills?.length ? 0.9 : 0.75)) + 44);
+        const room = home ? geometry.boardHeight - home.y - Math.max(home.height, home.reserved) - geometry.gap : 0;
+        const beside = home && element.kind === "image" && room < full * 0.92 ? home : undefined;
+        const stack = beside ? openStack({ height: full, closed: true, freshColumn: true }) : openStack({ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true });
         graphWideRef.current = false;
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
-        currentStackRef.current = "";
-        belowDrawingRef.current = stack.id;
+        // The theory (and the question about it) goes on in its own column while there is room for it, beside the drawing.
+        currentStackRef.current = beside?.id ?? (home && stack.zone !== home.zone && room > geometry.boardHeight * 0.2 ? home.id : "");
+        belowDrawingRef.current = currentStackRef.current ? "" : stack.id;
       }
     }
     const placedStack = stackId;
@@ -1381,6 +1456,8 @@ function OmegaXClass({
       }
     })();
     answerKeysRef.current.set(q, job);
+    // A failure is not an answer: the next time it is asked again.
+    void job.then((key) => { if (!key) answerKeysRef.current.delete(q); });
     return job;
   }, [lessonId, subject, title, topic]);
 
@@ -1480,6 +1557,16 @@ function OmegaXClass({
           timing("image:alternative", { id: elementId, kind: "archive" });
           return;
         }
+        // The mechanism of this same idea, drawn by the board, is worth more than a card saying that there is no picture.
+        const idea = objectiveOf(pathRef.current)?.name ?? "", mechanism = mechanismsRef.current.has(idea) ? null : mechanismFor(topic, idea, true);
+        if (mechanism) {
+          mechanismsRef.current.add(idea);
+          patchElement(elementId, (element) => ({ ...element, kind: "sim", image: undefined, sim: { action: { a: "sim", id: elementId, kind: "contagio", values: mechanism.values, goal: "" }, from: mechanism.values } }));
+          timing("image:alternative", { id: elementId, kind: "contagio" });
+          return;
+        }
+        // The diagram of this idea is already on the board (or on its way): the empty slot leaves its place to it.
+        if (mechanismsRef.current.has(idea) && !typed?.retryable) { window.setTimeout(() => retireElements(new Set([elementId])), 80); return; }
         tellPictureFailed(elementId, Boolean(typed?.quota));
         if (historical) fallbackSketchesRef.current.delete(elementId);
         const fallback = fallbackSketchesRef.current.get(elementId);
@@ -1500,7 +1587,7 @@ function OmegaXClass({
         if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
       },
     });
-  }, [checkLabels, classSubject, prefetchClassImage, tellPictureFailed]);
+  }, [checkLabels, classSubject, prefetchClassImage, retireElements, tellPictureFailed, topic]);
   const retryClassImage = useCallback((elementId: string) => {
     const request = imageRequestsRef.current.get(elementId);
     if (!request || imagesExhaustedRef.current) return;
@@ -1565,7 +1652,7 @@ function OmegaXClass({
     // A drawing order, a doubt or a new question is NOT the answer: the formal
     // question stays open and keeps its clock instead of being graded "unknown".
     // An order about the drawing was already carried out by the class: it is never graded as an answer.
-    const spokenIntent = event === "student" && message ? visualDoneRef.current ? "zoom" as const : simReportRef.current ? "question" as const : classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) }) : null;
+    const spokenIntent = event === "student" && message ? visualDoneRef.current ? "zoom" as const : simReportRef.current ? "question" as const : classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal), waiting: Boolean(questionLedgerRef.current.pending()) }) : null;
     const answersTheQuestion = spokenIntent === null || spokenIntent === "answer";
     // The planner decides the visual strategy BEFORE the block is requested; what the student asks for ("por partes", "completa") feeds it.
     if (event === "student" && message && interpretStudentVisualRequest(message)) studentVisualAskRef.current = message;
@@ -1584,17 +1671,26 @@ function OmegaXClass({
       if (!disputed) sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
       if (!disputed && grade.chosen) { const right = grade.chosen === pendingFormal.answer; streakRef.current = right ? { right: streakRef.current.right + 1, tries: streakRef.current.tries + 1 } : { right: 0, tries: streakRef.current.tries + 1 }; react({ kind: "graded", correct: right, streak: streakRef.current.right, attempts: streakRef.current.tries }); if (right) streakRef.current.tries = 0; }
       timing("question:graded", { q: pendingFormal.id, result: grade.result });
+      if (!livesRef.current.move(pendingFormal.id, "answered")) { livesRef.current.move(pendingFormal.id, "awaiting_answer"); livesRef.current.move(pendingFormal.id, "answered"); }
       formalQuestionRef.current = null;
     }
     // The question ledger follows the class: an answer closes the pending question
     // (it stays visible during the feedback), a doubt or a drawing order does not,
     // and a block that is not a reply moves the class on.
     if (event === "student" && message && answersTheQuestion) {
-      if (questionLedgerRef.current.answer(message)) syncQuestionBoard([]);
+      const closed = questionLedgerRef.current.answer(message);
+      if (closed) syncQuestionBoard([]);
+      if (!retry) step(closed ? { type: "answered", formal: closed.kind === "formal", how: "text" } : { type: "student" });
     } else if (event === "no-answer") {
-      if (questionLedgerRef.current.answer("")) syncQuestionBoard([]);
+      const closed = questionLedgerRef.current.answer("");
+      if (closed) syncQuestionBoard([]);
+      if (!retry) step({ type: "answered", formal: closed?.kind === "formal", how: "none" });
+    } else if (event === "student" || event === "resume") {
+      if (!retry) step({ type: "student" });
     } else if (event === "continue" || event === "start") {
-      syncQuestionBoard(questionLedgerRef.current.advance());
+      // This block is asked for while the correction is still being said: the question leaves, and the correction counts as given,
+      // when the first thing of this block happens (closeCorrection), not now.
+      movesOnRef.current = blockIndexRef.current + 1;
     }
     if (event === "no-answer") react({ kind: "no-answer" }); else if (event === "student" && message && !formalResult) react({ kind: "student", intent: spokenIntent, text: message });
     if (event === "student") sessionRef.current = answerOmegaXSession(sessionRef.current);
@@ -1611,6 +1707,11 @@ function OmegaXClass({
     const returnTo = event === "continue" ? returnToRef.current.splice(0) : [];
     const refuted = refutedRef.current.splice(0);
     const redo = event === "continue" ? redoRef.current.directive : ""; if (redo) redoRef.current.directive = "";
+    // THE STAGE RULES: everything that is ready to be said counts as heard, because the next block starts after it.
+    const soon = ahead(speechEndRef.current && !awaitingAnswerRef.current ? walk(pathRef.current, { type: "said" }) : pathRef.current, queueRef.current), planned = event === "continue" && soon.owes ? walk(soon, { type: "replied" }) : soon, classStage = stageOf(planned), gate = createGate(planned);
+    const teachOnly = !(classStage === "basic_check" || classStage === "consolidation" || classStage === "icfes_assessment" || classStage === "closing");
+    const stagePhase = classStage === "basic_check" ? "recuperacion" as const : classStage === "icfes_assessment" ? "icfes" as const : classStage === "feedback" || classStage === "final_feedback" ? "retroalimentacion" as const : classStage === "consolidation" ? "repaso" as const : "explicacion" as const;
+    timing("block:class-stage", { stage: classStage, objective: objectiveOf(planned)?.name ?? "", ready: mayAsk(planned, "formal") });
     // The method: the stage of THIS block is decided here, from what happened.
     {
       const answered = event === "student" || event === "no-answer" ? answerOmegaXTeaching(teachingRef.current, event === "student") : teachingRef.current;
@@ -1640,7 +1741,7 @@ function OmegaXClass({
       masteryRef.current = recordEvidence(before, { subject: area, concept: learned, phase: formalResult ? "icfes" : pedagogyRef.current.phase, evidence, skill: formalResult?.skill, justified: Boolean(message) && explanationQuality(message ?? "") >= 0.4, now: Date.now() });
       if (masteryRef.current !== before) saveMastery(masteryRef.current, ownerRef.current);
       pedagogyRef.current = advance(startConcept(seedPedagogy(pedagogyRef.current, masteryRef.current, area, conceptRef.current), conceptRef.current), evidence);
-      const decision = direct({ memory: directorRef.current, pedagogy: pedagogyRef.current, ladder: masteryRef.current[conceptKey(area, learned)]?.level ?? 0, intent: spokenIntent, topic: topic + " " + title, concept: conceptRef.current, correct: graded });
+      const decision = direct({ memory: directorRef.current, pedagogy: { ...pedagogyRef.current, phase: stagePhase }, mode: teachOnly ? "teach" : "ask", ladder: masteryRef.current[conceptKey(area, learned)]?.level ?? 0, intent: spokenIntent, topic: topic + " " + title, concept: conceptRef.current, correct: graded });
       directorRef.current = decision.memory;
       techniqueRef.current = decision.technique;
       serious = decision.register === "sobrio";
@@ -1680,13 +1781,13 @@ function OmegaXClass({
             { text: redo, required: true },
             { text: returnTo.length ? "RETOMA EL HILO: antes de que el estudiante interrumpiera ibas a decir: " + returnTo.map((line) => "«" + line.slice(0, 160) + "»").join(" ") + " Si no quedó cubierto con tu respuesta, sigue por ahí; no empieces otro asunto.": "", required: true },
             { text: visualPlanDirective(currentPlanRef.current ?? planVisualStrategy({ topic: topic + " " + title })), required: true },
-            { text: compactPedagogy(pedagogyRef.current), required: true },
-            { text: classDirective({ topic: topic + " " + title, subject: classSubject, concept: conceptRef.current || topic, phase: pedagogyRef.current.phase, block: pedagogyRef.current.block, book: masteryRef.current ?? {}, now: Date.now() }) },
-            { text: compactOmegaXTeaching(teachingRef.current) },
+            { text: pedagogySupport(pedagogyRef.current), required: true },
+            { text: classDirective({ topic: topic + " " + title, subject: classSubject, concept: conceptRef.current || topic, phase: stagePhase, block: pedagogyRef.current.block, book: masteryRef.current ?? {}, now: Date.now() }) },
+            { text: compactOmegaXTeaching(teachingRef.current, true) },
             { text: resourceDirective(planResource({ topic: topic + " " + title, subject: classSubject ?? undefined, request: studentVisualAskRef.current })) },
           ], 5_000),
           ...(event === "student" && message ? { intent: (saysOldName(message) ? nameLine(nameSlipsRef.current += 1, directorRef.current.last !== null && serious, TUTORS[tutorRef.current].name) : "") + (simReport ? simReport + " " : "") + (visualDone ? visualCommandLine(visualDone) + " " : "") + (cutLines.length ? "TE INTERRUMPIÓ: ibas a decir " + cutLines.map((line) => "«" + line.slice(0, 140) + "»").join(" ") + " Atiende PRIMERO lo que dijo; después podrás retomarlo. " : "") + (() => {
-            const base = visualDone || simReport ? "" : omegaXIntentLine(classifyOmegaXStudentIntent(message, { options: Boolean(pendingFormal) || Boolean(awaitingAnswerRef.current) }), Boolean(pendingFormal || awaitingAnswerRef.current));
+            const base = visualDone || simReport ? "" : omegaXIntentLine(spokenIntent ?? "question", Boolean(pendingFormal || awaitingAnswerRef.current));
             const heard = classifyInterruption(message, { options: Boolean(pendingFormal) });
             if (heard !== "simpler" && heard !== "repeat") return (base + " " + summarizeAlternatives(alternativesRef.current)).trim();
             const picked = pickAlternative(alternativesRef.current, conceptRef.current || "clase", heard === "simpler" ? "definicion-minima" : undefined);
@@ -1697,6 +1798,7 @@ function OmegaXClass({
           ...(formalResult ? { formalResult } : {}),
           event,
           message,
+          path: planned,
           transcript: transcriptRef.current,
           board: boardSummary(),
           // The next block is requested while this one is still being taught;
@@ -1777,10 +1879,34 @@ function OmegaXClass({
         console.info("[OmegaX Question] A spoken A–D question was rebuilt as board notes.", { route, q, chars: action.text.length });
         return expanded;
       };
-      const parser = createOmegaXLineParser((incoming) => { for (const item of expandSpokenQuestion(incoming)) handleLine(item); });
+      const known = topicIntent(topic).real.length > 0, target = objectiveOf(planned)?.name ?? "";
+      let opened = false, simmed = false, received = 0;
+      /** He failed it: asking the very same thing after explaining it in another way is not a repetition. */
+      const again = objectiveOf(planned)?.result === "wrong";
+      const parser = createOmegaXLineParser((incoming) => {
+        if (generation !== generationRef.current) return;
+        received += 1;
+        // Out of order: it is not said, not written and not asked, whoever sent it.
+        if (!gate.pass(incoming)) { timing("event:out-of-order", { kind: incoming.a, stage: classStage }); console.info("[OmegaX Path] Out of order, dropped.", { kind: incoming.a, stage: classStage }); return; }
+        for (const item of expandSpokenQuestion(incoming)) handleLine(item);
+      });
       const handleLine = (action: OmegaXAction) => {
         if (generation !== generationRef.current) return;
         if (askedInBlock) { timing("line:after-ask-dropped", { kind: action.a }); return; }
+        // A topic with its own objectives keeps them: a heading that belongs to none ("Crisis sistémica") becomes the one that is due.
+        if (known && action.a === "write" && action.style === "heading" && !action.q && (classStage === "introduction" || classStage === "explanation" || classStage === "continuation")) {
+          const names = pathRef.current.objectives.map((o) => o.name), onTopic = eventOf(action), probe = onTopic ? walk({ ...pathRef.current, current: -1, objectives: pathRef.current.objectives.map((o) => ({ ...o, needs: 1, heard: 0 })) }, onTopic) : null;
+          const own = probe && probe.current >= 0 && normalizeForEcho(names[probe.current]).split(" ").some((word) => word.length > 4 && normalizeForEcho(action.a === "write" ? action.text : "").includes(word.slice(0, 6)));
+          if (!own) { if (opened || !target) return; timing("heading:back-to-topic", {}); action = { ...action, text: target }; }
+          opened = true;
+        }
+        if (action.a === "image" && known) {
+          const picture = pictureFor(topic, action, target || plannedTopicRef.current, usedScenesRef.current);
+          if (!picture) { timing("image:off-topic-dropped", { id: action.id }); return; }
+          usedScenesRef.current.add(picture.caption);
+          if (picture.own) { timing("image:own-scene", { id: action.id }); action = { a: "image", id: action.id, mode: "scene", caption: picture.caption, prompt: picture.caption, scene: picture.scene }; }
+        }
+        if (action.a === "sim") { simmed = true; mechanismsRef.current.add(target); }
         if (action.a === "plan") timing("block:plan", { approach: action.approach, visual: action.visual, question: action.question });
         if (action.a !== "say" && action.a !== "ask") {
           const key = JSON.stringify(action);
@@ -1795,7 +1921,7 @@ function OmegaXClass({
           const spoken = normalizeForEcho(action.text);
           // Exact repeats, and the same sentence reworded a little (most of its
           // meaningful words already said in one recent line), are dropped.
-          if (!(action.a === "ask" && action.kind === "icfes") && isRepeatedLine(recentLinesRef.current, spoken)) {
+          if (!(action.a === "ask" && (action.kind === "icfes" || again)) && isRepeatedLine(recentLinesRef.current, spoken)) {
             timing("line:duplicate-dropped", { kind: action.a });
             return;
           }
@@ -1823,7 +1949,7 @@ function OmegaXClass({
             console.info("[OmegaX Memory] Paraphrase of an idea already explained, not said:", action.text.slice(0, 90));
             return;
           }
-          if (action.a === "ask" && action.kind !== "icfes" && isRepeatedQuestion(plannedTeachingRef.current, action.text)) {
+          if (action.a === "ask" && action.kind !== "icfes" && !again && isRepeatedQuestion(plannedTeachingRef.current, action.text)) {
             timing("line:answered-question-dropped", {});
             return;
           }
@@ -1938,7 +2064,7 @@ function OmegaXClass({
         if ((action.a === "say" || action.a === "ask") && plannedTopicRef.current) { if (lineTopicRef.current.size > 120) lineTopicRef.current.clear(); lineTopicRef.current.set(action.text, plannedTopicRef.current); }
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
-        if (action.a === "ask") { askedInBlock = true; if (event === "continue") pacedAsksRef.current.add(action); }
+        if (action.a === "ask") { askedInBlock = true; }
         lastSayRef.current = action.a === "say" ? action.text : lastSayRef.current;
         // Headings move the focus of the planned memory too (who "esta" refers to).
         if (action.a !== "say" && action.a !== "ask") plannedTeachingRef.current = reduceOmegaXTeaching(plannedTeachingRef.current, action);
@@ -1986,6 +2112,18 @@ function OmegaXClass({
           handleLine({ a: "ask", kind: "icfes", q: written.q, text: FORMAL_ANNOUNCEMENT });
         }
       }
+      // The mechanism of the idea is shown even if the model forgot it, with the numbers the diagram really gives.
+      if (known && !simmed && generation === generationRef.current && (classStage === "explanation" || classStage === "continuation") && target && !mechanismsRef.current.has(target) && blockActions.some((item) => item.a === "say")) {
+        const mechanism = mechanismFor(topic, target, again);
+        if (mechanism) {
+          const now = contagion(mechanism.values), { r, evita } = mechanism.values;
+          mechanismsRef.current.add(target);
+          handleLine({ a: "sim", id: "ctg" + mechanismsRef.current.size, kind: "contagio", values: mechanism.values, goal: "" });
+          handleLine({ a: "say", text: evita ? `En el diagrama, si se evita el ${evita} por ciento de los contactos, cada enfermo contagia a menos de una persona y el brote se apaga: van ${now.total} contagiados de ${now.people}.` : `Miren el diagrama: cada enfermo contagia a ${r === 2 ? "dos" : r === 3 ? "tres" : String(r)}, y cada hilo rojo une a quien contagió con quien se enfermó. Ya van ${now.total} contagiados de ${now.people}.` });
+        }
+      }
+      // A block that had to ask and did not: it is tried once more, and then the class goes on.
+      if (generation === generationRef.current && received > 0 && (classStage === "basic_check" || classStage === "consolidation" || classStage === "icfes_assessment") && event === "continue" && !askedInBlock) step({ type: "no-question" });
       // A block that ends with a question TO the student in a plain "say"
       // ("¿Por qué crees que…?") is a real question: it becomes an "ask", so
       // the class waits for the answer instead of moving on as if it had one.
@@ -1993,10 +2131,11 @@ function OmegaXClass({
         const last = blockActions[blockActions.length - 1];
         if (last?.a === "say" && isQuestionToStudent(last.text)) {
           const index = queueRef.current.lastIndexOf(last);
-          if (index >= 0) {
+          if (index >= 0 && !mayAsk(planned, "check")) { queueRef.current.splice(index, 1); timing("event:out-of-order", { kind: "say", stage: classStage }); } else if (index >= 0) {
             const asked: OmegaXAction = { a: "ask", text: last.text };
             const audio = audioCacheRef.current.get(last);
             if (audio) audioCacheRef.current.set(asked, audio);
+            blockOfRef.current.set(asked, blockOfRef.current.get(last) ?? -1);
             queueRef.current[index] = asked;
             timing("line:question-became-ask", {});
           }
@@ -2004,7 +2143,7 @@ function OmegaXClass({
       }
       // The student asked to SEE it and the reply drew nothing: the class
       // generates the illustration itself, right after the reply's first line.
-      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDone && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+      if (event === "student" && message && spokenIntent === "draw" && !visualDone && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
         const request: OmegaXAction = {
           a: "image",
           id: "req" + Date.now().toString(36),
@@ -2045,7 +2184,10 @@ function OmegaXClass({
       }
       // An empty block is a failure (backoff and retry), never a silent loop
       // of empty requests.
-      if (!providerError && delivered === 0 && generation === generationRef.current) providerError = "empty";
+      if (!providerError && delivered === 0 && received === 0 && generation === generationRef.current) providerError = "empty";
+      // It did answer, and everything was repeated or out of order: that is not a lost connection. The next block is asked for, and
+      // only after three of these in a row it counts as a failure.
+      if (!providerError && delivered === 0 && received > 0 && generation === generationRef.current) { hollowRef.current += 1; timing("block:hollow", { received, times: hollowRef.current }); if (hollowRef.current >= 3) { hollowRef.current = 0; providerError = "empty"; } } else if (delivered) hollowRef.current = 0;
       // Actions already reached the board: asking again would teach the same
       // part twice (and answer the student twice). Only an empty block retries.
       if (providerError && delivered > 0) providerError = "";
@@ -2093,7 +2235,7 @@ function OmegaXClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, isDuplicateImage, lessonId, subject, prefetchClassImage, prefetchVoice, react, startAnswerKey, syncQuestionBoard, title, topic, wake]);
+  }, [boardSummary, classSubject, isDuplicateImage, lessonId, subject, prefetchClassImage, prefetchVoice, react, startAnswerKey, step, syncQuestionBoard, title, topic, wake]);
   useEffect(() => { requestBlockRef.current = requestBlock; }, [requestBlock]);
   /** Asks again right now for what could not arrive (the button, or the browser saying the network is back). */
   const tryAgain = useCallback(() => {
@@ -2235,7 +2377,7 @@ function OmegaXClass({
       pendingMessageRef.current = "";
       appendChat("student", full);
       transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + full).slice(-6_000);
-      const intent = simReportRef.current ? null : classifyOmegaXStudentIntent(full, { options: Boolean(formalQuestionRef.current) });
+      const intent = simReportRef.current ? null : classifyOmegaXStudentIntent(full, { options: Boolean(formalQuestionRef.current), waiting: Boolean(questionLedgerRef.current.pending()) });
       const order = simReportRef.current ? null : resolveVoiceCommand(full);
       // The old name, said as a greeting: an eyebrow, one line, and the class goes on from the very sentence it was in.
       if (/^(?:hola|oye|hey|ey|buenas|epa)?[\s,]*orb[iy][\s!¡.?¿]*$/i.test(full) && !awaitingAnswerRef.current) {
@@ -2288,7 +2430,7 @@ function OmegaXClass({
       const command = simReportRef.current ? null : resolveVisualCommand(full, boardVisuals(), pointed ? { target: pointed.id, part: (pointed.science?.pointed ?? pointed.sketch?.pointed ?? pointed.image?.pointed)! } : undefined);
       if (command) { visualDoneRef.current = command; lookingAtRef.current = elementsRef.current.find((element) => element.id === command.target)?.stack ?? ""; pointAt(command); timing("student:visual-command", { part: command.part, zoom: command.zoom }); }
       awaitingAnswerRef.current = null;
-      void requestBlock("student", full);
+      void requestBlock(questionLedgerRef.current.pending() && givesUp(full) ? "no-answer" : "student", full);
       wake();
     };
     if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
@@ -2369,7 +2511,7 @@ function OmegaXClass({
       brain: {
         session: sessionRef.current, teaching: teachingRef.current, pedagogy: pedagogyRef.current, director: directorRef.current, alternatives: alternativesRef.current,
         planSteps: [...planStateRef.current.lastStep], boardNotes: boardNotesRef.current, recentLines: recentLinesRef.current, questions: questionLedgerRef.current.history(),
-        circled: [...circledConceptsRef.current], art: lastArtRef.current, images: [...imageRequestsRef.current], blocksWithoutImage: blocksWithoutImageRef.current, heardOf: heardOfRef.current, nameSlips: nameSlipsRef.current, voiceRate: voiceRateRef.current, returnTo: returnToRef.current, column: viewColumnRef.current, events: eventsRef.current.snapshot(),
+        circled: [...circledConceptsRef.current], art: lastArtRef.current, images: [...imageRequestsRef.current], blocksWithoutImage: blocksWithoutImageRef.current, heardOf: heardOfRef.current, nameSlips: nameSlipsRef.current, voiceRate: voiceRateRef.current, returnTo: returnToRef.current, column: viewColumnRef.current, events: eventsRef.current.snapshot(), path: pathRef.current, lives: livesRef.current.snapshot(), exam: onBoardQuestionRef.current, scenes: [...usedScenesRef.current], mechanisms: [...mechanismsRef.current],
       },
       chat: chatLogRef.current.slice(-60).map(({ who, text }) => ({ who, text })),
     };
@@ -2439,6 +2581,7 @@ function OmegaXClass({
           const geometry = geometryRef.current, parts = visible.filter((item) => item.group === element.group);
           const sum = (width: number) => parts.reduce((total, part) => total + measureNote(part.text ?? "", part.style, width) + geometry.gap, 0);
           const height = sum(geometry.columnWidth);
+          wideOnlyRef.current = geometry.zones >= 2 && height > geometry.boardHeight;
           stack = openStack({ height, wideHeight: geometry.zones >= 2 ? sum(geometry.columnWidth * 2 + geometry.columnGap) : undefined, preferWide: height > geometry.boardHeight * 0.55, question: element.group }).id;
           groups.set(element.group, stack);
         }
@@ -2446,12 +2589,16 @@ function OmegaXClass({
       const placed = addElement({ ...element, stack });
       if (placed) elementsRef.current = [...elementsRef.current, { ...element, stack: placed }];
     }
+    // What he was being asked is what he must see after turning the screen.
+    goHome();
     timing("board:placed-again", { pieces: visible.length, zones: geometryRef.current.zones });
-  }, [addElement, dispatchBoard, measureNote, openStack, title]);
+  }, [addElement, dispatchBoard, goHome, measureNote, openStack, title]);
   // The number of columns changed under a class that already has pieces: they are placed for the new screen.
   useEffect(() => {
     const placed = placedForRef.current;
-    if (!placed || holdRef.current === "resume" || (placed.zones === zoneCount && Math.abs(placed.columnWidth - columnWidth) < 90)) return;
+    if (!placed || holdRef.current === "resume" || (placed.zones === zoneCount && Math.abs(placed.columnWidth - columnWidth) < 90
+      // Same columns, another height: a tablet or a phone that turned. (The keyboard of a phone changes the height alone: nothing moves.)
+      && (placed.columnWidth === columnWidth || Math.abs(placed.boardHeight - usableHeight) < usableHeight * 0.4))) return;
     const timer = window.setTimeout(() => {
       const records = questionLedgerRef.current.history(), question = questionStackRef.current;
       const parts = elementsRef.current.filter((element) => element.stack === question).map((element) => element.id);
@@ -2460,7 +2607,7 @@ function OmegaXClass({
       if (question) questionStackRef.current = elementsRef.current.find((element) => parts.includes(element.id))?.stack ?? "";
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [zoneCount, columnWidth, placeAgain]);
+  }, [zoneCount, columnWidth, usableHeight, placeAgain]);
 
   /** Puts the class back as it was. On another screen size the pieces are placed again, in the same order, by the same organizer. */
   const restoreClass = useCallback((from: Checkpoint<BoardElement, BoardStack>) => {
@@ -2479,6 +2626,13 @@ function OmegaXClass({
     imageRequestsRef.current = new Map(brain.images ?? []);
     blocksWithoutImageRef.current = brain.blocksWithoutImage ?? 0;
     returnToRef.current = [];
+    {
+      const kept = from.brain as { path?: unknown; lives?: unknown; exam?: typeof onBoardQuestionRef.current; scenes?: string[]; mechanisms?: string[] };
+      pathRef.current = readClassPath(kept.path) ?? pathRef.current;
+      livesRef.current.restore(kept.lives);
+      onBoardQuestionRef.current = kept.exam ?? null;
+      usedScenesRef.current = new Set(kept.scenes ?? []); mechanismsRef.current = new Set(kept.mechanisms ?? []);
+    }
     eventsRef.current.restore((from.brain as { events?: Parameters<ReturnType<typeof createClassEventLog>["restore"]>[0] }).events);
     heardOfRef.current = brain.heardOf ?? {};
     nameSlipsRef.current = brain.nameSlips ?? 0;
@@ -2506,15 +2660,17 @@ function OmegaXClass({
     } else {
       placeAgain(from.elements);
     }
-    questionLedgerRef.current.restore(brain.questions ?? []);
-    setActiveQuestionIds([]);
+    // A question that was waiting is still waiting: it stays on the board and it is not asked again.
+    questionLedgerRef.current.restore(brain.questions ?? [], true);
+    syncQuestionBoard([]);
+    if (onBoardQuestionRef.current) questionStackRef.current = from.elements.find((element) => element.id === onBoardQuestionRef.current?.notes[0]?.id)?.stack ?? "";
     // He comes back to what he was looking at: the page that was on his screen (or, on another screen, the drawing that was
     // pointed), not to the last thing written.
     const same = sameGeometry(from.geometry, geometryRef.current);
     const looked = [...elementsRef.current].reverse().find((element) => !element.archived && (element.science?.pointed || element.sketch?.pointed || element.image?.pointed));
     const home = (same ? stacksRef.current.find((stack) => stack.zone >= (brain.column ?? 0)) : undefined) ?? stacksRef.current.find((stack) => stack.id === looked?.stack) ?? stacksRef.current[stacksRef.current.length - 1];
-    window.setTimeout(() => { pendingFollowRef.current = null; followStack(home); }, 160);
-  }, [appendChat, dispatchBoard, followStack, placeAgain]);
+    goHome(home);
+  }, [appendChat, dispatchBoard, goHome, placeAgain, syncQuestionBoard]);
 
   /** Opens the class: the one he left, when there is one, and only if he wants it. */
   const openClass = async (alive: () => boolean) => {
@@ -2631,6 +2787,44 @@ function OmegaXClass({
      * up to its "ask" (same q, or the next icfes ask for a model without q).
      * Waits up to 6 s for the stream to deliver the end of the question.
      */
+    /** Waits for the answer to a short question: a word of calm first, and only much later the class answers it. */
+    const armAnswerTimer = (text: string, last = false) => {
+      clearAnswerTimer();
+      const later = (delay: number) => {
+        answerTimerRef.current = window.setTimeout(() => {
+          answerTimerRef.current = null;
+          if (awaitingAnswerRef.current !== text) return;
+          // Paused, or still writing: his time does not run.
+          if (pausedRef.current || Date.now() - lastTypedAtRef.current < TYPING_GRACE_MS) { later(TYPING_GRACE_MS); return; }
+          if (!last) { queueRef.current.unshift({ a: "say", text: "Tómate tu tiempo. Si no te acuerdas, dime «no sé» y lo vemos juntos." }); wake(); armAnswerTimer(text, true); return; }
+          setStatus("");
+          // The request body captures lastQuestion synchronously before this reset.
+          void requestBlock("no-answer");
+          awaitingAnswerRef.current = null;
+        }, delay);
+      };
+      later(last ? ANSWER_LAST_CALL_MS : ANSWER_WAIT_MS);
+    };
+    /** After a doubt, a reconnection or a cut: the question that was on the board is whole again and it is his turn. */
+    const waitAgain = () => {
+      const pending = questionLedgerRef.current.pending();
+      if (!pending) return;
+      if (pathRef.current.owes) step({ type: "replied" });
+      awaitingAnswerRef.current = pending.text;
+      if (pending.kind !== "formal" && !isWaiting(pathRef.current)) step({ type: "asked", formal: false });
+      const kept = onBoardQuestionRef.current;
+      if (pending.kind === "formal" && kept) {
+        formalQuestionRef.current = kept.question;
+        for (const note of kept.notes) if (!elementsRef.current.some((element) => element.id === note.id && !element.archived)) addElement({ id: note.id, kind: "write", style: note.style as OmegaXWriteStyle, text: note.text, group: kept.question.id, stack: questionStackRef.current || undefined });
+        livesRef.current.move(kept.question.id, "awaiting_answer");
+        if (pathRef.current.formal !== "waiting") step({ type: "asked", formal: true });
+        setStatus(STILL_YOURS);
+      } else { setStatus("Te toca: responde con el micrófono o escribiendo"); armAnswerTimer(pending.text); }
+      const seat = elementsRef.current.find((element) => pending.elementIds.includes(element.id))?.stack, stack = stacksRef.current.find((item) => item.id === seat);
+      lookingAtRef.current = "";
+      if (stack) followStack(stack);
+      timing("question:waits-again", { kind: pending.kind });
+    };
     /** An incomplete question never reaches the board: it leaves the queue whole and the next block is asked to write it again. */
     const holdQuestion = (q: string, parts: ReadonlyArray<{ text: string }>, ask: OmegaXAction | undefined, missing: Parameters<typeof questionRedoDirective>[0]) => {
       const texts = new Set(parts.map((part) => part.text)), out = new Set<OmegaXAction>([...queueRef.current.filter((item) => item.a === "write" && texts.has(item.text)), ...(ask ? [ask] : [])]);
@@ -2645,6 +2839,8 @@ function OmegaXClass({
         elementsRef.current = hide(elementsRef.current); setElements(hide);
       }
       questionGroupRef.current = null; questionNotesRef.current.delete(q); awaitingAnswerRef.current = null; copyReadyAtRef.current = 0; setStatus("");
+      livesRef.current.drop(q);
+      step({ type: "no-question" });
       const redo = redoRef.current, first = !redo.held.has(q);
       redo.held.add(q);
       if (first) redo.tries += 1;
@@ -2733,8 +2929,9 @@ function OmegaXClass({
           if (queueRef.current.length) continue;
           if (!streamOpenRef.current && replyTimerRef.current === null) lookingAtRef.current = "";
           if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current === 0 && !holdRef.current && replyTimerRef.current === null && !studentHoldRef.current) {
-            setStatus("");
-            void requestBlock("continue");
+            // A question that is still waiting comes before anything new: the class goes back to waiting for its answer.
+            if (questionLedgerRef.current.pending()) { waitAgain(); }
+            else { setStatus(""); void requestBlock("continue"); }
           }
           await new Promise<void>((resolve) => { wakeRef.current = resolve; });
           continue;
@@ -2744,6 +2941,15 @@ function OmegaXClass({
         const event = eventsRef.current.envelope(action, { type: eventTypeOf(action, (id) => elementsRef.current.some((element) => element.id === id)), conceptId: conceptRef.current });
         const verdict = eventsRef.current.judge(event);
         if (verdict !== "apply") { timing("event:" + verdict, { type: event.type, sequence: event.sequence }); continue; }
+        if (movesOnRef.current && (blockOfRef.current.get(action) ?? -1) >= movesOnRef.current) {
+          await lastSpeechRef.current;
+          if (generation !== generationRef.current) continue;
+          movesOnRef.current = 0;
+          if (pathRef.current.owes) step({ type: "replied" });
+          const q = onBoardQuestionRef.current?.question.id;
+          if (q && livesRef.current.of(q) === "answered") { livesRef.current.move(q, "feedback"); livesRef.current.move(q, "resolved"); }
+          syncQuestionBoard(questionLedgerRef.current.advance());
+        }
         // Only what is actually executed enters the learning state (an
         // interrupted block that was never said does not count as taught).
         sessionRef.current = reduceOmegaXSession(sessionRef.current, action);
@@ -2800,14 +3006,14 @@ function OmegaXClass({
                 if (generation !== generationRef.current) break;
               }
             }
+            setStatus((now) => (/^Te escuché/.test(now) ? "" : now));
             lineClockRef.current = { at: Date.now(), ms: Math.max(1_500, (action.text.length * 62) / voiceRateRef.current) };
             trackSpeech(speak(action.text, voiceFor(action, action.text)));
             // A sentence counts as said when it ended in this turn, not when it began.
-            saidSinceAskRef.current += 1;
-            void lastSpeechRef.current.then(() => { if (generation === generationRef.current) eventsRef.current.done(event); });
+            void lastSpeechRef.current.then(() => { if (generation === generationRef.current) { eventsRef.current.done(event); step({ type: "said" }); } });
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
-            if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !queueRef.current.some((item) => item.a === "ask")) {
+            if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !questionLedgerRef.current.pending() && !queueRef.current.some((item) => item.a === "ask")) {
               void requestBlock("continue");
             }
             break;
@@ -2816,10 +3022,13 @@ function OmegaXClass({
             await lastSpeechRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            // Teaching is not an interrogation: after a question, a whole idea is explained before the next one. What he asked or
-            // answered, and a Saber 11 question, are never held back.
-            if (action.kind !== "icfes" && pacedAsksRef.current.has(action) && saidSinceAskRef.current < LINES_BETWEEN_QUESTIONS) { timing("question:too-soon", { said: saidSinceAskRef.current }); break; }
-            saidSinceAskRef.current = 0;
+            // THE LAST DOOR, with what he has really heard: planned is not taught.
+            {
+              const waiting = questionLedgerRef.current.pending(), formalNow = action.kind === "icfes";
+              const mine = formalNow && livesRef.current.of(resolveFormalQuestionId(action, [...questionNotesRef.current.keys()])) === "visible";
+              const taken = waiting && (waiting.kind === "formal" ? !mine : isWaiting(pathRef.current));
+              if (taken || !mayAsk(pathRef.current, formalNow ? "formal" : "check")) { timing("question:out-of-order", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current), waiting: Boolean(waiting) }); console.info("[OmegaX Path] Question out of order, not asked.", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current) }); break; }
+            }
             awaitingAnswerRef.current = action.text;
             clearAnswerTimer();
             // Only a COMPLETE Saber 11 question may start the exam clock: its
@@ -2850,13 +3059,13 @@ function OmegaXClass({
               }
               const defects = check.ok ? questionDefects(check.question) : [];
               if (defects.length) timing("question:design", { q, defects: defects.join(", ") });
-              // Solved again apart, while he reads: small, and only for the questions that are graded.
-              if (check.ok && action.answer) { const asked = check.question; void startAnswerKey(q, asked)?.then((key) => { if (key) secondKeysRef.current.set(q, key); }); }
               if (!check.ok) { holdQuestion(q, [], action, check.missing); break; }
+              step({ type: "asked", formal: true });
               if (action.q && action.answer && !recovered) timing("question:formal-route", { route: "complete", q });
               redoRef.current.tries = 0;
               formal = completeQuestion(check.question, conceptRef.current || topic);
             }
+            if (!formal) step({ type: "asked", formal: false });
             formalQuestionRef.current = formal;
             if (!formal) {
               timing("question:asked", { kind: classifyOmegaXQuestion(action.text) });
@@ -2892,6 +3101,7 @@ function OmegaXClass({
               // seconds run out. Answering during any phase is allowed and
               // stops the clock; pausing the class holds it.
               const answerKey = action.text;
+              livesRef.current.move(formal.id, "awaiting_answer");
               questionGroupRef.current = null;
               copyReadyAtRef.current = 0;
               const timer = createOmegaXQuestionTimer({
@@ -2900,11 +3110,12 @@ function OmegaXClass({
                 answerSeconds: ICFES_ANSWER_SECONDS,
                 onClock: setClock,
                 onReadingDone: () => setStatus("Te toca: responde con la letra y por qué (micrófono o escribiendo)"),
+                // The clock is a practice of the exam, not a guillotine: the question stays until he answers it or gives it up.
                 onTimeout: () => {
                   clearAnswerTimer();
-                  setStatus("");
-                  void requestBlock("no-answer");
-                  awaitingAnswerRef.current = null;
+                  setStatus(STILL_YOURS);
+                  queueRef.current.unshift({ a: "say", text: "Se cumplió el minuto y quince. La pregunta sigue ahí: respóndela cuando estés listo, o dime «resuélvela» y la vemos juntos." });
+                  wake();
                 },
                 isPaused: () => pausedRef.current,
                 sinceLastTyped: () => Date.now() - lastTypedAtRef.current,
@@ -2938,7 +3149,7 @@ function OmegaXClass({
             // announcement ("Tienes un minuto…") is not written again.
             const boardQuestion = action.kind === "icfes" ? "" : omegaXQuestionForBoard(action.text);
             const questionKey = normalizeForEcho(boardQuestion).slice(0, 60);
-            if (boardQuestion && !elementsRef.current.some((element) => element.kind === "write" && normalizeForEcho(element.text ?? "").includes(questionKey))) {
+            if (boardQuestion && !elementsRef.current.some((element) => element.kind === "write" && !element.archived && normalizeForEcho(element.text ?? "").includes(questionKey))) {
               addElement({ id: "ask" + Date.now().toString(36), kind: "write", style: "question", text: boardQuestion });
               boardNotesRef.current = [...boardNotesRef.current, { text: boardQuestion, style: "question" }].slice(-80);
               lastWriteRef.current = waitForBoard(writeDuration(boardQuestion) + 120, generation);
@@ -2956,19 +3167,7 @@ function OmegaXClass({
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
             setStatus("Te toca: responde con el micrófono o escribiendo");
-            const armAnswerTimer = (delay: number) => {
-            answerTimerRef.current = window.setTimeout(() => {
-              answerTimerRef.current = null;
-              if (awaitingAnswerRef.current !== action.text || pausedRef.current) return;
-              // Still typing (or just typed): give a few more seconds.
-              if (Date.now() - lastTypedAtRef.current < TYPING_GRACE_MS) { armAnswerTimer(TYPING_GRACE_MS); return; }
-              setStatus("");
-              // The request body captures lastQuestion synchronously before this reset.
-              void requestBlock("no-answer");
-              awaitingAnswerRef.current = null;
-            }, delay);
-            };
-            armAnswerTimer(ANSWER_WAIT_MS);
+            armAnswerTimer(action.text);
             break;
           }
           case "write": {
@@ -3026,6 +3225,16 @@ function OmegaXClass({
               const isExam = ask?.kind === "icfes" || /tipo\s+saber/i.test(action.text) || parts.some((part) => part.style === "list" && parseOmegaXOptions(part.text));
               let shared: BoardElement | undefined;
               if (isExam) {
+                if (!mayAsk(pathRef.current, "formal") || questionLedgerRef.current.pending()) {
+                  // Too early, or another one is waiting: it is dropped whole, without asking for it again.
+                  const texts = new Set(parts.map((part) => part.text));
+                  queueRef.current = queueRef.current.filter((item) => item !== ask && !(item.a === "write" && texts.has(item.text)));
+                  boardNotesRef.current = boardNotesRef.current.filter((note) => !texts.has(note.text));
+                  questionGroupRef.current = null;
+                  timing("question:out-of-order", { kind: "formal", stage: stageOf(pathRef.current) });
+                  break;
+                }
+                livesRef.current.start(questionId); livesRef.current.move(questionId, "validating");
                 shared = [...elementsRef.current].reverse().find((element) => element.kind === "write" && element.group && (element.style === "quote" || element.style === "text") && (element.text ?? "").split(/\s+/).length >= 30);
                 const input = { q: questionId, notes: parts.map((part) => ({ text: stripOmegaXInk(part.text), style: part.style })), shared: shared?.text, stemOnly: recoveredQuestionsRef.current.has(questionId), ...(ask?.kind === "icfes" ? { answer: ask.answer, skill: ask.skill, why: ask.why } : {}) };
                 let check = checkQuestion(input);
@@ -3037,6 +3246,22 @@ function OmegaXClass({
                   if (key) { Object.assign(ask, { kind: "icfes", q: questionId, answer: key.answer, ...(key.skill ? { skill: key.skill } : {}), ...(key.why ? { why: key.why } : {}) }); check = checkQuestion({ ...input, ...key }); }
                 }
                 if (!ask || !check.ok) { holdQuestion(questionId, parts, ask, check.ok ? ["answer"] : check.missing); break; }
+                // THE KEY IS CHECKED BEFORE HE SEES IT: the question is solved apart, without the answer in sight, and both must agree.
+                if (!coveredByClass(check.question, transcriptRef.current + " " + boardNotesRef.current.map((note) => note.text).join(" ") + " " + pathRef.current.objectives.map((o) => o.name).join(" "))) { holdQuestion(questionId, parts, ask, ["not-taught"]); break; }
+                setStatus("Preparando la pregunta…");
+                const sound = check.question;
+                const solved = secondKeysRef.current.get(questionId) ?? await Promise.race([startAnswerKey(questionId, check.question).then((key) => key ?? startAnswerKey(questionId, sound)), wait(20_000).then(() => null)]);
+                if (generation !== generationRef.current) break;
+                setStatus("");
+                if (!solved || solved.answer !== check.question.answer) { timing("question:key", { q: questionId, agreed: false, solved: Boolean(solved) }); holdQuestion(questionId, parts, ask, ["disputed-key"]); break; }
+                secondKeysRef.current.set(questionId, solved);
+                if (!check.question.why && !solved.why) { holdQuestion(questionId, parts, ask, ["why"]); break; }
+                const whole = completeQuestion({ ...check.question, why: check.question.why ?? solved.why, skill: check.question.skill ?? solved.skill }, conceptRef.current || topic);
+                Object.assign(ask, { kind: "icfes", q: questionId, answer: whole.answer, why: whole.why, ...(whole.skill ? { skill: whole.skill } : {}) });
+                livesRef.current.move(questionId, "ready");
+                onBoardQuestionRef.current = { question: whole, notes: parts.map((part) => ({ id: part.id, text: stripOmegaXInk(part.text), style: part.style })), text: "" };
+                livesRef.current.move(questionId, "visible");
+
                 const own = check.question.context === shared?.text;
                 if (own && shared?.text) sharedTextRef.current.set(questionId, shared.text); else shared = undefined;
               }
@@ -3047,6 +3272,8 @@ function OmegaXClass({
               const wideHeight = geometry.zones >= 2 ? sum(wide) : undefined;
               // Long questions go across two zones when a pair has room, so the
               // text is not squeezed (the type size never shrinks to fit).
+              // When one column cannot hold it, it never settles for one: its options would fall under the teacher.
+              wideOnlyRef.current = Boolean(wideHeight) && height > geometry.boardHeight;
               const stack = openStack({ height, wideHeight, preferWide: height > geometry.boardHeight * 0.55, question: questionId });
               questionStackRef.current = stack.id;
               questionTextRef.current = parts.map((part) => stripOmegaXInk(part.text)).join(" ");
@@ -3173,6 +3400,12 @@ function OmegaXClass({
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode, ...(action.spec ? { pills: pillsFromSpec(action.spec) } : {}) } });
             timing("image:slot", { id: action.id, generated: Boolean(imageJobsRef.current?.get(action.id)?.generatedAt) });
             startClassImage(action.id, action);
+            // SHOWN, THEN EXPLAINED: the sentence about this picture does not start until the picture is there.
+            {
+              const job = imageJobsRef.current?.get(action.id), from = Date.now();
+              if (job) { react({ kind: "waiting" }); await Promise.race([Promise.resolve(job.promise).catch(() => undefined), wait(PICTURE_WAIT_MS)]); timing("image:waited", { id: action.id, ms: Date.now() - from }); }
+              if (generation !== generationRef.current) break;
+            }
             await waitForBoard(400, generation);
             break;
           }
@@ -3192,7 +3425,7 @@ function OmegaXClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             // One simulation per relation: asked again, the same one moves to the new values instead of a second copy.
-            const same = elementsRef.current.find((element) => element.sim?.action.kind === action.kind);
+            const same = elementsRef.current.find((element) => element.sim?.action.kind === action.kind && (action.kind !== "contagio" || element.id === action.id));
             if (same) {
               updateElement(same.id, (element) => element.sim ? { ...element, sim: { ...element.sim, action: { ...action, id: same.id, goal: action.goal || element.sim.action.goal }, touched: false } } : element);
               const home = stacksRef.current.find((stack) => stack.id === same.stack);
@@ -3392,7 +3625,10 @@ function OmegaXClass({
             break;
         }
         // Done in this turn and not sent back to the queue: it will not be applied again. (A sentence is done when it ends.)
-        if (action.a !== "say" && generation === generationRef.current && !queueRef.current.includes(action)) eventsRef.current.done(event);
+        if (action.a !== "say" && generation === generationRef.current && !queueRef.current.includes(action)) {
+          eventsRef.current.done(event);
+          const taught = action.a === "ask" ? null : eventOf(action); if (taught) step(taught);
+        }
       }
     };
     const liveAll = liveAllRef.current;
@@ -3592,6 +3828,10 @@ function OmegaXClass({
     redoRef.current = { directive: "", tries: 0, held: new Set() };
     sharedTextRef.current.clear();
     gradedRef.current = null;
+    pathRef.current = createClassPath(topicIntent(topic).objectives);
+    livesRef.current = createQuestionLives();
+    onBoardQuestionRef.current = null;
+    usedScenesRef.current.clear(); mechanismsRef.current.clear();
     cutRef.current = null;
     setStuck(false);
     visualDoneRef.current = null;
@@ -3716,11 +3956,11 @@ function OmegaXClass({
         <button type="button" className="omx-back-to-class" data-omx-back onClick={() => {
           setAway(false);
           lookingAtRef.current = "";
-          const newest = stacks[stacks.length - 1];
-          if (newest) followStack(newest);
+          const home = classHome();
+          if (home) followStack(home);
         }}>Volver a la clase →</button>
       ) : null}
-      <div ref={boardRef} data-frozen={paused || micOn || (typing && draft.trim().length > 0) ? "true" : undefined} data-omx-budget={JSON.stringify(Object.fromEntries(Object.entries(regionBudget(stacks, (stack) => stackRegions.get(stack.id) ?? "explain", { zones: zoneCount, boardHeight: usableHeight, columnWidth, columnGap }, viewColumn)).map(([key, value]) => [key, Math.round(value * 100)])))} className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+      <div ref={boardRef} data-frozen={paused || micOn || (typing && draft.trim().length > 0) ? "true" : undefined} data-omx-budget={JSON.stringify(Object.fromEntries(Object.entries(regionBudget(stacks, (stack) => stackRegions.get(stack.id) ?? "explain", { zones: zoneCount, boardHeight: usableHeight, columnWidth, columnGap }, viewColumn)).map(([key, value]) => [key, Math.round(value * 100)])))} className={"omx-board relative min-h-0 flex-1 overflow-x-auto " + (overflows ? "overflow-y-auto" : "overflow-y-hidden")}
         onPointerDown={(event) => {
           // The empty board is dragged with the mouse, like any whiteboard (a finger already scrolls it). Notes stay selectable.
           const board = boardRef.current, target = event.target as HTMLElement;
@@ -3734,20 +3974,24 @@ function OmegaXClass({
           window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
         }}
         onWheel={(event) => {
-          // A mouse wheel moves the canvas sideways (it has no vertical scroll).
+          // A mouse wheel moves the canvas sideways; on a board taller than the screen it goes down first.
           const board = boardRef.current;
-          if (board && Math.abs(event.deltaY) > Math.abs(event.deltaX)) board.scrollLeft += event.deltaY;
+          const down = board && overflows && (event.deltaY > 0 ? board.scrollTop + board.clientHeight < board.scrollHeight - 2 : board.scrollTop > 0);
+          if (board && !down && Math.abs(event.deltaY) > Math.abs(event.deltaX)) board.scrollLeft += event.deltaY;
         }}
         onScroll={() => {
           const node = boardRef.current;
           if (!node) return;
           setViewColumn(columnAtScroll(node.scrollLeft / boardScale, columnPitch));
           const newest = stacksRef.current[stacksRef.current.length - 1];
-          setAway(!programmaticScrollRef.current && Boolean(newest) && cameraTargetFor(node, newest) !== null);
+          // While a question waits, being in front of it IS being where the class is.
+          const asked = questionLedgerRef.current.pending()?.elementIds, seat = asked ? elementsRef.current.find((element) => asked.includes(element.id))?.stack : undefined;
+          const place = stacksRef.current.find((stack) => stack.id === seat) ?? newest;
+          setAway(!programmaticScrollRef.current && Boolean(place) && cameraTargetFor(node, place) !== null);
           if (programmaticScrollRef.current) return;
           userScrolledAtRef.current = Date.now();
         }}>
-        <div className="omx-canvas relative" style={{ height: boardClientHeight, width: canvasWidth, transform: boardScale < 1 ? `translateX(${chatInset}px) scale(${boardScale})` : undefined, transformOrigin: "top left", transition: "transform 280ms ease" }}>
+        <div className="omx-canvas relative" style={{ height: overflows ? deepest + 12 : boardClientHeight, width: canvasWidth, transform: boardScale < 1 ? `translateX(${chatInset}px) scale(${boardScale})` : undefined, transformOrigin: "top left", transition: "transform 280ms ease" }}>
           {stacks.map((stack) => {
             const items = stackElements.get(stack.id);
             if (!items?.length) return null;
@@ -4257,7 +4501,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
   if (element.kind === "diagram" && element.diagram) {
     return (
       <div data-omx-el={element.id} className="omx-item omx-diagram-item relative">
-        <Diagram diagram={element.diagram} />
+        <Diagram diagram={element.diagram} columnWidth={columnWidth ?? 360} maxHeight={Math.round((pageRoom ?? 600) * 0.94)} />
         {circle}
       </div>
     );
@@ -4292,8 +4536,12 @@ function circleColorFor(requested: OmegaXColor, style?: OmegaXWriteStyle): Omega
 
 const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];
 
-/** Studdy-style hand-drawn flow: layered top-down boxes with arrows. */
-function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }> }) {
+const DIAGRAM_FONT = 4.4;
+/**
+ * Where everything of a diagram goes. A plain chain (one thing after another) reads from left to right when the column is wide enough:
+ * stacked, four boxes were taller than the board and ran behind the teacher. The slot is reserved with this same layout.
+ */
+function layoutDiagram(diagram: Extract<OmegaXAction, { a: "diagram" }>, columnWidth: number) {
   const levels = new Map<string, number>();
   const incoming = new Map(diagram.nodes.map((node) => [node.id, 0]));
   for (const edge of diagram.edges) incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
@@ -4314,7 +4562,7 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
 
   // Boxes are sized from their own label and the canvas grows to fit, so a
   // long label is never squeezed into an unreadable box.
-  const FONT = 4.4;
+  const FONT = DIAGRAM_FONT;
   const CHAR = FONT * 0.52;
   const wrap = (text: string): string[] => {
     if (text.length <= 16) return [text];
@@ -4342,8 +4590,17 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
     rowHeights.set(level, Math.max(...ids.map((id) => boxes.get(id)!.height)));
     rowWidths.set(level, ids.reduce((sum, id) => sum + boxes.get(id)!.width, 0) + GAP * (ids.length - 1));
   }
-  const canvas = Math.max(104, ...rowWidths.values()) + 4;
   const titleOffset = diagram.title ? 11 : 2;
+  const chain = [...rows.keys()].sort((first, second) => first - second).map((level) => rows.get(level)!);
+  const ARROW = 11, across = chain.reduce((sum, ids) => sum + boxes.get(ids[0])!.width, 0) + ARROW * (chain.length - 1) + 4;
+  // Only while its letters stay readable (4.4 units of type at 14 px or more).
+  if (chain.length >= 3 && chain.every((ids) => ids.length === 1) && (4.4 * columnWidth) / across >= 14) {
+    const positions = new Map<string, { x: number; y: number; w: number; h: number; lines: string[] }>(), tall = Math.max(...[...boxes.values()].map((box) => box.height));
+    let x = 2;
+    for (const [id] of chain) { const box = boxes.get(id)!; positions.set(id, { x: x + box.width / 2, y: titleOffset + (tall - box.height) / 2, w: box.width, h: box.height, lines: box.lines }); x += box.width + ARROW; }
+    return { positions, canvas: across, height: titleOffset + tall + 3, across: true };
+  }
+  const canvas = Math.max(104, ...rowWidths.values()) + 4;
   const positions = new Map<string, { x: number; y: number; w: number; h: number; lines: string[] }>();
   let y = titleOffset;
   for (const level of [...rows.keys()].sort((first, second) => first - second)) {
@@ -4357,9 +4614,15 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
     y += rowHeights.get(level)! + 15;
   }
   const height = y - 15 + 3;
+  return { positions, canvas, height, across: false };
+}
+
+/** Studdy-style hand-drawn flow: boxes with arrows. */
+function Diagram({ diagram, columnWidth, maxHeight }: { diagram: Extract<OmegaXAction, { a: "diagram" }>; columnWidth: number; maxHeight: number }) {
+  const { positions, canvas, height, across } = layoutDiagram(diagram, columnWidth);
   const markerId = "omx-arrow-" + diagram.id;
   return (
-    <svg viewBox={`0 0 ${canvas} ${height}`} className="omx-diagram w-full" role="img" aria-label={diagram.title || "Diagrama"}>
+    <svg viewBox={`0 0 ${canvas} ${height}`} className="omx-diagram w-full" style={{ maxHeight }} role="img" aria-label={diagram.title || "Diagrama"}>
       <defs>
         <marker id={markerId} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker>
       </defs>
@@ -4368,7 +4631,7 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
         const from = positions.get(edge.from);
         const to = positions.get(edge.to);
         if (!from || !to) return null;
-        return <path key={index} className="omx-draw" style={{ animationDelay: `${400 + index * 180}ms` }} pathLength={1} d={`M ${from.x} ${from.y + from.h} L ${to.x} ${to.y - 0.8}`} stroke="#555" strokeWidth="0.5" fill="none" markerEnd={`url(#${markerId})`} />;
+        return <path key={index} className="omx-draw" style={{ animationDelay: `${400 + index * 180}ms` }} pathLength={1} d={across ? `M ${from.x + from.w / 2} ${from.y + from.h / 2} L ${to.x - to.w / 2 - 0.8} ${to.y + to.h / 2}` : `M ${from.x} ${from.y + from.h} L ${to.x} ${to.y - 0.8}`} stroke="#555" strokeWidth="0.5" fill="none" markerEnd={`url(#${markerId})`} />;
       })}
       {diagram.nodes.map((node, index) => {
         const position = positions.get(node.id);
@@ -4379,7 +4642,7 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
           <g key={node.id} className="omx-diagram-node" style={{ animationDelay: `${index * 180}ms` }}>
             <rect x={position.x - position.w / 2} y={position.y} width={position.w} height={position.h} rx="1.8" fill="#fff" stroke={color} strokeWidth="0.6" />
             {position.lines.map((line, lineIndex) => (
-              <text key={lineIndex} x={position.x} y={first + lineIndex * (FONT + 1)} textAnchor="middle" fontSize={FONT} fill="#333">{line}</text>
+              <text key={lineIndex} x={position.x} y={first + lineIndex * (DIAGRAM_FONT + 1)} textAnchor="middle" fontSize={DIAGRAM_FONT} fill="#333">{line}</text>
             ))}
           </g>
         );

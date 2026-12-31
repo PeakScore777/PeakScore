@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
+import { createGate, mayAsk, pathDirective, readClassPath } from "@/lib/ai/omegax-class-path";
+import { intentDirective } from "@/lib/ai/omegax-topic-intent";
 import type { FormalResult } from "@/lib/ai/omegax-question-feedback";
 import { CloudflareWorkersAIError, isCloudflareWorkersAIConfigured, streamCloudflareText } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
@@ -174,6 +176,9 @@ export async function POST(request: Request) {
   const manner = tutor && !keyRequest ? "\n\n" + TUTORS[tutor].manner : "";
   const concept = clean(body?.concept, 120);
   const depth = (typeof body?.depth === "number" && body.depth >= 1 && body.depth <= 5 ? Math.round(body.depth) : 2) as Depth;
+  // The order of the class is enforced here too, not only in the browser: what the stage does not allow never leaves the server.
+  const path = keyRequest ? null : readClassPath(body?.path);
+  const gate = path ? createGate(path) : null;
   const turnPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
     subject,
     context: clean(keyQuestion.context, 900),
@@ -196,6 +201,8 @@ export async function POST(request: Request) {
     // The deterministic grade of a formal Saber 11 answer, validated: only a
     // letter A–D and an id survive.
     formalResult: parseFormalResult(body?.formalResult),
+    exactTopic: intentDirective(topic, title),
+    ...(path ? { stage: pathDirective(path) + (event === "student" && /icfes|saber\s*11|examen|p[oó]nme una pregunta|eval[uú]ame/i.test(message) && !mayAsk(path, "formal") ? "\nPIDE LA PREGUNTA SABER 11 ANTES DE TIEMPO: dile con cariño que llega al terminar los objetivos que faltan y sigue enseñando." : "") } : {}),
     event,
     message,
     transcript: clean(body?.transcript, 6_000),
@@ -217,6 +224,7 @@ export async function POST(request: Request) {
     async start(controller) {
       let emitted = 0;
       const parser = createOmegaXLineParser((action) => {
+        if (gate && !gate.pass(action)) { console.info("[OmegaX Class] Out of order, not sent.", { kind: action.a, dropped: gate.dropped() }); return; }
         emitted += 1;
         if (emitted === 1) console.info("[OmegaX Class] First line.", { ms: Date.now() - asked, event });
         emit(controller, tutor && (action.a === "say" || action.a === "ask") ? { ...action, text: saysOwnName(action.text, tutor) } : action);

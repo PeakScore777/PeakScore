@@ -5,7 +5,7 @@ import { validateOmegaXFormalQuestion, type OmegaXFormalQuestion, type OmegaXOpt
  * written on the board. What is missing is asked of the model again (twice at most), and never patched up here. Pure, tested.
  */
 export type QuestionNote = { text: string; style: OmegaXWriteStyle; q?: string };
-export type QuestionGap = "id" | "context" | "stem" | "options" | "answer" | "repeated-options";
+export type QuestionGap = "id" | "context" | "stem" | "options" | "answer" | "repeated-options" | "why" | "disputed-key" | "not-taught";
 export type FullQuestion = OmegaXFormalQuestion & { concept: string; difficulty: "literal" | "inferencial" | "crítica" };
 export type QuestionCheck = { ok: true; question: OmegaXFormalQuestion } | { ok: false; missing: QuestionGap[]; partial?: { id: string; context: string; stem: string; options: Record<OmegaXOptionLetter, string> } };
 
@@ -35,7 +35,16 @@ export function completeQuestion(question: OmegaXFormalQuestion, concept: string
   return { ...question, concept, difficulty };
 }
 
-const NAMES: Record<QuestionGap, string> = { id: "su identificador «q»", context: "el texto de contexto (40 a 90 palabras)", stem: "el enunciado", options: "las cuatro opciones A–D en una nota «list»", answer: "la clave («answer»)", "repeated-options": "cuatro opciones distintas entre sí" };
+const NAMES: Record<QuestionGap, string> = { id: "su identificador «q»", context: "el texto de contexto (40 a 90 palabras)", stem: "el enunciado", options: "las cuatro opciones A–D en una nota «list»", answer: "la clave («answer»)", "repeated-options": "cuatro opciones distintas entre sí", why: "la justificación («why»)", "disputed-key": "una clave segura (al resolverla aparte salió otra letra: hazla con una sola respuesta defendible)", "not-taught": "relación con lo enseñado (evalúa SOLO conceptos explicados en esta clase)" };
+const COMMON = new Set("texto según segun situacion situación afirmacion afirmación opcion opción correcta anterior información informacion siguiente puede deben porque cuando entre sobre desde hasta donde estos estas".split(" "));
+const stems = (text: string) => new Set((plain(text).match(/[a-zñ]{5,}/g) ?? []).filter((word) => !COMMON.has(word)).map((word) => word.slice(0, 6)));
+/** Whether the question can be answered with what was taught: the idea it asks about (statement and right answer) appears in the class. */
+export function coveredByClass(question: Pick<OmegaXFormalQuestion, "stem" | "options" | "answer" | "why">, taught: string): boolean {
+  const said = stems(taught), asked = [...stems(question.stem + " " + question.options[question.answer] + " " + (question.why ?? ""))];
+  const known = asked.filter((word) => said.has(word)).length;
+  return known >= 3 || (asked.length > 0 && known / asked.length >= 0.4);
+}
+
 /** What the next block is told, so the question comes back complete. */
 export const questionRedoDirective = (missing: readonly QuestionGap[]): string =>
   "PREGUNTA SABER 11 RETENIDA: la última no se mostró porque llegó sin " + missing.map((gap) => NAMES[gap]).join(", ") + ". Escríbela otra vez COMPLETA en este bloque, todo con el mismo «q»: contexto, enunciado, opciones A–D y el «ask» con «answer», «why» y «skill». No menciones que hubo un problema.";

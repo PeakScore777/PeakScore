@@ -64,7 +64,7 @@ const GRAVE = /\b(?:holocausto|genocidio|bogotazo|la violencia|conflicto armado|
 export type DirectorMemory = { /** Techniques used per concept, oldest first. */ used: Record<string, Technique[]>; /** Blocks in a row without asking anything. */ sinceAsk: number; /** Blocks in a row that asked. */ askStreak: number; depth: Depth; depthNudge: number; last: Technique | null };
 export const createDirector = (): DirectorMemory => ({ used: {}, sinceAsk: 0, askStreak: 0, depth: 2, depthNudge: 0, last: null });
 
-export type DirectorInput = { memory: DirectorMemory; pedagogy: PedagogyState; ladder: number; intent: OmegaXStudentIntent | null; topic: string; concept: string; /** The last graded answer of this block, if any. */ correct?: boolean | null; opening?: boolean };
+export type DirectorInput = { memory: DirectorMemory; pedagogy: PedagogyState; ladder: number; intent: OmegaXStudentIntent | null; topic: string; concept: string; /** The last graded answer of this block, if any. */ correct?: boolean | null; opening?: boolean; /** The stage of the class: only explaining, or time to ask. Without it the director decides as before. */ mode?: "teach" | "ask" };
 export type Decision = { depth: Depth; technique: Technique; register: Register; ask: boolean; simulation: string | null; memory: DirectorMemory };
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** A record that remembers only its most recent entries: a class of hours must not grow without end. */
@@ -92,6 +92,7 @@ export function direct(input: DirectorInput): Decision {
   else if (intent === "alone") options = ["problema-contextual"];
   else if (intent === "confusion") options = ["analogia-con-limite", "ejemplo-resuelto", "experimento-mental", "contraejemplo", "comparacion"];
   options = options.filter((t) => t !== "simulacion" || sim);
+  if (input.mode === "teach") { const teaching = options.filter((t) => !ASKS.has(t)); options = teaching.length ? teaching : ["ejemplo-resuelto", "analogia-con-limite", "experimento-mental", "comparacion", "mapa-de-relaciones", "historia-breve"]; }
   // Not two interrogations in a row, and not a monologue either.
   const tooManyQuestions = intent !== "quiz" && memory.askStreak >= (intent === "answer" ? 3 : 2);
   const calm = tooManyQuestions ? options.filter((t) => !ASKS.has(t)) : options;
@@ -101,7 +102,7 @@ export function direct(input: DirectorInput): Decision {
   const technique = pool.find((t) => !used.includes(t)) ?? [...pool].sort((a, b) => used.lastIndexOf(a) - used.lastIndexOf(b))[0];
   const grave = GRAVE.test(plain(input.topic + " " + concept));
   const register: Register = intent === "tired" ? "breve" : grave ? "sobrio" : intent === "confusion" || intent === "easier" || input.correct === false ? "paciente" : intent === "joke" ? "juega" : intent === "harder" ? "reta" : input.correct === true ? "celebra" : "neutral";
-  const ask = ASKS.has(technique) || (memory.sinceAsk >= 3 && intent !== "tired");
+  const ask = input.mode ? input.mode === "ask" : ASKS.has(technique) || (memory.sinceAsk >= 3 && intent !== "tired");
   return {
     depth, technique, register, ask, simulation: technique === "simulacion" && sim ? sim.kind : null,
     memory: { used: latest(memory.used, concept, [...used, technique].slice(-10), 60), sinceAsk: ask ? 0 : memory.sinceAsk + 1, askStreak: ask ? memory.askStreak + 1 : 0, depth, depthNudge: nudge, last: technique },

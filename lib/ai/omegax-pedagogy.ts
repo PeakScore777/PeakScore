@@ -210,6 +210,11 @@ export function pedagogyDirective(state: PedagogyState): string {
   return DIRECTIVE[state.phase](state);
 }
 
+/** How much help, and what he masters. The phase is said by the stage of the class (omegax-class-path.ts), which is the one that rules. */
+export function pedagogySupport(state: PedagogyState): string {
+  const mastery = Object.entries(state.mastery).slice(-5).map(([concept, record]) => concept + " " + Math.round(record.score * 100) + "%").join("; ");
+  return "APOYO: " + state.support + "/3 (" + SUPPORT_TEXT[state.support] + ")." + (mastery ? " Dominio: " + mastery + "." : "");
+}
 export function compactPedagogy(state: PedagogyState): string {
   const mastery = Object.entries(state.mastery).slice(-5).map(([concept, record]) => concept + " " + Math.round(record.score * 100) + "%").join("; ");
   return "PEDAGOGÍA (decidida por el sistema, síguela): fase=" + state.phase + "; apoyo=" + state.support + "/3. " + pedagogyDirective(state) + (mastery ? " Dominio: " + mastery + "." : "");

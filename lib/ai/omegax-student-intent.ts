@@ -33,7 +33,20 @@ export type OmegaXStudentIntent =
 
 const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ").trim();
 
-export function classifyOmegaXStudentIntent(message: string, pending?: { options?: boolean }): OmegaXStudentIntent {
+/** It begins by asking the class to do something. */
+const ORDER = /^(?:(?:oye|profe|porfa|por favor|puedes|podrias|quiero|me|te|que) )*(?:dibuj|muestra|grafic|ilustr|pint|acerca|amplia|zoom|dame|ponme|dime|cuentame|explica|compara|repas|resum|ensena|ver )/;
+/** Words that make sense as an answer when there is a question on the board, although they contain «muestre», «porque» or «y si». */
+const COULD_ANSWER = new Set<OmegaXStudentIntent>(["question", "draw", "why", "example", "compare", "review", "whatif", "zoom"]);
+
+/**
+ * `waiting` = the class asked something and waits. Then «Porque ya tiene el agente aunque no muestre síntomas» is his answer: read as a
+ * new question or as an order to draw, the question was never closed and the class asked it again and again.
+ */
+export function classifyOmegaXStudentIntent(message: string, pending?: { options?: boolean; waiting?: boolean }): OmegaXStudentIntent {
+  const intent = classify(message, pending);
+  return pending?.waiting && COULD_ANSWER.has(intent) && !/[¿?]/.test(message) && !ORDER.test(plain(message)) ? "answer" : intent;
+}
+function classify(message: string, pending?: { options?: boolean }): OmegaXStudentIntent {
   const value = plain(message);
   if (value.replace(/[^a-z0-9]/g, "").length < 2) return "noise";
   // Only his name or a greeting: he is calling, not answering.

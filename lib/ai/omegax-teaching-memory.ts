@@ -292,14 +292,14 @@ const STAGE_TEXT: Record<OmegaXStage, string> = {
 };
 
 /** The memory as a compact block for the turn prompt. */
-export function compactOmegaXTeaching(memory: OmegaXTeachingMemory): string {
+export function compactOmegaXTeaching(memory: OmegaXTeachingMemory, /** The stage and the end of the route are decided by the class path. */ staged = false): string {
   const lines: string[] = [];
-  lines.push("ETAPA DEL MÉTODO PARA ESTE BLOQUE: " + STAGE_TEXT[memory.stage]);
-  if (memory.route.length) {
+  if (!staged) lines.push("ETAPA DEL MÉTODO PARA ESTE BLOQUE: " + STAGE_TEXT[memory.stage]);
+  if (memory.route.length && !staged) {
     lines.push("RUTA DE LA CLASE: " + memory.route.map((item, index) => (memory.done.includes(index) ? "✓ " : index === memory.current ? "▶ " : "· ") + (index + 1) + ". " + item).join("  "));
     const next = memory.route.findIndex((_, index) => index !== memory.current && !memory.done.includes(index));
     if (memory.current >= 0 && next >= 0) lines.push("Cuando este subtema quede claro, el siguiente es: " + memory.route[next] + " (en una columna nueva).");
-    if (memory.current >= 0 && next < 0) lines.push("LA RUTA ESTÁ COMPLETA: cuando cierres este subtema, manda en \"plan\" un \"outline\" NUEVO de 3 a 6 subtemas que profundice, aplique o conecte con lo que aún no domina; no repitas los anteriores.");
+    if (!staged && memory.current >= 0 && next < 0) lines.push("LA RUTA ESTÁ COMPLETA: cuando cierres este subtema, manda en \"plan\" un \"outline\" NUEVO de 3 a 6 subtemas que profundice, aplique o conecte con lo que aún no domina; no repitas los anteriores.");
   }
   const analogies = memory.analogies.slice(-8).map((item) => item.concept.replace(/-/g, " ") + " = " + item.vehicle);
   if (analogies.length) lines.push("ANALOGÍAS YA USADAS (una por concepto; no las repitas ni las parafrasees con otro objeto del mismo papel): " + analogies.join(" · "));

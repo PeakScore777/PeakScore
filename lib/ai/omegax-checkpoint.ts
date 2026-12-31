@@ -148,7 +148,7 @@ export function resumeMessage(c: Checkpoint, now: number): string {
     ...(r.zoom ? [`En el dibujo quedó señalado: ${r.zoom}.`] : []),
     ...(r.pending.length ? [`Falta en la ruta: ${list(r.pending)}.`] : []),
     ...(c.unsaid.length ? [`Ibas a decir después (no lo escuchó): ${c.unsaid.slice(0, 4).map((l) => "«" + cut(l, 160) + "»").join(" ")}`] : []),
-    ...(c.pendingQuestion ? [`Quedó SIN RESPONDER tu pregunta: «${cut(c.pendingQuestion, 220)}». Vuelve a hacerla con sus opciones cuando hayas retomado la idea.`] : []),
+    ...(c.pendingQuestion ? [`Quedó SIN RESPONDER tu pregunta: «${cut(c.pendingQuestion, 220)}». Sigue escrita en la pizarra: no la repitas, no la cambies y no la resuelvas; retoma la idea en una frase y recuérdale que puede responderla.`] : []),
   ].join("\n");
 }
 

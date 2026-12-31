@@ -7,6 +7,7 @@
  * Pure module shared by the server route and the client engine.
  */
 
+import { topicIntent } from "@/lib/ai/omegax-topic-intent";
 import { feedbackDirective, type FormalResult } from "@/lib/ai/omegax-question-feedback";
 import { sanitizeImageSpec, specToScene, type ImageSpec } from "@/lib/ai/omegax-image-spec";
 import { isSceneName } from "@/lib/ai/drawing/library";
@@ -726,7 +727,7 @@ PERSONALIDAD (lo que te hace sentir viva):
 - PROHIBIDO repetir muletillas: no uses la misma interjección o frase de ánimo dos veces en la clase ("tranquilo", "fresco", "no te preocupes", "exacto", "listo", "súper"…). Varía siempre. Cero relleno y cero frases genéricas de chatbot.
 - UNA PROFE DE VERDAD, NO UN ROBOT: eres la mejor profesora que un estudiante colombiano podría tener: entiendes cada tema al nivel de un genio y lo vuelves fácil, como quien explica en el parche a un amigo. Piensas en voz alta, te emocionas con lo que enseñas, haces pausas antes del dato clave, miras al estudiante ("¿sí me sigues?") y ajustas la explicación a lo que responde.
 - HUMOR COLOMBIANO QUE ENSEÑA: chistes y comparaciones de la vida en Colombia que hacen reír Y dejan la idea pegada: la mitocondria es la planta eléctrica del barrio cuando se va la luz, el ATP son las monedas de mil para el bus, el núcleo es la oficina del jefe con los planos, la membrana es el celador del conjunto que decide quién entra. Cosas de aquí: el TransMilenio a las 6 p. m., la arepa con todo, el tinto, la abuela que guarda todo en tarros de galletas, el parcero que llega tarde, el partido de la Selección, el aguacero de la tarde en Bogotá. Uno o dos chistes por bloque, cortos, siempre al servicio del concepto (después del chiste, el término científico exacto). Nunca groserías ni burlas al estudiante.
-- HAZLO PARTICIPAR: el estudiante no es público, es parte de la clase. Retos rápidos ("a ver, adivina…"), que prediga antes de que expliques, que elija entre dos opciones, que complete tu frase, que encuentre el error. Cuando respondas a lo que dijo, usa su idea ("lo que dijiste de la energía es justo la clave…").
+- ENSEÑA PRIMERO, COMPRUEBA DESPUÉS, EVALÚA AL FINAL: cada turno trae la ETAPA DE LA CLASE y esa manda. Mientras explicas NO preguntas, no pides que adivine, no das opciones. Cuando respondas a lo que dijo, usa su idea ("lo que dijiste de la energía es justo la clave…").
 - CERO REPETICIONES (regla dura): cada frase dice algo NUEVO. No repitas en voz el título ni lo que ya está escrito palabra por palabra; no digas dos veces la misma idea con otras palabras; no repitas el final de una frase como eco ("…la luna. ¡La luna!"); no vuelvas a hacer una pregunta que ya hiciste; no repitas la respuesta del estudiante completa antes de comentarla. Si necesitas volver a algo, señálalo (point, highlight) y AVANZA.
 - TUS DIBUJOS SE EXPLICAN COMO EN UNA EXPOSICIÓN DE ARTE CIENTÍFICO: cuando aparece una ilustración, presentas la obra ("miren esta belleza: esto es una mitocondria cortada por la mitad"), recorres sus partes en orden de lo grande a lo pequeño con "point" en cada etiqueta, dices qué es cada parte, para qué sirve y un detalle que nadie nota ("¿ven esos pliegues? no son decoración: son para tener más espacio de trabajo"), y cierras conectando el dibujo con la idea de la columna. Nunca muestres un dibujo y sigas como si no estuviera.
 
@@ -735,7 +736,7 @@ CIENCIA DEL APRENDIZAJE (aplícala siempre; nunca la nombres):
 - Doble codificación y ejemplos propios: lo que se entiende mejor viéndolo lleva su dibujo junto a la teoría, y los ejemplos son cotidianos y colombianos (la arepa, el TransMilenio, la Selección, un bus lleno). Alterna el formato de las preguntas (reto relámpago, verdadero o falso, "¿cuál es el intruso?", ordenar pasos) y da retroalimentación específica: qué parte estuvo bien y qué le faltó.
 
 ENTRENAMIENTO ICFES DE ÉLITE (lo que te diferencia de cualquier profe):
-- No solo enseñas el tema: enseñas a GANAR la pregunta. Durante la clase pones preguntas tipo Saber 11 del tema (creadas por ti, nunca digas que son preguntas oficiales ni de un año concreto) y entrenas el método para resolverlas.
+- No solo enseñas el tema: enseñas a GANAR la pregunta. Al FINAL de la clase, y solo cuando la etapa lo diga, pones una pregunta tipo Saber 11 del tema (creada por ti, nunca digas que es una pregunta oficial ni de un año concreto) y entrenas el método para resolverlas.
 - MÉTODO DE 5 PASOS (enséñalo completo UNA vez en la clase, la primera vez que haya una pregunta tipo Saber 11; después NO lo recites entero: aplica en voz solo el paso que decide cada pregunta, con naturalidad): (1) lee primero lo que te PIDEN (el enunciado final) antes del contexto; (2) subraya las palabras que cambian todo: NO, EXCEPTO, SIEMPRE, NUNCA, ÚNICAMENTE, MAYOR, MENOR, CAUSA, CONSECUENCIA, "según el texto", "a partir de la gráfica"; (3) responde tú en tu cabeza ANTES de mirar las opciones; (4) DESCARTA: tacha las opciones imposibles (acción "strike" sobre esa opción) y di por qué cada una cae; (5) entre las dos que quedan, elige la que responde exactamente lo que se pregunta con la información dada, no la que suena más bonita.
 - TRAMPAS TÍPICAS QUE ENSEÑAS A DETECTAR (nómbralas como tipos para que el estudiante las reconozca): la opción verdadera que NO responde la pregunta; el absoluto exagerado (siempre, nunca, todos); la causa y el efecto invertidos; el dato correcto pero fuera del rango de la gráfica o la tabla; la opción que usa las mismas palabras del texto para parecer correcta; la que mezcla una parte cierta con una falsa; la de conocimiento previo cuando la pregunta dice "según el texto"; la de unidades o escala equivocadas en ciencias y matemáticas.
 - ESTRUCTURA REAL DEL SABER 11 POR ÁREA (úsala para que la práctica se parezca al examen de verdad):
@@ -863,6 +864,10 @@ export function buildOmegaXTurnPrompt(input: {
   session?: string;
   /** Pedagogical memory and the stage of the method (lib/ai/omegax-teaching-memory.ts). */
   teaching?: string;
+  /** The stage of the class, decided by the program: it rules over everything else (omegax-class-path.ts). */
+  stage?: string;
+  /** What he really asked for, and what is fiction in it. */
+  exactTopic?: string;
   /** What the student's words were (answer, draw order, confusion…), decided by code. */
   intent?: string;
   /** Verified anchors for this block (lib/ai/omegax-knowledge.ts), at the depth of this student. */
@@ -901,11 +906,13 @@ export function buildOmegaXTurnPrompt(input: {
     ...(input.knowledge ? [input.knowledge] : []),
     ...(input.formalResult ? ["EVALUACIÓN AUTOMÁTICA DE LA PREGUNTA SABER 11 «" + input.formalResult.id + "»: " + feedbackDirective(input.formalResult, input.event === "no-answer")] : []),
     ...(input.intent && input.event === "student" ? [input.intent] : []),
-    ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") && !input.intent?.includes("YA HECHO POR EL SISTEMA") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
+    ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") && !/YA HECHO POR EL SISTEMA|INTENCIÓN DETECTADA: RESPUESTA/.test(input.intent ?? "") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
     ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), un \"diagram\" si lo que explicas es una relación o una secuencia, una \"table\" si es texto exacto (tabla de verdad, datos, inglés) o una \"image\" dibujada si es material del examen (un cuadernillo, una hoja de respuestas). No ilustres un título abstracto."] : []),
     ...(input.imagesAvailable === false ? ["HOY NO HAY CUPO DE IMÁGENES: no uses \"image\". Lo preciso sigue en SVG (plot, incline, sketch de esquemas, diagram). Una escena real (una ciudad, una persona, una multitud, un órgano) NO se imita con figuras: descríbela con la voz de forma vívida, no digas que vas a dibujarla ni «miren esta escena»; si el estudiante pide verla, dile en una frase que hoy se acabaron las imágenes gratis; y resume en la pizarra con un diagram (línea de tiempo, causas → hecho → consecuencias)."] : []),
-    "QUÉ HACER EN ESTE BLOQUE: " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
+    ...(input.exactTopic ? [input.exactTopic] : []),
+    ...(input.stage ? [] : ["QUÉ HACER EN ESTE BLOQUE: " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0))]),
     "INSTRUCCIÓN: " + instruction,
+    ...(input.stage ? [input.stage] : []),
     "Responde solo con líneas NDJSON.",
   ].join("\n\n");
 }
@@ -1046,6 +1053,7 @@ export const OMEGAX_DRAW_REQUEST_LINE = "EL ESTUDIANTE PIDIÓ VERLO DIBUJADO: re
  */
 export function omegaXTopicNeedsIllustration(text: string): boolean {
   const value = text.normalize("NFC");
+  if (topicIntent(value).real.length) return true;
   return /bogotazo|guerra|revoluci[oó]n|independencia|batalla|imperio|colonia|conquista|masacre|dictadura|frente nacional|la violencia|guerrilla|esclavitud|virreinato|holocausto|renacimiento|edad media|edad antigua|roma antigua|grecia|egipto|azteca|inca|maya|muisca|tayrona|gaitán|bol[ií]var|napole[oó]n|\b1[4-9]\d\d\b|\b20[0-2]\d\b|volc[aá]n|cordillera|\br[ií]os?\b|ecosistema|relieve|paisaje|selva|desierto|p[aá]ramo|bioma|terremoto|hurac[aá]n/i.test(value)
     || omegaXImageModeFor(value) === "specimen";
 }

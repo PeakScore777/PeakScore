@@ -59,3 +59,4 @@ __pycache__/
 
 # Imágenes de historia que la clase guarda en el computador del dueño
 /.omegax-ilustraciones/
+scripts/arte3d/tutores/__pycache__/

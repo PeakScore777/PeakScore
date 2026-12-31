@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ART_HERO_SIZE, detectArtTemplate, imageInfo } from "@/lib/ai/omegax-art-direction";
 import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
 import { GoogleGenAI } from "@google/genai";
-import { betterPicture, imageCheckPrompt, readImageCheck, type ImageCheck } from "@/lib/ai/omegax-image-check";
+import { betterPicture, imageCheckPrompt, MAX_PAINTINGS, pictureDefects, publishable, readImageCheck, type ImageCheck } from "@/lib/ai/omegax-image-check";
 import { calmPrompt, compileSpec, personOf, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
 import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
@@ -20,6 +20,7 @@ import {
   sanitizeOrbyIllustrationBrief,
   type OrbyIllustrationBrief,
 } from "@/lib/ai/orby-illustration";
+import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
 import { classifyOutOfScopeRequest, getOutOfScopeReply, normalizeIcfesSubject } from "@/lib/ai/orby-scope";
 import { ICFES_GENERAL, isExamMaterialRequest, type IcfesClassSubject } from "@/lib/ai/icfes-subject";
@@ -109,14 +110,14 @@ async function cachedIllustration(key: string, generate: () => Promise<Generated
 }
 
 /** Looks at the finished picture (free Gemini tier, small copy, 5 s at most). Null when it cannot: the picture is shown as it is. */
-async function lookAt(image: string, names: string[]): Promise<ImageCheck | null> {
+async function lookAt(image: string, names: string[], scene: string): Promise<ImageCheck | null> {
   try {
     const { default: sharp } = await import("sharp");
     const small = await sharp(Buffer.from(image, "base64")).resize({ width: 768 }).jpeg({ quality: 82 }).toBuffer();
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
     const answer = await client.models.generateContent({
       model: "gemini-3.5-flash-lite",
-      contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: small.toString("base64") } }, { text: imageCheckPrompt(names) }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: small.toString("base64") } }, { text: imageCheckPrompt(names, scene) }] }],
       config: { temperature: 0, maxOutputTokens: 400, responseMimeType: "application/json", abortSignal: AbortSignal.timeout(5_000) },
     });
     return readImageCheck(answer.text ?? "", names);
@@ -126,6 +127,19 @@ async function lookAt(image: string, names: string[]): Promise<ImageCheck | null
   }
 }
 const lookedAt = new Map<string, ImageCheck>();
+/** Prompts the provider's content filter refused (its hash): the same words are never sent again while the server is up. */
+const refused = new Set<string>();
+const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** The file really opens and there is something in it: a header alone proves neither. Null when this machine cannot decode. */
+async function opens(bytes: Buffer): Promise<boolean | null> {
+  const sharp = await import("sharp").then((module) => module.default, () => null);
+  if (!sharp) return null;
+  try {
+    const { channels } = await sharp(bytes, { failOn: "truncated" }).stats();
+    return channels.slice(0, 3).some((channel) => channel.stdev > 4);
+  } catch { return false; }
+}
 
 export async function POST(request: Request) {
   let assistantName: "OmegaX" | "Orby" = "Orby";
@@ -135,8 +149,8 @@ export async function POST(request: Request) {
     if (sizeError) return jsonError(sizeError.message, sizeError.status);
 
     const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return jsonError("Inicia sesión para generar un apoyo visual de estudio.", 401);
+    const { user, failure } = await requireUser(supabase);
+    if (failure) return jsonError(authMessage(failure, "Inicia sesión para generar un apoyo visual de estudio."), failure.status, failure.transient ? "connection" : undefined);
 
     const peekedBody = await request.clone().json().catch(() => null) as { source?: unknown } | null;
     const liveClassTester = peekedBody?.source === "omegax-class" && isGeminiLiveAdultTester(user.email);
@@ -266,7 +280,13 @@ export async function POST(request: Request) {
     const generateStarted = Date.now();
     const generated = await cachedIllustration(cacheKey, async () => {
       const kept = await readKept(cacheKey); if (kept) return kept;
-      const send = async (text: string, model?: "klein9b") => generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model });
+      const send = async (text: string, model?: "klein9b") => {
+        if (refused.has(hashOf(text))) throw new CloudflareWorkersAIError("CONTENT_REJECTED", undefined, undefined, { kind: "CONTENT_REJECTED" });
+        try { return await generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model }); } catch (error) {
+          if (error instanceof CloudflareWorkersAIError && error.kind === "CONTENT_REJECTED") { refused.add(hashOf(text)); if (refused.size > 300) refused.delete(refused.values().next().value as string); }
+          throw error;
+        }
+      };
       // The provider's filter refuses some history (fires, weapons) even without gore: once, the same moment is asked for in calmer words.
       const paint = (model?: "klein9b") => send(prompt, model).catch((error: unknown) => {
         const calmer = calmPrompt(prompt);
@@ -283,16 +303,23 @@ export async function POST(request: Request) {
     const names = spec && history ? [...new Set(spec.subjects.flatMap((s) => personOf(s)?.name ?? []))].slice(0, 2) : [];
     let shown = generated, check: ImageCheck | null = lookedAt.get(cacheKey) ?? null;
     if (spec && history && !check && liveClassTester && isGeminiFreeTierConfigured()) {
-      check = await lookAt(generated.image, names);
-      if (check && (check.writing || check.broken) && !portrait) {
-        // One more try with Klein 4B (about 105 neurons) and the same request: the seed changes, so the accident does too.
+      check = await lookAt(generated.image, names, brief.scene);
+      // Painted again while it is wrong (three paintings at most, one for a portrait: it costs thirteen times more). The request is
+      // the same and the seed changes, so the accident does too; the best of them stays.
+      for (let painted = 1; check && pictureDefects(check) > 0 && painted < (portrait ? 1 : MAX_PAINTINGS); painted += 1) {
         const again = await generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences }).catch(() => null);
-        const second = again ? await lookAt(again.image, names) : null;
+        const second = again ? await lookAt(again.image, names, brief.scene) : null;
         const kept = betterPicture(check, second);
-        console.info("[Orby Image Generation] Painted again.", { writing: check.writing, broken: check.broken, kept });
-        if (again && kept === "second") { shown = again; check = second; illustrationCache.set(cacheKey, again); await keep(cacheKey, again); }
+        console.info("[Orby Image Generation] Painted again.", { painted: painted + 1, writing: check.writing, broken: check.broken, matches: check.matches, kept });
+        if (!again || !second) break;
+        if (kept === "second") { shown = again; check = second; illustrationCache.set(cacheKey, again); await keep(cacheKey, again); }
       }
       if (check) { lookedAt.set(cacheKey, check); if (lookedAt.size > 200) lookedAt.delete(lookedAt.keys().next().value as string); }
+    }
+    // HTTP 200 is not a picture of what is being explained: one that shows something else, or a deformed body, is not published.
+    if (check && !publishable(check)) {
+      console.error("[Orby Image Generation] Rejected by the semantic gate.", { broken: check.broken, matches: check.matches });
+      return NextResponse.json({ error: "La ilustración no mostraba bien lo que se está explicando.", code: "IMAGE_REJECTED_SEMANTIC", category: "decode", stage: "generate", transient: false }, { status: 502 });
     }
     // Stage timings (no prompt, no student data): brief, generation, cache.
     console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse, model: generated.model, promptChars: prompt.length, promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 10) });
@@ -303,6 +330,10 @@ export async function POST(request: Request) {
     if (!header || header.width < shown.width * 0.9 || header.height < shown.height * 0.9) {
       console.error("[Orby Image Generation] Rejected by the technical gate.", { model: generated.model, asked: [generated.width, generated.height], got: header, bytes: bytes.length, firstBytes: bytes.subarray(0, 12).toString("hex") });
       return NextResponse.json({ error: `${assistantName} descartó la imagen porque no tenía la resolución pedida.`, code: "IMAGE_REJECTED_RESOLUTION", category: "decode", stage: "generate", transient: true }, { status: 502 });
+    }
+    if (await opens(bytes) === false) {
+      console.error("[Orby Image Generation] The file does not open or is blank.", { model: generated.model, bytes: bytes.length });
+      return NextResponse.json({ error: "La ilustración llegó dañada.", code: "IMAGE_REJECTED_DECODE", category: "decode", stage: "generate", transient: true }, { status: 502 });
     }
     // The format is read from the file itself: Cloudflare documents "Base64 string" and not which kind.
     const mimeType = header.mime;
@@ -318,6 +349,8 @@ export async function POST(request: Request) {
       labels,
       ...(personajesCredit(people) ? { note: personajesCredit(people) } : {}),
       ...(check ? { people: check.people, seen: check.seen } : {}),
+      // Whether anybody looked at the picture: without it nothing may be said of what it shows.
+      looked: Boolean(check),
       model: generated.model,
       dimensions: { width: header.width, height: header.height },
       timings: { briefMs, generateMs, cache: cacheUse },
@@ -372,7 +405,8 @@ export async function POST(request: Request) {
       : "connection";
     const transient = category === "connection" || category === "capacity";
     return NextResponse.json({
-      error: "No se pudo generar la imagen (" + (cf?.kind ?? "error") + (cf?.correlationId ? ", ref. " + cf.correlationId : "") + "). No se activará otro proveedor de pago.",
+      // For the student; the reason travels apart in "code" and stays out of the screen.
+      error: "La ilustración no se pudo preparar esta vez.",
       code: cf ? "IMAGE_" + (cf.kind ?? cf.code) : "IMAGE_FAILED",
       category,
       stage: "generate",

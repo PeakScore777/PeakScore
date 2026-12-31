@@ -11,3 +11,9 @@ export const pointsAtPicture = (line: string): boolean => POINTS.test(plain(line
 export const pictureFailedLine = (quota: boolean): string => quota
   ? "Hoy se acabaron las ilustraciones gratis, así que te lo cuento con palabras."
   : "La ilustración no salió esta vez, así que te lo cuento con palabras.";
+
+/** Why there is no picture, in the student's words. Codes, providers and references stay in the console. */
+export type PictureFailure = "quota" | "subject" | "connection" | "other";
+export const failedPictureText = (failure: PictureFailure | undefined): string => failure === "quota" ? "por hoy se acabaron los dibujos; seguimos con palabras y esquemas."
+  : failure === "subject" ? "para dibujarla necesito saber de qué área es la clase."
+  : failure === "connection" ? "se cortó la conexión mientras la dibujaba." : "seguimos con la explicación y un esquema.";

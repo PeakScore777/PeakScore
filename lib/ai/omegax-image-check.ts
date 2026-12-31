@@ -5,13 +5,15 @@
  * Pure part (the question and how the answer is read); the call lives in the route. If it cannot answer, the picture is shown as it is.
  */
 export type SeenPerson = { name: string; /** Head box, percent of the picture. */ x: number; top: number };
-export type ImageCheck = { people: SeenPerson[]; /** Readable or fake letters painted somewhere. */ writing: boolean; /** An object fused with a body, a missing or doubled limb. */ broken: boolean; /** What is really seen, one Spanish sentence. */ seen: string };
+export type ImageCheck = { people: SeenPerson[]; /** Readable or fake letters painted somewhere. */ writing: boolean; /** An object fused with a body, a missing or doubled limb. */ broken: boolean; /** What is really seen, one Spanish sentence. */ seen: string; /** False when the picture does not show what is being explained. */ matches: boolean };
 
-export const imageCheckPrompt = (names: readonly string[]): string => [
+/** `scene` = what the picture had to show, in the words it was asked for. */
+export const imageCheckPrompt = (names: readonly string[], scene = ""): string => [
   "Look at this illustration for a history class and answer ONLY with one JSON object.",
   names.length ? `"people": for each of these names, the box of the HEAD (hair to chin) of the figure that plays that person: ${names.map((n) => `"${n}"`).join(", ")}. The first is the main figure. Format [{"name":"…","box_2d":[ymin,xmin,ymax,xmax]}] with integers 0-1000. Leave out a name if no figure clearly plays it.` : '"people": [].',
   '"writing": true if there are letters, words, numbers or letter-like scribbles anywhere (shop signs, walls, banners, papers).',
   '"broken": true if an object is fused with a body, a hand or arm is deformed, or a limb is missing or repeated on a figure in the foreground.',
+  scene ? `"matches": false only if the picture clearly shows something else than this (another place, another era, another action, or the main person or object is missing): "${scene.replace(/["\\\n]/g, " ").slice(0, 500)}". Small differences are fine: true.` : '"matches": true.',
   '"seen": in Spanish, one sentence of at most 22 words saying who is there, what they do and where.',
 ].join("\n");
 
@@ -28,7 +30,12 @@ export function readImageCheck(text: string, names: readonly string[]): ImageChe
     // A "head" as big as half the picture, or inside out, is not a head.
     return bottom > top && right > left && bottom - top < 60 && right - left < 60 ? [{ name, x: (left + right) / 2, top }] : [];
   });
-  return { people: people.filter((p, i) => people.findIndex((q) => q.name === p.name) === i), writing: r.writing === true, broken: r.broken === true, seen: typeof r.seen === "string" ? r.seen.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
+  return { people: people.filter((p, i) => people.findIndex((q) => q.name === p.name) === i), writing: r.writing === true, broken: r.broken === true, matches: r.matches !== false, seen: typeof r.seen === "string" ? r.seen.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
 }
+/** How bad it is: showing another thing is worse than a deformed hand, and that is worse than a scribble on a sign. */
+export const pictureDefects = (check: ImageCheck): number => Number(check.writing) + 2 * Number(check.broken) + 4 * Number(check.matches === false);
 /** Fewer defects wins; with a tie the first one stays (it is already paid and seen). */
-export const betterPicture = (first: ImageCheck, second: ImageCheck | null): "first" | "second" => (second && Number(second.writing) + 2 * Number(second.broken) < Number(first.writing) + 2 * Number(first.broken) ? "second" : "first");
+export const betterPicture = (first: ImageCheck, second: ImageCheck | null): "first" | "second" => (second && pictureDefects(second) < pictureDefects(first) ? "second" : "first");
+/** A picture of something else, or with a deformed body, is not published: the class goes on with words. A scribble on a sign is. */
+export const publishable = (check: ImageCheck): boolean => pictureDefects(check) < 2;
+export const MAX_PAINTINGS = 3;

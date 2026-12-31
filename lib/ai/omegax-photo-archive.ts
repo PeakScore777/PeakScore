@@ -19,4 +19,6 @@ export const PHOTO_ARCHIVE = {
   },
 } satisfies Record<string, ArchivePhoto>;
 export type ArchivePhotoId = keyof typeof PHOTO_ARCHIVE;
+/** The archive photograph that really shows what a failed picture had to show, if there is one. Only a clear match counts. */
+export const archivePhotoFor = (text: string): ArchivePhotoId | null => /trincher/i.test(text) && /primera guerra|gran guerra|somme|191[4-8]|first world war|world war i\b/i.test(text) ? "trinchera-somme-1916" : null;
 export const isArchivePhoto = (id: unknown): id is ArchivePhotoId => typeof id === "string" && Object.hasOwn(PHOTO_ARCHIVE, id);

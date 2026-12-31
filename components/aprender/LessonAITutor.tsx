@@ -11,6 +11,8 @@ import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
 import { unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
 import { lessonIdFor } from "@/lib/ai/omegax-lesson";
+import { decideEngine, type EngineDecision } from "@/lib/ai/omegax-recovery";
+import { supabase } from "@/lib/supabase/client";
 import { sanitizeOrbyBoard, type OrbyBoard as OrbyBoardData } from "@/lib/ai/orby-board";
 import { applyOrbyBoardAction, createOrbyBoardActionSequenceState, evaluateOrbyBoardActionSequence, sanitizeOrbyBoardAction } from "@/lib/ai/orby-board-actions";
 
@@ -5896,7 +5898,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
    * timeout, 5xx) is retried once before falling back, so a hiccup no longer
    * downgrades the class silently. The decision is logged with its reason.
    */
-  async function canUseStuddyStreamClass(): Promise<boolean> {
+  async function canUseStuddyStreamClass(): Promise<EngineDecision["engine"]> {
     const probe = async (): Promise<{ available: boolean; reason: string; transient: boolean; status: number }> => {
       try {
         const response = await fetch("/api/orby/studdy-stream", {
@@ -5918,15 +5920,21 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       }
     };
     let result = await probe();
-    if (!result.available && result.transient) {
+    if (!result.available && result.transient && result.status !== 0) {
       await new Promise((resolve) => setTimeout(resolve, 700));
       result = await probe();
     }
-    const decision = { engine: result.available ? "studdy-stream" : "lesson-tutor-fallback", reason: result.reason, status: result.status };
-    if (result.available) console.info("[OmegaX Engine] Selected.", decision);
-    else console.warn("[OmegaX Engine] Main engine unavailable; using the turn-based fallback.", decision);
+    let decision = decideEngine(result);
+    if (decision.engine === "sign-in") {
+      // The access token may only have expired: it is renewed once before he is asked to sign in.
+      const renewed = await supabase.auth.refreshSession().then(({ data }) => Boolean(data.session), () => false);
+      if (renewed) { result = await probe(); decision = decideEngine(result); }
+    }
+    // A probe that failed for a passing reason does not change the engine: the main one opens and keeps trying by itself.
+    if (decision.engine === "studdy-stream") console.info("[OmegaX Engine] Selected.", decision);
+    else console.warn("[OmegaX Engine] Main engine unavailable.", decision);
     classEngineDecisionRef.current = decision;
-    return result.available;
+    return decision.engine;
   }
 
   function startWorkspaceClass() {
@@ -5989,12 +5997,18 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     setActiveStudyTopic(selectedTopic);
     // The title and the engine probe run together: the class used to wait for
     // one and then the other before the board could even appear.
-    const [lessonTitle, studdyAvailable] = await Promise.all([
+    const [lessonTitle, engine] = await Promise.all([
       fetchStuddyClassTitle(selectedTopic),
       canUseStuddyStreamClass(),
     ]);
     setVoiceClassTitle(lessonTitle);
     setVoiceClassSessionKey((current) => current + 1);
+    if (engine === "sign-in") {
+      setVoiceError("Tu sesión se cerró. Inicia sesión otra vez para comenzar la clase.");
+      setClassPreparing(false);
+      classStartInFlightRef.current = false;
+      return;
+    }
     setStudyTopicDraft(selectedTopic);
     setInput("");
     setVoiceError("");
@@ -6028,7 +6042,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // by spokenCue. Students and any blocked/misconfigured case fall through
     // to the turn-based Cloudflare class below.
     // Studdy architecture: streamed NDJSON actions drive voice and board together.
-    if (studdyAvailable) {
+    if (engine === "studdy-stream") {
       setStuddyClass({ key: Date.now(), topic: selectedTopic, title: lessonTitle, subject: selectedSubject });
       setClassPreparing(false);
       classStartInFlightRef.current = false;
@@ -6055,7 +6069,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     lastSubmittedMessageRef.current = null;
     lastTutorRequestErrorRef.current = "";
     // Never a silent downgrade: say that this is the fallback class and why.
-    setVoiceStatus("Clase en modo de respaldo (" + (classEngineDecisionRef.current?.reason ?? "motor principal no disponible") + "). Preparando la explicación y la pizarra…");
+    setVoiceStatus("Preparando la explicación y la pizarra…");
 
     const initialClassRequest = [
       "Quiero estudiar: " + selectedTopic + ".",

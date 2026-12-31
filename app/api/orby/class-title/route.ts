@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
+import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
 import { generateWithCloudflareAnalysis, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
@@ -37,8 +38,8 @@ export async function POST(request: Request) {
   if (sizeError) return NextResponse.json({ error: sizeError.message }, { status: sizeError.status, headers: noStore });
 
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Inicia sesión para comenzar una clase." }, { status: 401, headers: noStore });
+  const { user, failure } = await requireUser(supabase, { attempts: 1 });
+  if (failure) return NextResponse.json({ error: authMessage(failure, "Inicia sesión para comenzar una clase."), code: failure.reason }, { status: failure.status, headers: noStore });
 
   const body = await request.json().catch(() => null) as { topic?: unknown; avoid?: unknown } | null;
   const topic = normalizeOrbyStudyTopic(body?.topic);

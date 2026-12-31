@@ -1,7 +1,9 @@
 import { asTutor, saysOwnName, TUTORS, tutorIdOf } from "@/lib/ai/omegax-tutors";
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
+import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
+import type { FormalResult } from "@/lib/ai/omegax-question-feedback";
 import { CloudflareWorkersAIError, isCloudflareWorkersAIConfigured, streamCloudflareText } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
@@ -59,15 +61,19 @@ let geminiUnavailableUntil = 0;
  * a cancellation is not a failure, and quota, outage, bad request and network
  * are not the same problem.
  */
-function parseFormalResult(value: unknown): { id: string; chosen: string | null; answer: string; skill?: string } | undefined {
+function parseFormalResult(value: unknown): FormalResult | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Record<string, unknown>;
   const letter = (input: unknown) => typeof input === "string" && /^[A-D]$/.test(input) ? input : null;
   const id = typeof raw.id === "string" ? raw.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) : "";
   const answer = letter(raw.answer);
   if (!id || !answer) return undefined;
-  const skill = typeof raw.skill === "string" ? raw.skill.replace(/\s+/g, " ").trim().slice(0, 80) : "";
-  return { id, chosen: letter(raw.chosen), answer, ...(skill ? { skill } : {}) };
+  const extra: Partial<Record<"skill" | "why" | "chosenText" | "answerText" | "stem" | "difficulty" | "concept", string>> = {};
+  for (const [key, max] of [["skill", 80], ["why", 300], ["chosenText", 200], ["answerText", 200], ["stem", 300], ["difficulty", 20], ["concept", 80]] as const) {
+    const text = typeof raw[key] === "string" ? raw[key].replace(/\s+/g, " ").trim().slice(0, max) : "";
+    if (text) extra[key] = text;
+  }
+  return { id, chosen: letter(raw.chosen), answer, ...extra };
 }
 
 function classifyClassFailure(status: number, detail: string): string {
@@ -96,8 +102,8 @@ async function resolveProvider(email: string | null | undefined): Promise<Provid
 /** Availability probe for the Start button and the voice choice. */
 export async function GET() {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.json({ available: false, reason: "UNAUTHENTICATED" }, { status: 401, headers: noStore });
+  const { user, failure } = await requireUser(supabase, { attempts: 1 });
+  if (failure) return NextResponse.json({ available: false, reason: failure.reason, transient: failure.transient }, { status: failure.status, headers: noStore });
   const provider = await resolveProvider(user.email);
   // The reason lets the browser log (and show) why the streamed class was not chosen.
   const reason = provider ? "OK" : !isCloudflareWorkersAIConfigured() ? "CLOUDFLARE_NOT_CONFIGURED" : "NO_PROVIDER";
@@ -115,8 +121,8 @@ export async function POST(request: Request) {
   if (sizeError) return NextResponse.json({ error: sizeError.message }, { status: sizeError.status, headers: noStore });
 
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Inicia sesión para continuar la clase." }, { status: 401, headers: noStore });
+  const { user, failure } = await requireUser(supabase);
+  if (failure) return NextResponse.json({ error: authMessage(failure, "Inicia sesión para continuar la clase."), code: failure.reason, transient: failure.transient }, { status: failure.status, headers: noStore });
 
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   const topic = normalizeOrbyStudyTopic(body?.topic);
@@ -135,7 +141,7 @@ export async function POST(request: Request) {
 
   const provider = await resolveProvider(user.email);
   if (!provider) {
-    return NextResponse.json({ error: "El motor de la clase no está configurado. Ejecuta npm run doctor:omegax para ver qué falta." }, { status: 503, headers: noStore });
+    return NextResponse.json({ error: "El motor de la clase no está disponible en este momento." }, { status: 503, headers: noStore });
   }
 
   const encoder = new TextEncoder();

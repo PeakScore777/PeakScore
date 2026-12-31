@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { classVoiceFor, ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
@@ -33,9 +34,9 @@ function jsonError(error: string, code: string, status: number) {
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return jsonError("Inicia sesión para escuchar a Orby.", "UNAUTHORIZED", 401);
+    const { user, failure } = await requireUser(supabase, { attempts: 1 });
+    if (failure) {
+      return jsonError(authMessage(failure, "Inicia sesión para escuchar la clase."), failure.transient ? failure.reason : "UNAUTHORIZED", failure.status);
     }
 
     // Gemini API is not eligible for PeakScore's student-facing audience.

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Modality } from "@google/genai";
+import { authMessage, requireUser } from "@/lib/supabase/require-user";
 import { createClient } from "@/lib/supabase/server";
 import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
 import { readerInstruction } from "@/lib/ai/omegax-delivery";
@@ -22,8 +23,8 @@ export async function POST(request: Request) {
   const sizeError = getContentLengthError(request, REPLICATION_BODY_LIMIT);
   if (sizeError) return NextResponse.json({ error: sizeError.message }, { status: sizeError.status });
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.json({ error: "Inicia sesión." }, { status: 401 });
+  const { user, failure } = await requireUser(supabase, { attempts: 1 });
+  if (failure) return NextResponse.json({ error: authMessage(failure, "Inicia sesión."), code: failure.reason, transient: failure.transient }, { status: failure.status, headers: { "Cache-Control": "no-store" } });
   if ((shouldBlockGeminiApiForStudentAudience() && !isGeminiLiveAdultTester(user.email)) || !isGeminiFreeTierConfigured()) {
     return NextResponse.json({ available: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }

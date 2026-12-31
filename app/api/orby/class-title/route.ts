@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { authMessage, requireUser } from "@/lib/supabase/require-user";
+import { topicIntent } from "@/lib/ai/omegax-topic-intent";
 import { createClient } from "@/lib/supabase/server";
 import { generateWithCloudflareAnalysis, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
@@ -44,7 +45,9 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { topic?: unknown; avoid?: unknown } | null;
   const topic = normalizeOrbyStudyTopic(body?.topic);
   if (!topic) return NextResponse.json({ error: "Escribe el tema de la clase." }, { status: 400, headers: noStore });
-  const fallback = formatOrbyFallbackClassTitle(topic);
+  const fallback = topicIntent(topic).title ?? formatOrbyFallbackClassTitle(topic);
+  // A topic whose intention is known has its title: a model that reads «guerra» would write another class.
+  if (topicIntent(topic).title) return NextResponse.json({ title: fallback, source: "intent" }, { headers: noStore });
   const avoid = Array.isArray(body?.avoid)
     ? body.avoid.filter((item): item is string => typeof item === "string").slice(0, 8).map((item) => item.replace(/[<>\n]/g, " ").slice(0, 70))
     : [];

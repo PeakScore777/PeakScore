@@ -6640,7 +6640,7 @@ test("la home Studdy no muestra Área ICFES y la materia de respaldo se infiere 
     assert.ok(tutorSource.includes(subject), "Debe existir la materia " + subject + " para la vista alternativa.");
   }
   assert.match(tutorSource, /activeSubjectRef\.current = selectedSubject/);
-  assert.match(tutorSource, /const selectedSubject = detectedSubject \|\| studySubjectDraft \|\| subject/);
+  assert.match(tutorSource, /const selectedSubject = topicIntent\(selectedTopic\)\.subject \?\? \(detectedSubject \|\| studySubjectDraft \|\| subject\)/);
   const homeStart = tutorSource.indexOf('if (workspace && classLauncher && learningView === "chat"');
   const homeEnd = tutorSource.indexOf("\n  return (", homeStart);
   const home = tutorSource.slice(homeStart, homeEnd);

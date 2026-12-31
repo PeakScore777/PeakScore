@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { compileOmegaXFunction } from "@/lib/ai/omegax-math";
 import { samplePath } from "@/components/aprender/OmegaXPrecise";
-import { SIMULATIONS, cleanValues, gas, G, market, newton, ohm, projectile, punnett, quadratic, trials, wave, type SimAction, type SimValues } from "@/lib/ai/omegax-simulations";
+import { contagion, CROWD, SIMULATIONS, cleanValues, gas, G, market, newton, ohm, projectile, punnett, quadratic, trials, wave, type SimAction, type SimValues } from "@/lib/ai/omegax-simulations";
 
 /**
  * A simulation on the board: the student moves a variable and the figure is recomputed from the relation (never animated by
@@ -47,6 +47,16 @@ function Scene({ kind, v, from, id }: { kind: SimAction["kind"]; v: SimValues; f
     <Axes xr={xr} yr={yr} xs={xs} ys={ys} />
     <g clipPath={`url(#${clip})`}><Curve expr={expr(from)} xr={xr} yr={yr} color={GREY} ghost /><Curve expr={expr(v)} xr={xr} yr={yr} color={BLUE} />{extra}</g></>;
   switch (kind) {
+    case "contagio": {
+      // People, not dots: healthy, sick now, recovered. The thread goes from who had it to who caught it.
+      const c = contagion(v), dx = (W - 24) / CROWD.cols, dy = (H - 30) / CROWD.rows, X = (i: number) => 12 + dx * (i % CROWD.cols) + dx / 2 + ((i * 29) % 7) - 3, Y = (i: number) => 12 + dy * Math.floor(i / CROWD.cols) + dy / 2 + ((i * 17) % 5) - 2;
+      return <>
+        {c.links.map((l) => <path key={l.to} className="omx-contagion-link" style={{ animationDelay: (l.round - 1) * 0.55 + "s" }} pathLength={1} d={`M ${X(l.from)} ${Y(l.from)} Q ${(X(l.from) + X(l.to)) / 2} ${(Y(l.from) + Y(l.to)) / 2 - 7} ${X(l.to)} ${Y(l.to)}`} fill="none" stroke={RED} strokeWidth={l.round === v.ronda ? 1.8 : 1} opacity={l.round === v.ronda ? 0.85 : 0.35} />)}
+        {c.round.map((k, i) => { const now = k >= 0 && k === v.ronda, had = k >= 0 && k < v.ronda, color = now ? RED : had ? "#2a8f8f" : "#c3c8cf"; return <g key={i} transform={`translate(${X(i)} ${Y(i)}) scale(${now ? 1.18 : 1})`}>
+          {k === 0 ? <circle r={9.5} cy={0.5} fill="none" stroke={RED} strokeWidth={1.3} strokeDasharray="2.5 2" /> : null}
+          <g className={k > 0 ? "omx-contagion-person" : undefined} style={{ fill: color, animationDelay: Math.max(0, k) * 0.55 + "s" }}><circle cy={-3.4} r={2.9} /><path d="M -4.6 6.4 C -4.6 1.6 -2.6 0.2 0 0.2 S 4.6 1.6 4.6 6.4 Z" /></g></g>; })}
+        {[["#c3c8cf", "sano"], [RED, "enfermo ahora"], ["#2a8f8f", "ya se recuperó"]].map(([color, name], i) => <g key={name}><circle cx={52 + i * 88} cy={H - 7} r={4} fill={color} /><T x={60 + i * 88} y={H - 3.5} anchor="start" size={10}>{name}</T></g>)}</>;
+    }
     case "cuadratica": {
       const xr: [number, number] = [-6, 6], yr: [number, number] = [-12, 12], { X, Y } = plotXY(xr, yr), q = quadratic(v);
       return graph(xr, yr, 2, 4, (p) => `${n(p.a)}*x^2+${n(p.b)}*x+${n(p.c)}`, <>
@@ -123,18 +133,21 @@ const viewOf = (kind: SimAction["kind"]) => VIEW[kind] ?? [0, H];
 function sceneHeight(kind: SimAction["kind"], width: number, page: number): number {
   const def = SIMULATIONS[kind], ratio = viewOf(kind)[1] / W;
   if (width >= 640) return Math.round(Math.min(width * 0.54 * ratio, page * 0.47));
+  // Three short controls in one row leave the room for what has to be seen.
+  if (kind === "contagio") return Math.round(Math.max(150, Math.min((width - 34) * ratio, page - 262)));
   const rest = 128 + def.params.length * 46 + Math.ceil(def.readouts(cleanValues(kind)).length / 2) * 42 + 72;
   return Math.round(Math.max(130, Math.min((width - 34) * ratio, page - rest)));
 }
 /** Height the board reserves (checked against the browser for every simulation, see docs/OMEGAX-ARQUITECTURA.md). */
 export function simulationHeight(kind: SimAction["kind"], width: number, page: number): number {
   const def = SIMULATIONS[kind], scene = sceneHeight(kind, width, page), readings = def.readouts(cleanValues(kind)).length;
+  if (kind === "contagio" && width < 640) return width < 420 ? scene + 330 : scene + 262;
   return width >= 640 ? 139 + Math.max(scene, def.params.length * 54 + readings * 27) : 128 + scene + def.params.length * 46 + Math.ceil(readings / 2) * 42 + 72;
 }
 
 export function OmegaXSimulation({ sim, from, touched, wide, width, page, onChange, onReport }: { sim: SimAction; from: SimValues; touched?: boolean; wide?: boolean; /** Room of the card and of the page, in px. */ width: number; page: number; onChange?: (values: SimValues) => void; onReport?: () => void }) {
   const def = SIMULATIONS[sim.kind], v = sim.values;
-  return <section className={"omx-sim" + (wide ? " is-wide" : "")} aria-label={"Simulación: " + def.title}>
+  return <section className={"omx-sim is-" + sim.kind + (wide ? " is-wide" : "")} aria-label={"Simulación: " + def.title}>
     <h3 className="omx-sim-title">{def.title}</h3>
     <p className="omx-sim-challenge">{sim.goal || def.challenge}</p>
     <div className="omx-sim-body">

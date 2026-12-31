@@ -5,7 +5,7 @@
  */
 export type SimParam = { key: string; label: string; min: number; max: number; step: number; value: number; unit?: string; /** Names for a discrete choice. */ options?: string[] };
 export type SimReadout = { label: string; value: string };
-export type SimKind = "cuadratica" | "lineal" | "exponencial" | "proyectil" | "newton" | "ohm" | "onda" | "gas" | "punnett" | "probabilidad" | "mercado";
+export type SimKind = "cuadratica" | "lineal" | "exponencial" | "proyectil" | "newton" | "ohm" | "onda" | "gas" | "punnett" | "probabilidad" | "mercado" | "contagio";
 export type SimValues = Record<string, number>;
 export type SimDef = {
   kind: SimKind; title: string; subjects: string[]; words: RegExp; params: SimParam[];
@@ -58,7 +58,36 @@ export const market = ({ demand, supply }: SimValues) => {
   return { price, quantity: 100 + demand - 2 * price };
 };
 
+/**
+ * Contagion by rounds among 96 people: each sick person infects r others, minus the contacts that are avoided and those who already
+ * had it; after their round they recover. The same values always give the same people, so each red dot has one culprit that can be seen.
+ */
+export const CROWD = { cols: 12, rows: 8 } as const;
+export const contagion = ({ r, ronda, evita }: SimValues) => {
+  const total = CROWD.cols * CROWD.rows, at = (i: number) => [i % CROWD.cols, Math.floor(i / CROWD.cols)];
+  const round = new Array<number>(total).fill(-1), links: Array<{ from: number; to: number; round: number }> = [];
+  const effective = r * (1 - evita / 100), first = 3 * CROWD.cols + 5;
+  round[first] = 0;
+  let sick = [first]; const perRound = [1];
+  for (let k = 1; k <= ronda && sick.length; k += 1) {
+    const free = total - round.filter((x) => x >= 0).length;
+    // The share of people who can still catch it: that is why an epidemic slows down by itself.
+    const count = Math.min(free, Math.round(sick.length * effective * (free / (total - 1))));
+    const next: number[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const from = sick[i % sick.length], [fx, fy] = at(from);
+      let best = -1, far = Infinity;
+      for (let j = 0; j < total; j += 1) { if (round[j] >= 0) continue; const [x, y] = at(j), d = Math.hypot(x - fx, y - fy) + ((j * 37 + i * 11) % 10) / 12; if (d < far) { far = d; best = j; } }
+      round[best] = k; next.push(best); links.push({ from, to: best, round: k });
+    }
+    perRound.push(next.length); sick = next;
+  }
+  return { round, links, effective, perRound, sick: perRound[ronda] ?? 0, total: round.filter((x) => x >= 0).length, people: total };
+};
+
 export const SIMULATIONS: Record<SimKind, SimDef> = {
+  contagio: { kind: "contagio", title: "De un caso a una epidemia", subjects: ["cie"], words: /contagi|epidemi|pandemi|brote|cuarentena|transmision de enfermedades|zombi/, params: [{ key: "r", label: "contagia cada enfermo", min: 1, max: 5, step: 0.5, value: 2 }, { key: "ronda", label: "ronda de contagio", min: 0, max: 6, step: 1, value: 2 }, { key: "evita", label: "contactos que se evitan", min: 0, max: 90, step: 10, value: 0, unit: "%" }], challenge: "Mueve un control y mira por dónde pasa el contagio.", limits: "Modelo de 96 personas: cada enfermo contagia solo durante una ronda y todos se cruzan por igual.",
+    readouts: (v) => { const c = contagion(v); return [{ label: "Enfermos ahora", value: String(c.sick) }, { label: "Contagiados en total", value: `${c.total} de ${c.people}` }, { label: "Contagia de verdad", value: f(c.effective, 1) + (c.effective > 1 ? " (crece)" : c.effective < 1 ? " (se apaga)" : " (se mantiene)") }]; } },
   cuadratica: { kind: "cuadratica", title: "Mueve los coeficientes de una parábola", subjects: ["mat"], words: /cuadratic|parabola|vertice|discriminante/, params: [{ key: "a", label: "a", min: -3, max: 3, step: 0.5, value: 1 }, { key: "b", label: "b", min: -6, max: 6, step: 1, value: -2 }, { key: "c", label: "c", min: -6, max: 6, step: 1, value: -3 }], challenge: "¿Qué tienes que cambiar para que la parábola no toque el eje x?", limits: "Si a = 0 deja de ser una parábola: el control salta ese valor.",
     readouts: (v) => { const q = quadratic(v); return [{ label: "Vértice", value: `(${f(q.vertex[0])}; ${f(q.vertex[1])})` }, { label: "Discriminante", value: f(q.disc) }, { label: "Cortes con el eje x", value: q.roots.length ? q.roots.map((r) => f(r)).join(" y ") : "ninguno" }]; } },
   lineal: { kind: "lineal", title: "Mueve la pendiente y el corte", subjects: ["mat"], words: /lineal|pendiente|\brecta/, params: [{ key: "m", label: "m (pendiente)", min: -4, max: 4, step: 0.5, value: 1 }, { key: "b", label: "b (corte con y)", min: -6, max: 6, step: 1, value: 2 }], challenge: "Deja la recta creciendo más lento sin mover su corte con el eje y.", limits: "Una recta vertical no cabe en y = mx + b.",

@@ -95,7 +95,8 @@ test("the class prompt carries the colour key whole, drops the house palette, an
 
   const plain = illustration.buildOrbyIllustrationPrompt({ mode: "scene", scene: "A girl hands a book to a friend in a sunny courtyard", elements: [] }, "omegax-class");
   assert.doesNotMatch(plain, /Color key:/);
-  assert.match(plain, /ochre, terracotta, sage green/);
+  assert.match(plain, /Professional editorial illustration/);
+  assert.match(plain, /neither photorealistic nor a movie still, neither a 3D or video game render nor a childish cartoon/);
 });
 
 test("a long scene is trimmed before the colour key is, and the prompt stays inside its budget", () => {

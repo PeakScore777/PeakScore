@@ -27,13 +27,14 @@ const view = run(compile((await text("../components/aprender/OmegaXScienceDiagra
 const protoSource = (await text("../lib/ai/omegax-stream-protocol.ts")).replace(/^import \{ type [^\n]*\n/gm, "");
 const guard = run(compile(await text("../lib/ai/omegax-text-guard.ts")));
 const density = run(compile(await text("../lib/ai/omegax-board-density.ts")));
-const modality = run(compile(await text("../lib/ai/omegax-modality.ts")));
+const topicIntentModule = await import("../lib/ai/omegax-topic-intent.ts");
+const modality = run(compile(await text("../lib/ai/omegax-modality.ts")), { "@/lib/ai/omegax-topic-intent": topicIntentModule });
 const dataVisuals = run(compile(await text("../lib/ai/omegax-data-visuals.ts")));
 const photoArchive = run(compile(await text("../lib/ai/omegax-photo-archive.ts")));
 const imageSpec = await import("../lib/ai/omegax-image-spec.ts");
 const simulations = run(compile(await text("../lib/ai/omegax-simulations.ts")));
 const freeOps = await import("../lib/ai/drawing/free.ts");
-const proto = run(compile(protoSource), { "@/lib/ai/omegax-question-feedback": await import("../lib/ai/omegax-question-feedback.ts"), "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/free": freeOps, "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-image-spec": imageSpec, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
+const proto = run(compile(protoSource), { "@/lib/ai/omegax-topic-intent": topicIntentModule, "@/lib/ai/omegax-question-feedback": await import("../lib/ai/omegax-question-feedback.ts"), "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/free": freeOps, "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-image-spec": imageSpec, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
 
 const FRAMES = [
   { name: "1918x1030", width: 570, maxHeight: 742 },

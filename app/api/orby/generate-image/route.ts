@@ -7,6 +7,7 @@ import { calmPrompt, compileSpec, personOf, sanitizeImageSpec, specToScene } fro
 import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { isRealHistory } from "@/lib/ai/omegax-topic-intent";
 import { isHistoryScene, personajesCredit, personajesEn } from "@/lib/ai/omegax-personajes";
 import path from "node:path";
 import { CloudflareWorkersAIError, generateCloudflareIllustrationBrief, generateWithCloudflareImage, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
     // OMEGAX_HERO_IMAGES=0 turns it off. Never above what the API documents, never stretched.
     const heroTemplate = fast && assistantName === "OmegaX" && process.env.OMEGAX_HERO_IMAGES !== "0"
       && ["historical-scene", "ecosystem"].includes(detectArtTemplate(brief.scene));
-    const history = fast && assistantName === "OmegaX" && brief.mode !== "specimen" && isHistoryScene(brief.scene), people = history ? personajesEn(brief.scene) : [];
+    const history = fast && assistantName === "OmegaX" && brief.mode !== "specimen" && isRealHistory(topic) && isHistoryScene(brief.scene), people = history ? personajesEn(brief.scene) : [];
     // A scene is painted by Klein 4B (about 105 neurons: dozens a day). Only the portrait of one person goes to the finer
     // Klein 9B (about 1,364: five a day would use up everything), at just under one megapixel (its price jumps after it).
     const portrait = history && spec?.framing === "subject";

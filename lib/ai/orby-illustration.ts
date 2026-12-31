@@ -96,12 +96,10 @@ export const ORBY_SPECIMEN_STYLE = [
  * renders, which produced movie-poster images.
  */
 export const OMEGAX_CLASS_SCENE_STYLE = [
-  "Hand-drawn educational textbook illustration in pencil and ink, made by a professional children's-book and editorial illustrator",
-  "confident clean ink linework with lively, slightly organic strokes, soft graphite shading and light cross-hatching only where it adds depth",
-  "luminous transparent watercolor and gouache washes in a warm, harmonious palette (ochre, terracotta, sage green, soft teal, warm greys) with gentle gradients and subtle paper texture",
-  "appealing stylized animated-film look, not realistic: expressive characters with clear gestures, friendly simple faces and natural proportions, each figure distinct",
-  "strong clear composition with one hero subject, readable silhouettes, a few telling details that explain the scene, light airy uncluttered background with soft depth",
-  "polished, charming and memorable, like a beautifully illustrated page of a modern school book",
+  "Professional editorial illustration for an educational magazine, digitally painted by an experienced illustrator over clean confident line work",
+  "rich harmonious colors with clear light and shadow, visible painterly brush texture, carefully observed detail in faces, hands, clothing and surroundings",
+  "believable adult proportions and natural expressions, each figure distinct; neither photorealistic nor a movie still, neither a 3D or video game render nor a childish cartoon",
+  "strong clear composition with one hero subject, readable silhouettes, telling details that explain the idea, uncluttered background with soft depth",
 ].join(", ");
 
 export const OMEGAX_CLASS_MAP_STYLE = [

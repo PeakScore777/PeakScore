@@ -1,3 +1,4 @@
+import { isRealHistory, topicIntent } from "@/lib/ai/omegax-topic-intent";
 import type { OmegaXAction } from "@/lib/ai/omegax-stream-protocol";
 /**
  * Which kind of visual a segment needs. The board does not draw because there is
@@ -89,6 +90,9 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
   const modality = chooseModality(input.topic);
   const none = (reason: string): StrategyPlan => ({ strategy: "none", kind: null, action: {}, reason, beats: ["explica con la voz", "una nota corta en el pizarrón", "pregunta de comprobación si procede"] });
 
+  if (topicIntent(input.topic).real.length) {
+    return { strategy: "animated-process", kind: null, action: {}, reason: "Una epidemia es un proceso: la escena (image) muestra a quién le pasa y el diagrama (sim contagio) muestra por dónde pasa.", beats: ["la escena del momento exacto (primer caso, cadena, epidemia o respuesta)", "el mecanismo en la simulación, señalando quién contagió a quién", "nota con la relación causa → consecuencia"] };
+  }
   if (COMPARE.test(text)) {
     const cells = /\b(animal|vegetal)\b/i.test(text);
     return { strategy: "compare", kind: cells ? "cell" : kind, action: cells ? { variant: "compare" } : {}, reason: "El concepto se entiende por contraste: dos piezas a escala comparable y puntos que iluminan la misma estructura en ambas.", beats: ["presenta las dos piezas juntas", "señala lo que comparten (point ilumina ambas)", "señala lo que solo tiene una", "formula una pregunta de contraste"] };
@@ -102,7 +106,7 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
   if (kind === "pythagoras") {
     return { strategy: "progressive-build", kind, action: {}, reason: "Es una construcción: cada elemento aparece cuando el razonamiento lo necesita.", beats: ["triángulo", "cuadrados sobre los catetos", "cuadrado sobre la hipotenusa", "relación entre áreas"] };
   }
-  if (kind === null && HISTORY_SCENE.test(text)) {
+  if (kind === null && isRealHistory(input.topic) && HISTORY_SCENE.test(text)) {
     return { strategy: "complete-guided", kind: null, action: {}, reason: "Un hecho histórico se enseña con ilustraciones completas, una por momento, pedidas con \"image\" y su ficha \"spec\".", beats: ["la escena del momento que se está contando (image con spec)", "contexto y causas en notas cortas", "otra escena para el siguiente momento", "consecuencias en un diagram o una timeline", "pregunta"] };
   }
   if (kind === "cell" || kind === "neuron" || kind === "mitochondria") {
@@ -165,7 +169,7 @@ export const OMEGAX_MODALITY_PROMPT = [
 export function visualPlanDirective(plan: StrategyPlan): string {
   if (plan.strategy === "none") return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): sin dibujo nuevo; basta la voz y una nota corta.";
   const how = plan.action.variant === "compare" ? ' con "variant":"compare"' : plan.action.reveal ? ' con "reveal":"' + plan.action.reveal + '"' : "";
-  if (plan.kind === null && /"spec"/.test(plan.reason)) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ".";
+  if (plan.kind === null && /"spec"|sim contagio/.test(plan.reason)) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ".";
   const carrier = plan.kind ? " con science kind \"" + plan.kind + "\"" + how : "";
   return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.strategy + carrier + ". " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". No sustituyas el recurso validado por sketch ni image; el sistema corrige lo que no cumpla.";
 }

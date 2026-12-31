@@ -11,6 +11,7 @@ import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
 import { unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
 import { lessonIdFor } from "@/lib/ai/omegax-lesson";
+import { topicIntent } from "@/lib/ai/omegax-topic-intent";
 import { decideEngine, type EngineDecision } from "@/lib/ai/omegax-recovery";
 import { supabase } from "@/lib/supabase/client";
 import { sanitizeOrbyBoard, type OrbyBoard as OrbyBoardData } from "@/lib/ai/orby-board";
@@ -5983,7 +5984,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     }
 
     const detectedSubject = getOrbySubjectSelectionLabel(selectedTopic);
-    const selectedSubject = detectedSubject || studySubjectDraft || subject;
+    const selectedSubject = topicIntent(selectedTopic).subject ?? (detectedSubject || studySubjectDraft || subject);
     activeStudyIntentRef.current = studyIntent ?? activeStudyIntentRef.current;
 
     // Mantener el inicio visible mientras el motor gratuito prepara contenido.

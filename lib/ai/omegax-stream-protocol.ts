@@ -7,6 +7,7 @@
  * Pure module shared by the server route and the client engine.
  */
 
+import { feedbackDirective, type FormalResult } from "@/lib/ai/omegax-question-feedback";
 import { sanitizeImageSpec, specToScene, type ImageSpec } from "@/lib/ai/omegax-image-spec";
 import { isSceneName } from "@/lib/ai/drawing/library";
 import { isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
@@ -867,7 +868,7 @@ export function buildOmegaXTurnPrompt(input: {
   /** Verified anchors for this block (lib/ai/omegax-knowledge.ts), at the depth of this student. */
   knowledge?: string;
   /** The deterministic grade of the student's answer to a formal question. */
-  formalResult?: { id: string; chosen: string | null; answer: string; skill?: string };
+  formalResult?: FormalResult;
 }): string {
   const opening = OMEGAX_OPENING_VARIANTS[Math.abs(input.openingVariant ?? 0) % OMEGAX_OPENING_VARIANTS.length];
   const instruction = input.event === "start"
@@ -898,7 +899,7 @@ export function buildOmegaXTurnPrompt(input: {
     "ESTADO DE APRENDIZAJE DE ESTA CLASE (compacto):\n" + (input.session || "(clase recién empezada)"),
     ...(input.teaching ? ["MÉTODO Y MEMORIA PEDAGÓGICA (lo decide el sistema con lo que de verdad pasó en la clase; síguelo):\n" + input.teaching] : []),
     ...(input.knowledge ? [input.knowledge] : []),
-    ...(input.formalResult ? ["EVALUACIÓN AUTOMÁTICA DE LA PREGUNTA SABER 11 «" + input.formalResult.id + "»: " + (input.formalResult.chosen ? "eligió " + input.formalResult.chosen + "; " : "no se reconoce una letra en su respuesta; ") + "la correcta es " + input.formalResult.answer + (input.formalResult.skill ? " (competencia: " + input.formalResult.skill + ")" : "") + ". Corrige partiendo de ESTO: dile si acertó, por qué la correcta se sostiene con el texto, y por qué su opción (si eligió otra) es un distractor; si no se entiende qué eligió, pídele la letra en una frase."] : []),
+    ...(input.formalResult ? ["EVALUACIÓN AUTOMÁTICA DE LA PREGUNTA SABER 11 «" + input.formalResult.id + "»: " + feedbackDirective(input.formalResult, input.event === "no-answer")] : []),
     ...(input.intent && input.event === "student" ? [input.intent] : []),
     ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") && !input.intent?.includes("YA HECHO POR EL SISTEMA") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
     ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), un \"diagram\" si lo que explicas es una relación o una secuencia, una \"table\" si es texto exacto (tabla de verdad, datos, inglés) o una \"image\" dibujada si es material del examen (un cuadernillo, una hoja de respuestas). No ilustres un título abstracto."] : []),
@@ -973,6 +974,7 @@ export function buildOmegaXSubjectLock(subject: IcfesClassSubject | null): strin
  */
 export const OMEGAX_TEACHING_REASONING = [
   "ANTES DE ESCRIBIR EL BLOQUE, decide en silencio (no lo digas ni lo escribas): (1) qué está aprendiendo el estudiante ahora; (2) qué necesita saber antes para entenderlo (si le falta, dalo en una frase); (3) cuál es la idea central de este bloque, UNA sola; (4) qué mecanismo o relación tiene que comprender; (5) qué ejemplo lo comprueba; (6) qué error típico podría cometer; (7) cuál es la mejor representación visual (o ninguna, si no aporta); (8) qué debe quedar escrito para estudiar después; (9) cómo vas a comprobar que entendió.",
+  "RECORRIDO DE CADA CONCEPTO, repartido en varios bloques y sin saltarte pasos: qué es → cómo funciona → por qué ocurre → con qué se relaciona → qué evidencia lo muestra → dónde se aplica → cómo lo pregunta el Saber 11. RECONOCER, RECORDAR, EXPLICAR, APLICAR, COMPARAR y TRANSFERIR no son lo mismo: que acierte una opción no prueba que lo sepa explicar; pide el nivel que toca. EXPLICA ANTES DE PREGUNTAR: desarrolla al menos una idea completa (causa, mecanismo y consecuencia) entre una pregunta y la siguiente.",
   "PROFUNDIDAD: no te quedes en qué es. Explica cómo funciona y por qué ocurre, conéctalo con lo anterior, di cuándo se aplica y cuándo no, diferéncialo del concepto parecido con el que se confunde y aplícalo a un caso nuevo. Una analogía no es la explicación: después de usarla vuelve al término real. Si no estás segura de un dato (una cifra, una fecha, un autor), dilo en vez de inventarlo.",
   "ESTRUCTURA SEGÚN EL CONCEPTO (no una receta fija; cambia de forma entre bloques): definición y desarrollo; problema y solución; causa y consecuencia; experimento y resultado; comparación entre dos conceptos; desarrollo matemático paso a paso; interpretación de una fuente; construcción de un modelo; análisis de un caso; aplicación a una situación nueva.",
   "CONTINUIDAD: sigue exactamente donde quedó el bloque anterior. No vuelvas a saludar, no repitas la introducción, no vuelvas a definir lo que ya quedó claro, no repitas ejemplos ni analogías, no vuelvas a generar una ilustración que ya existe y no abras un concepto nuevo dejando el anterior sin cerrar. Si el estudiante acaba de responder, parte de su respuesta.",

@@ -212,7 +212,7 @@ test("the streamed class renders before the study-home early return", async () =
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /classModels\(\)\.flatMap/);
   assert.match(route, /streamCloudflareText\(systemPrompt/);
-  assert.match(route, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
+  assert.match(route, /const composedPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
 });
 
 test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
@@ -552,7 +552,7 @@ test("mitosis and the cell cycle are drawn stage by stage, and drawings never va
   for (const shape of ["interphase", "prophase", "metaphase", "anaphase", "telophase", "cytokinesis", "meiosis-cells", "cellcycle"]) {
     assert.ok(proto.sanitizeOmegaXAction({ a: "sketch", id: "s", title: "", parts: [`p|${shape}|50|40|20|20|blue|||`] }), shape);
   }
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /EXPLICACIÓN → ACCIÓN VISUAL → ANOTACIÓN/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ACCIÓN VISUAL → EXPLICACIÓN → ANOTACIÓN/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CICLO CELULAR Y G0/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CONCEPTOS VECINOS SIN MEZCLAR/);
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");

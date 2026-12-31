@@ -26,7 +26,7 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X, Users } from "lucide-react";
 import { paintHistory } from "@/lib/ai/omegax-historia";
 import { pictureFailedLine, pointsAtPicture } from "@/lib/ai/omegax-image-talk";
-import { pillsFromSpec, type ImagePill } from "@/lib/ai/omegax-image-spec";
+import { locatePills, pillsFromSpec, type ImagePill } from "@/lib/ai/omegax-image-spec";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
@@ -70,7 +70,7 @@ import { classifyInterruption, pickAlternative, summarizeAlternatives, type Alte
 import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQuestion, resolveFormalQuestionId, type AnswerKey, type FormalRoute } from "@/lib/ai/omegax-formal-question";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
-import { columnAtScroll, lastColumn, newestFrom, regionOf, regionBudget, drawingCapFraction, mainShareOfView, placeInFreshColumn, boardColumns, canAppend, drawingHeight, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { columnAtScroll, lastColumn, newestFrom, roomBelowNewest, regionOf, regionBudget, drawingCapFraction, mainShareOfView, placeInFreshColumn, boardColumns, canAppend, drawingHeight, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 import { advance, compactPedagogy, createPedagogy, explanationQuality, startConcept, type Evidence } from "@/lib/ai/omegax-pedagogy";
 import { applyBoardOp, createBoard, type BoardOp, type BoardState } from "@/lib/ai/omegax-board-ops";
 
@@ -120,7 +120,7 @@ type BoardElement = {
   group?: string;
   /** The question it belonged to was retired: kept in the data, never painted. */
   archived?: boolean;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; note?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; /** Names in coloured pills over a scene (from the JSON spec; approximate). */ pills?: ImagePill[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; note?: string; /** What the finished picture really shows: the next blocks talk about this, not about what was asked for. */ seen?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; /** Names in coloured pills over a scene (from the JSON spec; approximate). */ pills?: ImagePill[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
@@ -153,6 +153,10 @@ const REPLY_AFTER_QUIET_MS = 3_200;
 const MIC_SILENCE_COMMIT_MS = 1_100;
 /** Time to copy a finished note before the teacher moves on (asked: 3–3.5 s). */
 const COPY_PAUSE_MS = 3_250;
+/** An ordinary note: she goes on talking almost at once (the note stays there to be copied). Three seconds of silence after every note felt like the class had died. */
+const NOTE_BREATH_MS = 500;
+/** The tutor and the subtitles live at the bottom of the board: nothing is written there, so nothing is ever covered. */
+const BOTTOM_ROOM = 118;
 /** Voice pace: 1 is a calm dictation pace (130 wpm); the class default is 1.15. */
 const MIN_VOICE_RATE = 0.7;
 // 1.15 ≈ 150 words per minute: a natural teacher. 1.5 asked the Live voice
@@ -528,7 +532,7 @@ function OmegaXClass({
   const [boardClientHeight, setBoardClientHeight] = useState(600);
   /** Usable height of the board: below the top bar, above the subtitles. */
   // On a phone the teacher (104 px) and two lines of subtitle with the "no voice" notice live under the board: nothing is written behind them. A tablet held upright keeps the teacher's height free too.
-  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 ? 172 : viewport.width < 1100 && boardClientHeight > viewport.width ? 84 : 14));
+  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 ? 172 : viewport.width < 1100 && boardClientHeight > viewport.width ? 84 : boardClientHeight < 560 ? 14 : Math.max(14, BOTTOM_ROOM - Math.max(0, viewport.height - boardClientHeight))));
   geometryRef.current = { zones: zoneCount, boardHeight: usableHeight, gap: 16, columnWidth, columnGap, bleed: viewport.width < 768 ? 28 : 0 };
   // ONE CONTINUOUS BOARD: equal columns that go on to the right, like Studdy's. The class writes in the next free one and the
   // camera slides just enough to show it, stopping on a column edge (nothing is cut in half at the left of the view).
@@ -1094,7 +1098,7 @@ function OmegaXClass({
    * - `stack` forces a stack (the parts of one Saber 11 question).
    */
   /** Whether what comes next under this heading is one of the board's own drawings or a map. */
-  const announcesDrawing = () => { const next = queueRef.current.find((item) => item.a !== "say" && item.a !== "plan"); return Boolean(next && (next.a === "map" || (next.a === "science" && artKeyFor(next)))); };
+  const announcesDrawing = () => { const next = queueRef.current.find((item) => item.a !== "say" && item.a !== "plan"); return Boolean(next && (next.a === "map" || next.a === "image" || (next.a === "science" && artKeyFor(next)))); };
   const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string; bornAt?: number }) => {
     // An event repeated with the same id AND content (a duplicate in the stream) changes nothing.
     const contentKey = [element.kind, element.text ?? "", element.science ? JSON.stringify(element.science.request) : "", element.sketch ? element.sketch.parts.length : "", element.image?.caption ?? "", element.plot ? JSON.stringify(element.plot.functions ?? "") : "", element.table ? JSON.stringify(element.table.rows ?? "") : "", element.sim?.action.kind ?? ""].join("|");
@@ -1130,8 +1134,13 @@ function OmegaXClass({
         } else {
           // A new subtopic (a heading, or the note after "newcol") gets its own
           // column to the right, whether or not the model sent "newcol".
-          const freshColumn = !underTitle && (element.style === "heading" || freshColumnRef.current);
-          stackId = openStack({ height, below: element.style !== "heading" && !freshColumn ? drawing : undefined, freshColumn, announces: element.style === "heading" && announcesDrawing() }).id;
+          const opensTopic = !underTitle && (element.style === "heading" || freshColumnRef.current);
+          // A teacher finishes the column before moving on: with room for the whole subtopic below, it is written there.
+          const showsNext = element.style === "heading" && announcesDrawing();
+          // On a wide board the drawing takes two columns: its heading opens them, it does not stay behind at the foot of another one.
+          const under = opensTopic && !(showsNext && geometry.zones >= 3) ? roomBelowNewest(stacksRef.current, showsNext ? Math.min(0.85, Math.max(0.56, (geometry.columnWidth * 0.75 + 110) / geometry.boardHeight)) : 0.34, geometry) : null;
+          const freshColumn = opensTopic && !under;
+          stackId = under ? openStack({ height, below: { ...under, reserved: Math.max(under.reserved, under.height) + 22 } }).id : openStack({ height, below: element.style !== "heading" && !freshColumn ? drawing : undefined, freshColumn, announces: showsNext }).id;
           if (freshColumn) timing("board:fresh-column", { by: element.style === "heading" ? "heading" : "newcol" });
         }
         freshColumnRef.current = false;
@@ -1142,7 +1151,7 @@ function OmegaXClass({
         // 40 % of it gives the next drawing a taller slot (never a smaller one).
         const drawingStacks = new Set(elementsRef.current.filter((item) => DRAWING_KINDS.has(item.kind)).map((item) => item.stack));
         const cap = Math.round(geometry.boardHeight * drawingCapFraction(mainShareOfView(stacksRef.current, drawingStacks, geometry)));
-        const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : element.kind === "science" ? 0.52 : 0.72;
+        const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : element.image?.pills?.length ? 0.92 : 0.8) : element.kind === "diagram" ? 0.62 : element.kind === "science" ? 0.52 : 0.72;
         // A table is sized by its rows, not by a picture aspect.
         const timelineHeight = element.science?.request.kind === "timeline" ? ((element.science.request.items?.length ?? 0) > 5 ? Math.min(760, Math.round(geometry.boardHeight * 0.97)) : 300) : 0;
         const fixedHeight = timelineHeight || element.table ? timelineHeight || 56 + ((element.table?.rows.length ?? 0) + 1) * 42 + (element.table?.title ? 34 : 0) : 0;
@@ -1155,7 +1164,10 @@ function OmegaXClass({
         const openingAnchor = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind)) ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
         const freeUnder = openingAnchor ? Math.floor(geometry.boardHeight - openingAnchor.y - Math.max(openingAnchor.height, openingAnchor.reserved) - geometry.gap - 2) : cap;
         // The REAL room: promising more than there is made the wide slot fail and the opening drawing fell to half a column.
-        const wideVisual = geometry.zones >= 2 && (element.kind === "science" || element.kind === "map" || element.kind === "plot" || element.kind === "incline");
+        // With two columns on the screen a drawing takes ONE: its notes go in the other and both stay in view. Two-column drawings pushed
+        // the text off the screen and the camera went back and forth between them.
+        const spreads = geometry.zones >= 3 || geometry.columnWidth < 520;
+        const wideVisual = geometry.zones >= 2 && spreads && (element.kind === "science" || element.kind === "map" || element.kind === "plot" || element.kind === "incline");
         const opensNewPage = Boolean(openingAnchor) && wideVisual && freeUnder < (element.kind === "map" ? Math.min(620, geometry.boardHeight * 0.85) : element.science?.request.art ? geometry.boardHeight * 0.72 : Math.min(400, geometry.boardHeight * 0.65));
         const roomUnder = opensNewPage ? Math.round(geometry.boardHeight * 0.99) : freeUnder;
         const wideCap = element.kind === "science" ? Math.min(Math.round(geometry.boardHeight * 0.94), openingAnchor ? roomUnder : cap) : cap;
@@ -1165,12 +1177,12 @@ function OmegaXClass({
         // A long timeline or an archive photograph goes right under the heading that announces it (the heading never stays alone on a page).
         const isLongTimeline = timelineHeight > 300, isPhoto = element.kind === "image" && Boolean(element.image?.credit);
         const isArt = Boolean(element.science?.request.art);
-        const isHeadedMap = element.kind === "map" && geometry.zones >= 2;
-        const announced = isLongTimeline || isPhoto || isArt || isHeadedMap ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed && elementsRef.current.filter((item) => item.stack === stack.id).every((item) => item.style === "heading" || item.kind === "title")) : undefined;
+        const isHeadedMap = element.kind === "map" && geometry.zones >= 2 && spreads;
+        const announced = isLongTimeline || isPhoto || isArt || isHeadedMap || element.kind === "image" ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed && elementsRef.current.filter((item) => item.stack === stack.id).every((item) => item.style === "heading" || item.kind === "title")) : undefined;
         // The heading gives back the room it reserved and did not use: it goes to the drawing.
         if (announced && (isArt || isHeadedMap) && announced.height > 0 && announced.reserved > announced.height) { announced.reserved = announced.height; }
         const underHeading = announced ? Math.floor(geometry.boardHeight - announced.y - Math.max(announced.height, announced.reserved) - geometry.gap - 2) : 0;
-        const headed = announced && underHeading >= geometry.boardHeight * 0.75 ? announced : undefined;
+        const headed = announced && underHeading >= geometry.boardHeight * (spreads ? 0.75 : 0.55) ? announced : undefined;
         const fullHeight = isLongTimeline || isPhoto ? (headed ? underHeading : Math.round(geometry.boardHeight * 0.99)) : 0;
         // The opening drawing follows the reading order of the chosen
         // sequence: under the title (title → drawing → theory) or under the
@@ -1185,12 +1197,12 @@ function OmegaXClass({
         // them (laptops included: a 360 px cell is not a teaching drawing): its detail (kinetochores, microtubules,
         // membranes) needs the room, and the labels go beside it.
         // A computed graph or force diagram is read by its numbers (ticks, points, vectors): it also takes two zones when there are two.
-        const scienceWide = element.kind === "science";
+        const scienceWide = element.kind === "science" && spreads;
         const simKind = element.sim?.action.kind;
         if (simKind) { height = Math.min(Math.round(geometry.boardHeight * 0.99), simulationHeight(simKind, single, geometry.boardHeight)); wideHeight = Math.min(Math.round(geometry.boardHeight * 0.99), simulationHeight(simKind, wide, geometry.boardHeight)); }
-        graphWideRef.current = isPhoto || element.kind === "sim" || element.kind === "plot" || element.kind === "incline" || element.kind === "map";
+        graphWideRef.current = spreads && (isPhoto || element.kind === "sim" || element.kind === "plot" || element.kind === "incline" || element.kind === "map");
         // A painted piece never settles for a half-width cell: it waits for a page with room for the wide slot.
-        wideOnlyRef.current = scienceWide || isPhoto || element.kind === "map" || element.kind === "sim";
+        wideOnlyRef.current = spreads && (scienceWide || isPhoto || element.kind === "map" || element.kind === "sim");
         // A historical map with its panel, or a long timeline, uses the whole width of a very wide board.
         if (geometry.zones === 3 && ((element.kind === "map" && element.map?.period !== undefined) || (timelineHeight && (element.science?.request.items?.length ?? 0) > 5))) wideSpanRef.current = 3;
         // One zone (phone): a map takes the room left on the page, or a whole new page when little is left.
@@ -1198,7 +1210,7 @@ function OmegaXClass({
         wholeSlotRef.current = isPhoto || element.kind === "map" || element.kind === "sim" || element.science?.request.kind === "timeline" || Boolean(element.science?.request.art);
         if (isLongTimeline && geometry.zones === 1) height = fullHeight; else if (phoneMap) height = phoneMap;
         if (geometry.zones >= 2 && fullHeight) wideHeight = fullHeight;
-        if (headed) anchor = headed;
+        if (headed) { anchor = headed; if (element.kind === "image" && !isPhoto) height = Math.min(height, underHeading); }
         if (headed && isHeadedMap) wideHeight = underHeading;
         // The board's own drawing goes right under the heading that announces it, as large as the page allows.
         if (headed && isArt && element.science) { const own = (width: number) => Math.min(underHeading, scienceReservedHeight(element.science!.request.kind, { width: width - 8 + (geometry.bleed ? geometry.bleed + 8 : 0), maxHeight: underHeading }, element.science!.request.items, true, element.science!.request) + 8); height = own(single); wideHeight = own(wide); }
@@ -1248,9 +1260,9 @@ function OmegaXClass({
   const classSubject = useMemo(() => resolveIcfesClassSubject(subject, topic + " " + title), [subject, title, topic]);
   // Images in three moments (request → background generation → presentation
   // after the verbal intro): see lib/ai/omegax-image-jobs.ts.
-  const imageJobsRef = useRef<ImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string }> | null>(null);
+  const imageJobsRef = useRef<ImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string; people?: Array<{ name: string; x: number; top: number }>; seen?: string }> | null>(null);
   if (!imageJobsRef.current) {
-    imageJobsRef.current = createImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string }>({
+    imageJobsRef.current = createImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[]; note?: string; people?: Array<{ name: string; x: number; top: number }>; seen?: string }>({
       keyOf: (request) => normalizeForEcho(request.scene || request.prompt || request.caption),
       release: ({ imagePath }) => { if (imagePath.startsWith("blob:")) URL.revokeObjectURL(imagePath); },
       timing: (event, data) => timing(event, data),
@@ -1387,11 +1399,11 @@ function OmegaXClass({
       return;
     }
     imageJobsRef.current!.present(elementId, {
-      onReady: ({ imagePath, labels, note }) => {
+      onReady: ({ imagePath, labels, note, people, seen }) => {
         const checked = checkLabels(labels, "route", request.caption);
         patchElement(elementId, (element) => ({
           ...element,
-          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels: checked, note, error: undefined },
+          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels: checked, note, seen, ...(element.image?.pills ? { pills: locatePills(element.image.pills, people ?? []) } : {}), error: undefined },
         }));
       },
       onError: (failure) => {
@@ -1455,6 +1467,8 @@ function OmegaXClass({
             ? element.id + " (gráfica de datos «" + element.chart.title + "»)"
           : element.incline
             ? element.id + " (plano inclinado " + element.incline.angle + "°: " + element.incline.forces.join(", ") + ")"
+            : element.image?.seen
+              ? element.id + " (ilustración «" + element.image.caption + "»; LO QUE SE VE DE VERDAD: " + element.image.seen + " — habla solo de eso)"
             : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
     .join("\n"), []);
 
@@ -2529,11 +2543,13 @@ function OmegaXClass({
     };
     /** A picture is seen finished, with its names, before the class turns the page or changes it. It gives up if the student speaks or it takes too long. */
     const waitForArt = async (generation: number) => {
-      const started = Date.now(); let held = 0;
+      const started = Date.now(); let held = 0, idleSince = 0;
       while (generation === generationRef.current) {
         const making = elementsRef.current.filter((item) => !item.archived && item.science?.request.art && drawnRef.current[item.id]).map((item) => drawnRef.current[item.id]);
         if (making.every((item) => item.done && Date.now() - item.at > 1_600)) return;
-        if (Date.now() - started - held > 20_000) { timing("art:timeout", {}); return; }
+        // The drawing goes on by itself: once her voice has stopped, the class waits for it one breath and not twenty seconds.
+        if (speechIdleRef.current) idleSince ||= Date.now(); else idleSince = 0;
+        if ((idleSince && Date.now() - idleSince > 1_800) || Date.now() - started - held > 12_000) { timing("art:goes-on", {}); return; }
         if (speechIdleRef.current && !pausedRef.current && making.some((item) => !item.done)) react({ kind: "drawing" });
         const before = Date.now(); await waitForBoard(80, generation); if (pausedRef.current || studentHoldRef.current) held += Date.now() - before;
       }
@@ -2902,7 +2918,7 @@ function OmegaXClass({
               questionNotesRef.current.set(action.q, [...notes, { text: ink.text, style: action.style, q: action.q }]);
             }
             lastWriteRef.current = waitForBoard(writeDuration(ink.text) + 120, generation);
-            copyReadyAtRef.current = Date.now() + writeDuration(ink.text) + COPY_PAUSE_MS;
+            copyReadyAtRef.current = Date.now() + (action.q ? writeDuration(ink.text) + COPY_PAUSE_MS : NOTE_BREATH_MS);
             break;
           }
           case "circle": {
@@ -3374,8 +3390,8 @@ function OmegaXClass({
     const message = draft.trim();
     if (!message) return;
     setDraft("");
-    // Enter means the message is complete: a short beat, then the answer.
-    interrupt(message, 1_200);
+    // Enter means the message is complete: the answer is asked for at once.
+    interrupt(message, 0);
   }
 
   /** Voice pace from the menu. The reserve session was opened with the old pace, so it is dropped. */
@@ -3607,7 +3623,7 @@ function OmegaXClass({
           })}
         </div>
         {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
-        {status ? <p className="omx-status">{status}</p> : null}
+        {status ? <p className={"omx-status" + (/^Te toca/.test(status) ? " is-turn" : "")}>{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}
       </div>
 
@@ -3823,6 +3839,10 @@ type NoteMarks = {
  * later mark splits the text into new segments and remounts them): its
  * animation starts in the past, so it shows finished.
  */
+/** The highlighter waits for the last word of the note (and is already there when the note is an old one). */
+function markerDelay(text: string, bornAt: number | undefined): CSSProperties {
+  return { ["--omx-marker-delay"]: `${writeDuration(text) + 120 - (bornAt ? Math.min(60_000, Date.now() - bornAt) : 0)}ms` } as CSSProperties;
+}
 function drawnAt(at: number | undefined): CSSProperties | undefined {
   if (!at) return undefined;
   const age = Date.now() - at;
@@ -3944,7 +3964,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
   if (element.kind === "write") {
     return (
       <div data-omx-el={element.id} data-omx-question-active={activeQuestion ? "true" : undefined} className={"omx-item relative omx-style-" + (element.style ?? "text") + (activeQuestion ? " omx-question-active" : "") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "") + (element.box ? " omx-boxed omx-box-" + element.box : "")}>
-        <p className="omx-write">{renderMarked(element.text ?? "", CHAR_MS, 0, element.bornAt, {
+        <p className="omx-write" style={markerDelay(element.text ?? "", element.bornAt)}>{renderMarked(element.text ?? "", CHAR_MS, 0, element.bornAt, {
           marks: element.marks, markColors: element.markColors, marksAt: element.marksAt, circled: element.circleWords,
           inks: element.inks, underlines: element.underlines, strikes: element.strikes, labels: LABEL_STYLES.has(element.style ?? "text"),
         })}</p>
@@ -3974,7 +3994,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
       // Never taller than the drawing cap: the width follows the picture's
       // aspect (4:3 scene, 2:1 with label gutters), centred in its stack.
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")}
-        style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round((maxDrawingHeight - (image.credit ? 62 : 0)) * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
+        style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round((maxDrawingHeight - (image.credit ? 62 : 0)) * ((image.anchors?.length || image.labels?.length) ? 2 : image.pills?.length ? 100 / 86 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
         {image.status === "loading" ? (
           // The reserved slot while the drawing is generated: the colored
           // dots of PeakScore, centred, and NOT a word — the caption and the

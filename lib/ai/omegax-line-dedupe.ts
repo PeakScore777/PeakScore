@@ -58,6 +58,8 @@ export function isRepeatedLine(history: readonly string[], next: string, options
     let shared = 0;
     for (const word of unique) if (previous.has(word)) shared += 1;
     const novel = unique.size - shared;
+    // A date or a figure that was not said before is a fact, however similar the rest of the sentence is.
+    if ([...unique].some((word) => /\d/.test(word) && !previous.has(word))) return false;
     return novel <= 1 && shared / unique.size >= 0.8;
   });
 }

@@ -124,6 +124,18 @@ export function placeStack(stacks: readonly BoardStack[], request: PlacementRequ
 }
 
 /**
+ * The stack a new subtopic can continue under: the lowest piece of the last column in use, when at least `share` of the board's
+ * height is still free there. Null: the subtopic opens the next column. (A single heading per column left half of the board blank.)
+ */
+export function roomBelowNewest(stacks: readonly BoardStack[], share: number, geometry: BoardGeometry): BoardStack | null {
+  if (!stacks.length) return null;
+  const last = lastColumn(stacks), here = stacks.filter((stack) => stack.zone <= last && last < stack.zone + stack.span);
+  const lowest = here.reduce((low, stack) => (stackBottom(stack, 0) > stackBottom(low, 0) ? stack : low), here[0]);
+  // Under a drawing of several columns the text would start at its left edge, far from the last column.
+  return lowest.span === 1 && !lowest.question && geometry.boardHeight - stackBottom(lowest, 0) - geometry.gap >= geometry.boardHeight * share ? lowest : null;
+}
+
+/**
  * A NEW SUBTOPIC opens its own column, like Studdy: the one right after the last used, at the top. "newcol" alone only released the
  * current stack and the organizer often put the next subtopic UNDER the previous one. The camera then slides one column to it.
  */

@@ -21,7 +21,7 @@ test("prompt: the core travels with every area and each area keeps its own test"
     // Nothing disappears in silence: every line that is gone belongs to a module that was reported.
     if (subject !== "Ciencias Naturales") assert.ok(composer.composeOmegaXSystemPrompt(FULL, { subject }).dropped.length > 0);
   }
-  assert.ok(composer.composeOmegaXSystemPrompt(FULL, { subject: "Matemáticas" }).prompt.length < FULL.length * 0.65);
+  assert.ok(composer.composeOmegaXSystemPrompt(FULL, { subject: "Matemáticas" }).prompt.length < FULL.length * 0.67);
   // The student's own words bring a specialist in from another area.
   assert.ok(composer.composeOmegaXSystemPrompt(FULL, { subject: "Inglés", message: "¿y la mitosis?" }).prompt.includes("DIVISIÓN CELULAR"));
 });

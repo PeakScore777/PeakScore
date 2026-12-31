@@ -82,7 +82,7 @@ export function omegaXLabelRanges(text: string): Array<[number, number]> {
  * The part of a spoken question that is written on the board: from the
  * opening "¿" (the interjection before it — "Oye," "A ver," — is only said),
  * without the trailing instructions about time. Empty when the line is not a
- * clean question or is too long to write (a formal Saber 11 question has its
+ * clean question or is a whole text (a formal Saber 11 question has its
  * own notes and never uses this).
  */
 export function omegaXQuestionForBoard(spoken: string): string {
@@ -96,7 +96,7 @@ export function omegaXQuestionForBoard(spoken: string): string {
   // Each option on its own line, as Studdy writes them ("A. Un reto de lectura.").
   const options = /^(?:A[.):]\s|a\)\s)/.test(tail) ? "\n" + tail.replace(/\s+([B-D][.):])\s+/g, "\n$1 ").replace(/\s+([b-d]\))\s+/g, "\n$1 ") : "";
   const question = (clean.slice(start, close + 1) + options).trim();
-  if (question.length < 12 || question.length > 220) return "";
+  if (question.length < 12 || question.length > 620) return "";
   // Written as a sentence: "¿qué crees…?" said after "Oye," starts with a capital on the board.
   return question.replace(/^¿\s+/, "¿").replace(/^(¿?)(\p{Ll})/u, (_, mark: string, letter: string) => mark + letter.toLocaleUpperCase("es"));
 }

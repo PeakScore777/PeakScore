@@ -1,6 +1,6 @@
 "use client";
 
-import { placePill, type ImagePill } from "@/lib/ai/omegax-image-spec";
+import { PILL_GUTTER, placePills, type ImagePill } from "@/lib/ai/omegax-image-spec";
 import type { OmegaXImageLabel } from "@/lib/ai/omegax-stream-protocol";
 
 /**
@@ -68,20 +68,19 @@ export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode, 
   if (!labels.length) {
     return (
       <figure className={"omx-annotated is-full" + (mode === "scene" ? " is-scene" : "")} aria-label={caption}>
-        <svg viewBox="0 0 100 75" className="omx-annotated-svg" role="img" aria-label={caption}>
+        <svg viewBox={pills?.length ? `0 ${-PILL_GUTTER} 100 ${75 + PILL_GUTTER}` : "0 0 100 75"} className="omx-annotated-svg" role="img" aria-label={caption}>
           <defs><clipPath id={"omx-frame-" + id}><rect x="0" y="0" width="100" height="75" rx="1.6" /></clipPath></defs>
           <image href={src} x="0" y="0" width="100" height="75" preserveAspectRatio="xMidYMid slice" clipPath={`url(#omx-frame-${id})`} className="omx-annotated-picture" />
-          {(pills ?? []).map((pill, index) => {
-            const p = placePill(pill, index);
-            return (
-              <g key={pill.id} className="omx-annotated-label omx-pill" style={{ animationDelay: `${900 + index * 420}ms` }} data-omx-part={id + ":" + pill.id}>
-                <path d={`M ${p.cx} ${p.cy + 2.1} Q ${(p.cx + p.ax) / 2 + 3} ${(p.cy + p.ay) / 2} ${p.ax} ${p.ay - 0.8}`} fill="none" stroke="#3a3a3a" strokeWidth={0.35} strokeLinecap="round" pathLength={1} />
-                <path d={`M ${p.ax - 0.9} ${p.ay - 2.2} L ${p.ax} ${p.ay - 0.4} L ${p.ax + 1.1} ${p.ay - 2}`} fill="none" stroke="#3a3a3a" strokeWidth={0.35} strokeLinecap="round" strokeLinejoin="round" />
-                <rect x={p.cx - p.width / 2} y={p.cy - 2.3} width={p.width} height={4.6} rx={2.3} fill={p.color} stroke="#3a3a3a" strokeWidth={0.25} />
-                <text x={p.cx} y={p.cy + 0.9} textAnchor="middle" fontSize={2.5} fill="#2a2420" className="omx-annotated-text">{pill.text}</text>
-              </g>
-            );
-          })}
+          {/* The name is written on the board, above the picture; only the arrow enters it, and stops over the head. */}
+          {placePills(pills ?? []).map((p, index) => (
+            <g key={p.id} className="omx-annotated-label omx-pill" style={{ animationDelay: `${900 + index * 420}ms` }} data-omx-part={id + ":" + p.id}>
+              <text x={p.cx} y={p.cy + 1.2} textAnchor="middle" fontSize={3.7} fill="#1f1d1b" className="omx-annotated-text">{p.text}</text>
+              {p.arrow ? <>
+                <path d={`M ${p.cx} ${p.cy + 2.6} Q ${p.cx} ${(p.cy + p.arrow.y) / 2 + 1} ${p.arrow.x} ${p.arrow.y}`} fill="none" stroke="#1f1d1b" strokeWidth={0.42} strokeLinecap="round" pathLength={1} />
+                <path d={`M ${p.arrow.x - 1.1} ${p.arrow.y - 1.7} L ${p.arrow.x} ${p.arrow.y} L ${p.arrow.x + 1.1} ${p.arrow.y - 1.7}`} fill="none" stroke="#1f1d1b" strokeWidth={0.42} strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+              </> : null}
+            </g>
+          ))}
         </svg>
         {caption ? <figcaption className="omx-annotated-caption">{caption}{credit ? <small className="omx-annotated-credit">{credit}</small> : null}</figcaption> : null}
       </figure>

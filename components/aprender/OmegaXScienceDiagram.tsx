@@ -346,7 +346,7 @@ export function OmegaXScienceDiagram({ id, request, pointed, zoom, maxHeight, wi
       {zoomed && zoomLabel ? <p className="omx-sci-zoomcap" aria-live="polite">Ampliación: {zoomLabel}</p> : null}
       {scene.credit ? <p className="omx-sci-credit">{scene.credit}</p> : null}
       {legend.length && !zoomed ? (
-        <ol className="omx-sci-legend" data-cols={scene.art && (scene.brief || scene.w >= ART_LEGEND_TWO_COLUMNS_FROM) ? 2 : 1} data-aside={scene.aside ? "true" : undefined} style={scene.aside ? { left: scene.aside, width: scene.w - scene.aside } : { minHeight: scene.legendHeight }}>
+        <ol className="omx-sci-legend" data-cols={scene.art && (scene.brief || scene.w >= ART_LEGEND_TWO_COLUMNS_FROM) ? 2 : 1} data-aside={scene.aside ? "true" : undefined} style={scene.aside ? { left: scene.aside, width: Math.max(scene.w, width) - scene.aside, top: (strip || 0) + 2 } : { minHeight: scene.legendHeight }}>
           {legend.map((entry) => <li key={entry.number} style={written(entry.part) ? undefined : { visibility: "hidden" }} className={isPointed(entry.part) ? "is-pointed" : undefined} data-part={entry.part}><b>{entry.number}</b><span>{entry.text}</span></li>)}
         </ol>
       ) : null}

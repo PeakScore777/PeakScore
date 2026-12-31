@@ -135,7 +135,9 @@ test("no answer in time: the teacher solves the whole question", () => {
 
 test("route B: a formal question over 220 characters does not vanish from the board", () => {
   assert.ok(DNA_QUESTION.length > 220, "the recorded question is ~300 characters");
-  assert.equal(ink.omegaXQuestionForBoard(DNA_QUESTION), "", "the normal writer refuses it (that was the bug)");
+  assert.ok(ink.omegaXQuestionForBoard(DNA_QUESTION).startsWith("¿Por qué crees"), "a long question is written, never swallowed");
+  const gaitan = "¿" + "a".repeat(5) + " " + "Por qué crees que la muerte de un solo hombre ".repeat(4) + "cambió todo?";
+  assert.ok(gaitan.length > 190 && ink.omegaXQuestionForBoard(gaitan).length > 150);
   const choices = formal.parseSpokenChoices(DNA_QUESTION);
   assert.equal(choices.kind, "formal");
   const rebuilt = formal.recoverSpokenQuestion({ a: "ask", text: DNA_QUESTION, answer: "B" }, choices, "qx");

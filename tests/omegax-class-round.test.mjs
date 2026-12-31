@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { betterPicture, imageCheckPrompt, readImageCheck } from "../lib/ai/omegax-image-check.ts";
+import { roomBelowNewest } from "../lib/ai/omegax-board-layout.ts";
+import { isRepeatedLine } from "../lib/ai/omegax-line-dedupe.ts";
+import { asTutor, saysOwnName } from "../lib/ai/omegax-tutors.ts";
+import { OMEGAX_STREAM_SYSTEM_PROMPT, sanitizeOmegaXAction } from "../lib/ai/omegax-stream-protocol.ts";
+
+const G = "Jorge Eliécer Gaitán";
+test("la revisión de la imagen: cabezas creíbles, defectos y nada inventado", () => {
+  assert.match(imageCheckPrompt([G]), /Gaitán/);
+  const ok = readImageCheck("```json\n" + JSON.stringify({ people: [{ name: G, box_2d: [100, 400, 260, 520] }, { name: "Otro", box_2d: [0, 0, 100, 100] }], writing: true, broken: false, seen: "Un hombre levanta el brazo." }) + "\n```", [G]);
+  assert.deepEqual(ok, { people: [{ name: G, x: 46, top: 10 }], writing: true, broken: false, seen: "Un hombre levanta el brazo." });
+  assert.deepEqual(readImageCheck(JSON.stringify({ people: [{ name: G, box_2d: [0, 0, 900, 900] }] }), [G])?.people, [], "una cabeza del tamaño del cuadro no es una cabeza");
+  for (const bad of ["", "no sé", "{", "[]"]) assert.equal(readImageCheck(bad, [G]), null);
+  const good = { ...ok, writing: false };
+  assert.equal(betterPicture(ok, good), "second"); assert.equal(betterPicture(ok, ok), "first"); assert.equal(betterPicture(ok, null), "first"); assert.equal(betterPicture(ok, { ...good, broken: true }), "first");
+});
+test("un subtema sigue debajo si cabe y abre columna si no", () => {
+  const g = { zones: 2, boardHeight: 700, gap: 16, columnWidth: 690, columnGap: 40, bleed: 0 }, at = (height, extra = {}) => [{ id: "a", zone: 0, span: 1, y: 0, height, reserved: height, ...extra }];
+  assert.equal(roomBelowNewest(at(200), 0.34, g)?.id, "a"); assert.equal(roomBelowNewest(at(600), 0.34, g), null); assert.equal(roomBelowNewest([], 0.34, g), null);
+  assert.equal(roomBelowNewest(at(200, { span: 2 }), 0.34, g), null);
+});
+test("una fecha nueva nunca se bota como repetición", () => {
+  const antes = ["Gaitán fue alcalde de Bogotá y ministro de Educación"];
+  assert.equal(isRepeatedLine(antes, "Gaitán fue alcalde de Bogotá y ministro de Educación"), true);
+  assert.equal(isRepeatedLine(antes, "Gaitán fue alcalde de Bogotá y ministro de Educación en 1940"), false);
+});
+test("quien da la clase dice su nombre, no el de la plataforma", () => {
+  const simon = asTutor(OMEGAX_STREAM_SYSTEM_PROMPT, "simon"), abril = asTutor(OMEGAX_STREAM_SYSTEM_PROMPT, "abril");
+  assert.match(simon, /^Eres Simón, un profe particular colombiano joven, brillante e ingenioso/); assert.match(abril, /^Eres Abril, una profe particular colombiana/);
+  for (const p of [simon, abril]) assert.doesNotMatch(p, /Tu nombre es OmegaX|[Ss]oy OmegaX|Eres OmegaX/);
+  assert.equal(saysOwnName("¡Hola! Soy OmegaX y hoy vemos la célula.", "simon"), "¡Hola! Soy Simón y hoy vemos la célula.");
+  assert.equal(saysOwnName("OmegaX es la plataforma.", "abril"), "OmegaX es la plataforma.");
+});
+test("la palabra «Etiqueta» nunca llega al tablero", () => {
+  assert.equal(sanitizeOmegaXAction({ a: "write", id: "m", style: "text", text: "Etiqueta: Membrana: controla lo que entra" }).text, "Membrana: controla lo que entra");
+  assert.doesNotMatch(OMEGAX_STREAM_SYSTEM_PROMPT, /"Etiqueta: /);
+});

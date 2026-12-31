@@ -11,6 +11,9 @@ export type OrbyGeneratedIllustration = {
   labels: OrbyIllustrationLabel[];
   /** What must be written under a picture of a real person (illustration, imagined face). */
   note?: string;
+  /** Where each documented person's head is (percent), and what the picture really shows. */
+  people?: Array<{ name: string; x: number; top: number }>;
+  seen?: string;
   /** Background storage in the student's private space (null when persist is false). */
   stored: Promise<{ path: string } | { error: OrbyIllustrationError }> | null;
   attempts: number;
@@ -48,7 +51,7 @@ export async function createOrbyTeachingIllustration(input: {
   /** Per-stage timings (ms) for the class log: network, server, decode, prepare. */
   onTiming?: (stage: "response" | "decoded" | "prepared", data: Record<string, string | number | boolean>) => void;
 }): Promise<OrbyGeneratedIllustration> {
-  let labels: OrbyIllustrationLabel[] = [], note: string | undefined;
+  let labels: OrbyIllustrationLabel[] = [], note: string | undefined, people: OrbyGeneratedIllustration["people"], seen: string | undefined;
   let sourceBlob: Blob | null = null;
   const started = performance.now();
   const mark = (stage: "response" | "decoded" | "prepared", data: Record<string, string | number | boolean> = {}) =>
@@ -92,6 +95,9 @@ export async function createOrbyTeachingIllustration(input: {
       const match = payload.imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
       if (!match) throw new OrbyIllustrationError("La ilustración generada no tiene un formato válido.", "decode");
       if (typeof (payload as { note?: unknown }).note === "string") note = (payload as { note: string }).note.slice(0, 160);
+      const looked = payload as { people?: unknown; seen?: unknown };
+      if (typeof looked.seen === "string") seen = looked.seen.slice(0, 200);
+      if (Array.isArray(looked.people)) people = looked.people.flatMap((p: { name?: unknown; x?: unknown; top?: unknown } | null) => (typeof p?.name === "string" && typeof p.x === "number" && typeof p.top === "number" ? [{ name: p.name, x: p.x, top: p.top }] : [])).slice(0, 2);
       const parsedLabels: OrbyIllustrationLabel[] = Array.isArray(payload.labels)
         ? payload.labels.flatMap((raw: unknown) => {
           if (!raw || typeof raw !== "object") return [];
@@ -182,7 +188,7 @@ export async function createOrbyTeachingIllustration(input: {
     },
     release: (bitmap) => bitmap.close(),
   });
-  return { imagePath: result.imagePath, labels, note, stored: result.stored, attempts: result.attempts };
+  return { imagePath: result.imagePath, labels, note, people, seen, stored: result.stored, attempts: result.attempts };
 }
 
 /** First pending illustration slot on a board, if any. */

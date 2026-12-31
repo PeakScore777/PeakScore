@@ -1,4 +1,4 @@
-import { TUTORS, tutorIdOf } from "@/lib/ai/omegax-tutors";
+import { asTutor, saysOwnName, TUTORS, tutorIdOf } from "@/lib/ai/omegax-tutors";
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
@@ -29,6 +29,9 @@ const noStore = { "Cache-Control": "private, no-store" };
 const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no-answer", "resume"];
 
 /** Models tried in order; an unavailable model falls through to the next, then to Cloudflare. */
+/** How long a model may take to start, and to go on, before the class stops waiting for it. */
+const FIRST_WORD_MS = 7_000, NEXT_WORD_MS = 8_000;
+
 function classModels(): string[] {
   const configured = process.env.OMEGAX_CLASS_MODEL?.trim() ?? "";
   // Google retired 2.5 Flash for new API users; 3.5 Flash-Lite is the recommended free model.
@@ -158,13 +161,14 @@ export async function POST(request: Request) {
   const subject = resolveIcfesClassSubject(clean(body?.subject, 80), topic + " " + title);
 
   // Only the modules this class needs travel (the core always does): see lib/ai/omegax-prompt-composer.ts.
-  const systemPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt(OMEGAX_STREAM_SYSTEM_PROMPT, { subject, topic: topic + " " + title, message }).prompt;
+  const composedPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt(OMEGAX_STREAM_SYSTEM_PROMPT, { subject, topic: topic + " " + title, message }).prompt;
   // The manner of the teacher the student chose. It never changes what is taught.
   const tutor = tutorIdOf(body?.tutor);
+  const systemPrompt = tutor && !keyRequest ? asTutor(composedPrompt, tutor) : composedPrompt;
   const manner = tutor && !keyRequest ? "\n\n" + TUTORS[tutor].manner : "";
   const concept = clean(body?.concept, 120);
   const depth = (typeof body?.depth === "number" && body.depth >= 1 && body.depth <= 5 ? Math.round(body.depth) : 2) as Depth;
-  const userPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
+  const turnPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
     subject,
     context: clean(keyQuestion.context, 900),
     stem: clean(keyQuestion.stem, 400),
@@ -200,12 +204,16 @@ export async function POST(request: Request) {
     blockIndex: typeof body?.blockIndex === "number" && Number.isFinite(body.blockIndex) ? Math.min(400, Math.max(0, Math.floor(body.blockIndex))) : 0,
   });
 
+  const userPrompt = tutor && !keyRequest ? asTutor(turnPrompt, tutor) : turnPrompt;
+
+  const asked = Date.now();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let emitted = 0;
       const parser = createOmegaXLineParser((action) => {
         emitted += 1;
-        emit(controller, action);
+        if (emitted === 1) console.info("[OmegaX Class] First line.", { ms: Date.now() - asked, event });
+        emit(controller, tutor && (action.a === "say" || action.a === "ask") ? { ...action, text: saysOwnName(action.text, tutor) } : action);
       });
       try {
         let geminiDone = false;
@@ -228,13 +236,17 @@ export async function POST(request: Request) {
           for (const { model, fast } of attempts) {
             if (request.signal.aborted || emitted) break;
             if (!fast && lastStatus !== 400) continue;
+            // A model that says nothing for a while is replaced, not waited for: the student was left in silence for up to 30 seconds. Once it
+            // is speaking, a long gap ends the block with what already arrived and the class goes on from there.
+            const late = new AbortController();
+            let deadline = setTimeout(() => late.abort(), FIRST_WORD_MS);
             try {
               const config = {
                 systemInstruction: systemPrompt + manner,
                 // A key is a decision, not prose: no creativity, one short line.
                 temperature: keyRequest ? 0 : 0.75,
                 maxOutputTokens: keyRequest ? 400 : 4_000,
-                abortSignal: request.signal,
+                abortSignal: AbortSignal.any([request.signal, late.signal]),
                 ...(fast ? { thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : { thinkingLevel: "MINIMAL" } } : {}),
               } as GenerateContentConfig;
               const response = await client.models.generateContentStream({
@@ -244,6 +256,8 @@ export async function POST(request: Request) {
               });
               for await (const chunk of response) {
                 if (request.signal.aborted) break;
+                clearTimeout(deadline);
+                deadline = setTimeout(() => late.abort(), NEXT_WORD_MS);
                 if (typeof chunk.text === "string" && chunk.text) parser.push(chunk.text);
               }
               geminiDone = true;
@@ -251,6 +265,12 @@ export async function POST(request: Request) {
             } catch (modelError) {
               lastStatus = Number((modelError as { status?: unknown }).status) || 0;
               lastDetail = errorDetail(modelError);
+              if (late.signal.aborted && !request.signal.aborted) {
+                failures.push(model + (fast ? " (fast)" : "") + ": silent for too long");
+                lastStatus = 0;
+                if (emitted) { geminiDone = true; break; }
+                continue;
+              }
               if (request.signal.aborted || (modelError as { name?: unknown }).name === "AbortError") {
                 // Asked for by the client (interruption, a new block, leaving
                 // the class): nothing failed, so no fallback and no pause.
@@ -259,7 +279,7 @@ export async function POST(request: Request) {
               }
               failures.push(model + (fast ? " (fast)" : "") + ": " + classifyClassFailure(lastStatus, lastDetail));
               if (emitted) { geminiDone = true; break; }
-            }
+            } finally { clearTimeout(deadline); }
           }
           if (cancelled) {
             console.info("[OmegaX Class] Block cancelled by the student.", { emitted });

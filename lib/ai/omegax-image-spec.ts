@@ -115,7 +115,12 @@ export type CompileOptions = {
   references?: Record<number, number>;
 };
 
-const WORDLESS = "every sign, banner, newspaper and sheet of paper in the scene is left blank";
+const WORDLESS = "all shopfronts, walls, banners and papers are plain painted surfaces in one flat colour, smooth and unmarked";
+/** Klein fuses what overlaps. Each thing gets its own place in the frame, and hands do one simple thing. */
+const ANATOMY = "clear readable silhouettes, every object stands apart from the bodies with visible background between them, each person has two natural arms and relaxed five-finger hands";
+/** A microphone is where the arm used to go through: it gets a stand, a side and a distance. */
+const MICROPHONE = "one small 1940s chrome microphone on its own thin straight floor stand, standing on the ground half a step to the side of the speaker, at chest height, clearly apart from his arms and hands";
+const isMicrophone = (text: string) => /\bmicrophones?\b/i.test(text);
 const MAX_JSON = 3_400;
 
 function subjectDescription(subject: SpecSubject, reference?: number): string {
@@ -124,7 +129,7 @@ function subjectDescription(subject: SpecSubject, reference?: number): string {
   const own = [subject.clothing, age, subject.look].filter(Boolean).join(", ");
   // The class model knows who the person is and writes the face itself (the spec asks for it). The bible only fills in when
   // the class wrote too little, so the same name always gets a face and never a blank.
-  const head = person ? `${person.name}, faithful to his documented portraits` : subject.who;
+  const head = person ? `${person.name}, faithful to ${/woman/.test(person.looks) ? "her" : "his"} documented portraits` : subject.who;
   const body = person ? ((subject.look?.length ?? 0) >= 40 ? own : person.looks) : own;
   const photo = reference ? `the person in reference image ${reference} (keep the exact face, hairline and features), redrawn as a soft watercolor illustration; ` : "";
   return `${photo}${head}${body ? ": " + body : ""}`;
@@ -144,10 +149,12 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
       type: s.role === "crowd" ? "crowd" : s.role === "protagonist" ? "main subject" : "figure",
       description: subjectDescription(view, options.references?.[i]),
       position: s.position,
-      action: [s.pose, s.action, s.expression && "expression: " + s.expression].filter(Boolean).join("; ") || undefined,
+      action: [s.pose, s.action, s.expression && "expression: " + s.expression].filter(Boolean).join("; ").replace(/\s*\b(?:holding|gripping|grabbing|leaning on|speaking into|talking into|in front of|behind|at|into|with|near)\s+(?:a|an|the|his|her)?\s*(?:[\w-]+\s+){0,2}microphones?\b/gi, " to the crowd") || undefined,
     };
   });
-  const objects = spec.props.map((p) => ({ type: "prop", description: p, position: "within the scene" }));
+  const speaks = [spec.moment, ...spec.props, ...spec.subjects.map((s) => `${s.action ?? ""} ${s.pose ?? ""}`)].some(isMicrophone);
+  // Three objects at most: with more, the small model melts them together.
+  const objects = [...(speaks ? [MICROPHONE] : []), ...spec.props.filter((p) => !isMicrophone(p))].slice(0, 3).map((p) => ({ type: "prop", description: p, position: "within the scene" }));
   const palette = (spec.palette.length ? spec.palette : []).map((c) => hexOf(c)).filter((c): c is string => !!c);
   const colors = [...(palette.length ? palette : HOUSE_PALETTE), ...(spec.accent && hexOf(spec.accent) ? [hexOf(spec.accent)!] : palette.length ? [] : [HOUSE_ACCENT])];
   const scene = `${spec.moment.replace(/[.\s]+$/, "")}. Setting: ${spec.setting.place}${spec.setting.year ? ", " + spec.setting.year : ""}${spec.setting.time ? ", " + spec.setting.time : ""}`;
@@ -158,7 +165,7 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   const body = {
     scene,
     subjects: [...subjects, ...objects],
-    style: `${style}; ${WORDLESS}`,
+    style: `${style}; ${ANATOMY}; ${WORDLESS}`,
     color_palette: colors,
     lighting: spec.lighting,
     ...(spec.mood ? { mood: spec.mood } : {}),
@@ -173,7 +180,7 @@ export function compileSpec(spec: ImageSpec, options: CompileOptions = {}): stri
   }
   const people = subjects.map((s) => `${s.description} (${s.position}${s.action ? "; " + s.action : ""})`).join(". ");
   const things = objects.length ? ` Objects: ${spec.props.join(", ")}.` : "";
-  return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${WORDLESS}.`.slice(0, MAX_JSON);
+  return `${people}. ${scene}.${things} Lighting: ${spec.lighting}. Camera: ${spec.camera.angle}, ${spec.camera.distance}. Palette ${colors.join(", ")}. ${composition}. ${style}; ${ANATOMY}; ${WORDLESS}.`.slice(0, MAX_JSON);
 }
 
 const CALMER: ReadonlyArray<[RegExp, string]> = [
@@ -184,12 +191,11 @@ const CALMER: ReadonlyArray<[RegExp, string]> = [
 /** The same picture without the words a content filter refuses. Only whole words change, so a JSON prompt stays valid. */
 export const calmPrompt = (prompt: string): string => CALMER.reduce((text, [word, calm]) => text.replace(word, calm), prompt);
 
-export type ImagePill = { id: string; text: string; x: number; y: number };
+export type ImagePill = { id: string; text: string; /** Where in the picture (percent). */ x: number; /** Top of the head, when the finished picture was looked at; without it the name has no arrow. */ top?: number };
 
 /**
- * The names written on the picture, in coloured pills with an arrow, like Studdy's: one per documented person (at most two).
- * The anchor comes from the words of "position", so it is APPROXIMATE (the class cannot see the finished picture): the caption
- * of the board already says that the position of people and objects is approximate.
+ * The names of the documented people (at most two), written OUTSIDE the picture, above it, like a label of the board. The class
+ * cannot see the picture: until it has been looked at (omegax-image-check.ts) the name only has a side, never an arrow.
  */
 export function pillsFromSpec(spec: ImageSpec): ImagePill[] {
   const pills: ImagePill[] = [];
@@ -197,20 +203,21 @@ export function pillsFromSpec(spec: ImageSpec): ImagePill[] {
     const person = personOf(subject);
     if (!person || pills.length >= 2) return;
     const where = subject.position.toLowerCase();
-    const x = /left|izquierd/.test(where) ? 24 : /right|derech/.test(where) ? 76 : 50;
-    const y = /foreground|primer plano/.test(where) ? 40 : /background|fondo/.test(where) ? 52 : 46;
-    pills.push({ id: "p" + (index + 1), text: person.name, x, y });
+    pills.push({ id: "p" + (index + 1), text: person.name, x: /left|izquierd/.test(where) ? 24 : /right|derech/.test(where) ? 76 : 50 });
   });
   return pills;
 }
+/** The same names with the place where each head really is. Whoever was not found stays without an arrow. */
+export const locatePills = (pills: readonly ImagePill[], seen: ReadonlyArray<{ name: string; x: number; top: number }>): ImagePill[] =>
+  pills.map((pill) => { const at = seen.find((p) => p.name === pill.text); return at ? { ...pill, x: at.x, top: at.top } : pill; });
 
-const PILL_COLORS = ["#f6e7a8", "#f3c6c6", "#cfe0f2", "#d5ead3"];
-
-/** Where a name pill sits: above its anchor, kept inside the picture (pure, tested). */
-export function placePill(pill: ImagePill, index: number): { width: number; cx: number; cy: number; ax: number; ay: number; color: string } {
-  const width = Math.min(46, pill.text.length * 1.7 + 4);
-  const cx = Math.max(width / 2 + 1, Math.min(100 - width / 2 - 1, pill.x));
-  const cy = Math.max(4.5, pill.y - 16);
-  return { width, cx, cy, ax: pill.x, ay: pill.y, color: PILL_COLORS[index % PILL_COLORS.length] };
+/** Room above the picture for the names (same units as its width = 100). */
+export const PILL_GUTTER = 11;
+export type PlacedPill = { id: string; text: string; width: number; cx: number; cy: number; arrow: { x: number; y: number } | null };
+/** Names side by side in the gutter, never over the picture and never over each other; the arrow stops just above the head. */
+export function placePills(pills: readonly ImagePill[]): PlacedPill[] {
+  const row = [...pills].sort((a, b) => a.x - b.x).map((pill) => { const width = Math.min(48, pill.text.length * 1.95 + 5); return { pill, width, cx: Math.max(width / 2, Math.min(100 - width / 2, pill.x)) }; });
+  for (let i = 1; i < row.length; i += 1) row[i].cx = Math.max(row[i].cx, row[i - 1].cx + row[i - 1].width / 2 + 2 + row[i].width / 2);
+  for (let i = row.length - 1, limit = 100; i >= 0; i -= 1) { row[i].cx = Math.min(row[i].cx, limit - row[i].width / 2); limit = row[i].cx - row[i].width / 2 - 2; }
+  return row.map(({ pill, width, cx }) => ({ id: pill.id, text: pill.text, width, cx, cy: -PILL_GUTTER + 3.4, arrow: pill.top === undefined ? null : { x: pill.x, y: Math.max(1.5, pill.top * 0.75 - 1.2) } }));
 }
-

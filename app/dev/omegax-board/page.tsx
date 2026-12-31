@@ -347,7 +347,8 @@ LESSONS.historia = { key: "historia", subject: "Ciencias Sociales", topic: "Jorg
 function testCard(): string {
   const canvas = document.createElement("canvas"); canvas.width = 1152; canvas.height = 864;
   const c = canvas.getContext("2d")!; const sky = c.createLinearGradient(0, 0, 0, 864); sky.addColorStop(0, "#c9d3dd"); sky.addColorStop(0.6, "#efe3cc"); sky.addColorStop(1, "#b9a98c");
-  c.fillStyle = sky; c.fillRect(0, 0, 1152, 864); c.fillStyle = "#6f6a60"; c.font = "600 54px system-ui"; c.textAlign = "center"; c.fillText("IMAGEN DE PRUEBA", 576, 700); c.font = "400 30px system-ui"; c.fillText("no la hizo el modelo", 576, 748);
+  c.fillStyle = sky; c.fillRect(0, 0, 1152, 864); c.fillStyle = "#8a7f70"; c.beginPath(); c.ellipse(438, 280, 62, 78, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(438, 560, 150, 200, 0, 0, 7); c.fill();
+  c.fillStyle = "#4f4a42"; c.font = "600 54px system-ui"; c.textAlign = "center"; c.fillText("IMAGEN DE PRUEBA", 576, 700); c.font = "400 30px system-ui"; c.fillText("no la hizo el modelo", 576, 748);
   return canvas.toDataURL("image/jpeg", 0.9);
 }
 LESSONS.F = LESSONS.fis;
@@ -415,7 +416,7 @@ function installScriptedTutor(): boolean {
     if (url.includes("/api/orby/voice-speech") && new URLSearchParams(window.location.search).get("voz") === "1") return real(input, init);
     if (url.includes("/api/orby/generate-image") && new URLSearchParams(window.location.search).get("imagen")) {
       const how = new URLSearchParams(window.location.search).get("imagen"), answer = (body: object, status: number) => new Promise<Response>((done) => window.setTimeout(() => done(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })), 1_500));
-      if (how === "ok") return answer({ imageDataUrl: testCard(), labels: [] }, 200);
+      if (how === "ok") return answer({ imageDataUrl: testCard(), labels: [], people: [{ name: "Jorge Eliécer Gaitán", x: 38, top: 24 }], seen: "Una figura de prueba en un balcón." }, 200);
       return how === "cuota" ? answer({ error: "Se agotó la cuota gratuita diaria de imágenes de OmegaX.", code: "FREE_QUOTA_EXCEEDED", category: "quota", transient: false }, 429) : answer({ error: "OmegaX no pudo preparar la imagen esta vez.", category: "decode", transient: false }, 502);
     }
     if (url.includes("/api/orby/")) return Promise.resolve(new Response("{}", { status: 503 }));

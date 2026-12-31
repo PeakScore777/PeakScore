@@ -63,7 +63,7 @@ test("protocol: underline, strike and box are validated; bad targets are dropped
 test("prompt: columns per subtopic, short labelled notes, a visual per column, strike to discard", () => {
   const prompt = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(prompt, /CADA SUBTEMA ES UNA COLUMNA/);
-  assert.match(prompt, /ETIQUETA EN NEGRITA/);
+  assert.match(prompt, /TÉRMINO EN NEGRITA/);
   assert.match(prompt, /TINTA DE COLOR DENTRO DE UNA NOTA/);
   assert.match(prompt, /LA PREGUNTA SE ESCRIBE SOLA EN LA PIZARRA/);
   assert.match(prompt, /casi cada columna \(subtema\) que se pueda VER lleva su ilustración/);
@@ -123,9 +123,9 @@ test("the teacher: genius-level clarity, Colombian humor that teaches, participa
 });
 
 test("the camera follows every note and the board uses its width: no button, no lock, single-column drawings", () => {
-  assert.doesNotMatch(engine, /Nuevo contenido|setNewContentBelow|12_000\) \{/);
+  assert.doesNotMatch(engine, /Nuevo contenido|setNewContentBelow/);
   assert.doesNotMatch(css, /\.omx-new-content \{/);
-  // A science drawing takes two zones on any screen with two or more (a 360 px cell is not a teaching drawing).
+  // Two zones only where the text still has one beside it: on a two-column screen the notes went off to the side and the camera with them.
   assert.match(engine, /preferWide: scienceWide, closed: true/);
-  assert.ok(engine.includes('const scienceWide = element.kind === "science";'));
+  assert.ok(engine.includes('const scienceWide = element.kind === "science" && spreads;'));
 });

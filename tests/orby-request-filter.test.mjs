@@ -625,8 +625,10 @@ test("todas las rutas de Orby se mantienen en proveedores gratuitos sin fallback
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareImage"));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareAnalysis"));
   assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model })"));
-  assert.ok(!cloudflareImageRouteSource.includes("GoogleGenAI"));
-  assert.ok(!cloudflareImageRouteSource.includes("GEMINI_API_KEY"));
+  // Pintar es solo de Cloudflare. Gemini únicamente MIRA la imagen terminada (texto de vuelta, nunca una imagen) y solo con el nivel gratuito confirmado.
+  assert.equal(cloudflareImageRouteSource.match(/new GoogleGenAI\(/g)?.length, 1);
+  assert.match(cloudflareImageRouteSource, /liveClassTester && isGeminiFreeTierConfigured\(\)\) \{/);
+  assert.doesNotMatch(cloudflareImageRouteSource, /generateImages|responseModalities|imagen-|gemini-[\w.-]*image/);
   assert.ok(!cloudflareImageRouteSource.includes("gemini-nano-banana"));
   assert.ok(cloudflareImageRouteSource.includes("FREE_QUOTA_EXCEEDED"));
   assert.ok(voiceSpeechRouteSource.includes("gemini-3.8-flash-lite-tts"));

@@ -541,7 +541,7 @@ test("the Cloudflare fallback streams for real, stops when the client cancels an
   }
   const routeSource = await read("../app/api/orby/studdy-stream/route.ts");
   // The system prompt is the class one, or the answer-key one for a key request.
-  assert.match(routeSource, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
+  assert.match(routeSource, /const composedPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : composeOmegaXSystemPrompt\(OMEGAX_STREAM_SYSTEM_PROMPT, /);
   assert.match(routeSource, /streamCloudflareText\(systemPrompt \+ manner, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
   assert.doesNotMatch(routeSource, /parser\.push\(await generateCloudflareText/);
 });
@@ -606,8 +606,8 @@ test("opening B: title → drawing → theory: drawing under the title, the theo
   assert.deepEqual([drawing.zone, drawing.y], [0, 64 + g3.gap]);
   const theory = layout.placeBelow(stacks, drawing, 120, g3);
   assert.deepEqual([theory.zone, theory.y], [0, drawing.y + 280 + g3.gap], "notes continue below the illustration");
-  // (a new subtopic opens its own column instead of following the drawing)
-  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn, announces: element\.style === "heading" && announcesDrawing\(\) \}\)\.id;/);
+  // (a new subtopic goes on under the last piece while there is room, and opens a column when there is not)
+  assert.match(engine, /stackId = under \? openStack\(\{ height, below: \{ \.\.\.under, reserved: [^}]+ \} \}\)\.id : openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn, announces: showsNext \}\)\.id;/);
   assert.match(engine, /belowDrawingRef\.current = stack\.id;/);
 });
 
@@ -615,7 +615,7 @@ test("the loading slot is the final slot: reserved before generation, the pictur
   // Slot added once (status loading) and then patched by id: same stack, no re-placement.
   assert.match(engine, /addElement\(\{ id: action\.id, kind: "image", image: \{ status: "loading"/);
   // (labels are checked word by word first, then the same slot is patched)
-  assert.match(engine, /onReady: \(\{ imagePath, labels, note \}\) => \{\n\s+const checked = checkLabels\(labels, "route", request\.caption\);\n\s+patchElement\(elementId,/);
+  assert.match(engine, /onReady: \(\{ imagePath, labels, note, people, seen \}\) => \{\n\s+const checked = checkLabels\(labels, "route", request\.caption\);\n\s+patchElement\(elementId,/);
   assert.match(engine, /if \(found\) return current\.map\(\(item\) => item\.id === element\.id \? \{ \.\.\.found, \.\.\.element, marks: found\.marks, stack: found\.stack \}/, "an update keeps its stack");
   // A placed stack is never moved by later placements.
   const stacks = [titleStack()];

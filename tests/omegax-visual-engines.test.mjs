@@ -190,7 +190,7 @@ test("root fixes from the Bogotazo video: no fake figures, draw on request, neve
 
   const turn = proto.buildOmegaXTurnPrompt({ event: "student", message: "dibújalo", topic: "Bogotazo", title: "Bogotazo", transcript: "", board: "" });
   assert.match(turn, /PIDIÓ VERLO DIBUJADO/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /NUNCA ESCRIBES CALLADA/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /UNA NOTA, UNA EXPLICACIÓN: cada "write" lleva pegado el "say"/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ANALOGÍAS: UNA analogía principal por concepto/);
 
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");

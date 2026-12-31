@@ -1478,7 +1478,7 @@ export function artScene(key: ArtKey, frame: SciFrame, request?: ScienceRequest)
   // keeps its title because it states whether there is current.
   // A scene needs no title over it (its name goes with the credit) and no gutters: all of the slot is picture.
   const wide: SciFrame = untitled ? { width: room.width, ...(room.maxHeight ? { maxHeight: room.maxHeight + lift } : {}) } : room;
-  let scene = composeStage({ shapes: [placeholder], labels: fullest }, [0, 0, meta.w, meta.h], meta.title, wide, 340 / meta.w, 2, 1.2);
+  let scene = composeStage({ shapes: [placeholder], labels: fullest }, [0, 0, meta.w, meta.h], meta.title, wide, 300 / meta.w, 2, 1.2);
   let brief = false;
   if (scene.mode === "legend" && scene.h + scene.legendHeight > (wide.maxHeight ?? Infinity) - 4 || (scene.mode === "legend" && meta.w * scene.cells[0].s < frame.width * 0.8)) {
     brief = true;
@@ -1486,14 +1486,21 @@ export function artScene(key: ArtKey, frame: SciFrame, request?: ScienceRequest)
     scene = composeStage({ shapes: [placeholder], labels: short(fullest) }, [0, 0, meta.w, meta.h], meta.title, wide, 340 / meta.w, 2, 1.2, 0);
     labels.forEach((label) => { label.long = label.text; });
   }
+  // One column of a two-column board (520–900 px): names on both sides leave the drawing half as wide as it could be. With numbers and short
+  // names under it the drawing grows; it is taken only when it is clearly bigger.
+  if (untitled && !tagged && scene.mode === "inline" && frame.width >= 520 && frame.width < 900) {
+    const under = composeStage({ shapes: [placeholder], labels: fullest.map((label) => ({ ...label, long: label.text })) }, [0, 0, meta.w, meta.h], meta.title, wide, Infinity, 2, 0);
+    if (under.cells[0].s > scene.cells[0].s * 1.12 && under.h + under.legendHeight <= (wide.maxHeight ?? Infinity)) { brief = true; scene = under; labels.forEach((label) => { label.long = label.text; }); }
+  }
   if (untitled) {
     const free = Math.floor(Math.min((frame.width - 4) / meta.w, ((wide.maxHeight ?? Infinity) - TITLE_H - PAD * 2) / meta.h, MAX_SCALE) * 100) / 100;
     if (tagged && meta.w * free >= 560) scene = { ...scene, mode: "inline", tags: true, legendHeight: 0, cells: [{ ox: f((frame.width - meta.w * free) / 2), oy: TITLE_H + PAD, s: free }], h: Math.ceil(TITLE_H + PAD * 2 + meta.h * free) };
     scene = { ...scene, h: scene.h - lift, cells: scene.cells.map((cell) => ({ ...cell, oy: cell.oy - lift })) };
   }
-  if (frame.maxHeight && frame.maxHeight < 340 && frame.width >= 520 && scene.mode === "legend") {
-    const k = Math.min((frame.maxHeight - 10 - (meta.credit ? CREDIT_H : 0)) / meta.h, frame.width * 0.6 / meta.w); labels.forEach((label) => { label.long = label.text; });
-    scene = { ...scene, legendHeight: 0, cells: [{ ox: 34, oy: 4, s: Math.floor(k * 1000) / 1000 }], h: Math.ceil(meta.h * k + 8), aside: Math.round(34 + meta.w * k + 40) };
+  if (frame.maxHeight && frame.maxHeight < 520 && frame.width >= 520 && frame.width < 900 && !tagged) {
+    const k = Math.min((frame.maxHeight - 10 - (meta.credit ? CREDIT_H : 0)) / meta.h, frame.width * 0.6 / meta.w, (frame.width - 324) / meta.w); 
+    // Names beside it when that is what makes the drawing bigger (little height), never by habit.
+    if (k > scene.cells[0].s * (scene.mode === "legend" ? 1 : 1.12)) { labels.forEach((label) => { label.long = label.text; }); scene = { ...scene, mode: "legend", legendHeight: 0, cells: [{ ox: 34, oy: 4, s: Math.floor(k * 1000) / 1000 }], h: Math.ceil(meta.h * k + 8), aside: Math.round(34 + meta.w * k + 40) }; }
   }
   return { ...scene, ...(brief && scene.mode === "legend" ? { brief } : {}), labels, shapes: [], art: key, ...(view ? { view } : {}), artRequest: request, credit: meta.credit ? meta.credit : undefined, steps: Math.max(1, labels.length) };
 }

@@ -32,6 +32,18 @@ export const tutorIdOf = (value: unknown): TutorId | null => (value === "simon" 
 /** Said once when the student changes teacher in the middle of a class: the new one has the same context and takes it from there. */
 export const handoverNote = (from: TutorId, to: TutorId) => `CAMBIO DE PROFE: hasta aquí enseñaba ${TUTORS[from].name}; desde ahora habla ${TUTORS[to].name}. Conoce toda la clase (pizarrón, lo explicado, errores y pregunta pendiente). Saluda en UNA frase corta con su propio estilo, sin presentarse de nuevo ni resumir, y sigue EXACTAMENTE donde iba: no repitas lo ya explicado ni redibujes nada.`;
 
+/**
+ * OmegaX is the platform; the person who teaches has a name. The rules of the class were written for "OmegaX", and the model said
+ * "Hola, soy OmegaX" with Simón's face: here the prompt becomes his (or hers), and `saysOwnName` fixes a line that still slips.
+ */
+export function asTutor(prompt: string, id: TutorId): string {
+  const { name } = TUTORS[id], male = id === "simon";
+  const named = prompt.replace("Eres OmegaX, una profe", `Eres ${name}, ${male ? "un profe" : "una profe"}`).replace("Tu nombre es OmegaX.", `Tu nombre es ${name}. OmegaX es el nombre de la plataforma: nunca te presentes como OmegaX.`)
+    .replace(/Soy OmegaX/g, "Soy " + name).replace("te presente como OmegaX", "te presente como " + name);
+  return male ? named.replace("colombiana joven, brillante e ingeniosa", "colombiano joven, brillante e ingenioso").replace("Te sientes viva:", "Te sientes vivo:").replace("UNA PROFE DE VERDAD, NO UN ROBOT: eres la mejor profesora", "UN PROFE DE VERDAD, NO UN ROBOT: eres el mejor profesor") : named;
+}
+export const saysOwnName = (line: string, id: TutorId): string => line.replace(/\b((?:yo )?soy|me llamo|mi nombre es|habla|te habla) (?:OmegaX|Orby)\b/gi, (_, verb: string) => `${verb} ${TUTORS[id].name}`);
+
 /** The voice asked for if it belongs to that teacher; his own otherwise. */
 export const voiceOf = (id: TutorId, wanted: unknown): string => (TUTORS[id].voices.some((v) => v.name === wanted) ? (wanted as string) : TUTORS[id].voice);
 const KEY = "omegax-tutor";

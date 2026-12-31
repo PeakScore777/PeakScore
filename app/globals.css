@@ -14750,7 +14750,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 /* Rolling subtitles: the active line at the bottom, older lines above it fading.
    Lines keep their DOM node (keyed by id), so a new line slides the others up
    instead of replacing the text in place. Plain text, easy to select and copy. */
-.omx-subtitle-lines { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; user-select: text; }
+.omx-subtitle-lines { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; user-select: text; }
 .omx-subtitle-line { transition: opacity 420ms ease, transform 420ms ease; animation: omx-subtitle-in 260ms ease-out; }
 .omx-subtitle-age-0 { opacity: 1; }
 .omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
@@ -14781,9 +14781,12 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-countdown-phase { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #7b7363; }
 @keyframes omx-pulse { 50% { transform: scale(1.06); } }
 .omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
-.omx-kw { color: #1f1f1f; border-radius: 6px; transition: color 90ms linear, opacity 120ms linear; }
-.omx-kw.is-next { opacity: .38; }
-.omx-kw.is-now { color: #7a3d00; background: #ffe08a; box-shadow: 0 0 0 2px #ffe08a; }
+.omx-kw { color: #1d1d1b; transition: color 140ms linear; }
+.omx-kw.is-next { color: #a7a39a; }
+.omx-kw.is-now { color: #b4560c; }
+/* Captions: one calm plate under the board, the same place and size for every phrase, balanced in at most two lines. */
+.omx-subtitle-line { display: inline-block; max-width: 100%; margin: 0; padding: 9px 20px 10px !important; border-radius: 14px; background: rgba(255, 255, 255, .94) !important; box-shadow: 0 1px 2px rgba(40, 32, 16, .08), 0 6px 22px rgba(40, 32, 16, .1) !important; font: 600 20px/1.4 Inter, system-ui, sans-serif; letter-spacing: -.005em; text-wrap: balance; }
+.omx-status.is-turn { display: inline-block; padding: 4px 14px !important; border-radius: 999px; background: #1d1d1b !important; color: #fff !important; font-weight: 600; }
 .omx-pending { color: #9a968e; }
 .omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
 .omx-error { margin-top: 4px !important; font-size: 13px; color: #c62828; }
@@ -14840,7 +14843,7 @@ button.omx-menu-row:hover { background: #f6f7f9; }
 @media (max-width: 767px) { .omx-subtitle { width: 90vw; bottom: 16px; font-size: 14px; } .omx-write { font-size: 17px; line-height: 1.45; } }
 @media (prefers-reduced-motion: reduce) {
   .omx-char, .omx-diagram-node { animation: none; opacity: 1; }
-  .omx-title, .omx-mark, .omx-mark-all .omx-write { animation: none; background-size: 100% 100%; }
+  .omx-title, .omx-mark, .omx-mark-all .omx-write, .omx-board .omx-title, .omx-board .omx-style-heading .omx-write, .omx-board .omx-style-key .omx-write { animation: none; background-size: 100% 100%; }
   .omx-circle path, .omx-draw { animation: none; stroke-dashoffset: 0; }
   .omx-underline { animation: none; background-size: 100% 3px; }
   .omx-strike { animation: none; background-size: 100% 2.5px; }
@@ -15786,10 +15789,8 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-sci-legend b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--omx-ink, #2b2a33); color: #fff; font: 700 13px/1 system-ui, sans-serif; }
 .omx-sci-legend li.is-pointed b { background: var(--omx-coral-line, #d9534a); }
 
-/* The one question that is alive: a gold rule and a small tag, so it is never
-   confused with the notes around it. Earlier questions are not painted. */
-.omx-item.omx-question-active { padding: 6px 12px 6px 14px; border-left: 4px solid var(--omx-gold, #b7791f); background: var(--omx-gold-fill, #fbe9b7); border-radius: 6px; }
-.omx-item.omx-question-active::before { content: "Pregunta"; display: block; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--omx-gold, #b7791f); margin-bottom: 2px; }
+/* The question that is alive is written on the board like everything else: same paper, no box, no tag, a little larger. */
+.omx-board .omx-item.omx-question-active .omx-write { font-weight: 600; }
 
 /* ── Legibility of long notes: handwriting for titles, key words and marks;
    a clear reading face for explanatory paragraphs (the notes are measured
@@ -15817,11 +15818,12 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-board .omx-style-blue .omx-write,
 .omx-board .omx-style-green .omx-write,
 .omx-board .omx-style-trick .omx-write { color: var(--omx-ink); }
-.omx-board .omx-style-heading .omx-write,
+/* The marker passes AFTER the hand has written, from the first word to the last, and only behind the words. */
 .omx-board .omx-style-key .omx-write {
-  background-image: linear-gradient(transparent 62%, rgba(251, 233, 183, 0.95) 62%, rgba(251, 233, 183, 0.95) 92%, transparent 92%);
-  background-repeat: no-repeat; background-size: 100% 100%;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  display: inline;
+  background-image: linear-gradient(transparent 58%, rgba(255, 224, 120, 0.72) 58%, rgba(255, 224, 120, 0.72) 92%, transparent 92%);
+  background-repeat: no-repeat; background-size: 0% 100%;
+  animation: omx-marker 620ms cubic-bezier(.35,.1,.25,1) forwards; animation-delay: var(--omx-marker-delay, 1500ms);
 }
 .omx-board .omx-style-trick .omx-write { font-weight: 600; }
 
@@ -15831,7 +15833,7 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 /* The board is one surface: it is dragged, and one tap returns to where the class is writing. */
 .omx-board[data-dragging="true"] { cursor: grabbing; user-select: none; }
 .omx-back-to-class { position: absolute; right: 24px; top: 50%; z-index: 40; padding: 10px 16px; border-radius: 999px; border: 1px solid #cfc9b8; background: #fffdf8; color: #1d1d1b; font: 600 15px Inter, system-ui, sans-serif; box-shadow: 0 2px 10px rgba(40, 32, 16, .14); }
-.omx-pill .omx-annotated-text { font-family: Inter, system-ui, sans-serif; font-weight: 500; }
+.omx-board .omx-pill .omx-annotated-text { font-family: var(--font-omx-brush, var(--font-omx-hand)), "Kalam", cursive; stroke: none; }
 .omx-back-to-class:hover { background: #f4f1ea; }
 
 /* Credit line under an adapted illustration (licence: CC BY). Black, small, never hidden. */
@@ -16034,6 +16036,9 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 /* ══ OmegaX, editorial notebook: brush for titles, hand for notes, paper underneath ══ */
 .omx-board { background-color: #fffdf8; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .47 0 0 0 0 .33 0 0 0 .55 -.235'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23p)' opacity='.2'/%3E%3C/svg%3E"); background-size: 420px 420px; background-attachment: local; }
 .omx-board .omx-title, .omx-board .omx-style-heading .omx-write { font-family: var(--font-omx-brush); font-weight: 400; letter-spacing: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 100' preserveAspectRatio='none'%3E%3Cpath d='M4 6 L18 6 L32 7 L46 6 L60 5 L74 7 L88 11 L102 10 L116 10 L130 6 L144 8 L158 7 L172 6 L186 6 L200 6 L214 11 L228 10 L242 10 L256 10 L270 6 L284 7 L298 9 L312 9 L326 10 L340 10 L354 6 L368 9 L382 9 L396 8 L410 6 L424 8 L438 6 L452 11 L466 10 L480 8 L494 7 L508 10 L522 8 L536 10 L550 10 L564 8 L578 7 L592 9 L600 12 L599 21 L597 30 L587 39 L594 48 L595 57 L598 66 L584 75 L593 84 L592 91 L578 89 L564 90 L550 94 L536 88 L522 88 L508 92 L494 90 L480 92 L466 91 L452 90 L438 95 L424 89 L410 91 L396 89 L382 92 L368 90 L354 90 L340 93 L326 90 L312 92 L298 94 L284 89 L270 88 L256 90 L242 93 L228 92 L214 90 L200 90 L186 89 L172 91 L158 88 L144 93 L130 94 L116 95 L102 93 L88 95 L74 88 L60 90 L46 95 L32 93 L18 91 L4 95 L9 88 L11 79 L4 70 L3 61 L6 52 L2 43 L5 34 L13 25 L5 16Z' fill='%23ffd95a'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M151 24 q150 0.6 217 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M41 40 q150 -0.8 266 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M25 58 q150 -1.2 244 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M58 76 q150 -2.5 269 0' stroke='%23d8a51e' stroke-width='3' stroke-opacity='.16'/%3E%3Cpath d='M433 28 q27 1.2 55 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.48'/%3E%3Cpath d='M43 33 q49 1.1 99 0' stroke='%23fffdf8' stroke-width='1.9' stroke-opacity='0.66'/%3E%3Cpath d='M462 18 q30 1.5 60 0' stroke='%23fffdf8' stroke-width='1.8' stroke-opacity='0.75'/%3E%3Cpath d='M26 39 q44 0.2 88 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.58'/%3E%3Cpath d='M389 42 q42 1.5 84 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.80'/%3E%3Cpath d='M53 41 q45 -1.2 90 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.51'/%3E%3Cpath d='M442 81 q33 0.7 67 0' stroke='%23fffdf8' stroke-width='1.4' stroke-opacity='0.79'/%3E%3Cpath d='M9 55 q27 -0.7 54 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.65'/%3E%3Cpath d='M483 19 q45 1.6 90 0' stroke='%23fffdf8' stroke-width='1.1' stroke-opacity='0.49'/%3E%3Cpath d='M55 35 q38 1.1 77 0' stroke='%23fffdf8' stroke-width='2.1' stroke-opacity='0.76'/%3E%3Cpath d='M460 67 q46 -0.1 92 0' stroke='%23fffdf8' stroke-width='2.0' stroke-opacity='0.71'/%3E%3Cpath d='M17 57 q62 0.1 124 0' stroke='%23fffdf8' stroke-width='2.5' stroke-opacity='0.43'/%3E%3Cpath d='M451 38 q27 -1.9 54 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.46'/%3E%3Cpath d='M17 21 q60 -1.9 120 0' stroke='%23fffdf8' stroke-width='2.1' stroke-opacity='0.61'/%3E%3Cpath d='M500 65 q62 0.4 124 0' stroke='%23fffdf8' stroke-width='1.3' stroke-opacity='0.40'/%3E%3Cpath d='M59 34 q26 -0.0 51 0' stroke='%23fffdf8' stroke-width='2.4' stroke-opacity='0.45'/%3E%3C/g%3E%3C/svg%3E") 0 50% / 100% 100% no-repeat; padding: .02em .42em .08em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* The brush passes when the title is already written (its delay is the time the writing takes), never before. */
+.omx-board .omx-title, .omx-board .omx-style-heading .omx-write { background-size: 0% 100%; animation: omx-marker 700ms cubic-bezier(.35,.1,.25,1) forwards; animation-delay: var(--omx-marker-delay, 1500ms); }
+.omx-board .omx-style-heading .omx-write { display: inline; }
 .omx-board .omx-title { font-size: clamp(34px, 3.5vw, 58px); line-height: 1.22; }
 .omx-board .omx-title::before, .omx-board .omx-title::after { display: none; }
 .omx-board .omx-style-heading .omx-write { display: inline; font-size: clamp(26px, 2.35vw, 40px); line-height: 1.3; }
@@ -16043,12 +16048,12 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 .omx-sci-credit { font-family: var(--font-omx-hand); }
 
 /* ── The teacher ── */
-.omx-tutor { position: absolute; z-index: 4; left: 164px; bottom: 0; width: 152px; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; transition: transform 260ms cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 100%; }
+.omx-tutor { position: absolute; z-index: 4; left: 164px; bottom: 0; width: 126px; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; transition: transform 260ms cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 100%; }
 .omx-tutor:hover { transform: scale(1.05); } .omx-tutor:focus-visible { outline: 3px solid #2b6cb0; outline-offset: -3px; border-radius: 18px; }
 .omx-tutor[data-feeling="celebrando"], .omx-tutor[data-feeling="riendo"] { transform: scale(1.12); }
 .omx-tutor-art { display: block; width: 100%; height: auto; overflow: hidden; }
-@media (min-width: 1600px) { .omx-tutor { width: 250px; left: auto; right: 176px; } }
-@media (max-width: 1099px) { .omx-tutor { width: 136px; } .omx-subtitle { width: min(380px, 44vw); left: 58%; } }
+@media (min-width: 1600px) { .omx-tutor { width: 136px; } }
+@media (max-width: 1099px) { .omx-tutor { width: 120px; } .omx-subtitle { width: min(380px, 44vw); left: 58%; } }
 @media (min-width: 1100px) and (max-width: 1279px) { .omx-tutor { width: 124px; } }
 @media (max-height: 520px) and (min-width: 600px) { .omx-tutor { left: 156px; width: 92px; } .omx-subtitle { width: min(460px, 52vw); bottom: 14px; font-size: 14px; } }
 @media (max-width: 767px) { .omx-tutor { left: 50%; width: 100px; margin-left: -44px; } .omx-tutor:hover, .omx-tutor[data-feeling] { transform: none; } .omx-subtitle { left: 50%; width: 92vw; bottom: 110px; } }

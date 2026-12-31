@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { ART_HERO_SIZE, detectArtTemplate, imageInfo } from "@/lib/ai/omegax-art-direction";
 import { referencesFor, referenceBytesOk, type ArtReference } from "@/lib/ai/omegax-art-references";
-import { calmPrompt, compileSpec, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
+import { GoogleGenAI } from "@google/genai";
+import { betterPicture, imageCheckPrompt, readImageCheck, type ImageCheck } from "@/lib/ai/omegax-image-check";
+import { calmPrompt, compileSpec, personOf, sanitizeImageSpec, specToScene } from "@/lib/ai/omegax-image-spec";
 import { loadCharacterReferences } from "@/lib/ai/omegax-referencias-personajes";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -22,7 +24,7 @@ import { createClient } from "@/lib/supabase/server";
 import { classifyOutOfScopeRequest, getOutOfScopeReply, normalizeIcfesSubject } from "@/lib/ai/orby-scope";
 import { ICFES_GENERAL, isExamMaterialRequest, type IcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { consumeUserRateLimit, getContentLengthError, isSameOriginMutation } from "@/lib/security/request-guards";
-import { isGeminiLiveAdultTester } from "@/lib/ai/provider-free-tier";
+import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester } from "@/lib/ai/provider-free-tier";
 
 // Live-class images for adult testers (local/Preview): one per lesson block
 // would exhaust the 8/hour student bucket in minutes. Per-process window;
@@ -105,6 +107,25 @@ async function cachedIllustration(key: string, generate: () => Promise<Generated
   illustrationsInFlight.set(key, run);
   return run;
 }
+
+/** Looks at the finished picture (free Gemini tier, small copy, 5 s at most). Null when it cannot: the picture is shown as it is. */
+async function lookAt(image: string, names: string[]): Promise<ImageCheck | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const small = await sharp(Buffer.from(image, "base64")).resize({ width: 768 }).jpeg({ quality: 82 }).toBuffer();
+    const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
+    const answer = await client.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/jpeg", data: small.toString("base64") } }, { text: imageCheckPrompt(names) }] }],
+      config: { temperature: 0, maxOutputTokens: 400, responseMimeType: "application/json", abortSignal: AbortSignal.timeout(5_000) },
+    });
+    return readImageCheck(answer.text ?? "", names);
+  } catch (error) {
+    console.info("[Orby Image Generation] The picture could not be looked at; shown as it is.", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return null;
+  }
+}
+const lookedAt = new Map<string, ImageCheck>();
 
 export async function POST(request: Request) {
   let assistantName: "OmegaX" | "Orby" = "Orby";
@@ -245,7 +266,7 @@ export async function POST(request: Request) {
     const generateStarted = Date.now();
     const generated = await cachedIllustration(cacheKey, async () => {
       const kept = await readKept(cacheKey); if (kept) return kept;
-      const send = (text: string, model?: "klein9b") => generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model });
+      const send = async (text: string, model?: "klein9b") => generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model });
       // The provider's filter refuses some history (fires, weapons) even without gore: once, the same moment is asked for in calmer words.
       const paint = (model?: "klein9b") => send(prompt, model).catch((error: unknown) => {
         const calmer = calmPrompt(prompt);
@@ -258,13 +279,28 @@ export async function POST(request: Request) {
       if (history && imageInfo(Buffer.from(made.image, "base64"))) await keep(cacheKey, made); return made;
     }, (use) => { cacheUse = use; });
     const generateMs = Date.now() - generateStarted;
+    // History only, and only where Gemini's free tier may be used (adult testers): students keep the picture without this step.
+    const names = spec && history ? [...new Set(spec.subjects.flatMap((s) => personOf(s)?.name ?? []))].slice(0, 2) : [];
+    let shown = generated, check: ImageCheck | null = lookedAt.get(cacheKey) ?? null;
+    if (spec && history && !check && liveClassTester && isGeminiFreeTierConfigured()) {
+      check = await lookAt(generated.image, names);
+      if (check && (check.writing || check.broken) && !portrait) {
+        // One more try with Klein 4B (about 105 neurons) and the same request: the seed changes, so the accident does too.
+        const again = await generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences }).catch(() => null);
+        const second = again ? await lookAt(again.image, names) : null;
+        const kept = betterPicture(check, second);
+        console.info("[Orby Image Generation] Painted again.", { writing: check.writing, broken: check.broken, kept });
+        if (again && kept === "second") { shown = again; check = second; illustrationCache.set(cacheKey, again); await keep(cacheKey, again); }
+      }
+      if (check) { lookedAt.set(cacheKey, check); if (lookedAt.size > 200) lookedAt.delete(lookedAt.keys().next().value as string); }
+    }
     // Stage timings (no prompt, no student data): brief, generation, cache.
     console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse, model: generated.model, promptChars: prompt.length, promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 10) });
-    const imageData = generated.image;
+    const imageData = shown.image;
     // Technical gate: a picture smaller than what was asked for (or a file that is not a picture) is rejected, not shown.
     const bytes = Buffer.from(imageData, "base64");
     const header = imageInfo(bytes);
-    if (!header || header.width < generated.width * 0.9 || header.height < generated.height * 0.9) {
+    if (!header || header.width < shown.width * 0.9 || header.height < shown.height * 0.9) {
       console.error("[Orby Image Generation] Rejected by the technical gate.", { model: generated.model, asked: [generated.width, generated.height], got: header, bytes: bytes.length, firstBytes: bytes.subarray(0, 12).toString("hex") });
       return NextResponse.json({ error: `${assistantName} descartó la imagen porque no tenía la resolución pedida.`, code: "IMAGE_REJECTED_RESOLUTION", category: "decode", stage: "generate", transient: true }, { status: 502 });
     }
@@ -280,7 +316,8 @@ export async function POST(request: Request) {
       mimeType,
       caption: "Apoyo visual generado para " + subject + ": " + topic + ". Úsalo junto con la explicación escrita y verifica las etiquetas o datos importantes.",
       labels,
-      ...(people.length ? { note: personajesCredit(people) } : {}),
+      ...(personajesCredit(people) ? { note: personajesCredit(people) } : {}),
+      ...(check ? { people: check.people, seen: check.seen } : {}),
       model: generated.model,
       dimensions: { width: header.width, height: header.height },
       timings: { briefMs, generateMs, cache: cacheUse },

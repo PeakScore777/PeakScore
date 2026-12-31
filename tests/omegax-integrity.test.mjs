@@ -62,9 +62,9 @@ test("pedagogical choice with A/B stays a normal question (2 options ≠ Saber 1
   assert.equal(parse([{ a: "ask", text: "¿Te sientes listo para el ICFES?" }])[0].kind, undefined);
 });
 
-test("short questions keep the normal 10-second wait, with no clock on screen", () => {
-  assert.match(engine, /const ANSWER_WAIT_MS = 10_000;/);
-  assert.match(engine, /armAnswerTimer\(ANSWER_WAIT_MS\);/);
+test("a short question waits like a teacher: 25 s, a word of calm, a minute more, and no clock on screen", () => {
+  assert.match(engine, /const ANSWER_WAIT_MS = 25_000;[\s\S]{0,160}const ANSWER_LAST_CALL_MS = 60_000;/);
+  assert.match(engine, /armAnswerTimer\(action\.text\);/);
 });
 
 // ── 2. Formal Saber 11 questions ─────────────────────────────────────────
@@ -193,7 +193,7 @@ test("the notes a question is validated against are the ones really shown, not t
   const parserPart = engine.slice(engine.indexOf("const handleLine = (action: OmegaXAction) => {"), engine.indexOf("const reader = response.body.getReader();"));
   assert.doesNotMatch(parserPart, /questionNotesRef\.current\.set/);
   // The announcement of a second question is never dropped as a "repeated line".
-  assert.match(engine, /if \(!\(action\.a === "ask" && action\.kind === "icfes"\) && isRepeatedLine\(/);
+  assert.match(engine, /if \(!\(action\.a === "ask" && \(action\.kind === "icfes" \|\| again\)\) && isRepeatedLine\(/);
 });
 
 // ── 3. Voice ─────────────────────────────────────────────────────────────

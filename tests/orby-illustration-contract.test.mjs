@@ -196,7 +196,7 @@ test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles wit
   assert.match(engine, /const START_SPEECH_AFTER_MS = 700;/);
   assert.match(engine, /void requestBlock\("continue"\)/);
   assert.match(engine, /void requestBlock\("no-answer"\)/);
-  assert.match(engine, /void requestBlock\("student", full\)/);
+  assert.match(engine, /void requestBlock\(questionLedgerRef\.current\.pending\(\) && givesUp\(full\) \? "no-answer" : "student", full\)/);
   assert.match(engine, /const REPLY_AFTER_QUIET_MS = 3_200;/);
   assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
@@ -370,7 +370,7 @@ test("elite ICFES training: method, traps, workshops in the lesson arc", async (
   const prompt = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(prompt, /MÉTODO DE 5 PASOS/);
   assert.match(prompt, /la opción verdadera que NO responde la pregunta/);
-  assert.match(prompt, /nunca digas que son preguntas oficiales/);
+  assert.match(prompt, /nunca digas que es una pregunta oficial/);
   // Practice is one of the teaching moves, chosen when it fits (no fixed cycle).
   assert.match(proto.OMEGAX_TEACHING_MOVES.join("\n"), /pregunta tipo Saber 11/);
   assert.match(proto.omegaXLessonSection(3), /Practica \(con una pregunta Saber 11 completa\) cuando ya haya material suficiente/);
@@ -513,7 +513,7 @@ test("drawings never overlap notes: fresh column known at once, height capped to
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   // One column, like Studdy: a two-column slot left half-empty columns.
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true \}\);/);
+  assert.match(engine, /const stack = beside \? openStack\(\{ height: full, closed: true, freshColumn: true \}\) : openStack\(\{ height, wideHeight, preferWide: scienceWide, closed: true, below: anchor, readingOrder: true \}\);/);
   assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });

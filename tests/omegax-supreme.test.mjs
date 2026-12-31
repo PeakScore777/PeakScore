@@ -90,7 +90,7 @@ test("case 4 and 5: conversational and comprehension questions wait for the stud
   assert.equal(proto.classifyOmegaXQuestion("¿Cuál es el siguiente paso?"), "check");
   // Both go through the normal question path: a short breath, then the plain wait.
   assert.match(askCase, /timing\("question:asked", \{ kind: classifyOmegaXQuestion\(action\.text\) \}\);\n\s+\/\/ A slightly longer breath before a question than between sentences\.\n\s+await waitForBoard\(450, generation\);/);
-  assert.match(askCase, /armAnswerTimer\(ANSWER_WAIT_MS\);/);
+  assert.match(askCase, /armAnswerTimer\(action\.text\);/);
   // The answer is processed in the normal context and closes the pending question.
   assert.match(engine, /if \(event === "student"\) sessionRef\.current = answerOmegaXSession\(sessionRef\.current\);/);
 });

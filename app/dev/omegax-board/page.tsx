@@ -7,6 +7,7 @@
  * (placement, continuity, persistence, camera) can be checked in a browser without
  * Gemini. This is not a voice test. Development only; not linked anywhere.
  */
+import { guerraZ } from "./guerra-z";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { lessonIdFor } from "@/lib/ai/omegax-lesson";
 import { SIM_KINDS, SIMULATIONS } from "@/lib/ai/omegax-simulations";
@@ -352,6 +353,7 @@ LESSONS.forense = { key: "forense", subject: "Ciencias Sociales", topic: "Gaitá
   [{ a: "say", text: "Pongamos a prueba lo que llevamos." }, { a: "write", id: "f-h2", q: "q2", style: "heading", text: "Pregunta tipo Saber 11" }, { a: "ask", kind: "icfes", q: "q2", answer: "B", text: "Tienes un minuto y quince segundos." }],
   [{ a: "say", text: "Lee con calma este caso." }, { a: "write", id: "f-h3", q: "q3", style: "heading", text: "Pregunta tipo Saber 11" }, CASO, { a: "write", id: "f-s", q: "q3", style: "text", text: "A partir del texto, la reacción de los barrios obreros se explica porque" }, { a: "write", id: "f-o", q: "q3", style: "list", text: "Opciones:\nA. los tranvías eran gratuitos ese día.\nB. Gaitán representaba sus demandas sociales.\nC. los comercios regalaban mercancía.\nD. el Gobierno los convocó al centro." }, { a: "ask", kind: "icfes", q: "q3", answer: "B", skill: "Interpretación de fuentes", why: "Llegan por Gaitán, no por los tranvías ni por el comercio.", text: "Tienes un minuto y quince segundos. ¿Cuál escoges y por qué?" }],
 ].map((block) => block.map(line).join("")) };
+LESSONS.gmz = { key: "gmz", subject: "Ciencias Naturales", topic: "Guerra mundial Z", title: "Guerra Mundial Z: así se propaga una epidemia", blocks: [] };
 function testCard(): string {
   const canvas = document.createElement("canvas"); canvas.width = 1152; canvas.height = 864;
   const c = canvas.getContext("2d")!; const sky = c.createLinearGradient(0, 0, 0, 864); sky.addColorStop(0, "#c9d3dd"); sky.addColorStop(0.6, "#efe3cc"); sky.addColorStop(1, "#b9a98c");
@@ -398,6 +400,7 @@ function installScriptedTutor(): boolean {
   // Block counter PER LESSON: a class that opens later starts from its own first block.
   const calls: Record<string, number> = {};
   let failed = 0;
+  const broken = { left: Number(new URLSearchParams(window.location.search).get("rota") ?? 0) };
   w.__omxCalls = calls;
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -407,6 +410,8 @@ function installScriptedTutor(): boolean {
     if (url.includes("/api/orby/class-state") && asked.get("nube") === "1") return real(input, init);
     if (url.includes("/api/orby/class-voice") && asked.get("voz") === "live") return real(input, init);
     if (url.includes("/api/orby/studdy-stream")) {
+      // The class solves the question apart before showing it: "&clave=no" gives another letter, "&clave=nada" gives none.
+      if (lessonFromUrl().key === "gmz" && String(init?.body ?? "").includes("answer-key")) { const how = asked.get("clave"); return Promise.resolve(how === "nada" ? new Response("", { status: 500 }) : new Response(line({ a: "key", answer: how === "no" ? "D" : "B", skill: "Explicación de fenómenos", why: "La incubación dura dos días: faltó la cuarentena de los contactos." }), { status: 200 })); }
       if (String(init?.body ?? "").includes("answer-key")) return Promise.resolve(new Response("", { status: 500 }));
       let body: { teaching?: string; lessonId?: string } = {};
       try { body = JSON.parse(String(init?.body ?? "{}")) as typeof body; } catch { /* not JSON */ }
@@ -416,6 +421,7 @@ function installScriptedTutor(): boolean {
       const lesson = Object.values(LESSONS).find((l) => id.split("#")[0] === lessonIdFor(l)) ?? lessonFromUrl();
       const sent = body as { event?: string; message?: string };
       (w.__omxRequests ??= []).push(body);
+      if (lesson.key === "gmz") return Promise.resolve(new Response(guerraZ(sent as Parameters<typeof guerraZ>[0], broken).map(line).join(""), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
       // A message of the student gets a SCRIPTED reply (it proves what the class does with it, not that a model understood it).
       if (sent.event === "student") return Promise.resolve(new Response(studentReply(sent.message ?? ""), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
       // A class that is picked up goes on from its own block, not from the first one.
@@ -455,5 +461,5 @@ export default function OmegaXBoardLab() {
   if (process.env.NODE_ENV === "production" || !ready) return null;
   const lesson = playlist.length ? LESSONS[playlist[position]] : lessonFromUrl();
   const lessonId = lessonIdFor({ subject: lesson.subject, topic: lesson.topic, title: lesson.title, nonce: opened });
-  return <><p style={{ position: "fixed", zIndex: 2147483000, top: 0, left: "50%", transform: "translateX(-50%)", margin: 0, padding: "2px 12px", background: "#a86a00", color: "#fff", font: "600 12.5px system-ui", borderRadius: "0 0 6px 6px", whiteSpace: "nowrap" }}>{"Guion simulado · sin modelo · " + (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("voz") === "1" ? "voz de prueba" : "sin voz")}</p><OmegaXStuddyClass key={lessonId} lessonId={lessonId} topic={lesson.topic} title={lesson.title} subject={lesson.subject} onExit={() => undefined} /></>;
+  return <><p style={{ position: "fixed", zIndex: 2147483000, top: 0, left: "50%", transform: "translateX(-50%)", margin: 0, padding: "2px 12px", background: "#a86a00", color: "#fff", font: "600 12.5px system-ui", borderRadius: "0 0 6px 6px", whiteSpace: "nowrap" }}>{"Guion simulado · sin modelo · " + (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("voz")  ? "voz de prueba" : "sin voz")}</p><OmegaXStuddyClass key={lessonId} lessonId={lessonId} topic={lesson.topic} title={lesson.title} subject={lesson.subject} onExit={() => undefined} /></>;
 }

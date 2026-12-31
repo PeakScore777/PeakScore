@@ -143,3 +143,38 @@ Cada frase usa su propia sesión con un token de un solo uso (60 s para abrir). 
 
 1. Aplicar `supabase/migrations/20261227210000_omegax_student_state.sql` en Supabase. No borra ni cambia datos existentes; crea una tabla nueva con RLS.
 2. Dar una clase con las claves reales y mirar en la consola las líneas `[OmegaX Voice]` y `[OmegaX Question]`.
+
+---
+
+# Segunda ronda (31 dic 2026): enseñar primero, comprobar después, evaluar al final
+
+## Causas encontradas
+
+| Lo que se veía | Causa en el código | Corrección |
+| --- | --- | --- |
+| Pregunta tipo Saber 11 a los 30 segundos | Cinco sitios distintos podían ordenar una pregunta (el diagnóstico inicial, el director, la calibración, el formato y el prompt) y nada en el programa la frenaba | `omegax-class-path.ts`: la etapa sale de lo que **se ha oído y escrito**. Una puerta en el servidor, otra al leer el flujo y otra al mostrar la pregunta |
+| «Guerra Mundial Z» daba una clase de instituciones | La palabra «guerra» activaba la vía de historia | `omegax-topic-intent.ts`: tema exacto, ficción separada de realidad, cuatro objetivos propios |
+| Ilustración que no correspondía | Se aceptaba cualquier escena que pidiera el modelo | Una escena por idea. La que no muestra la idea se cambia o no se pide |
+| La pregunta desaparecía | Una pregunta nueva archivaba la que esperaba; la reconexión la retiraba; se quitaba antes de oír la corrección | `omegax-question-life.ts` y el registro: una visible no se retira hasta responder y corregir |
+| La pregunta existía pero no se veía | Tras girar o recargar, la cámara iba a otra columna. En pantallas bajas la pizarra no se podía deslizar hacia abajo | `classHome`/`goHome`. La pregunta toma todo el ancho y, si aun así no cabe, la pizarra se desliza |
+| «Porque… no muestre síntomas» repetía la pregunta | «Porque» se leía como duda y «muestre» como petición de dibujo | `omegax-student-intent.ts` sabe que hay una pregunta esperando |
+| La clave podía escaparse | El filtro no veía «**La** respuesta correcta es la B» con mayúscula | Corregido, también en las notas escritas |
+| Fondo claro bajo el subtítulo | La cápsula blanca es de una versión anterior (`05fb823d2`). Quedaba otra, crema al 94 %, en el aviso de error del mismo bloque | Sin fondo en ninguna capa |
+
+## Qué se comprobó y con qué
+
+**Simulado:** el profesor es un guion que se porta mal a propósito (`/dev/omegax-board?scenario=gmz`), la voz es sintética y el servidor de Live es falso.
+**Real:** el navegador (Chrome), el motor de la clase, la pizarra, el SDK de Live y su reproductor.
+
+| Prueba en pantalla | Resultado |
+| --- | --- |
+| Mismo guion, código anterior (`9debfce42`) | Pregunta sobre «Crisis sistémica» a los 25 s, sin explicación |
+| Mismo guion, código nuevo | Primera pregunta básica hacia los 85 s, sobre lo explicado; Saber 11 tras los cuatro objetivos y la comprobación general |
+| Respuesta equivocada | Explica con otra analogía y vuelve a preguntar |
+| Saber 11 con chat, giro y una duda | Sigue visible en portátil, tableta y móvil |
+| Recarga con la pregunta esperando | Sigue visible (tableta y móvil horizontal) |
+| Saber 11 incompleta | No se muestra; se pide de nuevo |
+| Clave que no coincide al resolverla aparte | No se muestra; la clase cierra sin ella |
+| Subtítulo: todas las capas y pseudoelementos, hablando, con chat, escribiendo, enviando y con micrófono | Transparente; diferencia de color con la pizarra de 0 a 1 sobre 255; misma posición |
+
+**No probado:** Gemini Live real, el modelo real y la generación real de imágenes (no hay claves ni salida de red aquí). Las escenas de Guerra Mundial Z están preparadas, pero ninguna se ha generado. La migración `20261227210000_omegax_student_state.sql` sigue sin aplicarse.

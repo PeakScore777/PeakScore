@@ -84,7 +84,7 @@ test("engine: every pen mark renders; earlier marks never replay when a new one 
 });
 
 test("one continuous board: columns grow to the right and the camera moves only as far as needed", () => {
-  assert.match(engine, /className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"/);
+  assert.match(engine, /className=\{"omx-board relative min-h-0 flex-1 overflow-x-auto " \+ \(overflows \? "overflow-y-auto" : "overflow-y-hidden"\)\}/);
   assert.match(engine, /width: canvasWidth, transform/);
   assert.match(engine, /pendingFollowRef\.current = stack;/, "every new stack is followed, whatever its column");
   assert.match(engine, /if \(left >= viewLeft - 1 && right \+ margin <= viewLeft \+ viewWidth\) return null;/, "it only moves when the stack is not fully in view");
@@ -117,7 +117,7 @@ test("the teacher: genius-level clarity, Colombian humor that teaches, participa
   const prompt = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(prompt, /UNA PROFE DE VERDAD, NO UN ROBOT/);
   assert.match(prompt, /HUMOR COLOMBIANO QUE ENSEÑA/);
-  assert.match(prompt, /HAZLO PARTICIPAR/);
+  assert.match(prompt, /ENSEÑA PRIMERO, COMPRUEBA DESPUÉS, EVALÚA AL FINAL/);
   assert.match(prompt, /CERO REPETICIONES \(regla dura\)/);
   assert.match(prompt, /TUS DIBUJOS SE EXPLICAN COMO EN UNA EXPOSICIÓN DE ARTE CIENTÍFICO/);
 });

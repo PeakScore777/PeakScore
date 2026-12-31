@@ -96,6 +96,7 @@ test("the path differs by student: two students on the same concept do not follo
 test("the machine is connected to the tutor: its directive travels with every block", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(engine, /pedagogyRef\.current = advance\(/);
-  assert.match(engine, /compactPedagogy\(pedagogyRef\.current\)/);
+  assert.match(engine, /pedagogySupport\(pedagogyRef\.current\)/, "the support travels; the phase is said by the stage of the class");
+  assert.match(engine, /path: planned,/);
   assert.match(engine, /explanationQuality\(message\)/);
 });

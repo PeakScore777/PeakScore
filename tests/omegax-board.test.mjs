@@ -92,7 +92,7 @@ test("a failed illustration keeps the SVG sketch it replaced; no SVG → compact
 test("a schematic drawing already delivered does not trigger a redundant illustration", () => {
   // Found in the browser run: empty blocks looped and each added an image.
   assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
-  assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
+  assert.match(engine, /if \(!providerError && delivered === 0 && received === 0 && generation === generationRef\.current\) providerError = "empty";/);
   assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "science" \|\| action\.a === "draw"\) visualDelivered = true;/);
   assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
@@ -608,7 +608,7 @@ test("opening B: title → drawing → theory: drawing under the title, the theo
   assert.deepEqual([theory.zone, theory.y], [0, drawing.y + 280 + g3.gap], "notes continue below the illustration");
   // (a new subtopic goes on under the last piece while there is room, and opens a column when there is not)
   assert.match(engine, /stackId = under \? openStack\(\{ height, below: \{ \.\.\.under, reserved: [^}]+ \} \}\)\.id : openStack\(\{ height, below: element\.style !== "heading" && !freshColumn \? drawing : undefined, freshColumn, announces: showsNext \}\)\.id;/);
-  assert.match(engine, /belowDrawingRef\.current = stack\.id;/);
+  assert.match(engine, /belowDrawingRef\.current = currentStackRef\.current \? "" : stack\.id;/);
 });
 
 test("the loading slot is the final slot: reserved before generation, the picture replaces it in place", () => {
@@ -1009,10 +1009,10 @@ test("pausing holds the exact time; the typing grace still protects the last sec
 test("the ICFES clock is only for Saber 11 asks, and two questions never share a timer", () => {
   const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
   const icfes = askCase.slice(askCase.indexOf('if (formal) {'));
-  const plain = askCase.slice(askCase.indexOf("armAnswerTimer(ANSWER_WAIT_MS);") - 900);
+  const plain = askCase.slice(askCase.indexOf("armAnswerTimer(action.text);") - 900);
   assert.match(icfes, /createOmegaXQuestionTimer\(\{/);
   assert.doesNotMatch(plain, /createOmegaXQuestionTimer|setClock/, "a normal question shows no ICFES clock");
-  assert.match(plain, /armAnswerTimer\(ANSWER_WAIT_MS\);/, "its previous behaviour is kept (10 s)");
+  assert.match(plain, /armAnswerTimer\(action\.text\);/, "it waits without a clock");
   // Each question builds its own timer and only the current one may act.
   assert.match(icfes, /const live = \(\) => generation === generationRef\.current && awaitingAnswerRef\.current === answerKey && questionTimerRef\.current === timer;/);
   const first = clockHarness({ readingMs: 8_000, answerSeconds: 75 });

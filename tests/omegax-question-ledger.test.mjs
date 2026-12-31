@@ -141,7 +141,7 @@ test("invariant under 5000 random sequences: never more than one question alive,
   let opened = 0;
   for (let step = 0; step < 5000; step += 1) {
     const roll = random();
-    if (roll < 0.3) { ledger.open({ kind: ["formal", "check", "conversational"][Math.floor(random() * 3)], text: "¿q" + step + "?", elementIds: ["e" + step] }); opened += 1; }
+    if (roll < 0.3) { const waiting = ledger.pending(); const { record } = ledger.open({ kind: ["formal", "check", "conversational"][Math.floor(random() * 3)], text: "¿q" + step + "?", elementIds: ["e" + step] }); if (waiting?.kind === "formal") assert.equal(record.id, waiting.id, "a Saber 11 question that waits is never replaced"); else opened += 1; }
     else if (roll < 0.55) ledger.answer(random() < 0.5 ? "respuesta" : "");
     else if (roll < 0.8) ledger.advance();
     else if (roll < 0.9) ledger.dismiss();
@@ -159,9 +159,9 @@ test("class integration: every question opens a record, replies close it, blocks
   assert.match(classSource, /questionLedgerRef\.current\.open\(\{ kind: "formal"/);
   assert.match(classSource, /questionLedgerRef\.current\.open\(\{ kind: classifyOmegaXQuestion\(action\.text\)/);
   // A reply that answers it, a timeout, and the next block.
-  assert.match(classSource, /event === "student" && message && answersTheQuestion\) \{\s*if \(questionLedgerRef\.current\.answer\(message\)\)/);
-  assert.match(classSource, /event === "no-answer"\) \{\s*if \(questionLedgerRef\.current\.answer\(""\)\)/);
-  assert.match(classSource, /event === "continue" \|\| event === "start"\) \{\s*syncQuestionBoard\(questionLedgerRef\.current\.advance\(\)\)/);
+  assert.match(classSource, /event === "student" && message && answersTheQuestion\) \{\s*const closed = questionLedgerRef\.current\.answer\(message\)/);
+  assert.match(classSource, /event === "no-answer"\) \{\s*const closed = questionLedgerRef\.current\.answer\(""\)/);
+  assert.match(classSource, /movesOnRef\.current = 0;[\s\S]{0,420}syncQuestionBoard\(questionLedgerRef\.current\.advance\(\)\)/);
   // Retired elements keep their data and are not painted.
   assert.match(classSource, /archived: true/);
   assert.match(classSource, /!element\.archived && \(boardDocRef\.current\.elements\.get\(element\.id\)\?\.state \?\? "visible"\) === "visible"\) grouped\.set/);
@@ -183,6 +183,10 @@ test("27/12 audit: a Saber 11 question is the active one from the moment its not
   const ledger = createOmegaXQuestionLedger();
   const first = ledger.open({ kind: "formal", text: "Cromosomas en la profase", elementIds: ["q1-ctx", "q1-stem", "q1-a", "q1-b"] });
   assert.equal(first.archived.length, 0);
+  // while it waits nothing takes its place
+  assert.deepEqual(ledger.open({ kind: "conversational", text: "¿Otra?", elementIds: ["w8"] }).archived, []);
+  assert.equal(ledger.active().id, first.record.id);
+  ledger.answer("la B");
   const second = ledger.open({ kind: "conversational", text: "¿Qué pasa con la envoltura nuclear apenas arranca la profase?", elementIds: ["w9"] });
   assert.deepEqual(second.archived.map((r) => r.id), [first.record.id]);
   assert.deepEqual(second.archived[0].elementIds, ["q1-ctx", "q1-stem", "q1-a", "q1-b"]);

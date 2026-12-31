@@ -17,7 +17,7 @@ import { TUTORS, handoverNote, savedTutor, saveTutor, tutorIdOf, type TutorId, s
 import { myVoiceChanged } from "@/lib/ai/omegax-my-voice";
 import { deliveryFor } from "@/lib/ai/omegax-delivery";
 import { OmegaXTutor, TutorPicker } from "@/components/aprender/OmegaXTutor";
-import { tapClip } from "@/components/aprender/omegax-voice-tap";
+import { sayingLine, tapClip } from "@/components/aprender/omegax-voice-tap";
 import { phaseOfLine, type PhaseState } from "@/lib/ai/omegax-phase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { OmegaXArchivePhoto } from "@/components/aprender/OmegaXArchivePhoto";
@@ -155,8 +155,8 @@ const MIC_SILENCE_COMMIT_MS = 1_100;
 const COPY_PAUSE_MS = 3_250;
 /** An ordinary note: she goes on talking almost at once (the note stays there to be copied). Three seconds of silence after every note felt like the class had died. */
 const NOTE_BREATH_MS = 500;
-/** The tutor and the subtitles live at the bottom of the board: nothing is written there, so nothing is ever covered. */
-const BOTTOM_ROOM = 118;
+/** The tutor and the subtitles live at the bottom of the board: nothing is written there, so nothing is ever covered. As tall as he is (`.omx-tutor` in the styles), minus the air over his hair. */
+const tutorRoom = ({ width, height }: { width: number; height: number }) => Math.max(118, Math.round((width < 1100 ? Math.min(176, Math.max(120, height * 0.15)) : Math.min(236, height * 0.225)) / 0.94) - 14);
 /** Voice pace: 1 is a calm dictation pace (130 wpm); the class default is 1.15. */
 const MIN_VOICE_RATE = 0.7;
 // 1.15 ≈ 150 words per minute: a natural teacher. 1.5 asked the Live voice
@@ -532,7 +532,7 @@ function OmegaXClass({
   const [boardClientHeight, setBoardClientHeight] = useState(600);
   /** Usable height of the board: below the top bar, above the subtitles. */
   // On a phone the teacher (104 px) and two lines of subtitle with the "no voice" notice live under the board: nothing is written behind them. A tablet held upright keeps the teacher's height free too.
-  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 ? 172 : viewport.width < 1100 && boardClientHeight > viewport.width ? 84 : boardClientHeight < 560 ? 14 : Math.max(14, BOTTOM_ROOM - Math.max(0, viewport.height - boardClientHeight))));
+  const usableHeight = Math.max(240, boardClientHeight - topPadding - (viewport.width < 768 ? 172 : boardClientHeight < 560 ? 14 : Math.max(14, tutorRoom(viewport) - Math.max(0, viewport.height - boardClientHeight))));
   geometryRef.current = { zones: zoneCount, boardHeight: usableHeight, gap: 16, columnWidth, columnGap, bleed: viewport.width < 768 ? 28 : 0 };
   // ONE CONTINUOUS BOARD: equal columns that go on to the right, like Studdy's. The class writes in the next free one and the
   // camera slides just enough to show it, stopping on a column edge (nothing is cut in half at the left of the view).
@@ -864,6 +864,7 @@ function OmegaXClass({
   }, []);
   const setSubtitleProgress = useCallback((id: number, spoken: number) => {
     subtitlesRef.current = progressSubtitle(subtitlesRef.current, id, spoken);
+    const saying = subtitlesRef.current.find((line) => line.id === id); if (saying) sayingLine(saying.text, spoken); // the lips read the same clock
     setSubtitles(subtitlesRef.current);
   }, []);
 
@@ -3609,7 +3610,7 @@ function OmegaXClass({
         </div>
       </div>
 
-      <div className="omx-subtitle pointer-events-none" aria-live="polite">
+      <div className="omx-subtitle pointer-events-none" data-typing={typing ? "true" : undefined} aria-live="polite">
         <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>
           {subtitles.slice(-1).map((line) => {
             // A line about the phase the cell has left goes away with it: the subtitle changes in the same frame as the tab and the text.

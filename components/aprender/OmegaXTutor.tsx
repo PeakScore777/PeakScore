@@ -57,7 +57,7 @@ export function TutorPicker({ current, onPick, onClose }: { current?: TutorId | 
     try {
       const response = await fetch("/api/orby/voice-speech", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: TUTORS[id].sample, persona: "omegax-class", tutor: id, voice }) });
       const blob = response.ok ? await response.blob() : null; if (cancelled) return; if (!blob || !blob.type.startsWith("audio")) throw new Error("no audio");
-      const url = URL.createObjectURL(blob), player = new Audio(url), untap = tapClip(blob, player), end = () => { player.pause(); untap(); URL.revokeObjectURL(url); };
+      const url = URL.createObjectURL(blob), player = new Audio(url), untap = tapClip(blob, player, TUTORS[id].sample), end = () => { player.pause(); untap(); URL.revokeObjectURL(url); };
       stop.current = () => { cancelled = true; end(); }; player.onended = () => { end(); setSample(null); }; await player.play(); setSample({ id, state: "playing" });
     } catch { if (!cancelled) setSample({ id, state: "missing" }); }
   };

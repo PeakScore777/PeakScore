@@ -1,23 +1,40 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import sharp from "sharp";
 const face = await import("../lib/ai/omegax-face.ts"), rig = await import("../lib/ai/omegax-tutor-rig.ts"), P = await import("../lib/ai/drawing/painted.ts"), L = await import("../lib/ai/drawing/library.ts"), S = await import("../lib/ai/drawing/scene.ts"), { Matrix4, Quaternion, Vector3 } = await import("three");
-const file = (u) => new URL("../public" + u, import.meta.url), open = (id) => { const raw = gunzipSync(readFileSync(file(`/omegax/profes/${id}.bin`))), n = raw.readUInt32LE(0), info = JSON.parse(raw.subarray(4, 4 + n)); return { info, at: (s, T) => new T(raw.buffer.slice(raw.byteOffset + 4 + n + s[0], raw.byteOffset + 4 + n + s[0] + s[1] * T.BYTES_PER_ELEMENT)) }; };
+const file = (u) => new URL("../public" + u, import.meta.url), glb = (f) => { const raw = readFileSync(f), n = raw.readUInt32LE(12); assert.equal(raw.toString("latin1", 0, 4), "glTF"); assert.equal(raw.readUInt32LE(8), raw.length, "not cut"); return JSON.parse(raw.subarray(20, 20 + n)); };
+/** The bones of the file at rest, in the axes of the world: the same thing the stage reads. */
+const open = (id, name = id) => { const g = glb(file(`/omegax/profes/${name}.glb`)), up = new Map(); g.nodes.forEach((n, i) => n.children?.forEach((c) => up.set(c, i))); const W = new Map(), world = (i) => { if (!W.has(i)) { const n = g.nodes[i], m = new Matrix4().compose(new Vector3(...(n.translation ?? [0, 0, 0])), new Quaternion(...(n.rotation ?? [0, 0, 0, 1])), new Vector3(...(n.scale ?? [1, 1, 1]))); W.set(i, up.has(i) ? world(up.get(i)).clone().multiply(m) : m); } return W.get(i); };
+  const ids = [...new Set(g.skins.flatMap((k) => k.joints))].sort((x, y) => { const d = (i) => (up.has(i) ? 1 + d(up.get(i)) : 0); return d(x) - d(y); }); return { g, info: { huesos: ids.map((i) => ({ n: g.nodes[i].name, p: ids.indexOf(up.get(i)), c: new Vector3().setFromMatrixPosition(world(i)).toArray() })) } }; };
 const TEACHERS = ["simon", "abril"], models = Object.fromEntries(TEACHERS.map((id) => [id, open(id)]));
 /** World place of every bone once the joints have turned. */
 const pose = (bones, joints) => { const W = []; bones.forEach((b, i) => { const up = b.p < 0 ? [0, 0, 0] : bones[b.p].c, m = new Matrix4().compose(new Vector3(b.c[0] - up[0], b.c[1] - up[1], b.c[2] - up[2]), joints.get(b.n) ?? new Quaternion(), new Vector3(1, 1, 1)); W[i] = b.p < 0 ? m : W[b.p].clone().multiply(m); }); return new Map(bones.map((b, i) => [b.n, new Vector3().setFromMatrixPosition(W[i])])); };
 
-test("teachers: the models are whole — two arms, ten jointed fingers, a face with every muscle — and light enough to travel", () => {
-  for (const id of TEACHERS) {
-    const { info, at } = models[id], names = info.huesos.map((b) => b.n); for (const L_ of "ID") { for (const b of ["brazo", "codo", "mano"]) assert.ok(names.includes(b + L_)); for (const f of rig.FINGERS) for (const j of [0, 1, 2]) assert.ok(names.includes(f + j + L_), f + j + L_); }
-    const head = info.piezas.find((p) => p.n === "cabeza"); assert.deepEqual(rig.MUSCLES.filter((m) => !head.mus.some((x) => x.n === m)), []);
-    for (const p of info.piezas) { const n = p.pos[1] / 3, ix = at(p.idx, p.idx32 ? Uint32Array : Uint16Array); assert.ok(ix.every((i) => i < n), p.n); if (p.hue) { const h = at(p.hue, Uint8Array); assert.equal(h.length, n * 3); for (let i = 0; i < n; i += 1) assert.ok(h[i * 3] < names.length && h[i * 3 + 1] < names.length); } if (p.tex) assert.ok(existsSync(file("/omegax/profes/" + p.tex))); }
-    const tris = info.piezas.reduce((s, p) => s + p.idx[1] / 3, 0); assert.ok(tris < 160_000, String(tris)); assert.ok(readFileSync(file(`/omegax/profes/${id}.bin`)).length < 1_700_000);
-    for (const n of ["neutral", "feliz", "atento", "pensando"]) assert.ok(existsSync(file(`/omegax/profes/${id}-${n}.webp`)), "portrait for a device without WebGL");
+test("teachers: the models are whole — two arms, ten jointed fingers, two eyes, a face with every muscle — and light enough to travel", () => {
+  const size = (n) => readFileSync(file(`/omegax/profes/${n}.glb`)).length, tris = (g) => g.meshes.flatMap((m) => m.primitives).reduce((t, p) => t + g.accessors[p.indices].count / 3, 0), named = (g, n) => g.meshes.find((m) => m.name.endsWith("-" + n));
+  for (const id of TEACHERS) for (const name of [id, id + "-ligero"]) {
+    const { g, info } = open(id, name), names = info.huesos.map((b) => b.n); for (const L_ of "ID") { for (const b of ["brazo", "codo", "mano", "ojo"]) assert.ok(names.includes(b + L_), b + L_); for (const f of rig.FINGERS) for (const j of [0, 1, 2]) assert.ok(names.includes(f + j + L_), f + j + L_); }
+    const own = (n) => named(g, n).extras.targetNames, tongue = own("lengua"); assert.deepEqual(rig.MUSCLES.filter((m) => m !== "lengua" && !own("cabeza").includes(m)), [], "every muscle survives the export"); assert.ok(tongue.includes("lengua") && tongue.includes("abre")); assert.ok(own("dientes").includes("abre"), "the lower teeth go with the jaw"); for (const L_ of "ID") { assert.ok(own("pestanas").includes("parpado" + L_)); assert.ok(own("cejas").includes("ceja" + L_)); }
+    for (const m of g.meshes) for (const p of m.primitives) for (const k of ["POSITION", "NORMAL", "COLOR_0", "JOINTS_0", "WEIGHTS_0"]) assert.equal(g.accessors[p.attributes[k]]?.count, g.accessors[p.attributes.POSITION].count, m.name + " " + k);
+    assert.equal(g.meshes.filter((m) => /pelo/.test(m.name)).length, 1, "the hair is one surface, not hundreds of pieces");
+    assert.ok(tris(g) < (name === id ? 160_000 : 70_000), String(tris(g))); assert.ok(size(name) < (name === id ? 1_700_000 : 800_000), String(size(name)));
   }
-  assert.notDeepEqual(models.simon.info.piezas.map((p) => p.n), models.abril.info.piezas.map((p) => p.n), "not two skins of one doll");
+  for (const id of TEACHERS) for (const n of ["neutral", "feliz", "atento", "pensando"]) assert.ok(existsSync(file(`/omegax/profes/${id}-${n}.webp`)), "portrait for a device without WebGL");
+  assert.notDeepEqual(models.simon.g.meshes.map((m) => m.name.slice(6)).sort(), models.abril.g.meshes.map((m) => m.name.slice(6)).sort(), "not two skins of one doll");
+  assert.notEqual(named(models.simon.g, "cabeza").primitives[0].attributes && models.simon.g.accessors[named(models.simon.g, "cabeza").primitives[0].attributes.POSITION].count, models.abril.g.accessors[named(models.abril.g, "cabeza").primitives[0].attributes.POSITION].count, "each one has a face of his own");
+});
+test("teachers: the editable file keeps the clips with their names, for bones and for muscles", () => {
+  for (const id of TEACHERS) { const g = glb(new URL(`../scripts/arte3d/tutores/fuente/${id}-animado.glb`, import.meta.url)), clips = g.animations.map((a) => a.name); for (const c of ["reposo", "escuchar", "pensar", "hablar", "senalar", "dibujar", "celebrar", "reir", "corregir", "animar", "disculparse", "interrumpirse", "pausa"]) assert.ok(clips.includes(c), `${id} ${c}: ${clips}`); const talk = g.animations.find((a) => a.name === "hablar").channels.map((c) => c.target.path); assert.ok(talk.includes("rotation") && talk.includes("weights")); assert.ok(existsSync(new URL(`../scripts/arte3d/tutores/fuente/${id}.blend`, import.meta.url))); }
+});
+const V = await import("../lib/ai/omegax-visemes.ts");
+test("visemes: Spanish letters become the shape they sound like", () => {
+  const v = (t) => V.soundsOf(t).map((s) => s.v).join(" "); assert.equal(v("casa"), "KG A S A"); assert.equal(v("queso"), "KG E S O"); assert.equal(v("guerra"), "KG E R A"); assert.equal(v("chévere"), "CH E MBP E R E"); assert.equal(v("hoy"), "O I"); assert.equal(v("cielo"), "S I E L O"); assert.equal(v("lluvia"), "I U MBP I A"); assert.equal(v("9 — ¡!"), "");
+  const s = V.soundsOf("mapa"); assert.ok(V.shapeAt(s, 0.5).press > 0.6); assert.ok(V.shapeAt(s, 1.5).open > 0.5); let last = V.shapeAt(s, 0); for (let i = 0; i <= 40; i += 1) { const q = V.shapeAt(s, i / 10); assert.ok(Math.abs(q.open - last.open) < 0.25, "the lips never jump"); last = q; }
+  for (const x of V.VISEMES) { const m = rig.muscles({ ...face.NEUTRAL, ...V.SHAPES[x] }); for (const k of rig.MUSCLES) assert.ok(Number.isFinite(m[k]), x + k); }
+});
+test("visemes: the sound commands — silence shuts the mouth, a loud vowel is never closed by a late m", () => {
+  const m = V.SHAPES.MBP; assert.deepEqual(V.speak(face.SHUT, V.SHAPES.A), { ...face.SHUT, press: 0, bite: 0, tongue: 0 }); assert.equal(V.speak({ open: 0.9, wide: 0, hiss: 0, loud: 0.8 }, m).press, 0); assert.ok(V.speak({ open: 0.1, wide: 0, hiss: 0, loud: 0.05 }, m).press > 0.8); assert.ok(V.speak({ open: 0.6, wide: 0, hiss: 0, loud: 0.5 }, V.SHAPES.O).wide < -0.3);
 });
 test("arms: the hand arrives where the gesture asks, the arm keeps its length and the elbow never folds the wrong way", () => {
   for (const id of TEACHERS) for (const [g, h] of Object.entries(rig.HANDS)) for (const side of [1, -1]) {

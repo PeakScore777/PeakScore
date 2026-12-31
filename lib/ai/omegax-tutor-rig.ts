@@ -7,15 +7,16 @@ import type { FacePose, Gesture } from "./omegax-face";
  * find their way there, as in a real arm. Pure: it can be tested without a browser.
  */
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-export const MUSCLES = ["abre", "sonrisa", "triste", "redonda", "ancha", "cierra", "dientes", "parpadoI", "parpadoD", "asombroI", "asombroD", "guinoI", "guinoD", "cejaI", "cejaD", "penaI", "penaD", "cenoI", "cenoD"] as const;
+export const MUSCLES = ["abre", "sonrisaI", "sonrisaD", "mejillas", "muerde", "lengua", "triste", "redonda", "ancha", "cierra", "dientes", "parpadoI", "parpadoD", "asombroI", "asombroD", "guinoI", "guinoD", "cejaI", "cejaD", "penaI", "penaD", "cenoI", "cenoD"] as const;
 export type Muscle = (typeof MUSCLES)[number];
 export function muscles(p: FacePose): Record<Muscle, number> {
   const open = clamp(p.open), round = clamp(-p.wide) * (0.45 + open * 0.55), wide = clamp(p.wide), down = clamp(p.gazeY) * 0.28, eye = (lid: number) => clamp(1 - lid + down * (lid > 0.5 ? 1 : 0) + 0.05);
   // A real smile parts the lips and shows the teeth; a small one only lifts the corners.
   const grin = clamp((p.smile - 0.5) / 0.35) * (1 - round);
+  const smile = (side: number) => clamp(p.smile * 1.05 + (p.smile > 0 ? 0.12 : 0) + side * 0.3 * clamp(0.4 + p.smile), 0, 1.12) * (1 - round * 0.6);
   return {
-    abre: clamp(open * 0.92 + grin * 0.13 * (1 - open)), cierra: clamp(1 - open * 4.5 - p.hiss * 1.4 - grin * 1.3), dientes: clamp(p.hiss * 0.85 + grin * 0.5 + (1 - round) * Math.max(0, p.smile) * clamp(open * 3) * 0.45), redonda: round, ancha: Math.max(wide * 0.6 * (0.5 + open * 0.5), clamp(p.smile * 3) * (1 - open) * (1 - round) * 0.62),
-    sonrisa: clamp(p.smile * 1.18 + (p.smile > 0 ? 0.14 : 0), 0, 1.12) * (1 - round * 0.6), triste: clamp(-p.smile * 1.6),
+    abre: clamp(open * 0.92 + grin * 0.13 * (1 - open)), cierra: clamp(Math.max(1 - open * 4.5 - p.hiss * 1.4 - grin * 1.3 - p.bite, p.press * 1.15), 0, 1.15), dientes: clamp(p.hiss * 0.85 + grin * 0.5 + (1 - round) * Math.max(0, p.smile) * clamp(open * 3) * 0.45), redonda: round, ancha: wide * 0.6 * (0.5 + open * 0.5),
+    sonrisaI: smile(-p.smirk), sonrisaD: smile(p.smirk), mejillas: clamp((p.smile - 0.25) * 1.1 + p.squint * 0.3) * (1 - round * 0.5), muerde: clamp(p.bite), lengua: clamp(p.tongue), triste: clamp(-p.smile * 1.6),
     parpadoI: eye(p.lidL), parpadoD: eye(p.lidR), asombroI: clamp((p.lidL - 1) * 3), asombroD: clamp((p.lidR - 1) * 3), guinoI: clamp(p.squint), guinoD: clamp(p.squint),
     cejaI: clamp(p.browL, -0.45, 1.1), cejaD: clamp(p.browR, -0.45, 1.1), penaI: clamp(p.angleL * 1.3), penaD: clamp(p.angleR * 1.3), cenoI: clamp(-p.angleL * 1.6 - Math.min(0, p.browL) * 0.6), cenoD: clamp(-p.angleR * 1.6 - Math.min(0, p.browR) * 0.6),
   };
@@ -32,7 +33,7 @@ export const HANDS: Record<Gesture, { right: HandPose; left?: HandPose }> = {
   both: { right: { at: [0.90, -1.18, 0.66], fingers: [0.60, 0.45, 0.55], back: [0.30, -0.84, -0.30], curl: [0.05, 0.18, 0.22, 0.28, 0.34], spread: 0.6 }, left: { at: [0.90, -1.24, 0.62], fingers: [0.62, 0.40, 0.55], back: [0.28, -0.85, -0.32], curl: [0.05, 0.20, 0.24, 0.30, 0.36], spread: 0.6 } },
   point: { right: { at: [0.93, -0.92, 0.55], fingers: [0.20, 0.96, 0.14], back: [0.62, 0.0, -0.75], curl: [0.62, 0.03, 0.90, 0.95, 0.98], spread: 0 } },
   thumb: { right: { at: [0.88, -1.02, 0.66], fingers: [-0.74, 0.10, 0.62], back: [0.62, 0.05, 0.76], curl: [-0.25, 0.92, 0.95, 0.97, 1], spread: 0 } },
-  chin: { right: { at: [0.30, -0.83, 0.66], fingers: [-0.42, 0.90, -0.12], back: [0.50, 0.30, 0.80], curl: [0.1, 0.42, 0.72, 0.80, 0.84], spread: 0.1 } },
+  chin: { right: { at: [0.22, -0.76, 0.52], fingers: [-0.42, 0.90, -0.12], back: [0.50, 0.30, 0.80], curl: [0.1, 0.42, 0.72, 0.80, 0.84], spread: 0.1 } },
   chest: { right: { at: [0.50, -1.24, 0.52], fingers: [-0.90, 0.36, 0.02], back: [0.10, 0.18, 0.97], curl: [0.05, 0.10, 0.10, 0.13, 0.18], spread: 0.35 } },
   wave: { right: { at: [1.00, -0.80, 0.46], fingers: [0.14, 0.98, 0.10], back: [0.10, 0.10, -0.98], curl: [0.0, 0.06, 0.05, 0.08, 0.12], spread: 0.8 } },
   fist: { right: { at: [0.94, -0.86, 0.52], fingers: [0.05, 0.99, 0.10], back: [0.78, 0.04, -0.62], curl: [0.75, 1, 1, 1, 1], spread: 0 } },
@@ -76,6 +77,8 @@ export function armJoints(bones: readonly Bone[], side: 1 | -1, h: HandState, ou
     const q = new Quaternion().setFromAxisAngle(Z, -c * [1.35, 1.62, 1.1][j]); if (j === 0 && fan) q.multiply(new Quaternion().setFromAxisAngle(back, fan)); put(f + j + L, q);
   } });
 }
+/** Both eyes turn together; the lids go along (see `muscles`). */
+export const eyeTurn = (p: FacePose): Quaternion => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), p.gazeX * 0.34).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), p.gazeY * 0.26));
 /** Neck and trunk. */
 export function bodyJoints(p: FacePose, out: Joints): void {
   const q = (x: number, y: number, z: number) => { const a = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), y); a.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), x)); return a.multiply(new Quaternion().setFromAxisAngle(Z, z)); };

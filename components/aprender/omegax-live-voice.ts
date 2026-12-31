@@ -669,6 +669,10 @@ export class OmegaXLiveVoice {
         console.info("[OmegaX Voice] GEMINI_LIVE echo cut.", { cutMs: Math.round((echoAt / (line.sampleRate * 2)) * 1000) });
         line.cut(echoAt);
       }
+    } else if (line.heard && !line.said && line.limitBytes === null && line.spokenFraction < 0.85) {
+      // "Turn complete" with part of the sentence missing, in the audio and in the transcript: the turn ended, the sentence did not.
+      line.stalled = true;
+      OmegaXLiveVoice.trace.record("short", line.ids, { spoken: Math.round(line.spokenFraction * 100) });
     } else if (line.said && wordCount(line.text) >= 6) {
       const real = Math.max(0.5, Math.min(1.6, line.bytes / Math.max(1, expectedBytes(line))));
       OmegaXLiveVoice.readingFactor = OmegaXLiveVoice.readingFactor * 0.7 + real * 0.3;
@@ -705,7 +709,11 @@ export class OmegaXLiveVoice {
     this.ready = false;
     for (const waiter of this.readyWaiters.splice(0)) waiter();
     window.clearTimeout(this.timer);
-    if (this.current) { this.current.end(false); this.current = null; }
+    if (this.current) {
+      // The transport closed in the middle of a sentence: it is a cut, and the class must know which words are missing.
+      if (this.current.chunks.length && !this.current.said && !this.current.cancelled) this.current.stalled = true;
+      this.current.end(false); this.current = null;
+    }
     for (const line of this.queue.splice(0)) line.end(false);
   }
 }

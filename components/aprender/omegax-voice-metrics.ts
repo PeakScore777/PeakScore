@@ -46,6 +46,11 @@ export type VoiceLineReport = {
   recovered: boolean;
   fallback: "none" | "used" | "unavailable" | "failed";
   reason: VoiceEndReason;
+  /** Final state of the line and how much of its text was heard (omegax-line-state.ts). */
+  state?: string;
+  heardPercent?: number;
+  /** Written reason why a completed line left something out. */
+  truncated?: string;
   totalMs: number;
 };
 
@@ -81,12 +86,13 @@ export function createVoiceLineMetrics(input: { id: number; words: number; pace:
       bytes += size;
     },
     audible() { if (firstAudibleAt === null) firstAudibleAt = now(); },
-    played(scheduled: number, heard: number) { scheduledSeconds = scheduled; playedSeconds = heard; },
+    /** Added up: a line finished by another voice has two stretches of audio. */
+    played(scheduled: number, heard: number) { scheduledSeconds += scheduled; playedSeconds += heard; },
     rate(value: number) { playbackRate = value; },
     recovered() { recovered = true; },
     fallback(value: VoiceLineReport["fallback"]) { fallback = value; },
     /** Ends the line once; later calls return the first report. */
-    end(reason: VoiceEndReason): VoiceLineReport {
+    end(reason: VoiceEndReason, heard: { state?: string; heardPercent?: number; truncated?: string } = {}): VoiceLineReport {
       if (report) return report;
       const effectiveWpm = playedSeconds > 0.5 ? Math.round(input.words / (playedSeconds / 60)) : null;
       report = {
@@ -108,6 +114,7 @@ export function createVoiceLineMetrics(input: { id: number; words: number; pace:
         recovered,
         fallback,
         reason,
+        ...heard,
         totalMs: Math.round(now() - started),
       };
       return report;

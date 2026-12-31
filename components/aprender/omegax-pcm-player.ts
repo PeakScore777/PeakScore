@@ -109,6 +109,9 @@ export function playPcmStream(
   const totalScheduled = () => spans.reduce((sum, span) => sum + (span.end - span.start), 0);
   const heard = () => spans.reduce((sum, span) => sum + Math.max(0, Math.min(ctx.currentTime, span.end) - span.start), 0);
 
+  /** Length of the whole line: what was received once it is complete, the estimate while it is still arriving. */
+  const expected = () => stream.done ? totalScheduled() : Math.max(totalScheduled(), callbacks.estimateSeconds);
+
   const finish = () => {
     if (ended) return;
     ended = true;
@@ -117,7 +120,10 @@ export function playPcmStream(
     window.clearTimeout(endWatch);
     window.clearInterval(progressTimer);
     unsubscribe();
-    callbacks.onProgress(1);
+    // Only a line that reached its end was heard whole. A line that is stopped keeps the place it was in: reporting "100 %" here made
+    // the class believe that a sentence cut by the student had been heard to its end, and the rest of it was lost.
+    if (stopped) { const total = expected(); if (spans.length && total > 0) callbacks.onProgress(Math.min(1, heard() / total)); }
+    else callbacks.onProgress(1);
     // Scheduled vs actually played seconds: "scheduled but not heard" and a
     // line cut short are told apart in the voice metrics.
     callbacks.onEnd(spans.length > 0, { scheduledSeconds: totalScheduled(), playedSeconds: heard() });
@@ -194,7 +200,7 @@ export function playPcmStream(
         gain.gain.linearRampToValueAtTime(1, at + 0.012);
         startTimer = window.setTimeout(() => { if (!stopped) callbacks.onStart(); }, Math.max(0, (at - ctx.currentTime) * 1000));
         progressTimer = window.setInterval(() => {
-          const total = stream.done ? totalScheduled() : Math.max(totalScheduled(), callbacks.estimateSeconds);
+          const total = expected();
           if (total > 0) callbacks.onProgress(Math.min(1, heard() / total));
         }, 90);
       }

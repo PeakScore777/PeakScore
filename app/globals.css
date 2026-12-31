@@ -14755,7 +14755,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-subtitle-age-0 { opacity: 1; }
 .omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
 .omx-subtitle-age-2 { opacity: .28; font-size: .88em; }
-@keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
+@keyframes omx-subtitle-in { from { opacity: .35; } to { opacity: 1; } }
 /* ── OmegaX exact-text engine: the board table ───────────── */
 .omx-table { margin: 0; width: 100%; font-family: Inter, system-ui, sans-serif; color: #26303d; }
 .omx-table-title { margin: 0 0 8px; font-family: var(--font-handwriting), "Kalam", cursive; font-size: 1.15rem; color: #1f2937; }
@@ -14784,8 +14784,16 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-kw { color: #1d1d1b; transition: color 140ms linear; }
 .omx-kw.is-next { color: #a7a39a; }
 .omx-kw.is-now { color: #b4560c; }
-/* Captions: one calm plate under the board, the same place and size for every phrase, balanced in at most two lines. */
-.omx-subtitle-line { display: inline-block; max-width: 100%; margin: 0; padding: 9px 20px 10px !important; border-radius: 14px; background: rgba(255, 255, 255, .94) !important; box-shadow: 0 1px 2px rgba(40, 32, 16, .08), 0 6px 22px rgba(40, 32, 16, .1) !important; font: 600 20px/1.4 Inter, system-ui, sans-serif; letter-spacing: -.005em; text-wrap: balance; }
+/* Captions: the words straight on the board (no plate, no shadow), in a strip the board keeps free. The strip has a fixed place and
+   a fixed height of two lines, so nothing that opens or closes around it moves the words. */
+.omx-subtitle-lines { height: 2.8em; font: 600 20px/1.4 Inter, system-ui, sans-serif; justify-content: flex-start; }
+/* Between the teacher and the buttons, whatever the height of the window. */
+@media (min-width: 1100px) { .omx-subtitle { width: min(640px, 100vw - 2 * (180px + min(236px, 22.5vh))); } }
+.omx-subtitle-line { display: block; max-width: 100%; margin: 0; padding: 0 !important; background: none !important; box-shadow: none !important; letter-spacing: -.005em; text-wrap: balance; animation: omx-subtitle-in 160ms ease-out; }
+.omx-subtitle-line .omx-kw { font-weight: 600; }
+.omx-notices { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.omx-notices > p { margin: 2px 0 0 !important; padding: 1px 10px; border-radius: 8px; background: rgba(255, 253, 248, .94); }
+.omx-again { margin-left: 8px; padding: 3px 12px; border-radius: 999px; background: #1d1d1b; color: #fff; font-weight: 600; pointer-events: auto; }
 .omx-status.is-turn { display: inline-block; padding: 4px 14px !important; border-radius: 999px; background: #1d1d1b !important; color: #fff !important; font-weight: 600; }
 .omx-pending { color: #9a968e; }
 .omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
@@ -16056,8 +16064,15 @@ body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
 @media (max-height: 520px) and (min-width: 600px) { .omx-tutor { left: 156px; width: 92px; } .omx-subtitle { width: min(460px, 52vw); bottom: 14px; font-size: 14px; } }
 @media (max-width: 767px) { .omx-tutor { left: 50%; width: 100px; margin-left: -44px; } .omx-tutor:hover, .omx-tutor[data-feeling] { transform: none; } .omx-subtitle { left: 50%; width: 92vw; bottom: 110px; } }
 @media (prefers-reduced-motion: reduce) { .omx-tutor { transition: none; } }
-/* The box to write rises over the controls: the subtitle steps up so neither covers the other. */
-@media (min-width: 768px) { .omx-subtitle[data-typing="true"] { bottom: 84px; } }
+/* The box to write opens over its own buttons, above them, and never pushes the subtitle. */
+@media (min-width: 768px) { .omx-input { position: absolute; right: 18px; bottom: 84px; z-index: 5; } }
+.omx-input .omx-input-close { background: transparent; color: #6b7280; }
+/* Phone: it takes the row of the buttons, over the teacher, and gives it back when it closes. */
+@media (max-width: 767px) { .omx-input { position: fixed; left: 10px; right: 10px; bottom: 16px; z-index: 7; padding-block: 8px; box-shadow: 0 2px 16px rgba(0,0,0,.18); } .omx-input input { flex: 1; width: auto; min-width: 0; font-size: 16px; } }
+@media (min-width: 768px) { .omx-input .omx-input-close { display: none; } }
+@media (max-width: 767px) { .omx-controls:has(.omx-input) { z-index: 7; } }
+/* A phone on its side: the words fit between the teacher and the buttons. */
+@media (max-height: 520px) and (min-width: 600px) { .omx-subtitle .omx-subtitle-lines { font-size: 15px; } .omx-subtitle { width: min(460px, 100vw - 420px); left: calc(50% + 45px); } }
 
 /* ── Choosing ── */
 .omx-picker-over { position: absolute; inset: 0; z-index: 30; display: grid; background: #fffdf8; }

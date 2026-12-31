@@ -21,11 +21,11 @@ import { sayingLine, tapClip } from "@/components/aprender/omegax-voice-tap";
 import { phaseOfLine, type PhaseState } from "@/lib/ai/omegax-phase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { OmegaXArchivePhoto } from "@/components/aprender/OmegaXArchivePhoto";
-import { isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
+import { archivePhotoFor, isArchivePhoto, PHOTO_ARCHIVE } from "@/lib/ai/omegax-photo-archive";
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X, Users } from "lucide-react";
 import { paintHistory } from "@/lib/ai/omegax-historia";
-import { pictureFailedLine, pointsAtPicture } from "@/lib/ai/omegax-image-talk";
+import { failedPictureText, pictureFailedLine, pointsAtPicture, type PictureFailure } from "@/lib/ai/omegax-image-talk";
 import { locatePills, pillsFromSpec, type ImagePill } from "@/lib/ai/omegax-image-spec";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
@@ -53,7 +53,7 @@ import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalCheck, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, parseOmegaXOptions, type OmegaXFormalCheck, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { createOmegaXQuestionLedger, type OmegaXQuestionRecord } from "@/lib/ai/omegax-question-ledger";
@@ -63,6 +63,11 @@ import { answerOmegaXTeaching, compactOmegaXTeaching, createOmegaXTeachingMemory
 import { lessonIdFor } from "@/lib/ai/omegax-lesson";
 import { planResource, resourceDirective } from "@/lib/ai/omegax-resource-plan";
 import { actionsForStudentIntent, createPlanEnforcementState, enforceVisualPlan, HISTORY_SCENE, scienceKindFor, interpretStudentVisualRequest, planVisualStrategy, visualCueForNarration, visualPlanDirective, type StrategyPlan } from "@/lib/ai/omegax-modality";
+import { charsAt, heardWords, lineReducer, newLine, restOfLine, type LineEvent } from "@/lib/ai/omegax-line-state";
+import { cloudAfter, cloudMay, cloudOff, cloudReady, requestFailure, retryDelayMs } from "@/lib/ai/omegax-recovery";
+import { createClassEventLog, eventTypeOf } from "@/lib/ai/omegax-class-events";
+import type { FormalResult } from "@/lib/ai/omegax-question-feedback";
+import { checkQuestion, completeQuestion, MAX_QUESTION_TRIES, questionRedoDirective, type FullQuestion } from "@/lib/ai/omegax-question-contract";
 import { karaokeSubtitle, progressSubtitle, pushSubtitle, type SubtitleLine } from "@/lib/ai/omegax-subtitles";
 import { omegaXScienceError } from "@/lib/ai/omegax-science-check";
 import { classifyOmegaXStudentIntent, omegaXIntentLine } from "@/lib/ai/omegax-student-intent";
@@ -120,7 +125,7 @@ type BoardElement = {
   group?: string;
   /** The question it belonged to was retired: kept in the data, never painted. */
   archived?: boolean;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; note?: string; /** What the finished picture really shows: the next blocks talk about this, not about what was asked for. */ seen?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; /** Names in coloured pills over a scene (from the JSON spec; approximate). */ pills?: ImagePill[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
+  image?: { status: "loading" | "ready" | "failed"; /** Why there is none (never the technical reason). */ failure?: PictureFailure; caption: string; note?: string; /** What the finished picture really shows: the next blocks talk about this, not about what was asked for. */ seen?: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; /** Names in coloured pills over a scene (from the JSON spec; approximate). */ pills?: ImagePill[]; pointed?: string; mode?: "scene" | "specimen"; credit?: string; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
@@ -156,6 +161,8 @@ const COPY_PAUSE_MS = 3_250;
 /** An ordinary note: she goes on talking almost at once (the note stays there to be copied). Three seconds of silence after every note felt like the class had died. */
 const NOTE_BREATH_MS = 500;
 /** The tutor and the subtitles live at the bottom of the board: nothing is written there, so nothing is ever covered. As tall as he is (`.omx-tutor` in the styles), minus the air over his hair. */
+/** Sentences the teacher says between two questions of his own. */
+const LINES_BETWEEN_QUESTIONS = 5;
 const tutorRoom = ({ width, height }: { width: number; height: number }) => Math.max(118, Math.round((width < 1100 ? Math.min(176, Math.max(120, height * 0.15)) : Math.min(236, height * 0.225)) / 0.94) - 14);
 /** Voice pace: 1 is a calm dictation pace (130 wpm); the class default is 1.15. */
 const MIN_VOICE_RATE = 0.7;
@@ -359,7 +366,7 @@ function OmegaXClass({
   const [activeQuestionIds, setActiveQuestionIds] = useState<string[]>([]);
   const questionNotesRef = useRef(new Map<string, Array<{ text: string; style: OmegaXWriteStyle; q?: string }>>());
   /** The formal question waiting for an answer (validated), and its key. */
-  const formalQuestionRef = useRef<OmegaXFormalQuestion | null>(null);
+  const formalQuestionRef = useRef<FullQuestion | null>(null);
   const taughtRef = useRef<string[]>([]);
   /** The next block must bring one visual that shows what it narrates. */
   const visualDueRef = useRef(false);
@@ -438,6 +445,25 @@ function OmegaXClass({
   const holdRef = useRef<"" | "resume" | "wait">("");
   /** What was ready when the student interrupted, kept so "continúa" goes on from the exact point. */
   const parkedRef = useRef<OmegaXAction[] | null>(null);
+  /** The line the last interruption cut and how much of it had been heard (null = it did not cut any). */
+  const cutRef = useRef<{ full: string; chars: number } | null>(null);
+  /** Every action of the class in order, once, and never an old version over a new one (omegax-class-events.ts). */
+  const eventsRef = useRef<ReturnType<typeof createClassEventLog>>(null as never);
+  eventsRef.current ??= createClassEventLog(lessonId);
+  /** A Saber 11 question that came incomplete: what to tell the next block, how many times it was asked again, and which ones were held back. */
+  const redoRef = useRef({ directive: "", tries: 0, held: new Set<string>() });
+  /** The reading text a question leans on when it is not its own (several questions about one text). */
+  const sharedTextRef = useRef(new Map<string, string>());
+  /** The grade of an answer whose correction has not arrived yet: a request that failed does not lose it. */
+  const gradedRef = useRef<FormalResult | null>(null);
+  /** Questions the class asks on its own (not in reply to him), and the sentences said since the last one. */
+  const pacedAsksRef = useRef(new WeakSet<OmegaXAction>());
+  const saidSinceAskRef = useRef(LINES_BETWEEN_QUESTIONS);
+  const lastRequestRef = useRef<{ event: OmegaXClassEvent; message?: string } | null>(null);
+  const retryTimerRef = useRef(0);
+  const requestBlockRef = useRef<(event: OmegaXClassEvent, message?: string, retry?: boolean) => Promise<void>>(async () => undefined);
+  /** The class could not go on by itself: a button to try again now. */
+  const [stuck, setStuck] = useState(false);
   /** Whole sentences that really sounded, per concept: only this lets the tutor say "ya vimos". */
   const heardOfRef = useRef<Record<string, number>>({});
   /** The subtopic each sentence was written for: the next heading is often on the board before the sentence ends. */
@@ -706,7 +732,8 @@ function OmegaXClass({
       if (!response.ok) {
         const payload = await response.clone().json().catch(() => ({})) as { code?: unknown };
         console.warn("[OmegaX Voice] Gemini TTS unavailable.", { status: response.status, code: payload.code });
-        if (response.status === 403 || response.status === 503) naturalVoiceRef.current = "off";
+        if (response.status === 503 && payload.code === "AUTH_UNREACHABLE") naturalVoiceCooldownRef.current = Date.now() + 5_000;
+        else if (response.status === 403 || response.status === 503) naturalVoiceRef.current = "off";
         else if (response.status === 429) {
           // Quota errors are never retried: daily quota → off for this class, per-minute → short pause.
           if (payload.code === "FREE_TIER_TTS_QUOTA_EXCEEDED") naturalVoiceRef.current = "off";
@@ -827,6 +854,12 @@ function OmegaXClass({
     audioCacheRef.current.set(action, fetchVoice(text, { note: deliveryFor({ text, grave: GRAVE.test(topic + " " + title + " " + text), index: thread.index }), before: thread.before }));
   }, [fetchVoice, title, topic]);
 
+  /**
+   * The voice of a line that is about to be said. A line that came in the stream has it ready; one that the class adds by itself (what
+   * was left of a cut sentence, "the picture did not come out", "again, slower") had none, and was shown with no sound at all.
+   */
+  const voiceFor = useCallback((action: object, text: string) => { prefetchVoice(action, text); return audioCacheRef.current.get(action); }, [prefetchVoice]);
+
   // ── Conversation log for the chat panel: consecutive tutor lines join one bubble. ──
   const chatIdRef = useRef(0);
   const chatLogRef = useRef<ChatEntry[]>([]);
@@ -853,14 +886,19 @@ function OmegaXClass({
   const heardPhase = useCallback((id: string, state: PhaseState) => { phaseRef.current[id] = state; phaseNowRef.current = state; setPhaseNow(state);
     // A sentence that was already sounding when the cell appeared is about the phase it appeared in.
     const line = subtitlesRef.current[subtitlesRef.current.length - 1]; if (line) setSubtitlePhase((old) => (old?.line === line.id ? old : { line: line.id, phase: state.phase })); }, []);
-  const showSubtitleLine = useCallback((text: string) => {
-    const { state, id } = pushSubtitle(subtitlesRef.current, text, subtitleIdRef.current + 1);
+  const showSubtitleLine = useCallback((text: string, silent = false) => {
+    const { state, id } = pushSubtitle(subtitlesRef.current, text, subtitleIdRef.current + 1, silent);
     subtitleIdRef.current = Math.max(subtitleIdRef.current, id);
     subtitlesRef.current = state;
     setSubtitles(state);
     // The line belongs to the phase the cell is in when it begins to sound.
     const cell = phaseNowRef.current; if (cell) setSubtitlePhase({ line: id, phase: cell.phase });
     return id;
+  }, []);
+  /** From here on this line has no voice: its words are shown to be read, none lit. */
+  const silentSubtitle = useCallback((id: number) => {
+    subtitlesRef.current = subtitlesRef.current.map((line) => line.id === id ? { ...line, silent: true } : line);
+    setSubtitles(subtitlesRef.current);
   }, []);
   const setSubtitleProgress = useCallback((id: number, spoken: number) => {
     subtitlesRef.current = progressSubtitle(subtitlesRef.current, id, spoken);
@@ -889,57 +927,71 @@ function OmegaXClass({
     const metrics = createVoiceLineMetrics({ id: lineIdRef.current, words, pace: voiceRateRef.current });
     let settled = false;
     let subtitleId = 0;
+    // The state of this line; `heard` is moved only by the player's clock.
+    let line = newLine(text);
+    const step = (event: LineEvent) => { line = lineReducer(line, event); return line; };
+    const hear = (chars: number) => { if (subtitleId && !settled) { step({ type: "progress", chars }); setSubtitleProgress(subtitleId, line.heard); } };
     const begin = (how: string) => {
       if (!subtitleId) {
         react({ kind: "line", text, grave: GRAVE.test(topic + " " + title + " " + conceptRef.current + " " + text), answering: replyingRef.current });
-        subtitleId = showSubtitleLine(text);
+        subtitleId = showSubtitleLine(text, how === "subtitles-only");
         if (record) appendChat("tutor", text);
       }
-      metrics.audible();
+      step({ type: "audible" });
+      if (how !== "subtitles-only") metrics.audible();
       markStarted();
       timing("line:start", { how });
     };
-    const finish = (reason: VoiceEndReason = "completed") => {
+    const finish = (reason: VoiceEndReason = "completed", truncated = "") => {
       if (settled) return;
+      step(reason === "interrupted" ? { type: "interrupt" } : reason === "completed" ? { type: "ended", truncated } : { type: "fail", reason });
       settled = true;
       lastSpeechEndedAtRef.current = Date.now();
+      // The tutor must know what was HEARD, not what was written for the voice.
+      const heard = heardWords(text, line.heard);
       if (reason === "interrupted") {
-        // The tutor must know what was HEARD, not what was written for the voice.
-        const spoken = subtitleId ? subtitlesRef.current.find((line) => line.id === subtitleId)?.spoken ?? 0 : 0;
-        const heard = spoken >= text.length ? text : text.slice(0, spoken).replace(/\S*$/, "").trim();
+        cutRef.current = { full: text, chars: line.heard };
         if (heard) heardRef.current = { text: heard, full: text, complete: heard === text };
         const at = record ? transcriptRef.current.lastIndexOf("\nProfe: " + text) : -1;
         if (at >= 0 && heard !== text) transcriptRef.current = transcriptRef.current.slice(0, at) + (heard ? "\nProfe: " + heard + "… [interrumpida aquí]" : "") + transcriptRef.current.slice(at + 8 + text.length);
+        // The words stay lit exactly where the voice stopped.
       } else {
-        heardRef.current = { text, full: text, complete: true };
+        heardRef.current = { text: heard || text, full: text, complete: heard === text || line.state === "completed" };
         const about = lineTopicRef.current.get(text) ?? conceptRef.current;
         lineTopicRef.current.delete(text);
         if (record && about) heardOfRef.current = latest(heardOfRef.current, about, (heardOfRef.current[about] ?? 0) + 1, 60);
+        if (subtitleId && line.heard >= text.length) setSubtitleProgress(subtitleId, text.length);
       }
       saveSoonRef.current();
       // Released here too so an interrupted line never blocks the board's queue.
       markStarted();
       speechEndRef.current = null;
       if (reason !== "interrupted") react({ kind: "silence" });
-      if (subtitleId) setSubtitleProgress(subtitleId, text.length);
-      logVoiceLine(metrics.end(reason));
-      timing("line:end", { reason });
+      logVoiceLine(metrics.end(reason, { state: line.state, heardPercent: Math.round(100 * line.heard / Math.max(1, text.length)), truncated: line.truncated }));
+      timing("line:end", { reason, state: line.state });
       resolve();
     };
     // Any stop requested from outside (an interruption, a restart) is a
     // cancellation, never a voice failure.
     const interrupted = () => finish("interrupted");
-    // Degradation path, explicit: the line is shown and read at speaking pace,
-    // marked as having no voice. Never a generic browser voice.
+    // Degradation path, explicit: what has no voice (the whole line, or the rest of it) is shown to be read, marked as having no
+    // voice and with no word lit: there is no audio to follow. The class's pause holds it too. Never a generic browser voice.
     const subtitlesOnly = (reason: VoiceEndReason) => {
-      metrics.engine("subtitles");
+      const from = line.heard;
+      if (!subtitleId) metrics.engine("subtitles");
       begin("subtitles-only");
+      silentSubtitle(subtitleId);
       if (reason !== "muted") setVoiceMissing(true);
-      const started = Date.now();
-      const total = Math.max(1_500, (text.length * 62) / voiceRateRef.current);
-      const tick = window.setInterval(() => setSubtitleProgress(subtitleId, Math.round(text.length * (Date.now() - started) / total)), 120);
-      const timer = window.setTimeout(() => { window.clearInterval(tick); finish(reason); }, total);
-      speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); interrupted(); };
+      const total = Math.max(1_500, ((text.length - from) * 62) / voiceRateRef.current);
+      let read = 0, last = Date.now();
+      const tick = window.setInterval(() => {
+        const now = Date.now();
+        if (!pausedRef.current) read += now - last;
+        last = now;
+        hear(from + (text.length - from) * Math.min(1, read / total));
+        if (read >= total) { window.clearInterval(tick); finish(reason); }
+      }, 120);
+      speechEndRef.current = () => { window.clearInterval(tick); interrupted(); };
     };
     /**
      * Plays a TTS clip (a whole line, or the missing tail of a Live line) at
@@ -953,14 +1005,15 @@ function OmegaXClass({
       currentAudioRef.current = player;
       const untap = tapClip(blob, player);
       let closed = false;
-      const close = (ok: boolean) => {
+      /** null = the student cut it: it neither ended nor failed. */
+      const close = (ok: boolean | null) => {
         if (closed) return;
         closed = true;
         untap();
         URL.revokeObjectURL(url);
         if (currentAudioRef.current === player) currentAudioRef.current = null;
         if (player.duration > 0) metrics.played(player.duration / player.playbackRate, player.currentTime / player.playbackRate);
-        onDone(ok);
+        if (ok !== null) onDone(ok);
       };
       player.onloadedmetadata = () => {
         const rate = fallbackPlaybackRate(clipWords, player.duration, voiceRateRef.current);
@@ -968,15 +1021,15 @@ function OmegaXClass({
         metrics.rate(rate);
       };
       player.ontimeupdate = () => {
-        if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(from + (text.length - from) * Math.min(1, player.currentTime / player.duration)));
+        if (player.duration > 0) hear(from + (text.length - from) * Math.min(1, player.currentTime / player.duration));
       };
       player.onplaying = () => begin("tts-blob");
-      player.onended = () => close(true);
+      player.onended = () => { hear(text.length); close(true); };
       player.onerror = () => {
         console.warn("[OmegaX Voice] TTS audio could not be decoded.", { code: player.error?.code });
         close(false);
       };
-      speechEndRef.current = () => { player.pause(); close(true); interrupted(); };
+      speechEndRef.current = () => { player.pause(); if (!closed && player.duration > 0) hear(from + (text.length - from) * Math.min(1, player.currentTime / player.duration)); close(null); interrupted(); };
       void player.play().catch(() => {
         // Autoplay restriction: one short retry, then give up on this clip.
         window.setTimeout(() => { void player.play().catch(() => close(false)); }, 300);
@@ -1004,56 +1057,56 @@ function OmegaXClass({
       setVoiceMissing(false);
       if (source.kind === "stream") {
         metrics.engine("live");
-        const line = source.line;
+        const live = source.line;
         // Every chunk as it arrives: gaps between chunks are the generation
         // side; what is heard is the playback side.
         let seen = 0;
-        const drain = () => { while (seen < line.chunks.length) { metrics.chunk(line.chunks[seen].byteLength); seen += 1; } };
+        const drain = () => { while (seen < live.chunks.length) { metrics.chunk(live.chunks[seen].byteLength); step({ type: "chunk", bytes: live.chunks[seen].byteLength }); seen += 1; } };
         drain();
-        const unsubscribe = line.subscribe(drain);
+        const unsubscribe = live.subscribe(drain);
+        // How much of the sentence the audio covers: all of it, unless it stopped arriving before the end.
+        const covers = () => { const tail = live.done ? live.remainingText() : ""; return tail ? 1 - tail.length / Math.max(1, live.text.length) : 1; };
         // stop() ends the player synchronously (onEnd runs inside it): an
         // interruption must not be read as "nothing heard" and start a TTS.
         let stoppedHere = false;
-        const handle = playPcmStream(line, {
+        const handle = playPcmStream(live, {
           estimateSeconds: words / ((130 * voiceRateRef.current) / 60),
           onStart: () => begin("live-stream"),
-          onProgress: (fraction) => { if (subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * fraction)); },
+          onProgress: (fraction) => hear(charsAt(text, fraction * covers())),
           onEnd: (heard, played) => {
             unsubscribe();
             drain();
-            if (stoppedHere || settled) return;
             if (played) metrics.played(played.scheduledSeconds, played.playedSeconds);
+            if (stoppedHere || settled) return;
             // Nothing audible: the whole line once through TTS (nothing was
             // heard, so nothing is repeated). The old path went silent.
-            if (!heard) { wholeLineByTts(line.chunks.length ? "player-failed" : "no-audio"); return; }
-            // The Live session stopped sending audio mid-sentence: read ONLY
-            // what was missing, continuing the same subtitle.
-            const tail = line.remainingText();
-            if (!tail) {
-              finish(line.spokenFraction < 0.85 && !line.stalled ? "session-closed" : "completed");
-              return;
-            }
+            if (!heard) { wholeLineByTts(live.chunks.length ? "player-failed" : "no-audio"); return; }
+            // The Live session stopped sending audio mid-sentence (stalled, or
+            // closed): read ONLY what was missing, continuing the same subtitle.
+            const tail = live.remainingText();
+            if (!tail) { finish("completed", live.stalled && !live.said ? "faltaban menos de tres palabras" : ""); return; }
             metrics.recovered();
             timing("voice:stall-resume", { words: tail.split(/\s+/).length });
+            const from = charsAt(text, covers());
             let cancelled = false;
             speechEndRef.current = () => { cancelled = true; interrupted(); };
             void fetchTts(tail).then((blob) => {
               if (cancelled || settled) return;
-              if (!blob) { metrics.fallback("unavailable"); finish("stalled"); return; }
+              // No voice for the rest: it is shown to be read, never lost.
+              if (!blob) { metrics.fallback("unavailable"); subtitlesOnly("stalled"); return; }
               metrics.fallback("used");
-              const from = Math.max(0, text.length - tail.length);
-              playClip(blob, tail.split(/\s+/).length, from, (ok) => { if (!ok) metrics.fallback("failed"); finish(ok ? "completed" : "stalled"); });
+              playClip(blob, tail.split(/\s+/).length, from, (ok) => { if (ok) finish("completed"); else { metrics.fallback("failed"); subtitlesOnly("stalled"); } });
             });
           },
         });
         if (!handle) { unsubscribe(); wholeLineByTts("player-failed"); return; }
-        speechEndRef.current = () => { stoppedHere = true; handle.stop(); unsubscribe(); if (!line.done) line.cancel(); interrupted(); };
+        speechEndRef.current = () => { stoppedHere = true; handle.stop(); unsubscribe(); if (!live.done) live.cancel(); interrupted(); };
         return;
       }
       metrics.engine("tts");
       playClip(source.blob, words, 0, (ok) => { if (ok) finish("completed"); else subtitlesOnly("player-failed"); });
     });
-  }), [appendChat, fetchTts, react, setSubtitleProgress, showSubtitleLine, title, topic]);
+  }), [appendChat, fetchTts, react, setSubtitleProgress, showSubtitleLine, silentSubtitle, title, topic]);
 
   const stopSpeech = useCallback(() => {
     currentAudioRef.current?.pause();
@@ -1392,15 +1445,19 @@ function OmegaXClass({
     const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
       setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
     if (!classSubject) {
-      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "para esta ilustración necesito saber de qué área es la clase.", retryable: false } }));
+      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", failure: "subject", retryable: false } }));
       return;
     }
     if (!prefetchClassImage(request)) {
-      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "Se agotó la cuota gratuita de imágenes de hoy.", retryable: false } }));
+      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", failure: "quota", retryable: false } }));
       return;
     }
+    // The version of this slot: what comes back for an older request (a retry was asked meanwhile, or the class restarted) is refused.
+    const log = eventsRef.current, revision = log.bump(elementId);
+    const isCurrent = () => { const ok = log === eventsRef.current && log.current(elementId, revision); if (!ok) timing("event:stale", { type: "update_visual", id: elementId }); return ok; };
     imageJobsRef.current!.present(elementId, {
       onReady: ({ imagePath, labels, note, people, seen }) => {
+        if (!isCurrent()) return;
         const checked = checkLabels(labels, "route", request.caption);
         patchElement(elementId, (element) => ({
           ...element,
@@ -1408,18 +1465,27 @@ function OmegaXClass({
         }));
       },
       onError: (failure) => {
+        if (!isCurrent()) return;
         const typed = failure instanceof OrbyIllustrationError ? failure : null;
         if (typed?.quota) imagesExhaustedRef.current = true;
         console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, category: typed?.category, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
         // A picture that fails is told as it is: no other drawing takes its place.
         const historical = HISTORY_SCENE.test(request.prompt + " " + request.caption + " " + (request.scene ?? ""));
-        const reason = (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
+        const why: PictureFailure = typed?.quota ? "quota" : typed?.retryable ? "connection" : "other";
+        // Another resource only when it shows the same thing: a photograph of the archive with verified rights.
+        const archived = archivePhotoFor(request.prompt + " " + request.caption + " " + (request.scene ?? ""));
+        if (archived && !elementsRef.current.some((element) => element.image?.src === PHOTO_ARCHIVE[archived].src)) {
+          const photo = PHOTO_ARCHIVE[archived];
+          patchElement(elementId, (element) => ({ ...element, image: { status: "ready", src: photo.src, caption: photo.caption, credit: photo.credit, anchors: [...photo.labels], mode: "scene" } }));
+          timing("image:alternative", { id: elementId, kind: "archive" });
+          return;
+        }
         tellPictureFailed(elementId, Boolean(typed?.quota));
         if (historical) fallbackSketchesRef.current.delete(elementId);
         const fallback = fallbackSketchesRef.current.get(elementId);
         if (fallback) {
           // The teacher had drawn an SVG sketch here: keep it instead of losing the drawing.
-          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason.slice(0, 110) }));
+          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Esquema en lugar de la ilustración." }));
           sketchIdsRef.current.add(elementId);
           return;
         }
@@ -1428,7 +1494,7 @@ function OmegaXClass({
         // the next block is told to summarise the scene with a diagram.
         patchElement(elementId, (element) => ({
           ...element,
-          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: reason, retryable: Boolean(typed?.retryable) },
+          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", failure: why, retryable: Boolean(typed?.retryable) },
         }));
         const stackId = elementsRef.current.find((element) => element.id === elementId)?.stack;
         if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
@@ -1439,7 +1505,7 @@ function OmegaXClass({
     const request = imageRequestsRef.current.get(elementId);
     if (!request || imagesExhaustedRef.current) return;
     imageJobsRef.current!.forget(elementId);
-    setElements((current) => current.map((element) => element.id !== elementId ? element : { ...element, image: { ...element.image, status: "loading", caption: element.image?.caption ?? "", error: undefined } }));
+    setElements((current) => current.map((element) => element.id !== elementId ? element : { ...element, image: { ...element.image, status: "loading", caption: element.image?.caption ?? "", failure: undefined } }));
     startClassImage(elementId, request);
   }, [startClassImage]);
 
@@ -1451,7 +1517,7 @@ function OmegaXClass({
   const boardSummary = useCallback(() => elementsRef.current
     .slice(-40)
     .map((element) => element.image?.status === "failed"
-      ? element.id + " (ILUSTRACIÓN NO DISPONIBLE «" + element.image.caption + "»: " + (element.image.error ?? "") + " — no la pidas otra vez; resume esa escena con un diagram: línea de tiempo, causas → hecho → consecuencias o secuencia)"
+      ? element.id + " (ILUSTRACIÓN NO DISPONIBLE «" + element.image.caption + "» — no la pidas otra vez; resume esa escena con un diagram: línea de tiempo, causas → hecho → consecuencias o secuencia)"
       : element.science
       ? element.id + " (diagrama científico " + element.science.request.kind + (element.science.request.title ? " «" + element.science.request.title + "»" : "") + (element.science.request.stage ? ", etapa " + element.science.request.stage : "") + (element.science.request.kind === "circuit" ? ", interruptor " + (element.science.request.items?.includes("abierto") ? "abierto" : "cerrado") : "") + ", capa " + (element.science.request.step ?? "completa") + "; partes con id: " + sciencePartIds(element.science.request) + ")"
       : element.sim
@@ -1470,6 +1536,8 @@ function OmegaXClass({
             ? element.id + " (plano inclinado " + element.incline.angle + "°: " + element.incline.forces.join(", ") + ")"
             : element.image?.seen
               ? element.id + " (ilustración «" + element.image.caption + "»; LO QUE SE VE DE VERDAD: " + element.image.seen + " — habla solo de eso)"
+            : element.image?.status === "ready" && !element.image.credit
+              ? element.id + " (ilustración «" + element.image.caption + "»; nadie ha comprobado sus detalles: explica el hecho y no digas dónde está ni cómo se ve cada objeto)"
             : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
     .join("\n"), []);
 
@@ -1480,7 +1548,7 @@ function OmegaXClass({
     resolve?.();
   }, []);
 
-  const requestBlock = useCallback(async (event: OmegaXClassEvent, message?: string) => {
+  const requestBlock = useCallback(async (event: OmegaXClassEvent, message?: string, retry = false) => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -1493,7 +1561,7 @@ function OmegaXClass({
     // stored key, before the model sees it: the correction starts from a fact,
     // not from the model re-reading the board. The question is then closed.
     const pendingFormal = formalQuestionRef.current;
-    let formalResult: { id: string; chosen: string | null; answer: string; skill?: string } | null = null;
+    let formalResult: FormalResult | null = retry ? gradedRef.current : null;
     // A drawing order, a doubt or a new question is NOT the answer: the formal
     // question stays open and keeps its clock instead of being graded "unknown".
     // An order about the drawing was already carried out by the class: it is never graded as an answer.
@@ -1508,7 +1576,11 @@ function OmegaXClass({
       const disputed = second && second.answer !== pendingFormal.answer;
       if (disputed) refutedRef.current = [...refutedRef.current, `la clave de la pregunta ${pendingFormal.id} está EN DUDA (tú dijiste ${pendingFormal.answer}; al resolverla aparte sale ${second.answer}). El estudiante respondió «${(message ?? "nada").slice(0, 60)}». Resuélvela paso a paso con él ANTES de calificar; no digas que acertó ni que falló hasta comprobarlo, y si tu clave estaba mal, reconócelo`];
       if (disputed) timing("question:key-disputed", { q: pendingFormal.id });
-      else formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, ...(pendingFormal.skill ? { skill: pendingFormal.skill } : {}) };
+      else {
+        const { skill, why, stem, concept, difficulty, options } = pendingFormal;
+        formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, stem, concept, difficulty, answerText: options[pendingFormal.answer], ...(grade.chosen ? { chosenText: options[grade.chosen] } : {}), ...(skill ? { skill } : {}), ...(why ? { why } : {}) };
+      }
+      gradedRef.current = formalResult;
       if (!disputed) sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
       if (!disputed && grade.chosen) { const right = grade.chosen === pendingFormal.answer; streakRef.current = right ? { right: streakRef.current.right + 1, tries: streakRef.current.tries + 1 } : { right: 0, tries: streakRef.current.tries + 1 }; react({ kind: "graded", correct: right, streak: streakRef.current.right, attempts: streakRef.current.tries }); if (right) streakRef.current.tries = 0; }
       timing("question:graded", { q: pendingFormal.id, result: grade.result });
@@ -1535,9 +1607,10 @@ function OmegaXClass({
     simReportRef.current = "";
     // What was cut by an interruption travels with the reply, and once more with the block that follows it.
     const cutLines = event === "student" ? (parkedRef.current ?? []).flatMap((item) => item.a === "say" ? [item.text] : []).slice(0, 3) : [];
-    if (event === "student") { parkedRef.current = null; returnToRef.current = spokenIntent && ["advance", "topic-change", "harder", "easier", "alone", "tired"].includes(spokenIntent) ? [] : cutLines; }
+    if (event === "student" && !retry) { parkedRef.current = null; returnToRef.current = spokenIntent && ["advance", "topic-change", "harder", "easier", "alone", "tired"].includes(spokenIntent) ? [] : cutLines; }
     const returnTo = event === "continue" ? returnToRef.current.splice(0) : [];
     const refuted = refutedRef.current.splice(0);
+    const redo = event === "continue" ? redoRef.current.directive : ""; if (redo) redoRef.current.directive = "";
     // The method: the stage of THIS block is decided here, from what happened.
     {
       const answered = event === "student" || event === "no-answer" ? answerOmegaXTeaching(teachingRef.current, event === "student") : teachingRef.current;
@@ -1551,7 +1624,7 @@ function OmegaXClass({
       plannedTeachingRef.current = teachingRef.current;
       // The pedagogical machine decides the PHASE of this block from what the student really did.
       const graded = formalResult ? (formalResult.chosen === null ? null : formalResult.chosen === formalResult.answer) : null;
-      const evidence: Evidence = graded !== null ? { kind: "answer", correct: graded }
+      const evidence: Evidence = retry ? { kind: "none" } : graded !== null ? { kind: "answer", correct: graded }
         : event === "no-answer" || (formalResult && formalResult.chosen === null) ? { kind: "noAnswer" }
         : spokenIntent === "confusion" || spokenIntent === "why" ? { kind: "confusion" }
         : spokenIntent === "confirm" ? { kind: "confirm" }
@@ -1577,6 +1650,7 @@ function OmegaXClass({
       timing("block:pedagogy", { phase: pedagogyRef.current.phase, support: pedagogyRef.current.support });
       timing("block:stage", { stage, subtopic: teachingRef.current.current });
     }
+    let failure: ReturnType<typeof requestFailure> = "transient";
     try {
       if (handoverRef.current) { directive = handoverRef.current + "\n" + directive; handoverRef.current = ""; }
       const response = await fetch("/api/orby/studdy-stream", {
@@ -1603,6 +1677,7 @@ function OmegaXClass({
           teaching: assembleDirectives([
             { text: directive, required: true },
             { text: refuted.length ? "CORRECCIÓN DEL SISTEMA: esto no se dijo o no se dio por bueno (cuenta, fecha, unidad, ecuación o clave que no cuadra): " + refuted.join("; ") + ". Si hacía falta, dilo bien." : "", required: true },
+            { text: redo, required: true },
             { text: returnTo.length ? "RETOMA EL HILO: antes de que el estudiante interrumpiera ibas a decir: " + returnTo.map((line) => "«" + line.slice(0, 160) + "»").join(" ") + " Si no quedó cubierto con tu respuesta, sigue por ahí; no empieces otro asunto.": "", required: true },
             { text: visualPlanDirective(currentPlanRef.current ?? planVisualStrategy({ topic: topic + " " + title })), required: true },
             { text: compactPedagogy(pedagogyRef.current), required: true },
@@ -1655,6 +1730,7 @@ function OmegaXClass({
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => ({})) as { error?: unknown };
+        failure = requestFailure(response.status);
         throw new Error(typeof payload.error === "string" ? payload.error : "No pude continuar la clase.");
       }
       if (event === "start" || event === "continue" || event === "resume") blockIndexRef.current += 1;
@@ -1862,12 +1938,13 @@ function OmegaXClass({
         if ((action.a === "say" || action.a === "ask") && plannedTopicRef.current) { if (lineTopicRef.current.size > 120) lineTopicRef.current.clear(); lineTopicRef.current.set(action.text, plannedTopicRef.current); }
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
-        if (action.a === "ask") askedInBlock = true;
+        if (action.a === "ask") { askedInBlock = true; if (event === "continue") pacedAsksRef.current.add(action); }
         lastSayRef.current = action.a === "say" ? action.text : lastSayRef.current;
         // Headings move the focus of the planned memory too (who "esta" refers to).
         if (action.a !== "say" && action.a !== "ask") plannedTeachingRef.current = reduceOmegaXTeaching(plannedTeachingRef.current, action);
         blockActions.push(action);
         blockOfRef.current.set(action, blockIndexRef.current);
+        eventsRef.current.envelope(action, { type: eventTypeOf(action, (id) => elementsRef.current.some((element) => element.id === id)), conceptId: plannedTopicRef.current || conceptRef.current });
         queueRef.current.push(action);
         wake();
       };
@@ -1891,9 +1968,8 @@ function OmegaXClass({
         if (chunk.includes("\"error\"")) {
           const line = chunk.split("\n").find((item) => item.includes("\"error\""));
           try {
-            const parsed = JSON.parse(line ?? "{}") as { error?: unknown; detail?: unknown };
+            const parsed = JSON.parse(line ?? "{}") as { error?: unknown };
             if (typeof parsed.error === "string") providerError = parsed.error;
-            if (typeof parsed.detail === "string") console.warn("[OmegaX Class] Model error (retrying):", parsed.detail);
           } catch { providerError = "provider"; }
         }
         parser.push(chunk);
@@ -1973,27 +2049,43 @@ function OmegaXClass({
       // Actions already reached the board: asking again would teach the same
       // part twice (and answer the student twice). Only an empty block retries.
       if (providerError && delivered > 0) providerError = "";
-      if (providerError) throw new Error(providerError === "quota"
-        ? "Se agotó la cuota gratuita del modelo. Reintentando…"
-        : "Conectando con el profe…");
+      if (providerError) {
+        console.warn("[OmegaX Class] The block did not arrive.", { reason: providerError, event });
+        throw new Error(providerError === "quota" ? "Hay mucha gente estudiando ahora mismo. Reintentando…" : "Conectando con el profe…");
+      }
       failuresRef.current = 0;
+      gradedRef.current = null;
+      setStuck(false);
       setError("");
     } catch (caught) {
       if (controller.signal.aborted) return;
+      // Nothing that was going to be told is lost because one request failed.
+      refutedRef.current = [...refuted, ...refutedRef.current];
+      if (returnTo.length && !returnToRef.current.length) returnToRef.current = returnTo;
+      if (redo && !redoRef.current.directive) redoRef.current.directive = redo;
       failuresRef.current += 1;
-      const attempt = failuresRef.current;
-      setError(caught instanceof Error ? caught.message : "Conectando con el profe…");
+      const attempt = failuresRef.current, retryGeneration = generationRef.current;
+      // "Failed to fetch" is the browser's text, not the class's.
+      setError(caught instanceof Error && !(caught instanceof TypeError) ? caught.message : "Se cortó la conexión. Reintentando…");
+      console.warn("[OmegaX Class] Request failed.", { kind: failure, attempt, event });
+      const again = () => {
+        if (stoppedRef.current || retryGeneration !== generationRef.current || streamOpenRef.current) return;
+        void requestBlockRef.current(event === "student" || event === "resume" || event === "no-answer" ? event : event === "start" && !transcriptRef.current ? "start" : "continue", message, true);
+      };
+      lastRequestRef.current = { event, message };
+      window.clearTimeout(retryTimerRef.current);
+      if (failure === "signed-out" && attempt === 1) {
+        // The access token may simply have expired: it is renewed once. Only if that fails is he asked to sign in.
+        const renewed = await supabase.auth.refreshSession().then(({ data }) => Boolean(data.session), () => false);
+        if (renewed) { retryTimerRef.current = window.setTimeout(again, 50); return; }
+      }
+      if (failure === "signed-out") { setStuck(true); setError("Tu sesión se cerró. Vuelve a iniciar sesión: la clase queda guardada donde vas."); return; }
+      // The same request would get the same answer: it is not repeated by itself.
+      if (failure === "refused") { setStuck(true); return; }
       // The class starts and continues on its own: retry with backoff, never
       // wait for the student to type just because the model hiccuped.
-      if (attempt <= 6 && !stoppedRef.current) {
-        const retryGeneration = generationRef.current;
-        window.setTimeout(() => {
-          if (stoppedRef.current || retryGeneration !== generationRef.current || streamOpenRef.current) return;
-          void requestBlock(event === "student" || event === "resume" ? event : event === "start" && !transcriptRef.current ? "start" : "continue", message);
-        }, Math.min(15_000, 1_500 * 2 ** (attempt - 1)));
-      } else if (attempt > 6) {
-        setError("No pude conectar con el modelo. Revisa la terminal (npm run dev) para ver el motivo.");
-      }
+      if (attempt > 6) { setStuck(true); setError("Sigo sin conexión. La clase está guardada y vuelve sola en cuanto haya señal."); }
+      if (!stoppedRef.current) retryTimerRef.current = window.setTimeout(again, retryDelayMs(attempt));
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -2002,6 +2094,17 @@ function OmegaXClass({
       }
     }
   }, [boardSummary, classSubject, isDuplicateImage, lessonId, subject, prefetchClassImage, prefetchVoice, react, startAnswerKey, syncQuestionBoard, title, topic, wake]);
+  useEffect(() => { requestBlockRef.current = requestBlock; }, [requestBlock]);
+  /** Asks again right now for what could not arrive (the button, or the browser saying the network is back). */
+  const tryAgain = useCallback(() => {
+    const last = lastRequestRef.current;
+    if (!last || !failuresRef.current || streamOpenRef.current || stoppedRef.current) return;
+    window.clearTimeout(retryTimerRef.current);
+    failuresRef.current = 0;
+    setStuck(false); setError("");
+    void requestBlockRef.current(last.event, last.message, true);
+  }, []);
+  useEffect(() => { window.addEventListener("online", tryAgain); return () => { window.removeEventListener("online", tryAgain); window.clearTimeout(retryTimerRef.current); }; }, [tryAgain]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -2038,7 +2141,10 @@ function OmegaXClass({
   /** Keeps what was left when the voice stopped (the sentence that was cut goes first), once per interruption. */
   const park = useCallback((left: OmegaXAction[], speaking: boolean) => {
     if (parkedRef.current) return;
-    const cut: OmegaXAction[] = speaking && !heardRef.current.complete ? [{ a: "say", text: heardRef.current.full }] : [];
+    // Only what was NOT heard, from the clause where the voice stopped: the student does not hear again what he already heard.
+    const rest = speaking && cutRef.current ? restOfLine(cutRef.current.full, cutRef.current.chars) : "";
+    cutRef.current = null;
+    const cut: OmegaXAction[] = rest ? [{ a: "say", text: rest }] : [];
     if (cut.length || left.length) parkedRef.current = [...cut, ...left];
   }, []);
   /** Lights up (or brings close) a part of a drawing that is already on the board; the camera goes to it. */
@@ -2105,7 +2211,7 @@ function OmegaXClass({
     if (!clean) return;
     const left = queueRef.current, speaking = speechEndRef.current !== null;
     if (speaking) react({ kind: "interrupted" });
-    generationRef.current += 1;
+    generationRef.current += 1; eventsRef.current.interrupt(); window.clearTimeout(retryTimerRef.current);
     requestRef.current?.abort();
     forgetUnsaid();
     queueRef.current = [];
@@ -2148,8 +2254,8 @@ function OmegaXClass({
         // are copied so their audio is made at the new pace.
         const left = parkedRef.current ?? [];
         const again = awaitingAnswerRef.current ?? heardRef.current.full;
-        const starts = left[0]?.a === "say" && left[0].text === again;
-        queueRef.current = [...(starts || !again ? [] : [{ a: "say" as const, text: again }]), ...left].map((item) => ({ ...item }));
+        const starts = left[0]?.a === "say" && again.endsWith(left[0].text);
+        queueRef.current = [...(again ? [{ a: "say" as const, text: again }] : []), ...(starts && again ? left.slice(1) : left)].map((item) => ({ ...item }));
         parkedRef.current = null;
         holdRef.current = "";
         setStatus(order === "slower" ? "Voy más despacio." : order === "faster" ? "Voy más rápido." : "");
@@ -2166,6 +2272,7 @@ function OmegaXClass({
       }
       // "Continúa": the sentence that was cut and everything that was ready, without asking the model again.
       if (intent === "confirm" && !awaitingAnswerRef.current && parkedRef.current?.length) {
+        eventsRef.current.adopt(parkedRef.current);
         queueRef.current = parkedRef.current;
         parkedRef.current = null;
         holdRef.current = "";
@@ -2200,7 +2307,7 @@ function OmegaXClass({
     const left = queueRef.current, speaking = speechEndRef.current !== null;
     studentHoldRef.current = true;
     copyReadyAtRef.current = 0;
-    generationRef.current += 1;
+    generationRef.current += 1; eventsRef.current.interrupt(); window.clearTimeout(retryTimerRef.current);
     requestRef.current?.abort();
     forgetUnsaid();
     queueRef.current = [];
@@ -2228,12 +2335,21 @@ function OmegaXClass({
     if (awaitingAnswerRef.current || holdRef.current || pausedRef.current) { queueRef.current = queueRef.current.map((item) => again(item)); revoice(); return; }
     // What the board was about to do when the class changed hands is not lost: the same id again develops in place.
     const doing = inFlightRef.current, left = queueRef.current, cut = speechEndRef.current ? speakingTextRef.current : "";
-    generationRef.current += 1; requestRef.current?.abort(); streamOpenRef.current = false; stopSpeech();
-    queueRef.current = [{ a: "say" as const, text: same ? "Listo, ahora sueno así. Sigamos." : id === "simon" ? "¡Listo, sigo yo! Íbamos justo aquí." : "Hola, sigo yo contigo. Estábamos aquí." }, ...(cut ? [again({ a: "say" as const, text: cut }, sayingBlockRef.current)] : []), ...(doing && doing.a !== "say" && doing.a !== "ask" ? [again(doing)] : []), ...left.map((item) => again(item))]; revoice(); wake();
+    generationRef.current += 1; eventsRef.current.interrupt(); window.clearTimeout(retryTimerRef.current); requestRef.current?.abort(); streamOpenRef.current = false; stopSpeech();
+    const rest = cut && cutRef.current ? restOfLine(cutRef.current.full, cutRef.current.chars) : cut; cutRef.current = null;
+    queueRef.current = [{ a: "say" as const, text: same ? "Listo, ahora sueno así. Sigamos." : id === "simon" ? `¡Listo! Soy ${TUTORS[id].name} y sigo yo. Íbamos justo aquí.` : `Hola, soy ${TUTORS[id].name} y sigo contigo. Estábamos aquí.` }, ...(rest ? [again({ a: "say" as const, text: rest }, sayingBlockRef.current)] : []), ...(doing && doing.a !== "say" && doing.a !== "ask" ? [again(doing)] : []), ...left.map((item) => again(item))]; revoice(); wake();
   }, [prefetchVoice, stopSpeech, wake]);
 
   // ── The class is kept: what was seen, what is known and the last sentence heard ──
-  const cloudRef = useRef({ off: false, at: 0 });
+  const cloudRef = useRef({ state: cloudReady(), at: 0 });
+  /** One failure does not switch the account copy off for the whole class: only a reason that will not change does. */
+  const noteCloud = useCallback(async (response: Response | null) => {
+    const payload = response && !response.ok ? await response.clone().json().catch(() => ({})) as { error?: unknown } : {};
+    const before = cloudRef.current.state;
+    cloudRef.current.state = cloudAfter(before, { status: response?.status ?? 0, error: typeof payload.error === "string" ? payload.error : undefined }, Date.now());
+    const { off, failures } = cloudRef.current.state;
+    if (off !== before.off || failures !== before.failures) timing("class:cloud", { off: off || "no", failures });
+  }, []);
   const buildCheckpoint = useCallback((): Checkpoint<BoardElement, BoardStack> => {
     const geometry = placedForRef.current ?? geometryRef.current;
     const formal = formalQuestionRef.current;
@@ -2253,7 +2369,7 @@ function OmegaXClass({
       brain: {
         session: sessionRef.current, teaching: teachingRef.current, pedagogy: pedagogyRef.current, director: directorRef.current, alternatives: alternativesRef.current,
         planSteps: [...planStateRef.current.lastStep], boardNotes: boardNotesRef.current, recentLines: recentLinesRef.current, questions: questionLedgerRef.current.history(),
-        circled: [...circledConceptsRef.current], art: lastArtRef.current, images: [...imageRequestsRef.current], blocksWithoutImage: blocksWithoutImageRef.current, heardOf: heardOfRef.current, nameSlips: nameSlipsRef.current, voiceRate: voiceRateRef.current, returnTo: returnToRef.current, column: viewColumnRef.current,
+        circled: [...circledConceptsRef.current], art: lastArtRef.current, images: [...imageRequestsRef.current], blocksWithoutImage: blocksWithoutImageRef.current, heardOf: heardOfRef.current, nameSlips: nameSlipsRef.current, voiceRate: voiceRateRef.current, returnTo: returnToRef.current, column: viewColumnRef.current, events: eventsRef.current.snapshot(),
       },
       chat: chatLogRef.current.slice(-60).map(({ who, text }) => ({ who, text })),
     };
@@ -2267,19 +2383,19 @@ function OmegaXClass({
     let kept = false;
     try { kept = saveLocal(window.localStorage, checkpoint as unknown as Checkpoint); } catch { /* storage blocked */ }
     if (kept) setKeepsClass(true);
-    if (cloudRef.current.off || ownerRef.current === "local" || (!leaving && Date.now() - cloudRef.current.at < 25_000)) return;
+    if (!cloudMay(cloudRef.current.state, Date.now()) || ownerRef.current === "local" || (!leaving && Date.now() - cloudRef.current.at < 25_000)) return;
     cloudRef.current.at = Date.now();
     const send = (kind: "class" | "mastery", key: string, data: unknown) => {
       const body = JSON.stringify({ kind, key, seq: checkpoint.savedAt, data });
       if (body.length > MAX_BYTES) return;
       // A page that is closing may only send 64 KB; the browser copy already has everything.
       void fetch("/api/orby/class-state", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving && body.length < 60_000 })
-        .then((response) => { if (response.status === 503 || response.status === 401) cloudRef.current.off = true; else if (response.ok && kind === "class") setKeepsClass(true); }).catch(() => undefined);
+        .then(async (response) => { await noteCloud(response); if (response.ok && kind === "class") setKeepsClass(true); }).catch(() => noteCloud(null));
     };
     const fits = fitCheckpoint(checkpoint as unknown as Checkpoint, MAX_BYTES - 400);
     if (fits) send("class", checkpoint.lesson, fits);
     if (masteryRef.current && Object.keys(masteryRef.current).length) send("mastery", "book", masteryRef.current);
-  }, [buildCheckpoint]);
+  }, [buildCheckpoint, noteCloud]);
 
   useEffect(() => {
     let timer = 0;
@@ -2363,6 +2479,7 @@ function OmegaXClass({
     imageRequestsRef.current = new Map(brain.images ?? []);
     blocksWithoutImageRef.current = brain.blocksWithoutImage ?? 0;
     returnToRef.current = [];
+    eventsRef.current.restore((from.brain as { events?: Parameters<ReturnType<typeof createClassEventLog>["restore"]>[0] }).events);
     heardOfRef.current = brain.heardOf ?? {};
     nameSlipsRef.current = brain.nameSlips ?? 0;
     if (brain.voiceRate) changeRateRef.current(brain.voiceRate);
@@ -2412,11 +2529,12 @@ function OmegaXClass({
     if (owner) {
       try { found = loadLocal(window.localStorage, owner, lesson, now); } catch { /* storage blocked */ }
       masteryRef.current = loadMastery(owner);
-      if (owner === "local") cloudRef.current.off = true;
+      if (owner === "local") cloudRef.current.state = cloudOff("local");
       else {
         const ask = async (kind: string, key: string): Promise<{ data?: unknown } | null> => {
           const response = await fetch("/api/orby/class-state?kind=" + kind + "&key=" + encodeURIComponent(key), { credentials: "same-origin" });
-          if (!response.ok) { cloudRef.current.off = true; return null; }
+          await noteCloud(response);
+          if (!response.ok) return null;
           return ((await response.json()) as { item?: { data?: unknown } | null }).item ?? null;
         };
         void ask("mastery", "book").then((item) => {
@@ -2459,7 +2577,7 @@ function OmegaXClass({
   }
   function forgetClass() {
     try { dropLocal(window.localStorage, ownerRef.current, lessonBase(lessonId)); } catch { /* nothing kept */ }
-    if (!cloudRef.current.off && ownerRef.current) void fetch("/api/orby/class-state?key=" + encodeURIComponent(lessonBase(lessonId)), { method: "DELETE", credentials: "same-origin" }).catch(() => undefined);
+    if (!cloudRef.current.state.off && ownerRef.current) void fetch("/api/orby/class-state?key=" + encodeURIComponent(lessonBase(lessonId)), { method: "DELETE", credentials: "same-origin" }).catch(() => undefined);
   }
   function startOver() {
     unlockOmegaXAudio();
@@ -2513,6 +2631,27 @@ function OmegaXClass({
      * up to its "ask" (same q, or the next icfes ask for a model without q).
      * Waits up to 6 s for the stream to deliver the end of the question.
      */
+    /** An incomplete question never reaches the board: it leaves the queue whole and the next block is asked to write it again. */
+    const holdQuestion = (q: string, parts: ReadonlyArray<{ text: string }>, ask: OmegaXAction | undefined, missing: Parameters<typeof questionRedoDirective>[0]) => {
+      const texts = new Set(parts.map((part) => part.text)), out = new Set<OmegaXAction>([...queueRef.current.filter((item) => item.a === "write" && texts.has(item.text)), ...(ask ? [ask] : [])]);
+      queueRef.current = queueRef.current.filter((item) => !out.has(item));
+      // It was never seen: writing it again is not a repetition.
+      boardNotesRef.current = boardNotesRef.current.filter((note) => !texts.has(note.text));
+      if (ask?.a === "ask") recentLinesRef.current = recentLinesRef.current.filter((line) => line !== normalizeForEcho(ask.text));
+      const shown = new Set(elementsRef.current.filter((element) => element.group === q).map((element) => element.id));
+      if (shown.size) {
+        for (const id of shown) dispatchBoard({ op: "ARCHIVE", id, opId: "arch:" + id });
+        const hide = (list: BoardElement[]) => list.map((element) => shown.has(element.id) ? { ...element, archived: true } : element);
+        elementsRef.current = hide(elementsRef.current); setElements(hide);
+      }
+      questionGroupRef.current = null; questionNotesRef.current.delete(q); awaitingAnswerRef.current = null; copyReadyAtRef.current = 0; setStatus("");
+      const redo = redoRef.current, first = !redo.held.has(q);
+      redo.held.add(q);
+      if (first) redo.tries += 1;
+      if (first) redo.directive = redo.tries <= MAX_QUESTION_TRIES ? questionRedoDirective(missing) : "La pregunta tipo Saber 11 no quedó completa: no la intentes más por ahora. Sigue con un ejemplo resuelto del mismo concepto.";
+      timing("question:held", { q, missing: missing.join(","), tries: redo.tries });
+      console.warn("[OmegaX Question] Incomplete question held back; it never reached the board.", { q, missing, tries: redo.tries });
+    };
     const gatherQuestion = async (first: Extract<OmegaXAction, { a: "write" }>, questionId: string, generation: number) => {
       const collect = () => {
         const parts: Array<Extract<OmegaXAction, { a: "write" }>> = [];
@@ -2527,7 +2666,7 @@ function OmegaXClass({
         return { parts, complete: false };
       };
       let found = collect();
-      for (let waited = 0; !found.complete && streamOpenRef.current && waited < 6_000; waited += 200) {
+      for (let waited = 0; !found.complete && streamOpenRef.current && waited < 12_000; waited += 200) {
         await waitForBoard(200, generation);
         found = collect();
       }
@@ -2601,6 +2740,10 @@ function OmegaXClass({
           continue;
         }
         const generation = generationRef.current;
+        // The contract: once, in this turn of the class, and never an old version over a newer one.
+        const event = eventsRef.current.envelope(action, { type: eventTypeOf(action, (id) => elementsRef.current.some((element) => element.id === id)), conceptId: conceptRef.current });
+        const verdict = eventsRef.current.judge(event);
+        if (verdict !== "apply") { timing("event:" + verdict, { type: event.type, sequence: event.sequence }); continue; }
         // Only what is actually executed enters the learning state (an
         // interrupted block that was never said does not count as taught).
         sessionRef.current = reduceOmegaXSession(sessionRef.current, action);
@@ -2658,7 +2801,10 @@ function OmegaXClass({
               }
             }
             lineClockRef.current = { at: Date.now(), ms: Math.max(1_500, (action.text.length * 62) / voiceRateRef.current) };
-            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
+            trackSpeech(speak(action.text, voiceFor(action, action.text)));
+            // A sentence counts as said when it ended in this turn, not when it began.
+            saidSinceAskRef.current += 1;
+            void lastSpeechRef.current.then(() => { if (generation === generationRef.current) eventsRef.current.done(event); });
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
             if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !queueRef.current.some((item) => item.a === "ask")) {
@@ -2670,6 +2816,10 @@ function OmegaXClass({
             await lastSpeechRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
+            // Teaching is not an interrogation: after a question, a whole idea is explained before the next one. What he asked or
+            // answered, and a Saber 11 question, are never held back.
+            if (action.kind !== "icfes" && pacedAsksRef.current.has(action) && saidSinceAskRef.current < LINES_BETWEEN_QUESTIONS) { timing("question:too-soon", { said: saidSinceAskRef.current }); break; }
+            saidSinceAskRef.current = 0;
             awaitingAnswerRef.current = action.text;
             clearAnswerTimer();
             // Only a COMPLETE Saber 11 question may start the exam clock: its
@@ -2677,8 +2827,7 @@ function OmegaXClass({
             // same "q", and the ask must carry the answer key. A conversational
             // or comprehension question, or an incomplete one, is asked as a
             // normal question — no clock, whatever the sentence says.
-            let formal: OmegaXFormalCheck | null = null;
-            let formalDegraded = false;
+            let formal: FullQuestion | null = null;
             if (action.kind === "icfes") {
               // Root cause C: a formal ask that lost its "q" belongs to the
               // question last written on the board; one without its key gets
@@ -2689,7 +2838,7 @@ function OmegaXClass({
                 console.info("[OmegaX Question] Formal ask without its id; tied to the question on the board.", { q });
               }
               const recovered = recoveredQuestionsRef.current.has(q);
-              let check = validateOmegaXFormalQuestion({ ...action, q }, questionNotesRef.current.get(q) ?? [], { allowStemOnly: recovered });
+              let check: OmegaXFormalCheck | ReturnType<typeof checkQuestion> = checkQuestion({ q, notes: questionNotesRef.current.get(q) ?? [], answer: action.answer, skill: action.skill, why: action.why, shared: sharedTextRef.current.get(q), stemOnly: recovered });
               if (!check.ok && check.partial) {
                 if (!recovered) timing("question:formal-route", { route: "C:missing-key", q });
                 setStatus("Preparando la pregunta…");
@@ -2700,28 +2849,22 @@ function OmegaXClass({
                 if (key) check = { ok: true, question: { ...partial, answer: key.answer, ...(key.skill ? { skill: key.skill } : {}), ...(key.why ? { why: key.why } : {}) } };
               }
               const defects = check.ok ? questionDefects(check.question) : [];
-              // Two equal options have no single right answer: it is not timed or graded as a Saber 11 question.
-              if (check.ok && defects.includes("opciones repetidas")) check = { ok: false, missing: ["options"] };
               if (defects.length) timing("question:design", { q, defects: defects.join(", ") });
               // Solved again apart, while he reads: small, and only for the questions that are graded.
               if (check.ok && action.answer) { const asked = check.question; void startAnswerKey(q, asked)?.then((key) => { if (key) secondKeysRef.current.set(q, key); }); }
-              if (check.ok) {
-                if (action.q && action.answer && !recovered) timing("question:formal-route", { route: "complete", q });
-              } else {
-                formalDegraded = true;
-                timing("question:formal-rejected", { q, missing: check.missing.join(",") });
-                console.warn("[OmegaX Question] Formal question incomplete: no 1:15 clock.", { q, missing: check.missing });
-              }
-              formal = check;
+              if (!check.ok) { holdQuestion(q, [], action, check.missing); break; }
+              if (action.q && action.answer && !recovered) timing("question:formal-route", { route: "complete", q });
+              redoRef.current.tries = 0;
+              formal = completeQuestion(check.question, conceptRef.current || topic);
             }
-            formalQuestionRef.current = formal?.ok ? formal.question : null;
-            if (!formal?.ok) {
+            formalQuestionRef.current = formal;
+            if (!formal) {
               timing("question:asked", { kind: classifyOmegaXQuestion(action.text) });
               // A slightly longer breath before a question than between sentences.
               await waitForBoard(450, generation);
               if (generation !== generationRef.current) break;
             }
-            if (formal?.ok) {
+            if (formal) {
               // One question alive: the formal one replaces whatever was asked before.
               const formalParts = questionStackRef.current ? elementsRef.current.filter((element) => element.stack === questionStackRef.current).map((element) => element.id) : [];
               // Already opened when its notes were gathered: the ask completes that
@@ -2752,7 +2895,7 @@ function OmegaXClass({
               questionGroupRef.current = null;
               copyReadyAtRef.current = 0;
               const timer = createOmegaXQuestionTimer({
-                questionId: formal.question.id,
+                questionId: formal.id,
                 readingMs: questionReadingMs(questionTextRef.current || action.text),
                 answerSeconds: ICFES_ANSWER_SECONDS,
                 onClock: setClock,
@@ -2781,7 +2924,7 @@ function OmegaXClass({
               // The clock already shows 1:15 here: the sentence and the number
               // appear together, with no hidden wait after it.
               timing("question:announcing", { seconds: timer.seconds });
-              trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
+              trackSpeech(speak(action.text, voiceFor(action, action.text)));
               await lastSpeechRef.current;
               if (!live() || timer.phase !== "announcing") break;
               timer.announcementDone();
@@ -2809,14 +2952,10 @@ function OmegaXClass({
                 syncQuestionBoard(questionLedgerRef.current.open({ kind: classifyOmegaXQuestion(action.text), text: action.text, elementIds: onBoard ? [onBoard.id] : [] }).archived);
               }
             }
-            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
+            trackSpeech(speak(action.text, voiceFor(action, action.text)));
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
-            // A formal question that could not get its key is said out loud
-            // instead of quietly becoming a 10-second question.
-            setStatus(formalDegraded
-              ? "Esta vez no hay reloj: no pude preparar la clave de la pregunta. Respóndela igual y la revisamos juntos."
-              : "Te toca: responde con el micrófono o escribiendo");
+            setStatus("Te toca: responde con el micrófono o escribiendo");
             const armAnswerTimer = (delay: number) => {
             answerTimerRef.current = window.setTimeout(() => {
               answerTimerRef.current = null;
@@ -2829,8 +2968,7 @@ function OmegaXClass({
               awaitingAnswerRef.current = null;
             }, delay);
             };
-            // A formal question without a key still deserves the full time to think.
-            armAnswerTimer(formalDegraded ? ICFES_ANSWER_SECONDS * 1_000 : ANSWER_WAIT_MS);
+            armAnswerTimer(ANSWER_WAIT_MS);
             break;
           }
           case "write": {
@@ -2882,6 +3020,26 @@ function OmegaXClass({
               questionGroupRef.current = questionId;
               const parts = [action, ...await gatherQuestion(action, questionId, generation)];
               if (generation !== generationRef.current) break;
+              // WHOLE OR NOT AT ALL: a Saber 11 question is checked here, before its first word reaches the board.
+              const next = queueRef.current.find((item) => item.a === "ask");
+              const ask = next?.a === "ask" && (!next.q || next.q === questionId || questionId === "q" + action.id) ? next : undefined;
+              const isExam = ask?.kind === "icfes" || /tipo\s+saber/i.test(action.text) || parts.some((part) => part.style === "list" && parseOmegaXOptions(part.text));
+              let shared: BoardElement | undefined;
+              if (isExam) {
+                shared = [...elementsRef.current].reverse().find((element) => element.kind === "write" && element.group && (element.style === "quote" || element.style === "text") && (element.text ?? "").split(/\s+/).length >= 30);
+                const input = { q: questionId, notes: parts.map((part) => ({ text: stripOmegaXInk(part.text), style: part.style })), shared: shared?.text, stemOnly: recoveredQuestionsRef.current.has(questionId), ...(ask?.kind === "icfes" ? { answer: ask.answer, skill: ask.skill, why: ask.why } : {}) };
+                let check = checkQuestion(input);
+                if (ask && !check.ok && check.partial) {
+                  setStatus("Preparando la pregunta…");
+                  const key = await Promise.race([startAnswerKey(questionId, check.partial), wait(12_000).then(() => null)]);
+                  if (generation !== generationRef.current) break;
+                  setStatus("");
+                  if (key) { Object.assign(ask, { kind: "icfes", q: questionId, answer: key.answer, ...(key.skill ? { skill: key.skill } : {}), ...(key.why ? { why: key.why } : {}) }); check = checkQuestion({ ...input, ...key }); }
+                }
+                if (!ask || !check.ok) { holdQuestion(questionId, parts, ask, check.ok ? ["answer"] : check.missing); break; }
+                const own = check.question.context === shared?.text;
+                if (own && shared?.text) sharedTextRef.current.set(questionId, shared.text); else shared = undefined;
+              }
               const geometry = geometryRef.current;
               const wide = geometry.columnWidth * 2 + geometry.columnGap;
               const sum = (width: number) => parts.reduce((total, part) => total + measureNote(part.text, part.style, width) + geometry.gap, 0);
@@ -2895,7 +3053,7 @@ function OmegaXClass({
               // The moment a Saber 11 question starts to appear it IS the one
               // active question: whatever was asked before leaves the board now,
               // not when the "ask" arrives seconds later.
-              syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: questionTextRef.current, elementIds: parts.map((part) => part.id) }).archived);
+              syncQuestionBoard(questionLedgerRef.current.open({ kind: "formal", text: questionTextRef.current, elementIds: parts.map((part) => part.id) }).archived.map((record) => shared ? { ...record, elementIds: record.elementIds.filter((id) => id !== shared?.id) } : record));
             } else if (!questionId && action.style === "heading") {
               questionGroupRef.current = null;
             }
@@ -3081,7 +3239,7 @@ function OmegaXClass({
               // The phase that is being left was really seen: drawn to the end and with its names out for a moment.
               if (!phaseRef.current[action.id]?.ready) { await waitForPhase(action.id, dividing.stage ?? "interfase", generation); await waitForBoard(1_400, generation); }
               else await waitForBoard(350, generation);
-              if (generation !== generationRef.current) { queueRef.current.unshift(action); break; }
+              if (generation !== generationRef.current) { eventsRef.current.adopt([action]); queueRef.current.unshift(action); break; }
               updateElement(action.id, (element) => ({ ...element, science: { inkAt: Date.now(), request: { ...element.science?.request, kind: "mitosis" as const, stage, variant: action.variant ?? dividing.variant, step: action.step }, pointed: undefined, zoom: undefined } }));
               lastWriteRef.current = waitForPhase(action.id, stage, generation);
               await lastWriteRef.current;
@@ -3233,6 +3391,8 @@ function OmegaXClass({
             freshColumnRef.current = true;
             break;
         }
+        // Done in this turn and not sent back to the queue: it will not be applied again. (A sentence is done when it ends.)
+        if (action.a !== "say" && generation === generationRef.current && !queueRef.current.includes(action)) eventsRef.current.done(event);
       }
     };
     const liveAll = liveAllRef.current;
@@ -3272,7 +3432,7 @@ function OmegaXClass({
       void currentAudioRef.current?.play().catch(() => undefined);
       if ("speechSynthesis" in window) window.speechSynthesis.resume();
       // Pressing play also ends a wait asked with "espera": the class goes on from the sentence that was cut.
-      if (holdRef.current === "wait") { holdRef.current = ""; setStatus(""); queueRef.current = [...(parkedRef.current ?? []), ...queueRef.current]; parkedRef.current = null; }
+      if (holdRef.current === "wait") { holdRef.current = ""; setStatus(""); eventsRef.current.adopt(parkedRef.current ?? []); queueRef.current = [...(parkedRef.current ?? []), ...queueRef.current]; parkedRef.current = null; }
       wake();
     }
   }
@@ -3320,6 +3480,7 @@ function OmegaXClass({
       else {
         // It was noise, not words: the class goes on from the sentence it had cut.
         studentHoldRef.current = false;
+        eventsRef.current.adopt(parkedRef.current ?? []);
         queueRef.current = [...(parkedRef.current ?? []), ...queueRef.current];
         parkedRef.current = null;
         setStatus("");
@@ -3412,7 +3573,7 @@ function OmegaXClass({
   /** Starts the same lesson again from the title: clean board, memory and chat. */
   function restartClass() {
     setMenuOpen(false);
-    generationRef.current += 1;
+    generationRef.current += 1; eventsRef.current.interrupt(); window.clearTimeout(retryTimerRef.current);
     // A new class run: pending images of the old one are cancelled and every
     // picture it showed is released.
     imageJobsRef.current?.cancelAll();
@@ -3427,6 +3588,12 @@ function OmegaXClass({
     parkedRef.current = null;
     returnToRef.current = [];
     refutedRef.current = [];
+    eventsRef.current = createClassEventLog(lessonId);
+    redoRef.current = { directive: "", tries: 0, held: new Set() };
+    sharedTextRef.current.clear();
+    gradedRef.current = null;
+    cutRef.current = null;
+    setStuck(false);
     visualDoneRef.current = null;
     simReportRef.current = "";
     lastArtRef.current = null;
@@ -3610,7 +3777,7 @@ function OmegaXClass({
         </div>
       </div>
 
-      <div className="omx-subtitle pointer-events-none" data-typing={typing ? "true" : undefined} aria-live="polite">
+      <div className="omx-subtitle pointer-events-none" aria-live="polite">
         <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>
           {subtitles.slice(-1).map((line) => {
             // A line about the phase the cell has left goes away with it: the subtitle changes in the same frame as the tab and the text.
@@ -3623,9 +3790,12 @@ function OmegaXClass({
             ) : null;
           })}
         </div>
-        {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
-        {status ? <p className={"omx-status" + (/^Te toca/.test(status) ? " is-turn" : "")}>{status}</p> : null}
-        {error ? <p className="omx-error">{error}</p> : null}
+        {/* Notices hang above the subtitle, out of its flow: they come and go without moving it. */}
+        <div className="omx-notices">
+          {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
+          {status ? <p className={"omx-status" + (/^Te toca/.test(status) ? " is-turn" : "")}>{status}</p> : null}
+          {error ? <p className="omx-error">{error}{stuck ? <button type="button" className="omx-again" onClick={tryAgain}>Reintentar</button> : null}</p> : null}
+        </div>
       </div>
 
       {/* Top-right corner: answer clock, exit, options. */}
@@ -3716,6 +3886,7 @@ function OmegaXClass({
             <form onSubmit={submitDraft} className="omx-input">
               <input autoFocus value={draft} onChange={(event) => { lastTypedAtRef.current = Date.now(); setDraft(event.target.value); }} placeholder="Pregúntale algo al profe…" maxLength={600} />
               <button type="submit" aria-label="Enviar"><Send size={16} /></button>
+              <button type="button" className="omx-input-close" onClick={() => setTyping(false)} aria-label="Cerrar el cuadro de escribir"><X size={16} /></button>
             </form>
           ) : null}
           <button type="button" onClick={() => setTyping((current) => !current)} aria-label="Escribir al profe" className="omx-btn"><Keyboard size={18} /></button>
@@ -3986,7 +4157,7 @@ function BoardItem({ element, activeQuestion, wideWidth, maxDrawingHeight, froze
           {/* Short and in the student's words: the reason and the internal
               description stay in the console, never on the board. */}
           <span className="omx-image-failed-title">Sin ilustración</span>
-          <span className="omx-image-failed-reason"> — {image.error ?? "no pude dibujarla ahora."}</span>
+          <span className="omx-image-failed-reason"> — {failedPictureText(image.failure)}</span>
           {image.retryable && onRetryImage ? <button type="button" className="omx-image-failed-retry" onClick={() => onRetryImage(element.id)}>Reintentar</button> : null}
         </div>
       );

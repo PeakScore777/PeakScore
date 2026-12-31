@@ -33,7 +33,7 @@ const photoArchive = run(compile(await text("../lib/ai/omegax-photo-archive.ts")
 const imageSpec = await import("../lib/ai/omegax-image-spec.ts");
 const simulations = run(compile(await text("../lib/ai/omegax-simulations.ts")));
 const freeOps = await import("../lib/ai/drawing/free.ts");
-const proto = run(compile(protoSource), { "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/free": freeOps, "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-image-spec": imageSpec, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
+const proto = run(compile(protoSource), { "@/lib/ai/omegax-question-feedback": await import("../lib/ai/omegax-question-feedback.ts"), "@/lib/ai/drawing/library": library, "@/lib/ai/drawing/free": freeOps, "@/lib/ai/omegax-simulations": simulations, "@/lib/ai/omegax-photo-archive": photoArchive, "@/lib/ai/omegax-image-spec": imageSpec, "@/lib/ai/omegax-data-visuals": dataVisuals, "@/lib/ai/omegax-text-guard": guard, "@/lib/ai/omegax-board-density": density, "@/lib/ai/omegax-modality": modality });
 
 const FRAMES = [
   { name: "1918x1030", width: 570, maxHeight: 742 },

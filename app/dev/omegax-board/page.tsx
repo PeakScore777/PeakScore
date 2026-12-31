@@ -344,6 +344,14 @@ LESSONS.historia = { key: "historia", subject: "Ciencias Sociales", topic: "Jorg
   [{ a: "newcol" }, { a: "write", id: "i1", style: "heading", text: "Bogotá ese día" }, { a: "science", id: "hb", kind: "history" }, { a: "say", text: "La ciudad entera cambió en unas horas." }],
   [{ a: "newcol" }, { a: "write", id: "j1", style: "heading", text: "Lo que vino después" }, { a: "write", id: "j2", style: "text", text: "La Violencia se extendió y en 1953 Rojas Pinilla tomó el poder." }, { a: "say", text: "Y así llegamos a los años cincuenta." }],
 ].map((block) => block.map(line).join("")) };
+// "?scenario=forense": the failures of the forensic round on purpose — an incomplete Saber 11 question (it must not appear), the same
+// one complete, and a repeated sentence. With "&voz=live" the token and the socket of Live go out, for a browser test to answer them.
+const CASO = { a: "write", id: "f-c", q: "q3", style: "quote", text: "En abril de 1948 los periódicos de Bogotá informaron que los tranvías dejaron de circular, los comercios del centro cerraron y miles de personas llegaron a pie desde los barrios obreros para saber qué había ocurrido con Gaitán." };
+LESSONS.forense = { key: "forense", subject: "Ciencias Sociales", topic: "Gaitán y los barrios obreros", title: "Gaitán y los barrios obreros", blocks: [
+  [{ a: "write", id: "f1", style: "heading", text: "Antes del 9 de abril" }, { a: "say", text: "Gaitán hablaba en la plaza, y la gente lo seguía porque prometía un país distinto para los trabajadores." }, { a: "write", id: "f2", style: "text", text: "Gaitán reunía a obreros y campesinos en torno a una promesa: la justicia social." }, { a: "say", text: "Su muerte no creó el conflicto: encendió uno que ya venía creciendo desde hacía años." }],
+  [{ a: "say", text: "Pongamos a prueba lo que llevamos." }, { a: "write", id: "f-h2", q: "q2", style: "heading", text: "Pregunta tipo Saber 11" }, { a: "ask", kind: "icfes", q: "q2", answer: "B", text: "Tienes un minuto y quince segundos." }],
+  [{ a: "say", text: "Lee con calma este caso." }, { a: "write", id: "f-h3", q: "q3", style: "heading", text: "Pregunta tipo Saber 11" }, CASO, { a: "write", id: "f-s", q: "q3", style: "text", text: "A partir del texto, la reacción de los barrios obreros se explica porque" }, { a: "write", id: "f-o", q: "q3", style: "list", text: "Opciones:\nA. los tranvías eran gratuitos ese día.\nB. Gaitán representaba sus demandas sociales.\nC. los comercios regalaban mercancía.\nD. el Gobierno los convocó al centro." }, { a: "ask", kind: "icfes", q: "q3", answer: "B", skill: "Interpretación de fuentes", why: "Llegan por Gaitán, no por los tranvías ni por el comercio.", text: "Tienes un minuto y quince segundos. ¿Cuál escoges y por qué?" }],
+].map((block) => block.map(line).join("")) };
 function testCard(): string {
   const canvas = document.createElement("canvas"); canvas.width = 1152; canvas.height = 864;
   const c = canvas.getContext("2d")!; const sky = c.createLinearGradient(0, 0, 0, 864); sky.addColorStop(0, "#c9d3dd"); sky.addColorStop(0.6, "#efe3cc"); sky.addColorStop(1, "#b9a98c");
@@ -389,9 +397,15 @@ function installScriptedTutor(): boolean {
   const real = window.fetch.bind(window);
   // Block counter PER LESSON: a class that opens later starts from its own first block.
   const calls: Record<string, number> = {};
+  let failed = 0;
   w.__omxCalls = calls;
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const asked = new URLSearchParams(window.location.search);
+    // "&fallos=2" (or "&fallos=2&estado=401"): the first requests of the class fail that way.
+    if (url.includes("/api/orby/studdy-stream") && failed < Number(asked.get("fallos") ?? 0)) { failed += 1; const status = Number(asked.get("estado") ?? 503); return Promise.resolve(new Response(JSON.stringify({ error: status === 401 ? "Inicia sesión para continuar la clase." : "Se cortó la conexión un momento. Reintentando…" }), { status })); }
+    if (url.includes("/api/orby/class-state") && asked.get("nube") === "1") return real(input, init);
+    if (url.includes("/api/orby/class-voice") && asked.get("voz") === "live") return real(input, init);
     if (url.includes("/api/orby/studdy-stream")) {
       if (String(init?.body ?? "").includes("answer-key")) return Promise.resolve(new Response("", { status: 500 }));
       let body: { teaching?: string; lessonId?: string } = {};
@@ -413,7 +427,7 @@ function installScriptedTutor(): boolean {
       return Promise.resolve(new Response(scriptFor(lesson, n), { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
     }
     // "&voz=1" lets the request for a line of voice go out: with a key it is Gemini's; the browser test answers it with a synthetic one.
-    if (url.includes("/api/orby/voice-speech") && new URLSearchParams(window.location.search).get("voz") === "1") return real(input, init);
+    if (url.includes("/api/orby/voice-speech") && ["1", "live"].includes(new URLSearchParams(window.location.search).get("voz") ?? "")) return real(input, init);
     if (url.includes("/api/orby/generate-image") && new URLSearchParams(window.location.search).get("imagen")) {
       const how = new URLSearchParams(window.location.search).get("imagen"), answer = (body: object, status: number) => new Promise<Response>((done) => window.setTimeout(() => done(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })), 1_500));
       if (how === "ok") return answer({ imageDataUrl: testCard(), labels: [], people: [{ name: "Jorge Eliécer Gaitán", x: 38, top: 24 }], seen: "Una figura de prueba en un balcón." }, 200);

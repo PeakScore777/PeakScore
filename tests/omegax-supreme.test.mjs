@@ -75,9 +75,9 @@ test("a sentence about the clock or 'vamos a practicar' never makes a formal que
   const practice = proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q9", answer: "A", text: "Vamos a practicar" });
   assert.equal(proto.validateOmegaXFormalQuestion(practice, []).ok, false);
   // The engine only builds a timer when validation passed.
-  assert.match(askCase, /let check = validateOmegaXFormalQuestion\(\{ \.\.\.action, q \}, questionNotesRef\.current\.get\(q\) \?\? \[\], \{ allowStemOnly: recovered \}\);/);
-  assert.match(askCase, /timing\("question:formal-rejected"/);
-  assert.match(askCase, /if \(formal\?\.ok\) \{/);
+  assert.match(askCase, /= checkQuestion\(\{ q, notes: questionNotesRef\.current\.get\(q\) \?\? \[\], answer: action\.answer,.*stemOnly: recovered \}\);/);
+  assert.match(askCase, /holdQuestion\(q, \[\], action, check\.missing\)/);
+  assert.match(askCase, /if \(formal\) \{/);
   assert.equal((askCase.match(/createOmegaXQuestionTimer\(/g) ?? []).length, 1);
   assert.ok(askCase.indexOf("createOmegaXQuestionTimer(") > askCase.indexOf("if (formal?.ok) {"));
 });
@@ -90,7 +90,7 @@ test("case 4 and 5: conversational and comprehension questions wait for the stud
   assert.equal(proto.classifyOmegaXQuestion("¿Cuál es el siguiente paso?"), "check");
   // Both go through the normal question path: a short breath, then the plain wait.
   assert.match(askCase, /timing\("question:asked", \{ kind: classifyOmegaXQuestion\(action\.text\) \}\);\n\s+\/\/ A slightly longer breath before a question than between sentences\.\n\s+await waitForBoard\(450, generation\);/);
-  assert.match(askCase, /armAnswerTimer\(formalDegraded \? ICFES_ANSWER_SECONDS \* 1_000 : ANSWER_WAIT_MS\);/);
+  assert.match(askCase, /armAnswerTimer\(ANSWER_WAIT_MS\);/);
   // The answer is processed in the normal context and closes the pending question.
   assert.match(engine, /if \(event === "student"\) sessionRef\.current = answerOmegaXSession\(sessionRef\.current\);/);
 });
@@ -147,7 +147,7 @@ test("timer states: idle → reading → announcing → answering → completed,
   const second = qtimer.createOmegaXQuestionTimer({ questionId: "q2", readingMs: 3_000, answerSeconds: 5, onClock: (clock) => log.push(clock), onReadingDone: () => undefined, onTimeout: () => undefined });
   second.start();
   assert.equal(log[log.length - 1].questionId, "q2");
-  assert.match(engine, /questionId: formal\.question\.id,/);
+  assert.match(engine, /questionId: formal\.id,/);
   assert.match(engine, /data-question=\{clock\.questionId\}/);
 });
 
@@ -196,7 +196,7 @@ test("every line ends with one reason, with generation and playback measured apa
   for (const reason of ["no-audio", "stalled", "player-failed", "not-heard", "interrupted", "session-closed", "fallback-unavailable", "fallback-failed"]) {
     assert.ok(engine.includes('"' + reason + '"') || metricsModule.createVoiceLineMetrics({ id: 1, words: 1, pace: 1 }).end(reason).reason === reason);
   }
-  assert.match(engine, /logVoiceLine\(metrics\.end\(reason\)\);/);
+  assert.match(engine, /logVoiceLine\(metrics\.end\(reason, \{ state: line\.state,/);
   assert.match(pcm, /callbacks\.onEnd\(spans\.length > 0, \{ scheduledSeconds: totalScheduled\(\), playedSeconds: heard\(\) \}\);/);
 });
 
@@ -232,8 +232,8 @@ test("case 7: slow first audio, a cut line, a complete line, an interruption —
   // In the engine: the tail starts only after the Live audio ended (no overlap),
   // an interruption is not "nothing heard", and nothing heard means one TTS of the whole line.
   assert.match(engine, /if \(stoppedHere \|\| settled\) return;/);
-  assert.match(engine, /speechEndRef\.current = \(\) => \{ stoppedHere = true; handle\.stop\(\); unsubscribe\(\); if \(!line\.done\) line\.cancel\(\); interrupted\(\); \};/);
-  assert.match(engine, /if \(!heard\) \{ wholeLineByTts\(line\.chunks\.length \? "player-failed" : "no-audio"\); return; \}/);
+  assert.match(engine, /speechEndRef\.current = \(\) => \{ stoppedHere = true; handle\.stop\(\); unsubscribe\(\); if \(!live\.done\) live\.cancel\(\); interrupted\(\); \};/);
+  assert.match(engine, /if \(!heard\) \{ wholeLineByTts\(live\.chunks\.length \? "player-failed" : "no-audio"\); return; \}/);
   assert.match(engine, /const interrupted = \(\) => finish\("interrupted"\);/);
   // A slow provider is capped; the class never waits forever.
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 15_000\)/);

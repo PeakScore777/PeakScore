@@ -10,7 +10,7 @@ const G = "Jorge Eliécer Gaitán";
 test("la revisión de la imagen: cabezas creíbles, defectos y nada inventado", () => {
   assert.match(imageCheckPrompt([G]), /Gaitán/);
   const ok = readImageCheck("```json\n" + JSON.stringify({ people: [{ name: G, box_2d: [100, 400, 260, 520] }, { name: "Otro", box_2d: [0, 0, 100, 100] }], writing: true, broken: false, seen: "Un hombre levanta el brazo." }) + "\n```", [G]);
-  assert.deepEqual(ok, { people: [{ name: G, x: 46, top: 10 }], writing: true, broken: false, seen: "Un hombre levanta el brazo." });
+  assert.deepEqual(ok, { people: [{ name: G, x: 46, top: 10 }], writing: true, broken: false, matches: true, seen: "Un hombre levanta el brazo." });
   assert.deepEqual(readImageCheck(JSON.stringify({ people: [{ name: G, box_2d: [0, 0, 900, 900] }] }), [G])?.people, [], "una cabeza del tamaño del cuadro no es una cabeza");
   for (const bad of ["", "no sé", "{", "[]"]) assert.equal(readImageCheck(bad, [G]), null);
   const good = { ...ok, writing: false };

@@ -127,7 +127,7 @@ test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboa
 test("Start opens the streamed Studdy class only when the server has a model for it", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("async function sendInitialOrbyClassTurn"));
-  assert.match(begin, /const \[lessonTitle, studdyAvailable\] = await Promise\.all\(\[/);
+  assert.match(begin, /const \[lessonTitle, engine\] = await Promise\.all\(\[/);
   assert.doesNotMatch(tutor, /openGeminiLiveTesterClass/);
   assert.match(tutor, /<OmegaXStuddyClass/);
 });
@@ -223,7 +223,7 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /await speechStartedRef\.current;/);
   // Live audio is streamed: playback starts on the first chunk, one isolated session per line.
   assert.match(engine, /const line = live\.stream\(toSpokenSpanish\(text\), \{[^\n]*\}\);\n\s+void line\.finished\.then\(\(\) => live\.close\(\)\);/, "one isolated Live session per line: no audio leaks into the next line");
-  assert.match(engine, /playPcmStream\(line, \{/);
+  assert.match(engine, /playPcmStream\(live, \{/);
   // No fake "speech started": the board waits for real playback or the explicit no-voice path.
   assert.doesNotMatch(engine, /setTimeout\(\(\) => markStarted\(\), 30_000\)/);
   assert.match(engine, /onStart: \(\) => begin\("live-stream"\)/);
@@ -337,7 +337,7 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   assert.match(engine, /silenceTimer = window\.setTimeout\(\(\) => commit\(latestHeard, MIC_COMMIT_AFTER_FINAL_MS\), MIC_SILENCE_COMMIT_MS\);/);
   assert.match(engine, /const MIC_SILENCE_COMMIT_MS = 1_100;/);
   // Holding drops the queued explanation so she does not keep talking over the student.
-  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
+  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;[^\n]*\n\s+requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
   // Echo is only the teacher's own audible voice.
   // (the guard is now a pure function: quiet teacher → it is the student)
   assert.match(engine, /return isTeacherEchoHeard\(heard, \[speakingTextRef\.current, \.\.\.recentLinesRef\.current\.slice\(-3\)\], speaking, normalizeForEcho\);/);

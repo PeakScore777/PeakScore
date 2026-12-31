@@ -216,7 +216,7 @@ test("a stalled line resumes only what was missing, and its log says what happen
   assert.match(voice, /remainingText\(\)/);
   assert.match(voice, /lineInFlight: Boolean\(voice\.lineSpokenPercent\)/);
   // The class reads the tail with the fallback voice, not the whole line again.
-  assert.match(engine, /const tail = line\.remainingText\(\);/);
+  assert.match(engine, /const tail = live\.remainingText\(\);/);
   assert.match(engine, /timing\("voice:stall-resume", \{ words: tail\.split\(\/\\s\+\/\)\.length \}\);/);
   assert.match(engine, /void fetchTts\(tail\)\.then\(\(blob\) => \{/);
   // The ephemeral-token notice is documented as informational, not a failure.

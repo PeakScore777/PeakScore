@@ -210,7 +210,7 @@ test("wiring: the brain is used by the class, not only by its tests", async () =
   const [engine, route, state, sql] = await Promise.all([read("components/aprender/OmegaXStuddyClass.tsx"), read("app/api/orby/studdy-stream/route.ts"), read("app/api/orby/class-state/route.ts"), read("supabase/migrations/20261227210000_omegax_student_state.sql")]);
   for (const piece of ["direct({ memory: directorRef.current", "assembleDirectives([", "checkClaims(action.text)", "resolveVisualCommand(full", "saveLocal(window.localStorage", 'requestBlock("resume"', "<OmegaXSimulation"]) assert.ok(engine.includes(piece), piece);
   assert.match(route, /knowledge: knowledgeDirective\(/);
-  assert.match(state, /supabase\.auth\.getUser\(\)/); assert.doesNotMatch(state, /supabaseAdmin/);
+  assert.match(state, /requireUser\(supabase\)/); assert.doesNotMatch(state, /supabaseAdmin/);
   assert.match(sql, /enable row level security/); assert.equal((sql.match(/auth\.uid\(\)\) = user_id/g) ?? []).length, 5);
 });
 

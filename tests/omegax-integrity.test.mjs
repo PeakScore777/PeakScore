@@ -64,7 +64,7 @@ test("pedagogical choice with A/B stays a normal question (2 options ≠ Saber 1
 
 test("short questions keep the normal 10-second wait, with no clock on screen", () => {
   assert.match(engine, /const ANSWER_WAIT_MS = 10_000;/);
-  assert.match(engine, /armAnswerTimer\(formalDegraded \? ICFES_ANSWER_SECONDS \* 1_000 : ANSWER_WAIT_MS\);/);
+  assert.match(engine, /armAnswerTimer\(ANSWER_WAIT_MS\);/);
 });
 
 // ── 2. Formal Saber 11 questions ─────────────────────────────────────────
@@ -182,8 +182,9 @@ test("route C: a formal ask without q or without key never fakes a clock and nev
   assert.match(route, /const keyRequest = body\?\.event === "answer-key";/);
   assert.match(route, /temperature: keyRequest \? 0 : 0\.75/);
   assert.match(engine, /if \(key\) check = \{ ok: true, question: \{ \.\.\.partial, answer: key\.answer/);
-  assert.match(engine, /Esta vez no hay reloj: no pude preparar la clave de la pregunta/);
-  assert.match(engine, /console\.warn\("\[OmegaX Question\] Formal question incomplete: no 1:15 clock\."/);
+  assert.doesNotMatch(engine, /Esta vez no hay reloj/, "without a key it is not asked at all: it is held back and written again");
+  assert.match(engine, /if \(!check\.ok\) \{ holdQuestion\(q, \[\], action, check\.missing\); break; \}/);
+  assert.match(engine, /Incomplete question held back; it never reached the board\./);
 });
 
 test("the notes a question is validated against are the ones really shown, not the ones parsed", () => {

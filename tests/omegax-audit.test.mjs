@@ -297,9 +297,10 @@ test("Gemini Live reads each line through sendClientContent only", async () => {
 // ── 1 · Engine selection ──────────────────────────────────────────────────
 test("engine selection retries a transient probe failure and logs why", async () => {
   const tutor = (await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(tutor, /if \(!result\.available && result\.transient\) \{/);
-  assert.match(tutor, /console\.warn\("\[OmegaX Engine\] Main engine unavailable; using the turn-based fallback\.", decision\)/);
-  assert.match(tutor, /Clase en modo de respaldo \(/, "the fallback is never silent");
+  assert.match(tutor, /if \(!result\.available && result\.transient && result\.status !== 0\) \{/);
+  assert.match(tutor, /console\.warn\("\[OmegaX Engine\] Main engine unavailable\.", decision\)/);
+  assert.doesNotMatch(tutor, /Clase en modo de respaldo \(/, "the technical reason stays in the console, not in front of the student");
+  assert.match(tutor, /decision = decideEngine\(result\)/);
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
   assert.match(route, /CLOUDFLARE_NOT_CONFIGURED/);
 });

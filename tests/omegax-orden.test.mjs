@@ -16,20 +16,51 @@ import { planVisualStrategy } from "../lib/ai/omegax-modality.ts";
  */
 const Z = "Guerra mundial Z: cómo funciona y por qué importa";
 const say = { a: "say", text: "Una frase que explica." }, note = { a: "write", id: "n", style: "text", text: "Una nota." };
-const check = { a: "ask", text: "¿Qué significa incubación?" }, exam = { a: "ask", kind: "icfes", q: "q1", answer: "B", text: "Tienes un minuto y quince segundos." };
+const check = { a: "ask", text: "¿Qué es un brote?" }, exam = { a: "ask", kind: "icfes", q: "q1", answer: "B", text: "Tienes un minuto y quince segundos." };
 const heading = (text) => ({ a: "write", id: "h", style: "heading", text });
 const go = (path, ...events) => events.reduce(P.walk, path);
-const teach = (path) => { let p = path; for (let i = 0; i < 12 && !P.isExplained(p.objectives[p.current]); i += 1) p = go(p, { type: "said" }, { type: "note" }); return p; };
-const start = () => go(P.createClassPath(["Uno: el brote", "Dos: la cadena", "Tres: la epidemia"]), { type: "said" }, { type: "heading", text: "Uno: el brote" });
-const passCheck = (p, result = "right") => go(p, { type: "asked", formal: false }, { type: "answered", formal: false, how: "text" }, { type: "judged", result }, { type: "replied" });
+const objectiveKey = (name = "") => /cadena/i.test(name) ? "cadena" : /epidemia/i.test(name) ? "epidemia" : "brote";
+const questionFor = (path) => objectiveKey(path.objectives[path.current]?.name) === "cadena" ? "¿Qué ocurre si se rompe un eslabón de la cadena de contagio?" : objectiveKey(path.objectives[path.current]?.name) === "epidemia" ? "¿Qué diferencia una epidemia de un brote?" : "¿Qué es un brote?";
+const explanationFor = (key) => key === "cadena" ? [
+  "La cadena de contagio describe los pasos que permiten que un agente pase desde una fuente hasta una persona susceptible.",
+  "El agente infeccioso sale de una fuente por una puerta de salida, como las secreciones respiratorias.",
+  "La transmisión puede ocurrir por gotas, contacto o vehículos contaminados, según el agente que se estudia.",
+  "Después el agente entra por una puerta de entrada y alcanza a un huésped susceptible.",
+  "Si se interrumpe un eslabón de la cadena, el agente no completa el recorrido y se evita el contagio siguiente.",
+  "Por eso la cadena conecta agente, fuente, salida, transmisión, entrada y huésped susceptible."
+  ] : key === "epidemia" ? [
+  "Un brote es un aumento de casos por encima de lo esperado en un lugar y periodo determinados.",
+  "Una epidemia aparece cuando la transmisión aumenta y los casos se extienden a una población o región mayor.",
+  "Si cada persona infectada contagia en promedio a más de una persona, los casos pueden crecer de una ronda a otra.",
+  "Ese crecimiento depende del número reproductivo efectivo y de los contactos que todavía pueden transmitir la infección.",
+  "Una pandemia es una epidemia que se extiende por varios países o continentes, no simplemente una enfermedad grave.",
+  "La diferencia entre brote y epidemia depende de la escala y del aumento de casos respecto de lo esperado."
+  ] : [
+  "Un brote es la aparición de varios casos de una misma enfermedad por encima de lo esperado en un lugar y periodo.",
+  "El primer caso detectado no siempre es la primera persona infectada, porque puede haber casos que todavía no se reconocen.",
+  "Para estudiar un brote se identifica el agente, la fuente, el momento de inicio y los contactos relevantes.",
+  "La investigación compara los casos observados con lo que normalmente ocurre en esa población.",
+  "La incubación es el tiempo entre la infección y la aparición de síntomas, y cambia según el agente infeccioso.",
+  "Algunos agentes pueden transmitirse antes de los síntomas, por eso sentirse bien no siempre descarta contagio."
+  ];
+const teach = (path) => {
+  const key = objectiveKey(path.objectives[path.current]?.name);
+  const lines = explanationFor(key);
+  let p = path;
+  for (const text of lines) p = go(p, { type: "said", text });
+  p = go(p, { type: "note", text: lines.slice(0, 2).join(" ") });
+  return p;
+};
+const start = () => go(P.createClassPath(["Uno: el brote", "Dos: la cadena", "Tres: la epidemia"]), { type: "said", text: "Hoy estudiaremos cómo aparece y se propaga un brote." }, { type: "heading", text: "Uno: el brote" });
+const passCheck = (p, result = "right") => go(p, { type: "asked", formal: false, text: questionFor(p) }, { type: "answered", formal: false, how: "text" }, { type: "judged", result }, { type: "replied" });
 
 test("la clase recorre las etapas en orden y la pregunta Saber 11 es la última", () => {
   let p = P.createClassPath(["Uno: el brote", "Dos: la cadena", "Tres: la epidemia"]); const seen = [P.stageOf(p)];
   const mark = () => { const s = P.stageOf(p); if (seen.at(-1) !== s) seen.push(s); };
   p = go(p, { type: "said" }); for (const name of ["Uno: el brote", "Dos: la cadena", "Tres: la epidemia"]) {
-    mark(); assert.equal(P.mayAsk(p, "formal"), false); p = go(p, { type: "heading", text: name }); mark(); assert.equal(P.mayAsk(p, "check"), false, "no se pregunta lo que no se ha explicado");
-    p = teach(p); mark(); assert.equal(P.mayAsk(p, "check"), true); assert.equal(P.mayAsk(p, "formal"), false);
-    p = go(p, { type: "asked", formal: false }, { type: "answered", formal: false, how: "text" }); mark(); assert.equal(P.mayAsk(p, "check"), false, "corrige, no vuelve a preguntar"); p = go(p, { type: "judged", result: "right" }, { type: "replied" });
+    mark(); assert.equal(P.mayAsk(p, "formal"), false); p = go(p, { type: "heading", text: name }); mark(); assert.equal(P.mayAsk(p, "check", questionFor(p)), false, "no se pregunta lo que no se ha explicado");
+    p = teach(p); mark(); assert.equal(P.mayAsk(p, "check", questionFor(p)), true); assert.equal(P.mayAsk(p, "formal"), false);
+    p = go(p, { type: "asked", formal: false, text: questionFor(p) }, { type: "answered", formal: false, how: "text" }); mark(); assert.equal(P.mayAsk(p, "check", questionFor(p)), false, "corrige, no vuelve a preguntar"); p = go(p, { type: "judged", result: "right" }, { type: "replied" });
   }
   mark(); assert.equal(P.assessmentReady(p), false, "falta la comprobación general");
   p = passCheck(p); mark(); assert.equal(P.assessmentReady(p), true); assert.equal(P.mayAsk(p, "formal"), true);
@@ -50,6 +81,29 @@ test("la grabación: a los 30 segundos ninguna de sus dos preguntas pasa, ni en 
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
   assert.match(route, /const gate = path \? createGate\(path\) : null;/); assert.match(route, /if \(gate && !gate\.pass\(action\)\)/);
 });
+test("una pregunta sobre incubación no se autoriza después de explicar solamente qué es un brote", () => {
+  const path = P.ahead(start(), [
+    { a: "write", id: "brote-note", style: "text", text: "Brote: varios casos inesperados de una enfermedad." },
+    ...explanationFor("brote").slice(0, 4).map((text) => ({ a: "say", text })),
+  ]);
+  assert.equal(P.stageOf(path), "explanation", "cuatro frases no habilitan el chequeo");
+  const full = teach(start());
+  assert.equal(P.stageOf(full), "basic_check");
+  assert.equal(P.mayAsk(full, "check", "¿Por qué una persona en incubación puede contagiar sin que nadie se dé cuenta?"), false,
+    "el concepto de incubación no se preguntará hasta explicar la transmisión presintomática");
+  assert.equal(P.mayAsk(full, "check", "¿Qué es un brote?"), true);
+});
+
+test("la puerta consulta el progreso real, no la cola anticipada de voz", () => {
+  const live = { current: start() };
+  const gate = P.createGate(() => live.current);
+  const projected = P.ahead(live.current, explanationFor("brote").map((text) => ({ a: "say", text })));
+  assert.equal(P.mayAsk(projected, "check", "¿Qué es un brote?"), true, "la cola solo sirve para planificar el bloque siguiente");
+  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), false, "no se muestra mientras esas frases no se hayan escuchado");
+  live.current = teach(live.current);
+  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), true, "se habilita al terminar realmente la explicación");
+});
+
 test("en la evaluación pasa la pregunta entera y no se le escapa la clave", () => {
   let p = start(); for (const name of ["Uno: el brote", "Dos: la cadena", "Tres: la epidemia"]) p = passCheck(teach(go(p, { type: "heading", text: name }))); p = passCheck(p);
   const gate = P.createGate(p); assert.equal(gate.pass({ a: "write", id: "h", q: "q1", style: "heading", text: "Pregunta tipo Saber 11" }), true);
@@ -62,7 +116,7 @@ test("nadie abre la puerta con un estado inventado: se rehace campo por campo y 
   const p = teach(start()); assert.deepEqual(P.readClassPath(JSON.parse(JSON.stringify(p))), p, "al reconectar es el mismo");
 });
 test("lo que ya está listo para decirse cuenta para el bloque siguiente, y un modelo que no pregunta no detiene la clase", () => {
-  const p = P.ahead(start(), [note, ...Array(6).fill(say)]); assert.equal(P.stageOf(p), "basic_check"); assert.equal(P.stageOf(P.ahead(p, [check])), "basic_check");
+  const p = P.ahead(start(), [{ ...note, text: "Brote: aumento inesperado de casos en un lugar y periodo determinados." }, ...explanationFor("brote").map((text) => ({ a: "say", text }))]); assert.equal(P.stageOf(p), "basic_check"); assert.equal(P.mayAsk(p, "check", "¿Qué es un brote?"), true); assert.equal(P.stageOf(P.ahead(p, [check])), "basic_check");
   assert.equal(P.stageOf(go(p, { type: "no-question" })), "basic_check"); assert.equal(P.stageOf(go(p, { type: "no-question" }, { type: "no-question" })), "continuation");
 });
 test("sin objetivos conocidos los trae el plan; uno que llega a mitad no borra lo enseñado", () => {

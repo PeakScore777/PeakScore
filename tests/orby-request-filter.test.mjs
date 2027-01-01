@@ -625,9 +625,12 @@ test("todas las rutas de Orby se mantienen en proveedores gratuitos sin fallback
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareImage"));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareAnalysis"));
   assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(text, 4, size, { references: loadedReferences, model })"));
-  // Pintar es solo de Cloudflare. Gemini únicamente MIRA la imagen terminada (texto de vuelta, nunca una imagen) y solo con el nivel gratuito confirmado.
+  // Pintar es solo de Cloudflare. En todas las clases de prueba OmegaX, Gemini únicamente REVISA la imagen terminada
+  // y solo cuando la configuración gratuita está confirmada; si no, la imagen no se publica como verificada.
   assert.equal(cloudflareImageRouteSource.match(/new GoogleGenAI\(/g)?.length, 1);
-  assert.match(cloudflareImageRouteSource, /liveClassTester && isGeminiFreeTierConfigured\(\)\) \{/);
+  assert.match(cloudflareImageRouteSource, /const semanticReviewRequired = Boolean\(liveClassTester\)/);
+  assert.match(cloudflareImageRouteSource, /semanticReviewRequired && !check && !isGeminiFreeTierConfigured\(\)/);
+  assert.match(cloudflareImageRouteSource, /semanticReviewRequired && !check/);
   assert.doesNotMatch(cloudflareImageRouteSource, /generateImages|responseModalities|imagen-|gemini-[\w.-]*image/);
   assert.ok(!cloudflareImageRouteSource.includes("gemini-nano-banana"));
   assert.ok(cloudflareImageRouteSource.includes("FREE_QUOTA_EXCEEDED"));

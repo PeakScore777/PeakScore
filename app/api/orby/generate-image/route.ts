@@ -123,7 +123,7 @@ async function lookAt(image: string, names: string[], scene: string): Promise<Im
     });
     return readImageCheck(answer.text ?? "", names);
   } catch (error) {
-    console.warn("[Orby Image Generation] Semantic review unavailable; the image will not be approved for a history-class tester.", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    console.warn("[Orby Image Generation] Semantic review unavailable; the image will not be approved for an OmegaX class tester.", { errorName: error instanceof Error ? error.name : "UnknownError" });
     return null;
   }
 }
@@ -303,7 +303,7 @@ export async function POST(request: Request) {
     // History only, and only where Gemini's free tier may be used (adult testers): students keep the picture without this step.
     const names = spec && history ? [...new Set(spec.subjects.flatMap((s) => personOf(s)?.name ?? []))].slice(0, 2) : [];
     let shown = generated, check: ImageCheck | null = lookedAt.get(cacheKey) ?? null;
-    const semanticReviewRequired = Boolean(spec && history && liveClassTester);
+    const semanticReviewRequired = Boolean(liveClassTester);
     if (semanticReviewRequired && !check && !isGeminiFreeTierConfigured()) {
       return NextResponse.json({ error: "No se pudo verificar la ilustración histórica; se omitió para evitar mostrar una escena incorrecta.", code: "IMAGE_REVIEW_UNAVAILABLE", category: "connection", stage: "review", transient: true }, { status: 503 });
     }
@@ -311,7 +311,7 @@ export async function POST(request: Request) {
       check = await lookAt(generated.image, names, brief.scene);
       // Painted again while it is wrong (three paintings at most, one for a portrait: it costs thirteen times more). The request is
       // the same and the seed changes, so the accident does too; the best of them stays.
-      for (let painted = 1; check && pictureDefects(check) > 0 && painted < (portrait ? 1 : MAX_PAINTINGS); painted += 1) {
+      for (let painted = 1; check && pictureDefects(check) > 0 && painted < (portrait ? 1 : 2); painted += 1) {
         const again = await generateWithCloudflareImage(prompt, 4, size, { references: loadedReferences }).catch(() => null);
         const second = again ? await lookAt(again.image, names, brief.scene) : null;
         const kept = betterPicture(check, second);

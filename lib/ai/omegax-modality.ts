@@ -26,7 +26,9 @@ const RULES: ReadonlyArray<{ modality: Modality; test: RegExp }> = [
 /** Deterministic first choice; the model can still override it with a reason, but it never draws "just to fill space". */
 export function chooseModality(topic: string): Modality {
   for (const rule of RULES) if (rule.test.test(topic)) return rule.modality;
-  return "none";
+  // Every non-empty learning topic gets a visual anchor. Exact graphs, timelines and science recipes are selected above;
+  // everything else uses a generated editorial illustration instead of silently falling back to voice + one note.
+  return topic.trim() ? "illustration" : "none";
 }
 
 /** Which science recipe serves the modality when one exists (so structure and process are not freehand). */
@@ -123,9 +125,11 @@ export function planVisualStrategy(input: StrategyInput): StrategyPlan {
   if (kind === "dna" || kind === "nucleus" || kind === "chromosome" || kind === "membrane") {
     return { strategy: "complete-guided", kind, action: {}, reason: "Estructura que se reconoce: primero la imagen completa y después acercamientos a sus componentes.", beats: ["muestra la estructura completa", "explica una parte con point", "acerca esa parte", "vuelve a la vista general"] };
   }
-  if (modality === "timeline") return { strategy: "complete-guided", kind, action: {}, reason: "Contexto histórico: escena o mapa completo y luego anotaciones y línea de tiempo.", beats: ["presenta el contexto completo", "anota lugares y fechas", "línea de tiempo con los hitos", "pregunta de lectura crítica"] };
-  if (modality === "illustration") return { strategy: "complete-guided", kind, action: {}, reason: "Estructura reconocible: ilustración completa y explicación guiada.", beats: ["ilustración completa", "explica parte por parte", "pregunta"] };
-  return none("No hay nada que ver que la voz no pueda decir: definición, razonamiento o lectura.");
+  if (modality === "timeline") return { strategy: "complete-guided", kind, action: {}, reason: "Contexto y secuencia: image con spec para la escena o lugar, más una línea de tiempo exacta construida en el tablero.", beats: ["presenta una ilustración del contexto", "ubica lugares y fechas", "construye la línea de tiempo con hitos verificables", "explica las relaciones entre los hitos"] };
+  if (modality === "graph") return { strategy: "guided-solve", kind, action: {}, reason: "Representación matemática exacta: usa plot, table o incline con datos calculados; no delegues ejes, coordenadas ni curvas a una imagen generada.", beats: ["escribe los datos y la relación", "construye la gráfica exacta", "señala los puntos relevantes", "explica cómo se lee y se aplica"] };
+  if (modality === "diagram") return { strategy: "complete-guided", kind, action: {}, reason: "Relaciones conceptuales: construye un diagram SVG con nodos y flechas etiquetados desde el frontend; cada conexión debe representar una relación explicada.", beats: ["identifica de tres a cinco conceptos", "conecta cada par con un verbo preciso", "explica cada relación", "resume el mecanismo completo"] };
+  if (modality === "illustration") return { strategy: "complete-guided", kind: null, action: {}, reason: "Anclaje visual obligatorio: genera una ilustración editorial pertinente con image y spec para este concepto; no uses un icono genérico ni dejes la pizarra solo con voz y una nota.", beats: ["genera una ilustración completa que represente el concepto exacto", "colócala junto a la explicación", "señala las partes relevantes con anotaciones del tablero", "conecta la imagen con un ejemplo concreto"] };
+  return none("El tema está vacío; solicita el concepto antes de planificar recursos visuales.");
 }
 
 function structurePlan(strategy: VisualStrategy, kind: ScienceKindName, reason: string): StrategyPlan {
@@ -159,7 +163,7 @@ export function interpretStudentVisualRequest(text: string): StudentVisualIntent
 
 /** Table injected in the tutor prompt so the model picks the modality the same way the code does. */
 export const OMEGAX_MODALITY_PROMPT = [
-  "CUÁNDO DIBUJAR (no dibujes solo porque haya espacio): una estructura que se reconoce → dibujo (science kind cell, neuron…, o draw si no existe); algo que cambia en el tiempo → proceso animado por pasos (science mitosis…); relaciones entre ideas → diagrama; funciones, datos o fuerzas → plot/incline/table; lugares y fechas → mapa o línea de tiempo; una definición, un razonamiento o una lectura → sin dibujo: la voz y una nota corta bastan.",
+  "POLÍTICA VISUAL OBLIGATORIA: cada concepto nuevo debe tener un anclaje visual pertinente. Personas, lugares, hechos históricos, situaciones, objetos, ejemplos cotidianos y conceptos que se entienden por una escena → image con spec (PNG/WebP editorial, sin texto dentro de la imagen). Modelos científicos especializados que ya existen (célula animal/vegetal, organelos, mitosis y otros science kinds validados) → conserva su motor actual; no los conviertas en imágenes planas. Relaciones exactas → diagram SVG; funciones, datos, fuerzas y coordenadas → plot/incline/table; cronologías → timeline exacta más imagen contextual cuando aporte. No uses 'sin dibujo' como salida por defecto. No generes una imagen decorativa: debe representar exactamente lo que se enseña.",
 ,
   "CÓMO ENSEÑAR LO QUE DIBUJAS (no todo se dibuja igual; elige antes de empezar según concepto, nivel y conocimientos previos): (A) ilustración completa y luego explicación guiada = una estructura que se reconoce y el estudiante ya conoce algo: dibuja la pieza entera y recórrela con point (la ilustración se queda en el pizarrón, no la reconstruyas); (B) construcción progresiva = el estudiante parte de cero o pide verla por partes, o es una construcción matemática: {\"a\":\"science\",\"id\":\"c\",\"kind\":\"cell\",\"reveal\":\"build\",\"step\":1} y vuelve a enviar el MISMO id con step 2, 3… cuando la explicación llegue a esa estructura (la capa se traza mientras dices su frase: envía el step JUNTO a la frase que la explica, y no adelantes lo que aún no explicas); (C) revelación por capas = la pieza completa desde el inicio y sus capas atenuadas: \"reveal\":\"layers\" con step creciente; (D) comparación = {\"a\":\"science\",\"id\":\"cmp\",\"kind\":\"cell\",\"variant\":\"compare\"} muestra célula animal y vegetal a la vez; un point ilumina la misma estructura en las dos; (E) proceso animado = mitosis, circuito, onda: una transformación por vez, nombrando el elemento que se mueve; (F) resolución guiada = el dibujo avanza con el cálculo, con posiciones y relaciones exactas. Acercar: {\"a\":\"point\",\"target\":\"c\",\"part\":\"nucleo\",\"zoom\":true}; volver: {\"a\":\"point\",\"target\":\"c\",\"part\":\"vista-general\"}. Si el estudiante pide ver la ilustración completa, dibujarla por partes, la siguiente etapa, acercar una estructura, volver a la vista general o repetir una explicación, hazlo con esas acciones sobre el MISMO dibujo, sin borrarlo ni redibujarlo. No uses construcción progresiva para todo, ni muestres una imagen completa sin explicarla cuando el estudiante necesita entender cómo se forma o funciona; no hagas una pregunta en cada oración.",
 ].join(" ");
@@ -169,7 +173,9 @@ export const OMEGAX_MODALITY_PROMPT = [
 export function visualPlanDirective(plan: StrategyPlan): string {
   if (plan.strategy === "none") return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): sin dibujo nuevo; basta la voz y una nota corta.";
   const how = plan.action.variant === "compare" ? ' con "variant":"compare"' : plan.action.reveal ? ' con "reveal":"' + plan.action.reveal + '"' : "";
-  if (plan.kind === null && /"spec"|sim contagio/.test(plan.reason)) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ".";
+  if (plan.kind === null && (/"spec"|sim contagio/.test(plan.reason) || plan.reason.includes("image con spec"))) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". Pide image con spec antes de narrar la escena; las etiquetas se hacen fuera de la imagen."; 
+  if (plan.kind === null && plan.strategy === "guided-solve") return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". Usa plot/table/incline con valores exactos del ejercicio.";
+  if (plan.kind === null && /diagram SVG/.test(plan.reason)) return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". Usa la acción diagram; no sustituyas las relaciones por una imagen genérica.";
   const carrier = plan.kind ? " con science kind \"" + plan.kind + "\"" + how : "";
   return "ESTRATEGIA VISUAL (decidida por el sistema, obligatoria): " + plan.strategy + carrier + ". " + plan.reason + " Secuencia: " + plan.beats.join(" → ") + ". No sustituyas el recurso validado por sketch ni image; el sistema corrige lo que no cumpla.";
 }

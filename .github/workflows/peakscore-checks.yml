@@ -163,6 +163,7 @@ jobs:
         run: npm run test:orby
 
       - name: OmegaX teaching, board, imagery and voice regression tests
+        timeout-minutes: 30
         run: npm run test:orby-illustration
 
       - name: Global navbar and mobile navigation contract tests

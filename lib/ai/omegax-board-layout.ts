@@ -97,30 +97,27 @@ export type Placement = { zone: number; span: 1 | 2 | 3; y: number; height: numb
 
 export function placeStack(stacks: readonly BoardStack[], request: PlacementRequest, geometry: BoardGeometry): Placement {
   const { zones, boardHeight, gap } = geometry;
-  const from = newestFrom(stacks, zones), until = Math.max(from + zones - 1, lastColumn(stacks));
+  // Reading order is monotonic: never backfill a shorter older column. Masonry packing
+  // made the camera and narration alternate left/right as soon as column heights differed.
+  // A stack without an explicit anchor continues in the first column after the last used one.
+  const nextZone = stacks.length ? lastColumn(stacks) + 1 : 0;
   const at = (zone: number, span: 1 | 2 | 3, height: number): Placement | null => {
     let y = 0;
     for (let offset = 0; offset < span; offset += 1) y = Math.max(y, zoneSkyline(stacks, zone + offset, gap));
-    // An empty column always takes the piece (a very tall piece starts at its top).
     return y + height > boardHeight && y > 0 ? null : { zone, span, y, height };
-  };
-  const highest = (span: 1 | 2 | 3, height: number): Placement | null => {
-    let best: Placement | null = null;
-    for (let zone = from; zone + span - 1 <= until; zone += 1) { const spot = at(zone, span, height); if (spot && (!best || spot.y < best.y)) best = spot; }
-    return best;
-  };
-  /** Nothing on screen: the board goes on to the right. */
-  const onwards = (span: 1 | 2 | 3, height: number): Placement => {
-    for (let zone = Math.max(from, until - span + 2); ; zone += 1) { const spot = at(zone, span, height); if (spot) return spot; }
   };
   if (request.preferWide && zones >= 2 && request.wideHeight) {
     const span = Math.min(zones, request.wideSpan ?? 2) as 2 | 3;
-    const wide = highest(span, request.wideHeight);
+    const wide = at(nextZone, span, request.wideHeight);
     if (wide) return wide;
-    // A painted piece never settles for a half-width cell.
-    if (request.wideOnly) return onwards(span, request.wideHeight);
+    if (request.wideOnly) {
+      const next = at(Math.max(nextZone, lastColumn(stacks) + 1), span, request.wideHeight);
+      if (next) return next;
+    }
   }
-  return highest(1, request.height) ?? onwards(1, request.height);
+  const single = at(nextZone, 1, request.height);
+  if (single) return single;
+  return at(nextZone + 1, 1, request.height) ?? { zone: nextZone + 1, span: 1, y: 0, height: Math.min(request.height, boardHeight) };
 }
 
 /**

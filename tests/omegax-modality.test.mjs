@@ -68,6 +68,35 @@ test("strategy: the planner chooses how to teach, not only whether to draw", () 
   for (const plan of [a, b, c, d]) assert.ok(plan.reason.length > 20 && plan.beats.length >= 3);
 });
 
+test("raster requests are not silently converted into generic science SVGs by keyword", () => {
+  const state = createPlanEnforcementState();
+  const atom = enforceVisualPlan(
+    planVisualStrategy({ topic: "Modelo del átomo" }),
+    { a: "image", id: "atom", caption: "Modelo del átomo", prompt: "Ilustración editorial de un átomo" },
+    state
+  );
+  assert.equal(atom.action.a, "image", "un átomo no se convierte en geometría SVG genérica");
+  const molecule = enforceVisualPlan(
+    planVisualStrategy({ topic: "Molécula de agua" }),
+    { a: "image", id: "water", caption: "Molécula de agua", prompt: "Ilustración editorial molecular" },
+    state
+  );
+  assert.equal(molecule.action.a, "image");
+  const cell = enforceVisualPlan(
+    planVisualStrategy({ topic: "Célula vegetal" }),
+    { a: "image", id: "plant", caption: "Célula vegetal", prompt: "Ilustración de célula vegetal" },
+    state
+  );
+  assert.equal(cell.action.a, "science", "la célula conserva el renderizador existente");
+  assert.equal(cell.action.kind, "cell");
+  const circuit = enforceVisualPlan(
+    planVisualStrategy({ topic: "Circuito eléctrico" }),
+    { a: "image", id: "circuit", caption: "Circuito eléctrico", prompt: "Ilustración de circuito" },
+    state
+  );
+  assert.equal(circuit.action.a, "science", "el circuito conserva su geometría exacta");
+});
+
 test("non-3D concepts get raster illustration while validated scientific recipes and exact graphs stay native", () => {
   const history = planVisualStrategy({ topic: "La Segunda Guerra Mundial" });
   assert.equal(history.strategy, "complete-guided");

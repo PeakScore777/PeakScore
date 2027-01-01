@@ -1708,7 +1708,7 @@ function OmegaXClass({
     const refuted = refutedRef.current.splice(0);
     const redo = event === "continue" ? redoRef.current.directive : ""; if (redo) redoRef.current.directive = "";
     // THE STAGE RULES: everything that is ready to be said counts as heard, because the next block starts after it.
-    const soon = ahead(speechEndRef.current && !awaitingAnswerRef.current ? walk(pathRef.current, { type: "said" }) : pathRef.current, queueRef.current), planned = event === "continue" && soon.owes ? walk(soon, { type: "replied" }) : soon, classStage = stageOf(planned), gate = createGate(() => pathRef.current);
+    const soon = ahead(speechEndRef.current && !awaitingAnswerRef.current ? walk(pathRef.current, { type: "said" }) : pathRef.current, queueRef.current), planned = event === "continue" && soon.owes ? walk(soon, { type: "replied" }) : soon, classStage = stageOf(planned), gate = createGate(planned);
     const teachOnly = !(classStage === "basic_check" || classStage === "consolidation" || classStage === "icfes_assessment" || classStage === "closing");
     const stagePhase = classStage === "basic_check" ? "recuperacion" as const : classStage === "icfes_assessment" ? "icfes" as const : classStage === "feedback" || classStage === "final_feedback" ? "retroalimentacion" as const : classStage === "consolidation" ? "repaso" as const : "explicacion" as const;
     timing("block:class-stage", { stage: classStage, objective: objectiveOf(planned)?.name ?? "", ready: mayAsk(planned, "formal") });

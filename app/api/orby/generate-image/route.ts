@@ -304,7 +304,7 @@ export async function POST(request: Request) {
     const names = spec && history ? [...new Set(spec.subjects.flatMap((s) => personOf(s)?.name ?? []))].slice(0, 2) : [];
     let shown = generated, check: ImageCheck | null = lookedAt.get(cacheKey) ?? null;
     const semanticReviewRequired = Boolean(spec && history && liveClassTester);
-    if (semanticReviewRequired && !isGeminiFreeTierConfigured()) {
+    if (semanticReviewRequired && !check && !isGeminiFreeTierConfigured()) {
       return NextResponse.json({ error: "No se pudo verificar la ilustración histórica; se omitió para evitar mostrar una escena incorrecta.", code: "IMAGE_REVIEW_UNAVAILABLE", category: "connection", stage: "review", transient: true }, { status: 503 });
     }
     if (semanticReviewRequired && !check) {

@@ -20,9 +20,12 @@ test("each kind of content maps to its modality", () => {
   assert.equal(chooseModality("haz otro dibujo"), "free");
 });
 
-test("a definition or reading does not get a drawing just because there is space", () => {
-  assert.equal(chooseModality("qué es una metáfora"), "none");
-  assert.equal(chooseModality("la idea principal del texto"), "none");
+test("definitions and reading get a purposeful visual anchor instead of a blank board", () => {
+  assert.equal(chooseModality("qué es una metáfora"), "illustration");
+  assert.equal(chooseModality("la idea principal del texto"), "illustration");
+  const metaphor = planVisualStrategy({ topic: "qué es una metáfora" });
+  assert.equal(metaphor.strategy, "complete-guided");
+  assert.match(visualPlanDirective(metaphor), /image con spec/);
 });
 
 test("structure and process use the engine recipes instead of freehand", () => {
@@ -58,11 +61,28 @@ test("strategy: the planner chooses how to teach, not only whether to draw", () 
   // A construction in mathematics is built; history opens with the whole context; a definition needs no drawing.
   assert.equal(planVisualStrategy({ topic: "el teorema de Pitágoras" }).strategy, "progressive-build");
   assert.equal(planVisualStrategy({ topic: "línea de tiempo de la independencia" }).strategy, "complete-guided");
-  assert.equal(planVisualStrategy({ topic: "qué es una metáfora" }).strategy, "none");
+  assert.equal(planVisualStrategy({ topic: "qué es una metáfora" }).strategy, "complete-guided");
   // The strategy is not a single recipe: the same topic gives different answers for different students.
   const strategies = new Set([a, b, c, d].map((plan) => plan.strategy));
   assert.equal(strategies.size, 4);
   for (const plan of [a, b, c, d]) assert.ok(plan.reason.length > 20 && plan.beats.length >= 3);
+});
+
+test("non-3D concepts get raster illustration while validated scientific recipes and exact graphs stay native", () => {
+  const history = planVisualStrategy({ topic: "La Segunda Guerra Mundial" });
+  assert.equal(history.strategy, "complete-guided");
+  assert.match(visualPlanDirective(history), /image con spec/);
+  const concept = planVisualStrategy({ topic: "Qué es la metáfora" });
+  assert.match(visualPlanDirective(concept), /image con spec/);
+  const cell = planVisualStrategy({ topic: "La célula vegetal" });
+  assert.equal(cell.kind, "cell");
+  assert.equal(cell.strategy, "progressive-build");
+  const mitosis = planVisualStrategy({ topic: "La mitosis" });
+  assert.equal(mitosis.kind, "mitosis");
+  assert.equal(mitosis.strategy, "animated-process");
+  const graph = planVisualStrategy({ topic: "La pendiente de una función lineal" });
+  assert.equal(graph.strategy, "guided-solve");
+  assert.match(graph.reason, /plot|gráfica exacta/);
 });
 
 test("strategy: the six things a student can ask of the board map to one intent each", () => {

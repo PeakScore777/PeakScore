@@ -198,37 +198,59 @@ const toStudent = (text: string) => /\?\s*$/.test(text.trim()) && /\b(?:tu|te|ti
  */
 export function createGate(pathOrRead: ClassPath | (() => ClassPath)) {
   const readPath = typeof pathOrRead === "function" ? pathOrRead : () => pathOrRead;
+  // This is a projection of actions in this incoming block, not proof that the student heard them.
+  // It lets an ask be queued after the explanation that precedes it in the same NDJSON stream.
+  // The runtime's final gate still checks the real path after the preceding audio has finished.
+  let projected = readPath();
   const refused = new Set<string>();
   let examOpen = false, dropped = 0, asked = false;
   const no = () => { dropped += 1; return false; };
+  const acceptAndProject = (action: OmegaXAction): boolean => {
+    const event = eventOf(action);
+    if (!event) return true;
+    // A question is not evidence that its concept was taught.
+    if (action.a === "say" && /[?？]/.test(action.text)) return true;
+    if (action.a === "write" && action.style === "question") return true;
+    projected = walk(projected, event);
+    return true;
+  };
   return {
     pass(action: OmegaXAction): boolean {
       if (action.a === "ask") {
-        const current = readPath();
+        const current = projected;
         const formal = action.kind === "icfes" || examOpen || FOUR.test(action.text) || EXAM.test(action.text);
         examOpen = false;
         if (formal ? !mayAsk(current, "formal") : !mayAsk(current, "check", action.text)) { if (action.q) refused.add(action.q); return no(); }
         asked = true;
+        acceptAndProject(action);
         return true;
       }
       if (action.a === "write") {
-        const current = readPath(), stage = stageOf(current);
+        const current = projected, stage = stageOf(current);
         if (stage === "icfes_assessment" && TELLS.test(action.text)) return no();
         const exam = Boolean(action.q) || EXAM.test(action.text) || (action.style === "list" && FOUR.test(action.text));
         if (exam && !mayAsk(current, "formal")) { if (action.q) refused.add(action.q); examOpen = true; return no(); }
         if (examOpen && !mayAsk(current, "formal") && action.style !== "heading") return no();
         examOpen = false;
         // A question written as a note is still a question and must be grounded in taught evidence.
-        return action.style === "question" && !mayAsk(current, "check", action.text) ? no() : true;
+        if (action.style === "question" && !mayAsk(current, "check", action.text)) return no();
+        return acceptAndProject(action);
       }
       if (action.a === "say") {
-        const current = readPath(), stage = stageOf(current), formalOk = mayAsk(current, "formal");
-        if (FOUR.test(action.text) || EXAM.test(action.text)) return formalOk || no();
+        const current = projected, stage = stageOf(current), formalOk = mayAsk(current, "formal");
+        if (FOUR.test(action.text) || EXAM.test(action.text)) {
+          if (!formalOk) return no();
+          return acceptAndProject(action);
+        }
         if (stage === "icfes_assessment" && TELLS.test(action.text)) return no();
         if (examOpen && !formalOk) return no();
-        return toStudent(action.text) && !mayAsk(current, "check", action.text) && !formalOk ? no() : true;
+        if (toStudent(action.text) && !mayAsk(current, "check", action.text) && !formalOk) return no();
+        return acceptAndProject(action);
       }
-      return !("target" in action && typeof action.target === "string" && refused.has(action.target));
+      if (!("target" in action && typeof action.target === "string" && refused.has(action.target))) {
+        return acceptAndProject(action);
+      }
+      return false;
     },
     dropped: () => dropped,
     asked: () => asked,

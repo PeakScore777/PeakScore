@@ -110,7 +110,7 @@ async function cachedIllustration(key: string, generate: () => Promise<Generated
   return run;
 }
 
-/** Looks at the finished picture (free Gemini tier, small copy, 5 s at most). Null when it cannot: the picture is shown as it is. */
+/** Looks at the finished picture (free Gemini tier, small copy, 5 s at most). Null means review failed and must not be treated as approval. */
 async function lookAt(image: string, names: string[], scene: string): Promise<ImageCheck | null> {
   try {
     const { default: sharp } = await import("sharp");
@@ -123,7 +123,7 @@ async function lookAt(image: string, names: string[], scene: string): Promise<Im
     });
     return readImageCheck(answer.text ?? "", names);
   } catch (error) {
-    console.info("[Orby Image Generation] The picture could not be looked at; shown as it is.", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    console.warn("[Orby Image Generation] Semantic review unavailable; the image will not be approved for a history-class tester.", { errorName: error instanceof Error ? error.name : "UnknownError" });
     return null;
   }
 }
@@ -303,7 +303,11 @@ export async function POST(request: Request) {
     // History only, and only where Gemini's free tier may be used (adult testers): students keep the picture without this step.
     const names = spec && history ? [...new Set(spec.subjects.flatMap((s) => personOf(s)?.name ?? []))].slice(0, 2) : [];
     let shown = generated, check: ImageCheck | null = lookedAt.get(cacheKey) ?? null;
-    if (spec && history && !check && liveClassTester && isGeminiFreeTierConfigured()) {
+    const semanticReviewRequired = Boolean(spec && history && liveClassTester);
+    if (semanticReviewRequired && !isGeminiFreeTierConfigured()) {
+      return NextResponse.json({ error: "No se pudo verificar la ilustración histórica; se omitió para evitar mostrar una escena incorrecta.", code: "IMAGE_REVIEW_UNAVAILABLE", category: "connection", stage: "review", transient: true }, { status: 503 });
+    }
+    if (semanticReviewRequired && !check) {
       check = await lookAt(generated.image, names, brief.scene);
       // Painted again while it is wrong (three paintings at most, one for a portrait: it costs thirteen times more). The request is
       // the same and the seed changes, so the accident does too; the best of them stays.
@@ -317,7 +321,10 @@ export async function POST(request: Request) {
       }
       if (check) { lookedAt.set(cacheKey, check); if (lookedAt.size > 200) lookedAt.delete(lookedAt.keys().next().value as string); }
     }
-    // HTTP 200 is not a picture of what is being explained: one that shows something else, or a deformed body, is not published.
+    if (semanticReviewRequired && !check) {
+      return NextResponse.json({ error: "No se pudo comprobar que la ilustración corresponda al tema. No se mostrará una imagen sin verificar.", code: "IMAGE_REVIEW_FAILED", category: "connection", stage: "review", transient: true }, { status: 502 });
+    }
+    // HTTP 200 is not a picture of what is being explained: one that shows something else, contains fake writing or deformed anatomy is not published.
     if (check && !publishable(check)) {
       console.error("[Orby Image Generation] Rejected by the semantic gate.", { broken: check.broken, matches: check.matches });
       return NextResponse.json({ error: "La ilustración no mostraba bien lo que se está explicando.", code: "IMAGE_REJECTED_SEMANTIC", category: "decode", stage: "generate", transient: false }, { status: 502 });

@@ -189,6 +189,17 @@ export const isHistoryPlate = (science: { kind: string; items?: readonly string[
 const CHAIN_OF_1914 = ["28 jun 1914 [detonante]: Asesinato en Sarajevo", "28 jul 1914 [guerra]: Austria-Hungría declara la guerra a Serbia", "1 ago 1914 [guerra]: Alemania declara la guerra a Rusia", "3 ago 1914 [guerra]: Alemania declara la guerra a Francia", "4 ago 1914 [guerra]: Alemania invade Bélgica y entra el Reino Unido"] as const;
 
 const STRUCTURES = new Set<ScienceKindName>(["cell", "neuron", "mitochondria", "history", "trench", "scene"]);
+/**
+ * Raster images are the default for non-3D editorial subjects. Only keep these
+ * established native renderers: the existing biology models and visuals whose
+ * geometry must be exact (circuit/wave/vector/Pythagoras). A matching keyword
+ * such as "atom" or "molecule" must not silently downgrade a requested PNG to
+ * a generic primitive SVG.
+ */
+const NATIVE_VISUAL_KINDS = new Set<ScienceKindName>([
+  "cell", "mitosis", "mitosis-overview", "nucleus", "mitochondria", "dna",
+  "chromosome", "neuron", "membrane", "circuit", "wave", "vector", "pythagoras",
+]);
 function textOf(action: OmegaXAction): string {
   if (action.a === "sketch") return action.title + " " + action.parts.map((part) => part.label ?? "").join(" ");
   if (action.a === "image") return action.caption + " " + action.prompt;
@@ -206,8 +217,9 @@ export function enforceVisualPlan(plan: StrategyPlan, action: OmegaXAction, stat
     // The heart is one of the board's own plates: it is never improvised nor asked for as a picture.
     if (/\b(coraz[oó]n (humano|por dentro|en corte)|aur[ií]culas?|ventr[ií]culos? (del coraz|izq|der))|\bhuman heart\b/i.test(textOf(action))) return { action: { a: "science", id: action.id, kind: "scene", items: ["corazon"] }, adapted: action.a + "→scene:corazon" };
     const own = scienceKindFor(textOf(action));
-    // What the board can draw itself (a cell, a circuit) is drawn, never requested as a picture. History has no recipe: its picture goes through as it is.
-    if (own && own !== "timeline" && own !== "argument") {
+    // Only an established biology model or a geometry-exact diagram may replace a raster image.
+    // Everything else remains the requested PNG/WebP illustration; matching a keyword is not enough.
+    if (own && NATIVE_VISUAL_KINDS.has(own)) {
       const variant = own === "cell" && /\bvegetal\b/i.test(textOf(action)) ? "vegetal" as const : own === "cell" ? "animal" as const : undefined;
       return { action: { a: "science", id: action.id, kind: own, ...(variant ? { variant } : {}), step: 1 }, adapted: action.a + "→science:" + own };
     }

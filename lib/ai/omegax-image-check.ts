@@ -2,7 +2,7 @@
  * Somebody looks at the picture before the student does. The image model paints blind: it scribbles letters on shop signs, glues a
  * microphone to an arm, and nobody knows where in the frame each person ended up. A vision model answers four short questions
  * about the finished picture; the name tag then points at a real head and a broken picture is painted once more.
- * Pure part (the question and how the answer is read); the call lives in the route. If it cannot answer, the picture is shown as it is.
+ * Pure part (the question and how the answer is read); the call lives in the route. Missing or malformed review data is NOT approval.
  */
 export type SeenPerson = { name: string; /** Head box, percent of the picture. */ x: number; top: number };
 export type ImageCheck = { people: SeenPerson[]; /** Readable or fake letters painted somewhere. */ writing: boolean; /** An object fused with a body, a missing or doubled limb. */ broken: boolean; /** What is really seen, one Spanish sentence. */ seen: string; /** False when the picture does not show what is being explained. */ matches: boolean };
@@ -23,6 +23,8 @@ export function readImageCheck(text: string, names: readonly string[]): ImageChe
   try { raw = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { return null; }
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  // A partial model response cannot approve an image. Require every safety/semantic verdict explicitly.
+  if (typeof r.writing !== "boolean" || typeof r.broken !== "boolean" || typeof r.matches !== "boolean" || typeof r.seen !== "string" || !r.seen.trim()) return null;
   const people = (Array.isArray(r.people) ? r.people : []).flatMap((item): SeenPerson[] => {
     const p = item as { name?: unknown; box_2d?: unknown } | null, name = names.find((n) => n === p?.name), box = Array.isArray(p?.box_2d) ? p.box_2d.map(percent) : [];
     if (!name || box.length !== 4 || box.some((v) => v === null)) return [];
@@ -30,12 +32,12 @@ export function readImageCheck(text: string, names: readonly string[]): ImageChe
     // A "head" as big as half the picture, or inside out, is not a head.
     return bottom > top && right > left && bottom - top < 60 && right - left < 60 ? [{ name, x: (left + right) / 2, top }] : [];
   });
-  return { people: people.filter((p, i) => people.findIndex((q) => q.name === p.name) === i), writing: r.writing === true, broken: r.broken === true, matches: r.matches !== false, seen: typeof r.seen === "string" ? r.seen.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
+  return { people: people.filter((p, i) => people.findIndex((q) => q.name === p.name) === i), writing: r.writing, broken: r.broken, matches: r.matches, seen: r.seen.replace(/\s+/g, " ").trim().slice(0, 200) };
 }
 /** How bad it is: showing another thing is worse than a deformed hand, and that is worse than a scribble on a sign. */
 export const pictureDefects = (check: ImageCheck): number => Number(check.writing) + 2 * Number(check.broken) + 4 * Number(check.matches === false);
 /** Fewer defects wins; with a tie the first one stays (it is already paid and seen). */
 export const betterPicture = (first: ImageCheck, second: ImageCheck | null): "first" | "second" => (second && pictureDefects(second) < pictureDefects(first) ? "second" : "first");
-/** A picture of something else, or with a deformed body, is not published: the class goes on with words. A scribble on a sign is. */
-export const publishable = (check: ImageCheck): boolean => pictureDefects(check) < 2;
+/** Publish only a reviewed image with no artificial writing, no visible anatomical defect and a confirmed semantic match. */
+export const publishable = (check: ImageCheck): boolean => !check.writing && !check.broken && check.matches && check.seen.trim().length > 0;
 export const MAX_PAINTINGS = 3;

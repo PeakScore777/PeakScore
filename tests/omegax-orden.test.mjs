@@ -94,6 +94,18 @@ test("una pregunta sobre incubación no se autoriza después de explicar solamen
   assert.equal(P.mayAsk(full, "check", "¿Qué es un brote?"), true);
 });
 
+test("la puerta proyecta say/write anteriores del mismo bloque para permitir una pregunta posterior", () => {
+  const gate = P.createGate(start());
+  const lines = explanationFor("brote");
+  assert.equal(gate.pass(heading("Qué es un brote")), true);
+  for (const text of lines) assert.equal(gate.pass({ a: "say", text }), true);
+  assert.equal(gate.pass({ a: "write", id: "brote-definition", style: "text", text: "Brote: aumento inesperado de casos en un lugar y periodo." }), true);
+  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), true,
+    "la pregunta llega detrás de la explicación en el mismo flujo NDJSON");
+  assert.equal(P.mayAsk(start(), "check", "¿Qué es un brote?"), false,
+    "el permiso de cola no modifica el progreso realmente escuchado");
+});
+
 test("la pregunta puede prepararse en cola, pero la última puerta exige la explicación realmente reproducida", () => {
   const live = { current: start() };
   const projected = P.ahead(live.current, explanationFor("brote").map((text) => ({ a: "say", text })));

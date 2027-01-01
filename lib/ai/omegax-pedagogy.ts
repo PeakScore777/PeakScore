@@ -59,7 +59,7 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const RETRIEVAL_ORDER: RetrievalKind[] = ["reconocimiento", "identificacion", "explicacion", "aplicacion"];
 
 export function createPedagogy(): PedagogyState {
-  return { phase: "diagnostico", concept: "", support: 3, mastery: {}, returnTo: "ejemplo", reviewing: "", streak: 0, retrievalUsed: [], block: 0, trail: [] };
+  return { phase: "explicacion", concept: "", support: 3, mastery: {}, returnTo: "ejemplo", reviewing: "", streak: 0, retrievalUsed: [], block: 0, trail: [] };
 }
 
 /** One class remembers its last 80 concepts (the student's book keeps the rest): hours of class must not grow without end. */
@@ -69,14 +69,14 @@ const remembered = (all: Record<string, Mastery>, key: string, value: Mastery): 
 };
 const masteryOf = (state: PedagogyState, concept: string): Mastery => state.mastery[concept] ?? { score: 0, attempts: 0, lastSeen: -1 };
 
-/** Starts a concept: the machine goes back to the diagnosis with full support. */
+/** Starts by teaching. Prior knowledge is taken from saved mastery; never force a diagnostic question before the first explanation. */
 export function startConcept(state: PedagogyState, concept: string): PedagogyState {
   if (!concept || concept === state.concept) return state;
   const known = state.mastery[concept];
   const mastery = remembered(state.mastery, concept, { score: known?.score ?? 0, attempts: known?.attempts ?? 0, lastSeen: state.block });
   // A concept the student already shows mastery of does not repeat the whole path.
   const score = known?.score ?? 0;
-  return { ...state, concept, mastery, phase: score >= 0.7 ? "recuperacion" : "diagnostico", support: score >= 0.7 ? 0 : score >= 0.35 ? 2 : 3, streak: 0, retrievalUsed: [], returnTo: "ejemplo" };
+  return { ...state, concept, mastery, phase: score >= 0.7 ? "recuperacion" : "explicacion", support: score >= 0.7 ? 0 : score >= 0.35 ? 2 : 3, streak: 0, retrievalUsed: [], returnTo: "ejemplo" };
 }
 
 /** How good an open explanation is by its reasoning (causal links and substance), not by keywords. */
@@ -151,7 +151,7 @@ export function advance(state: PedagogyState, evidence: Evidence): PedagogyState
   } else {
     switch (next.phase) {
       case "diagnostico":
-        phase = score >= 0.7 ? "autoexplicacion" : score >= 0.35 ? "explicacion" : "explicacion";
+        phase = score >= 0.7 ? "autoexplicacion" : "explicacion";
         break;
       case "explicacion":
         phase = next.support >= 2 ? "ejemplo" : "guiada";
@@ -177,7 +177,7 @@ export function advance(state: PedagogyState, evidence: Evidence): PedagogyState
         phase = returnTo;
         break;
       case "repaso":
-        phase = "diagnostico";
+        phase = "explicacion";
         reviewing = "";
         break;
     }
@@ -194,7 +194,7 @@ export function advance(state: PedagogyState, evidence: Evidence): PedagogyState
 const SUPPORT_TEXT = ["sin ayudas: que lo resuelva solo", "una pista mínima si la pide", "ayudas parciales: guía el primer paso y deja el resto", "apoyo completo: tú modelas todo el paso a paso"];
 
 const DIRECTIVE: Record<PedagogyPhase, (state: PedagogyState) => string> = {
-  diagnostico: () => "DIAGNÓSTICO: antes de explicar, haz UNA pregunta corta para saber qué sabe ya del tema. No expliques todavía.",
+  diagnostico: () => "TRANSICIÓN DE ESTADO ANTIGUO: no hagas una pregunta diagnóstica. Empieza a enseñar el concepto con una explicación clara, un ejemplo y su apoyo visual. Los conocimientos previos se infieren del historial y se comprueban después de explicar.",
   explicacion: () => "EXPLICACIÓN VISUAL: una idea principal y una ilustración grande, explicada en voz; el pizarrón solo guarda lo esencial.",
   ejemplo: () => "EJEMPLO RESUELTO: resuelve tú un caso concreto y cotidiano completo, diciendo en voz alta cada paso y por qué. Nada de práctica del alumno todavía.",
   guiada: (state) => "PRÁCTICA GUIADA: el estudiante resuelve un caso parecido y tú lo guías (" + SUPPORT_TEXT[state.support] + ").",

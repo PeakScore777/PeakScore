@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { betterPicture, imageCheckPrompt, publishable, readImageCheck } from "../lib/ai/omegax-image-check.ts";
-import { roomBelowNewest } from "../lib/ai/omegax-board-layout.ts";
+import { placeStack, roomBelowNewest } from "../lib/ai/omegax-board-layout.ts";
 import { isRepeatedLine } from "../lib/ai/omegax-line-dedupe.ts";
 import { asTutor, saysOwnName } from "../lib/ai/omegax-tutors.ts";
 import { createDirector, direct } from "../lib/ai/omegax-director.ts";
@@ -22,6 +22,21 @@ test("la revisión de la imagen: cabezas creíbles, defectos y nada inventado", 
   assert.equal(readImageCheck(JSON.stringify({ people: [], writing: false, broken: false, seen: "Escena sin veredicto semántico." }), [G]), null, "sin matches explícito no existe aprobación");
   assert.equal(betterPicture(ok, good), "second"); assert.equal(betterPicture(ok, ok), "first"); assert.equal(betterPicture(ok, null), "first"); assert.equal(betterPicture(ok, { ...good, broken: true }), "first");
 });
+test("la pizarra avanza en orden de lectura y no rellena huecos de columnas antiguas", () => {
+  const geometry = { zones: 3, boardHeight: 800, gap: 24 };
+  const stacks = [
+    { id: "text-1", zone: 0, span: 1, y: 0, height: 700, reserved: 700 },
+    { id: "image-1", zone: 1, span: 1, y: 0, height: 180, reserved: 180 },
+  ];
+  const next = placeStack(stacks, { height: 120 }, geometry);
+  assert.deepEqual(next, { zone: 2, span: 1, y: 0, height: 120 },
+    "no vuelve a rellenar la columna 1 ni salta hacia atrás a la columna de texto");
+  const afterWide = placeStack([
+    { id: "wide", zone: 0, span: 2, y: 0, height: 500, reserved: 500 },
+  ], { height: 120 }, geometry);
+  assert.equal(afterWide.zone, 2, "una imagen ancha deja la continuación en la columna siguiente");
+});
+
 test("un subtema sigue debajo si cabe y abre columna si no", () => {
   const g = { zones: 2, boardHeight: 700, gap: 16, columnWidth: 690, columnGap: 40, bleed: 0 }, at = (height, extra = {}) => [{ id: "a", zone: 0, span: 1, y: 0, height, reserved: height, ...extra }];
   assert.equal(roomBelowNewest(at(200), 0.34, g)?.id, "a"); assert.equal(roomBelowNewest(at(600), 0.34, g), null); assert.equal(roomBelowNewest([], 0.34, g), null);

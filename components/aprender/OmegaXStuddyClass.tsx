@@ -2131,7 +2131,7 @@ function OmegaXClass({
         const last = blockActions[blockActions.length - 1];
         if (last?.a === "say" && isQuestionToStudent(last.text)) {
           const index = queueRef.current.lastIndexOf(last);
-          if (index >= 0 && !mayAsk(planned, "check")) { queueRef.current.splice(index, 1); timing("event:out-of-order", { kind: "say", stage: classStage }); } else if (index >= 0) {
+          if (index >= 0 && !mayAsk(pathRef.current, "check", last.text)) { queueRef.current.splice(index, 1); timing("event:out-of-order", { kind: "say", stage: stageOf(pathRef.current) }); } else if (index >= 0) {
             const asked: OmegaXAction = { a: "ask", text: last.text };
             const audio = audioCacheRef.current.get(last);
             if (audio) audioCacheRef.current.set(asked, audio);
@@ -2811,7 +2811,7 @@ function OmegaXClass({
       if (!pending) return;
       if (pathRef.current.owes) step({ type: "replied" });
       awaitingAnswerRef.current = pending.text;
-      if (pending.kind !== "formal" && !isWaiting(pathRef.current)) step({ type: "asked", formal: false });
+      if (pending.kind !== "formal" && !isWaiting(pathRef.current)) step({ type: "asked", formal: false, text: pending.text });
       const kept = onBoardQuestionRef.current;
       if (pending.kind === "formal" && kept) {
         formalQuestionRef.current = kept.question;
@@ -3027,7 +3027,7 @@ function OmegaXClass({
               const waiting = questionLedgerRef.current.pending(), formalNow = action.kind === "icfes";
               const mine = formalNow && livesRef.current.of(resolveFormalQuestionId(action, [...questionNotesRef.current.keys()])) === "visible";
               const taken = waiting && (waiting.kind === "formal" ? !mine : isWaiting(pathRef.current));
-              if (taken || !mayAsk(pathRef.current, formalNow ? "formal" : "check")) { timing("question:out-of-order", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current), waiting: Boolean(waiting) }); console.info("[OmegaX Path] Question out of order, not asked.", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current) }); break; }
+              if (taken || !mayAsk(pathRef.current, formalNow ? "formal" : "check", action.text)) { timing("question:out-of-order", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current), waiting: Boolean(waiting) }); console.info("[OmegaX Path] Question out of order, not asked.", { kind: formalNow ? "formal" : "check", stage: stageOf(pathRef.current) }); break; }
             }
             awaitingAnswerRef.current = action.text;
             clearAnswerTimer();
@@ -3065,7 +3065,7 @@ function OmegaXClass({
               redoRef.current.tries = 0;
               formal = completeQuestion(check.question, conceptRef.current || topic);
             }
-            if (!formal) step({ type: "asked", formal: false });
+            if (!formal) step({ type: "asked", formal: false, text: action.text });
             formalQuestionRef.current = formal;
             if (!formal) {
               timing("question:asked", { kind: classifyOmegaXQuestion(action.text) });

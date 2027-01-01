@@ -31,12 +31,12 @@ export const personajesClause = (list: readonly Personaje[]): string => list.map
 /** What the board writes under a picture of a real person: only when no portrait of him exists, because then it is a fact the student must know. */
 export const personajesCredit = (list: readonly Personaje[]): string => (!list.length ? "" : list.some((q) => q.imagined) ? "Ilustración. No se conserva un retrato hecho en vida: el rostro es imaginado." : "");
 
-/** One look for every history class, the recipe Studdy writes on its own board: soft digital watercolour over simple line art, muted tones, paper texture. Same words as scripts/ilustraciones/catalogo.mjs. */
-const HISTORY_LOOK = "Soft digital watercolor illustration with simple fine line art and storybook cartoon character design, muted desaturated colors, visible paper texture, watercolor edge effect on the figures, expressive individual faces with believable proportions";
-/** A scene (a street, a crowd, a battle): wide establishing shot, period clothing, hazy nebulous background. The recipe of Studdy's own board. */
-export const OMEGAX_HISTORY_SCENE_STYLE = HISTORY_LOOK + ", cinematic high-contrast light, wide establishing shot with period clothing and vehicles, hazy nebulous background that fades into the paper at the edges";
-/** One figure alone (a portrait): plain white background, like a sticker. */
-export const OMEGAX_HISTORY_SUBJECT_STYLE = HISTORY_LOOK + ", a single figure standing on a plain white background with a soft shadow at the feet";
+/** Educational historical illustration: painterly, expressive and legible at classroom size; neither a children's picture nor a film still. */
+const HISTORY_LOOK = "Professional hand-painted digital editorial illustration for a premium educational explainer, semi-realistic animated human character design with natural human proportions, refined confident ink contours and layered watercolor gouache brushwork, richly observed faces with distinct skull shapes, cheekbones, noses, brows, eye shapes, hairlines and age, anatomically natural hands and shoulders, carefully rendered period fabrics and material textures, lively but balanced historically grounded colors, warm paper grain and softly painted edges, clear readable silhouettes";
+/** A historical scene: a coherent illustrated reconstruction with identifiable people and objects, readable depth and calm natural lighting. */
+export const OMEGAX_HISTORY_SCENE_STYLE = HISTORY_LOOK + ", broad educational establishing composition with clear foreground, middle ground and background, period-accurate clothing, architecture and vehicles, natural directional daylight, balanced midtone contrast, expressive individual people with varied faces, builds and clothing, softly atmospheric distant background that remains subordinate to the subject";
+/** One figure alone: the same editorial character design, isolated cleanly for labels and teaching callouts. */
+export const OMEGAX_HISTORY_SUBJECT_STYLE = HISTORY_LOOK + ", one complete figure on a clean warm-white paper background, relaxed natural neutral posture, soft contact shadow, face and hands clearly readable";
 export const OMEGAX_HISTORY_STYLE = OMEGAX_HISTORY_SCENE_STYLE;
 const HISTORY = /\b(histor\w*|war|guerra|revolution|revoluci[oó]n|battle|batalla|independen\w+|colonial|colonia|conquest|conquista|empire|imperio|medieval|ancient|bogotazo|trench|treaty|congress of|(?:1[0-8]\d\d|19[0-8]\d)s?|(?:1[0-9]|sixteenth|seventeenth|eighteenth|nineteenth)(?:th)?[- ]century)\b/i;
 export const isHistoryScene = (scene: string): boolean => personajesEn(scene).length > 0 || HISTORY.test(scene);

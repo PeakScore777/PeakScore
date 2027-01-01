@@ -1349,7 +1349,9 @@ function OmegaXClass({
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
         // The theory (and the question about it) goes on in its own column while there is room for it, beside the drawing.
-        currentStackRef.current = beside?.id ?? (home && stack.zone !== home.zone && room > geometry.boardHeight * 0.2 ? home.id : "");
+        // When the illustration had to move to a new column, do not jump back to the old text column on the next sentence.
+        // Keep the explanation attached to the new visual and let following notes continue beneath it.
+        currentStackRef.current = beside ? "" : (home && stack.zone !== home.zone && room > geometry.boardHeight * 0.2 ? home.id : "");
         belowDrawingRef.current = currentStackRef.current ? "" : stack.id;
       }
     }

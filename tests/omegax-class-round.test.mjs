@@ -4,6 +4,7 @@ import { betterPicture, imageCheckPrompt, publishable, readImageCheck } from "..
 import { roomBelowNewest } from "../lib/ai/omegax-board-layout.ts";
 import { isRepeatedLine } from "../lib/ai/omegax-line-dedupe.ts";
 import { asTutor, saysOwnName } from "../lib/ai/omegax-tutors.ts";
+import { createDirector, direct } from "../lib/ai/omegax-director.ts";
 import { OMEGAX_STREAM_SYSTEM_PROMPT, sanitizeOmegaXAction } from "../lib/ai/omegax-stream-protocol.ts";
 
 const G = "Jorge Eliécer Gaitán";
@@ -30,6 +31,21 @@ test("una fecha nueva nunca se bota como repetición", () => {
   assert.equal(isRepeatedLine(antes, "Gaitán fue alcalde de Bogotá y ministro de Educación"), true);
   assert.equal(isRepeatedLine(antes, "Gaitán fue alcalde de Bogotá y ministro de Educación en 1940"), false);
 });
+test("un estado pedagógico antiguo de diagnóstico se normaliza a enseñar, sin pregunta previa", () => {
+  const decision = direct({
+    memory: createDirector(),
+    pedagogy: { phase: "diagnostico", support: 3, mastery: {}, concept: "mitosis", block: 0 },
+    ladder: 0,
+    intent: null,
+    topic: "mitosis",
+    concept: "mitosis",
+    mode: "teach",
+  });
+  assert.equal(decision.ask, false);
+  assert.notEqual(decision.technique, "pregunta-diagnostica");
+  assert.notEqual(decision.technique, "prediccion");
+});
+
 test("quien da la clase dice su nombre, no el de la plataforma", () => {
   const simon = asTutor(OMEGAX_STREAM_SYSTEM_PROMPT, "simon"), abril = asTutor(OMEGAX_STREAM_SYSTEM_PROMPT, "abril");
   assert.match(simon, /^Eres Simón, un profe particular colombiano joven, brillante e ingenioso/); assert.match(abril, /^Eres Abril, una profe particular colombiana/);

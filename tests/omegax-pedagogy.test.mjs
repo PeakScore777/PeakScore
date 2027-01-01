@@ -13,11 +13,12 @@ const run = (state, steps) => steps.reduce((current, evidence) => P.advance(curr
 const right = { kind: "answer", correct: true };
 const wrong = { kind: "answer", correct: false };
 
-test("a new concept starts with a diagnosis and full support; the directive forbids explaining yet", () => {
+test("a new concept starts by teaching with full support; no diagnostic question precedes explanation", () => {
   const state = P.startConcept(P.createPedagogy(), "mitosis");
-  assert.equal(state.phase, "diagnostico");
+  assert.equal(state.phase, "explicacion");
   assert.equal(state.support, 3);
-  assert.match(P.pedagogyDirective(state), /UNA pregunta corta/);
+  assert.match(P.pedagogyDirective(state), /EXPLICACIÓN VISUAL/);
+  assert.doesNotMatch(P.pedagogyDirective(state), /haz UNA pregunta|No expliques todavía/);
 });
 
 test("a student who knows little gets explanation → worked example → guided practice", () => {

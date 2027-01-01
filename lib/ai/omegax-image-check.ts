@@ -9,7 +9,7 @@ export type ImageCheck = { people: SeenPerson[]; /** Readable or fake letters pa
 
 /** `scene` = what the picture had to show, in the words it was asked for. */
 export const imageCheckPrompt = (names: readonly string[], scene = ""): string => [
-  "Look at this illustration for a history class and answer ONLY with one JSON object.",
+  "Look at this educational illustration and answer ONLY with one JSON object.",
   names.length ? `"people": for each of these names, the box of the HEAD (hair to chin) of the figure that plays that person: ${names.map((n) => `"${n}"`).join(", ")}. The first is the main figure. Format [{"name":"…","box_2d":[ymin,xmin,ymax,xmax]}] with integers 0-1000. Leave out a name if no figure clearly plays it.` : '"people": [].',
   '"writing": true if there are letters, words, numbers or letter-like scribbles anywhere (shop signs, walls, banners, papers).',
   '"broken": true if an object is fused with a body, a hand or arm is deformed, or a limb is missing or repeated on a figure in the foreground.',

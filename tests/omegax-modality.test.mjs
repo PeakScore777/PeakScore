@@ -9,7 +9,7 @@ const source = await readFile(new URL("../lib/ai/omegax-modality.ts", import.met
 const intent = await import("../lib/ai/omegax-topic-intent.ts");
 const mod = { exports: {} };
 new Function("module", "exports", "require", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(mod, mod.exports, (name) => (name === "@/lib/ai/omegax-topic-intent" ? intent : require(name)));
-const { chooseModality, scienceKindFor, OMEGAX_MODALITY_PROMPT } = mod.exports;
+const { chooseModality, scienceKindFor, OMEGAX_MODALITY_PROMPT, planVisualStrategy, visualPlanDirective, createPlanEnforcementState, enforceVisualPlan } = mod.exports;
 
 test("each kind of content maps to its modality", () => {
   assert.equal(chooseModality("las partes de la célula"), "illustration");

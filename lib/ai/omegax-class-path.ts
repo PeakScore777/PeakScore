@@ -21,6 +21,8 @@ export type Objective = {
   result: "" | "waiting" | "right" | "wrong" | "unknown";
   /** Sentences it takes to consider it explained: more after a wrong answer. */
   needs: number;
+  /** Actual spoken and written explanation, used to ground comprehension questions. */
+  evidence: string;
 };
 export type ClassPath = {
   v: 1;
@@ -36,10 +38,12 @@ export type ClassPath = {
   owes: "" | "feedback" | "reply" | "final";
 };
 export const HEARD_TO_CHECK = 6;
+const MIN_EXPLANATION_CHARS = 180;
+const MIN_EXPLANATION_WORDS = 28;
 const HEARD_AFTER_WRONG = 4;
 export const MIN_OBJECTIVES = 3;
 
-const objective = (name: string): Objective => ({ name, heard: 0, notes: 0, checks: 0, result: "", needs: HEARD_TO_CHECK });
+const objective = (name: string): Objective => ({ name, heard: 0, notes: 0, checks: 0, result: "", needs: HEARD_TO_CHECK, evidence: "" });
 /** `known` = the objectives of a topic the program knows; without them the first plan of the model brings them. */
 export const createClassPath = (known: readonly string[] = []): ClassPath => ({ v: 1, objectives: known.map(objective), current: -1, intro: 0, general: "", formal: "", tries: 0, owes: "" });
 
@@ -52,7 +56,29 @@ function matching(objectives: readonly Objective[], heading: string): number {
   return score >= 0.5 ? best : -1;
 }
 
-export const isExplained = (o: Objective | undefined): boolean => Boolean(o) && o!.heard >= o!.needs && o!.notes > 0;
+const EVIDENCE_STOP = new Set("para por con sin una uno unos unas el la los las del al de que es se su sus y o u en como cuando donde quien quienes cual cuales este esta estos estas puede pueden debe deben hay fue son era entre hasta desde sobre muy mas menos solo tambien ya aun".split(" "));
+const evidenceWords = (text: string): string[] => plain(text).match(/[a-zñ0-9]{3,}/g)?.filter((word) => !EVIDENCE_STOP.has(word)) ?? [];
+const appendEvidence = (previous: string, next: string): string => {
+  const clean = typeof next === "string" ? next.replace(/\s+/g, " ").trim() : "";
+  if (!clean) return previous;
+  return (previous ? previous + " " : "") + clean.slice(0, 700);
+};
+export const isExplained = (o: Objective | undefined): boolean => Boolean(o)
+  && o!.heard >= o!.needs
+  && o!.notes > 0
+  && o!.evidence.trim().length >= MIN_EXPLANATION_CHARS
+  && evidenceWords(o!.evidence).length >= MIN_EXPLANATION_WORDS;
+
+/** A comprehension question must be answerable from the explanation already delivered, not merely from the lesson topic. */
+export function questionCoveredByEvidence(question: string, evidence: string): boolean {
+  if (!question.trim() || !evidence.trim()) return false;
+  const anchors = [...new Set(evidenceWords(question).filter((word) => word.length >= 4))];
+  if (!anchors.length) return false;
+  const taught = new Set(evidenceWords(evidence));
+  const covered = anchors.filter((word) => taught.has(word) || [...taught].some((candidate) => candidate.length >= 5 && (candidate.startsWith(word) || word.startsWith(candidate))));
+  return covered.length === anchors.length;
+}
+const pathEvidence = (path: ClassPath): string => path.objectives.map((item) => item.evidence).filter(Boolean).join(" ");
 /** Explained and, when it was checked, with the answer attended to. */
 export const isCompleted = (o: Objective): boolean => isExplained(o) && (o.result === "right" || o.result === "unknown") ;
 /** The one condition for a Saber 11 question. */
@@ -61,10 +87,10 @@ export const assessmentReady = (path: ClassPath): boolean => path.objectives.len
 export type PathEvent =
   | { type: "outline"; names: readonly string[] }
   | { type: "heading"; text: string }
-  | { type: "said" }
-  | { type: "note" }
+  | { type: "said"; text?: string }
+  | { type: "note"; text?: string }
   /** A question that is really on its way to the student. */
-  | { type: "asked"; formal: boolean }
+  | { type: "asked"; formal: boolean; text?: string }
   /** What he answered, before it is judged. "none" = he gave up or let it pass. */
   | { type: "answered"; formal: boolean; how: "text" | "none" }
   | { type: "judged"; result: "right" | "wrong" }
@@ -93,10 +119,11 @@ export function walk(path: ClassPath, event: PathEvent): ClassPath {
       if (path.objectives.length < MIN_OBJECTIVES && (path.current < 0 || isExplained(now))) return { ...path, objectives: [...path.objectives, objective(event.text)], current: path.objectives.length };
       return path.current < 0 || isExplained(now) ? { ...path, current: next < 0 ? path.current : next } : path;
     }
-    case "said": return now ? patch(path, path.current, { heard: now.heard + 1 }) : { ...path, intro: path.intro + 1 };
-    case "note": return now ? patch(path, path.current, { notes: now.notes + 1 }) : path;
+    case "said": return now ? patch(path, path.current, { heard: now.heard + 1, evidence: appendEvidence(now.evidence, event.text ?? "") }) : { ...path, intro: path.intro + 1 };
+    case "note": return now ? patch(path, path.current, { notes: now.notes + 1, evidence: appendEvidence(now.evidence, event.text ?? "") }) : path;
     case "asked":
       if (event.formal) return { ...path, formal: "waiting", tries: 0 };
+      if (!mayAsk(path, "check", event.text ?? "")) return path;
       if (path.objectives.length && path.objectives.every(isCompleted)) return { ...path, general: "waiting", tries: 0 };
       return now ? { ...patch(path, path.current, { checks: now.checks + 1, result: "waiting" }), tries: 0 } : path;
     case "answered":
@@ -148,11 +175,15 @@ export const isWaiting = (path: ClassPath): boolean => path.general === "waiting
 // ── The gate ──
 export type AskKind = "formal" | "check";
 /** Whether a question may be asked NOW. In the feedback of a doubt she may ask back; in any other explanation, she teaches. */
-export function mayAsk(path: ClassPath, kind: AskKind): boolean {
+export function mayAsk(path: ClassPath, kind: AskKind, question = ""): boolean {
   const stage = stageOf(path);
   if (kind === "formal") return (stage === "icfes_assessment" || stage === "closing") && assessmentReady(path);
-  if (stage === "basic_check") return isExplained(path.objectives[path.current]);
-  return stage === "consolidation" || stage === "closing";
+  if (stage === "basic_check") {
+    const objective = path.objectives[path.current];
+    return isExplained(objective) && questionCoveredByEvidence(question, objective?.evidence ?? "");
+  }
+  if (stage === "consolidation" || stage === "closing") return questionCoveredByEvidence(question, pathEvidence(path));
+  return false;
 }
 const EXAM = /tipo\s+saber|pregunta\s+(?:tipo\s+)?(?:icfes|de examen)|tienes un minuto|minuto y quince/i;
 const FOUR = /(?:^|\n|\s)A[.):]\s[\s\S]+\sB[.):]\s[\s\S]+\sC[.):]\s[\s\S]+\sD[.):]\s/;
@@ -165,34 +196,37 @@ const toStudent = (text: string) => /\?\s*$/.test(text.trim()) && /\b(?:tu|te|ti
  * One per block. `false` = the action does not go on. A question refused drags what belongs to it (its heading, its text, its options),
  * so nothing half-made is left on the board.
  */
-export function createGate(path: ClassPath) {
-  const formalOk = mayAsk(path, "formal"), checkOk = mayAsk(path, "check"), stage = stageOf(path);
+export function createGate(pathOrRead: ClassPath | (() => ClassPath)) {
+  const readPath = typeof pathOrRead === "function" ? pathOrRead : () => pathOrRead;
   const refused = new Set<string>();
   let examOpen = false, dropped = 0, asked = false;
   const no = () => { dropped += 1; return false; };
   return {
     pass(action: OmegaXAction): boolean {
       if (action.a === "ask") {
+        const current = readPath();
         const formal = action.kind === "icfes" || examOpen || FOUR.test(action.text) || EXAM.test(action.text);
         examOpen = false;
-        if (formal ? !formalOk : !checkOk) { if (action.q) refused.add(action.q); return no(); }
+        if (formal ? !mayAsk(current, "formal") : !mayAsk(current, "check", action.text)) { if (action.q) refused.add(action.q); return no(); }
         asked = true;
         return true;
       }
       if (action.a === "write") {
+        const current = readPath(), stage = stageOf(current);
         if (stage === "icfes_assessment" && TELLS.test(action.text)) return no();
         const exam = Boolean(action.q) || EXAM.test(action.text) || (action.style === "list" && FOUR.test(action.text));
-        if (exam && !formalOk) { if (action.q) refused.add(action.q); examOpen = true; return no(); }
-        if (examOpen && !formalOk && action.style !== "heading") return no();
+        if (exam && !mayAsk(current, "formal")) { if (action.q) refused.add(action.q); examOpen = true; return no(); }
+        if (examOpen && !mayAsk(current, "formal") && action.style !== "heading") return no();
         examOpen = false;
-        // A question written as a note is a question.
-        return action.style === "question" && !checkOk ? no() : true;
+        // A question written as a note is still a question and must be grounded in taught evidence.
+        return action.style === "question" && !mayAsk(current, "check", action.text) ? no() : true;
       }
       if (action.a === "say") {
+        const current = readPath(), stage = stageOf(current), formalOk = mayAsk(current, "formal");
         if (FOUR.test(action.text) || EXAM.test(action.text)) return formalOk || no();
         if (stage === "icfes_assessment" && TELLS.test(action.text)) return no();
         if (examOpen && !formalOk) return no();
-        return toStudent(action.text) && !checkOk && !formalOk ? no() : true;
+        return toStudent(action.text) && !mayAsk(current, "check", action.text) && !formalOk ? no() : true;
       }
       return !("target" in action && typeof action.target === "string" && refused.has(action.target));
     },
@@ -227,7 +261,7 @@ export function readClassPath(raw: unknown): ClassPath | null {
   if (r.v !== 1 || !Array.isArray(r.objectives)) return null;
   return {
     v: 1, current: n(r.current, 7), intro: Math.max(0, n(r.intro, 999)), tries: Math.max(0, n(r.tries, 9)),
-    objectives: r.objectives.slice(0, 8).flatMap((item): Objective[] => { const o = item as Record<string, unknown> | null; return typeof o?.name === "string" ? [{ name: o.name.replace(/\s+/g, " ").slice(0, 90), heard: Math.max(0, n(o.heard, 999)), notes: Math.max(0, n(o.notes, 999)), checks: Math.max(0, n(o.checks, 99)), needs: Math.max(HEARD_TO_CHECK, n(o.needs, 999)), result: one(o.result, ["", "waiting", "right", "wrong", "unknown"], "") }] : []; }),
+    objectives: r.objectives.slice(0, 8).flatMap((item): Objective[] => { const o = item as Record<string, unknown> | null; return typeof o?.name === "string" ? [{ name: o.name.replace(/\s+/g, " ").slice(0, 90), heard: Math.max(0, n(o.heard, 999)), notes: Math.max(0, n(o.notes, 999)), checks: Math.max(0, n(o.checks, 99)), needs: Math.max(HEARD_TO_CHECK, n(o.needs, 999)), evidence: typeof o.evidence === "string" ? o.evidence.slice(-8_000) : "", result: one(o.result, ["", "waiting", "right", "wrong", "unknown"], "") }] : []; }),
     general: one(r.general, ["", "waiting", "done"], ""), formal: one(r.formal, ["", "waiting", "answered", "done", "unavailable"], ""), owes: one(r.owes, ["", "feedback", "reply", "final"], ""),
   };
 }
@@ -238,9 +272,9 @@ export function ahead(path: ClassPath, queue: readonly OmegaXAction[]): ClassPat
 }
 export function eventOf(action: OmegaXAction): PathEvent | null {
   if (action.a === "plan") return action.outline?.length ? { type: "outline", names: action.outline } : null;
-  if (action.a === "write") return action.q ? null : action.style === "heading" ? { type: "heading", text: action.text } : { type: "note" };
-  if (action.a === "say") return { type: "said" };
-  if (action.a === "ask") return { type: "asked", formal: action.kind === "icfes" };
+  if (action.a === "write") return action.q ? null : action.style === "heading" ? { type: "heading", text: action.text } : { type: "note", text: action.text };
+  if (action.a === "say") return { type: "said", text: action.text };
+  if (action.a === "ask") return { type: "asked", formal: action.kind === "icfes", text: action.text };
   if (action.a === "assess") return { type: "judged", result: action.result === "wrong" ? "wrong" : "right" };
   return null;
 }

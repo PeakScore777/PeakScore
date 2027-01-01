@@ -1708,7 +1708,7 @@ function OmegaXClass({
     const refuted = refutedRef.current.splice(0);
     const redo = event === "continue" ? redoRef.current.directive : ""; if (redo) redoRef.current.directive = "";
     // THE STAGE RULES: everything that is ready to be said counts as heard, because the next block starts after it.
-    const soon = ahead(speechEndRef.current && !awaitingAnswerRef.current ? walk(pathRef.current, { type: "said" }) : pathRef.current, queueRef.current), planned = event === "continue" && soon.owes ? walk(soon, { type: "replied" }) : soon, classStage = stageOf(planned), gate = createGate(planned);
+    const soon = ahead(speechEndRef.current && !awaitingAnswerRef.current ? walk(pathRef.current, { type: "said" }) : pathRef.current, queueRef.current), planned = event === "continue" && soon.owes ? walk(soon, { type: "replied" }) : soon, classStage = stageOf(planned), gate = createGate(() => pathRef.current);
     const teachOnly = !(classStage === "basic_check" || classStage === "consolidation" || classStage === "icfes_assessment" || classStage === "closing");
     const stagePhase = classStage === "basic_check" ? "recuperacion" as const : classStage === "icfes_assessment" ? "icfes" as const : classStage === "feedback" || classStage === "final_feedback" ? "retroalimentacion" as const : classStage === "consolidation" ? "repaso" as const : "explicacion" as const;
     timing("block:class-stage", { stage: classStage, objective: objectiveOf(planned)?.name ?? "", ready: mayAsk(planned, "formal") });
@@ -2123,7 +2123,7 @@ function OmegaXClass({
         }
       }
       // A block that had to ask and did not: it is tried once more, and then the class goes on.
-      if (generation === generationRef.current && received > 0 && (classStage === "basic_check" || classStage === "consolidation" || classStage === "icfes_assessment") && event === "continue" && !askedInBlock) step({ type: "no-question" });
+      if (generation === generationRef.current && received > 0 && ["basic_check", "consolidation", "icfes_assessment"].includes(stageOf(pathRef.current)) && event === "continue" && !askedInBlock) step({ type: "no-question" });
       // A block that ends with a question TO the student in a plain "say"
       // ("¿Por qué crees que…?") is a real question: it becomes an "ask", so
       // the class waits for the answer instead of moving on as if it had one.
@@ -3010,7 +3010,7 @@ function OmegaXClass({
             lineClockRef.current = { at: Date.now(), ms: Math.max(1_500, (action.text.length * 62) / voiceRateRef.current) };
             trackSpeech(speak(action.text, voiceFor(action, action.text)));
             // A sentence counts as said when it ended in this turn, not when it began.
-            void lastSpeechRef.current.then(() => { if (generation === generationRef.current) { eventsRef.current.done(event); step({ type: "said" }); } });
+            void lastSpeechRef.current.then(() => { if (generation === generationRef.current) { eventsRef.current.done(event); step({ type: "said", text: action.text }); } });
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
             if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !questionLedgerRef.current.pending() && !queueRef.current.some((item) => item.a === "ask")) {

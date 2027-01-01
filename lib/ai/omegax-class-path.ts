@@ -56,7 +56,7 @@ function matching(objectives: readonly Objective[], heading: string): number {
   return score >= 0.5 ? best : -1;
 }
 
-const EVIDENCE_STOP = new Set("para por con sin una uno unos unas el la los las del al de que es se su sus y o u en como cuando donde quien quienes cual cuales este esta estos estas puede pueden debe deben hay fue son era entre hasta desde sobre muy mas menos solo tambien ya aun".split(" "));
+const EVIDENCE_STOP = new Set("para por con sin una uno unos unas el la los las del al de que es se su sus y o u en como cuando donde quien quienes cual cuales este esta estos estas puede pueden debe deben hay fue son era entre hasta desde sobre muy mas menos solo tambien ya aun persona personas nadie cuenta significa significa pasa sucede ocurre".split(" "));
 const evidenceWords = (text: string): string[] => plain(text).match(/[a-zñ0-9]{3,}/g)?.filter((word) => !EVIDENCE_STOP.has(word)) ?? [];
 const appendEvidence = (previous: string, next: string): string => {
   const clean = typeof next === "string" ? next.replace(/\s+/g, " ").trim() : "";

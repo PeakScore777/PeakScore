@@ -54,7 +54,7 @@ test("el JSON compilado sigue el esquema de FLUX.2 y no contiene negaciones", ()
   const spec = sanitizeImageSpec(RAW), text = compileSpec(spec, { format: "json" }), out = JSON.parse(text);
   for (const k of ["scene", "subjects", "style", "color_palette", "lighting", "background", "composition", "camera"]) assert.ok(out[k], k);
   assert.ok(out.color_palette.every((c) => /^#[0-9a-f]{6}$/.test(c)) && out.color_palette.length === 5);
-  assert.match(out.style, /soft digital watercolor.*simple fine line art/i); assert.doesNotMatch(out.style, /cross-hatching|gouache/); assert.equal(out.background, "republican facades and misty mountains"); assert.match(out.style, /plain|smooth|bare/i);
+  assert.match(out.style, /professional hand-painted digital editorial illustration/i); assert.match(out.style, /semi-realistic animated human character design/i); assert.match(out.style, /distinct skull shapes, cheekbones, noses/i); assert.match(out.style, /richly grounded|lively but balanced historically grounded colors/i); assert.doesNotMatch(out.style, /storybook cartoon|muted desaturated colors|cinematic high-contrast/); assert.equal(out.background, "republican facades and misty mountains"); assert.match(out.style, /plain|smooth|bare/i);
   assert.equal(out.subjects.filter((s) => s.type === "prop").length, 2);
   assert.ok(text.length <= 3400);
   assert.doesNotMatch(text, /\b(no|not|never|without|avoid|don't)\b/i, "FLUX.2 no tiene prompt negativo: todo se dice en positivo");

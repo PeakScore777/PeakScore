@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { betterPicture, imageCheckPrompt, readImageCheck } from "../lib/ai/omegax-image-check.ts";
+import { betterPicture, imageCheckPrompt, publishable, readImageCheck } from "../lib/ai/omegax-image-check.ts";
 import { roomBelowNewest } from "../lib/ai/omegax-board-layout.ts";
 import { isRepeatedLine } from "../lib/ai/omegax-line-dedupe.ts";
 import { asTutor, saysOwnName } from "../lib/ai/omegax-tutors.ts";
@@ -9,11 +9,15 @@ import { OMEGAX_STREAM_SYSTEM_PROMPT, sanitizeOmegaXAction } from "../lib/ai/ome
 const G = "Jorge Eliécer Gaitán";
 test("la revisión de la imagen: cabezas creíbles, defectos y nada inventado", () => {
   assert.match(imageCheckPrompt([G]), /Gaitán/);
-  const ok = readImageCheck("```json\n" + JSON.stringify({ people: [{ name: G, box_2d: [100, 400, 260, 520] }, { name: "Otro", box_2d: [0, 0, 100, 100] }], writing: true, broken: false, seen: "Un hombre levanta el brazo." }) + "\n```", [G]);
+  const ok = readImageCheck("```json\n" + JSON.stringify({ people: [{ name: G, box_2d: [100, 400, 260, 520] }, { name: "Otro", box_2d: [0, 0, 100, 100] }], writing: true, broken: false, matches: true, seen: "Un hombre levanta el brazo." }) + "\n```", [G]);
   assert.deepEqual(ok, { people: [{ name: G, x: 46, top: 10 }], writing: true, broken: false, matches: true, seen: "Un hombre levanta el brazo." });
-  assert.deepEqual(readImageCheck(JSON.stringify({ people: [{ name: G, box_2d: [0, 0, 900, 900] }] }), [G])?.people, [], "una cabeza del tamaño del cuadro no es una cabeza");
+  assert.deepEqual(readImageCheck(JSON.stringify({ people: [{ name: G, box_2d: [0, 0, 900, 900] }], writing: false, broken: false, matches: true, seen: "Una figura lejana." }), [G])?.people, [], "una cabeza del tamaño del cuadro no es una cabeza");
   for (const bad of ["", "no sé", "{", "[]"]) assert.equal(readImageCheck(bad, [G]), null);
   const good = { ...ok, writing: false };
+  assert.equal(publishable(ok), false, "una imagen con letras falsas nunca se publica");
+  assert.equal(publishable(good), true);
+  assert.equal(publishable({ ...good, matches: false }), false, "una escena que no corresponde nunca se publica");
+  assert.equal(readImageCheck(JSON.stringify({ people: [], writing: false, broken: false, seen: "Escena sin veredicto semántico." }), [G]), null, "sin matches explícito no existe aprobación");
   assert.equal(betterPicture(ok, good), "second"); assert.equal(betterPicture(ok, ok), "first"); assert.equal(betterPicture(ok, null), "first"); assert.equal(betterPicture(ok, { ...good, broken: true }), "first");
 });
 test("un subtema sigue debajo si cabe y abre columna si no", () => {

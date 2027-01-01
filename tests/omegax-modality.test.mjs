@@ -9,7 +9,7 @@ const source = await readFile(new URL("../lib/ai/omegax-modality.ts", import.met
 const intent = await import("../lib/ai/omegax-topic-intent.ts");
 const mod = { exports: {} };
 new Function("module", "exports", "require", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(mod, mod.exports, (name) => (name === "@/lib/ai/omegax-topic-intent" ? intent : require(name)));
-const { chooseModality, scienceKindFor, OMEGAX_MODALITY_PROMPT, planVisualStrategy, visualPlanDirective, createPlanEnforcementState, enforceVisualPlan } = mod.exports;
+const { chooseModality, scienceKindFor, OMEGAX_MODALITY_PROMPT } = mod.exports;
 
 test("each kind of content maps to its modality", () => {
   assert.equal(chooseModality("las partes de la célula"), "illustration");
@@ -58,7 +58,7 @@ test("strategy: the planner chooses how to teach, not only whether to draw", () 
   assert.equal(planVisualStrategy({ topic: "un circuito eléctrico" }).strategy, "animated-process");
   // F — an exercise being solved.
   assert.equal(planVisualStrategy({ topic: "resuelve este problema de suma de vectores" }).strategy, "guided-solve");
-  // A construction in mathematics is built; history opens with the whole context; a definition needs no drawing.
+  // A construction in mathematics is built; history opens with the whole context; prose concepts receive a visual anchor.
   assert.equal(planVisualStrategy({ topic: "el teorema de Pitágoras" }).strategy, "progressive-build");
   assert.equal(planVisualStrategy({ topic: "línea de tiempo de la independencia" }).strategy, "complete-guided");
   assert.equal(planVisualStrategy({ topic: "qué es una metáfora" }).strategy, "complete-guided");

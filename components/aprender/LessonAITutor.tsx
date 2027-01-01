@@ -5921,7 +5921,9 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       }
     };
     let result = await probe();
-    if (!result.available && result.transient) {
+    // A timeout/network failure (status 0) does not prove the main engine is unavailable.
+    // decideEngine opens the streaming engine immediately; a second 12s probe would only delay class start.
+    if (!result.available && result.transient && result.status !== 0) {
       await new Promise((resolve) => setTimeout(resolve, 700));
       result = await probe();
     }

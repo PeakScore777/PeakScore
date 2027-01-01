@@ -66,10 +66,10 @@ test("A3b · el adaptador lee la respuesta oficial choices[0].message.content de
   assert.equal(extractCloudflareText({ choices: [] }), "");
 });
 
-test("A3c · el sondeo del motor tolera la latencia local y reintenta status 0", () => {
+test("A3c · el sondeo tolera la latencia local y no duplica la espera si hay timeout", () => {
   assert.match(lessonTutorSource, /AbortSignal\.timeout\(12_000\)/);
-  assert.match(lessonTutorSource, /if \(!result\.available && result\.transient\)/);
-  assert.doesNotMatch(lessonTutorSource, /result\.status !== 0/);
+  assert.match(lessonTutorSource, /if \(!result\.available && result\.transient && result\.status !== 0\)/);
+  assert.match(lessonTutorSource, /decideEngine\(result\)/);
 });
 
 test("A4 · un 401 permanente o un 400 no se repiten; la red sí, cada vez más despacio y sin rendirse", () => {

@@ -36,7 +36,8 @@ const HOW: Record<Technique, string> = {
 };
 /** Techniques that serve each phase of the class, in order of preference. */
 const FOR_PHASE: Record<PedagogyState["phase"], Technique[]> = {
-  diagnostico: ["pregunta-diagnostica", "prediccion"],
+  // Legacy persisted phase: teach first; no diagnostic question before the explanation.
+  diagnostico: ["historia-breve", "analogia-con-limite", "ejemplo-resuelto"],
   explicacion: ["historia-breve", "analogia-con-limite", "simulacion", "experimento-mental", "mapa-de-relaciones", "comparacion"],
   ejemplo: ["ejemplo-resuelto", "contraejemplo", "simulacion"],
   guiada: ["prediccion", "simulacion", "problema-contextual", "error-a-corregir"],
@@ -82,7 +83,8 @@ export function direct(input: DirectorInput): Decision {
   const depth = clamp(1.5 + input.ladder * 0.55 + (3 - pedagogy.support) * 0.35 + nudge);
   const sim = simFor(concept) ?? simFor(input.topic);
   const used = memory.used[concept] ?? [];
-  let options = FOR_PHASE[pedagogy.phase];
+  const phase = pedagogy.phase === "diagnostico" ? "explicacion" : pedagogy.phase;
+  let options = FOR_PHASE[phase];
   if (intent === "whatif") options = ["experimento-mental", "simulacion"];
   else if (intent === "compare") options = ["comparacion"];
   else if (intent === "example") options = ["ejemplo-resuelto", "contraejemplo", "problema-contextual"];

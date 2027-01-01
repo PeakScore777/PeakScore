@@ -94,14 +94,14 @@ test("una pregunta sobre incubación no se autoriza después de explicar solamen
   assert.equal(P.mayAsk(full, "check", "¿Qué es un brote?"), true);
 });
 
-test("la puerta consulta el progreso real, no la cola anticipada de voz", () => {
+test("la pregunta puede prepararse en cola, pero la última puerta exige la explicación realmente reproducida", () => {
   const live = { current: start() };
-  const gate = P.createGate(() => live.current);
   const projected = P.ahead(live.current, explanationFor("brote").map((text) => ({ a: "say", text })));
-  assert.equal(P.mayAsk(projected, "check", "¿Qué es un brote?"), true, "la cola solo sirve para planificar el bloque siguiente");
-  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), false, "no se muestra mientras esas frases no se hayan escuchado");
+  const gate = P.createGate(projected);
+  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), true, "puede quedar en cola detrás de las frases que la justifican");
+  assert.equal(P.mayAsk(live.current, "check", "¿Qué es un brote?"), false, "la puerta final no confunde la cola con progreso escuchado");
   live.current = teach(live.current);
-  assert.equal(gate.pass({ a: "ask", text: "¿Qué es un brote?" }), true, "se habilita al terminar realmente la explicación");
+  assert.equal(P.mayAsk(live.current, "check", "¿Qué es un brote?"), true, "se presenta solo cuando el audio de la explicación terminó");
 });
 
 test("en la evaluación pasa la pregunta entera y no se le escapa la clave", () => {

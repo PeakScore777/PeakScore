@@ -162,6 +162,9 @@ jobs:
       - name: Orby regression tests
         run: npm run test:orby
 
+      - name: OmegaX teaching, board, imagery and voice regression tests
+        run: npm run test:orby-illustration
+
       - name: Global navbar and mobile navigation contract tests
         run: npm run test:navbar-performance
 

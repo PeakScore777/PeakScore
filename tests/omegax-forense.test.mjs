@@ -27,6 +27,8 @@ const LINE = "Gaitán hablaba en la plaza, y la gente lo seguía porque prometí
 
 // ── A. Session and engine ──
 const { isAuthOutage, requireUser, authMessage } = await load("../lib/supabase/require-user.ts");
+const { extractCloudflareText } = await load("../lib/ai/cloudflare-response.ts");
+const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
 const client = (answers) => { let calls = 0; return { get calls() { return calls; }, auth: { getUser: async () => { const a = answers[Math.min(calls, answers.length - 1)]; calls += 1; if (typeof a === "function") return a(); return a; } } }; };
 const none = (error) => ({ data: { user: null }, error });
 test("A1 · Supabase inalcanzable es 503 pasajero, nunca «inicia sesión»", async () => {
@@ -50,6 +52,26 @@ test("A3 · un sondeo que falla no cambia de motor; uno que contesta que no hay 
   assert.equal(decideEngine({ available: false, reason: "NO_PROVIDER", status: 200 }).engine, "lesson-tutor-fallback");
   assert.equal(decideEngine({ available: false, reason: "UNAUTHENTICATED", status: 401 }).engine, "sign-in");
 });
+test("A3b · el adaptador lee la respuesta oficial choices[0].message.content de Gemma 4", () => {
+  assert.equal(
+    extractCloudflareText({ choices: [{ message: { role: "assistant", content: "  respuesta de Gemma 4  " } }] }),
+    "respuesta de Gemma 4",
+  );
+  assert.equal(extractCloudflareText({ response: " respuesta directa " }), "respuesta directa");
+  assert.equal(extractCloudflareText({ text: " texto legado " }), "texto legado");
+  assert.equal(
+    extractCloudflareText({ choices: [{ message: { content: [{ type: "text", text: "hola " }, { type: "text", text: "mundo" }] } }] }),
+    "hola mundo",
+  );
+  assert.equal(extractCloudflareText({ choices: [] }), "");
+});
+
+test("A3c · el sondeo del motor tolera la latencia local y reintenta status 0", () => {
+  assert.match(lessonTutorSource, /AbortSignal\.timeout\(12_000\)/);
+  assert.match(lessonTutorSource, /if \(!result\.available && result\.transient\)/);
+  assert.doesNotMatch(lessonTutorSource, /result\.status !== 0/);
+});
+
 test("A4 · un 401 permanente o un 400 no se repiten; la red sí, cada vez más despacio y sin rendirse", () => {
   assert.equal(requestFailure(401), "signed-out"); assert.equal(requestFailure(400), "refused");
   for (const status of [0, 408, 429, 500, 503]) assert.equal(requestFailure(status), "transient");

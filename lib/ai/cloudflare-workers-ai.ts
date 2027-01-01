@@ -1,5 +1,6 @@
 import { clampKleinSize, estimateImageNeurons } from "./omegax-art-direction";
 import "server-only";
+import { extractCloudflareText } from "@/lib/ai/cloudflare-response";
 
 import { isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -314,13 +315,8 @@ export async function generateCloudflareIllustrationBrief(
     15_000,
     120,
   );
-  const text = typeof result.response === "string"
-    ? result.response.trim()
-    : typeof result.text === "string"
-      ? result.text.trim()
-      : result.response && typeof result.response === "object"
-        ? JSON.stringify(result.response)
-        : "";
+  const text = extractCloudflareText(result)
+    || (result.response && typeof result.response === "object" ? JSON.stringify(result.response) : "");
   if (!text) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
   return text;
 }
@@ -513,11 +509,7 @@ export async function generateWithCloudflareAnalysis(prompt: string): Promise<{ 
     350,
   );
 
-  const text = typeof result.response === "string"
-    ? result.response.trim()
-    : typeof result.text === "string"
-      ? result.text.trim()
-      : "";
+  const text = extractCloudflareText(result);
   if (!text) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
   return { text };
 }
@@ -549,11 +541,7 @@ export async function generateWithCloudflareTutor(
     Math.ceil(60 + maxTokens * 0.0273 * 1.5 + (promptChars / 4) * 0.0091 * 1.5),
   );
 
-  const text = typeof result.response === "string"
-    ? result.response.trim()
-    : typeof result.text === "string"
-      ? result.text.trim()
-      : "";
+  const text = extractCloudflareText(result);
   if (!text) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
   return { text };
 }

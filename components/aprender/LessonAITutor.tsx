@@ -5906,7 +5906,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
-          signal: AbortSignal.timeout(5_000),
+          signal: AbortSignal.timeout(12_000),
         });
         const payload = await response.json().catch(() => ({})) as { available?: unknown; reason?: unknown };
         const available = response.ok && payload.available === true;
@@ -5921,7 +5921,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       }
     };
     let result = await probe();
-    if (!result.available && result.transient && result.status !== 0) {
+    if (!result.available && result.transient) {
       await new Promise((resolve) => setTimeout(resolve, 700));
       result = await probe();
     }
